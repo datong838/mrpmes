@@ -1,0 +1,266 @@
+{
+  "status": "候选待后续结构收敛；v0.7原文未覆盖",
+  "source_sha256": "44c3843e1158c63a19ed6d63d0bd12702322205f1fe8c9fa57ecbcf9f223ee37",
+  "gaps": [
+    {
+      "id": "GAP-U21-01",
+      "subject": "报工产出到订单分配",
+      "observed": "order_allocation为计划来源分配，不能证明每个report_line首次产出/返工/备货的实际去向；模具使用/无耗用例外亦需引用",
+      "proposal": "增加report_output_allocation：report_line、sales_order_line或备货目的、数量单位、首次/返工分类、批准政策版、冲销来源、receipt真实FK；按产出行守恒；shared工时跨报告检查不能靠单行CHECK"
+    },
+    {
+      "id": "GAP-U21-02",
+      "subject": "原测量证据",
+      "observed": "inspection_result缺measured_at/instrument/calibration/evidence关系与原值更正谱系；bool/text不足图片和枚举身份",
+      "proposal": "增加测量证据关系、仪器校准有效版引用及revises来源；数值用signed numeric(20,6)，严禁仅规范字符串限制所有指标非负",
+      "quality_query_supplement": "102：quality_observation稳定身份及capture_kind互斥明细FK，原inspection_result承接真实数值/文本/布尔/证据、测量时间操作者/仪器校准/来源证据和纠正；缺测与不适用独立证据，不伪原测量。冻结标准项目版需numeric domain/范围含边界、仅记录/文本集合/bool/evidence政策以及标准来源和判定版本；原JSON字段去向和强守卫明确。独立缺测写入口仍待补。",
+      "write_variant_supplement": "108：inspection.submitResult三集合至少一项，whole/sample缺测与政策不适用，不用空值/0冒测量；不可变quality_result_set_revision及统一quality_observation真FK，结果身份涵盖三种typed结果，版本有效链/原集合替代引用；初次与更正互斥，更正完整集合及影响版本批准/后续处置或追溯，原值不覆盖。冻结标准与样本覆盖、重复/总500/校准/适用政策服务守卫。"
+    },
+    {
+      "id": "GAP-U21-03",
+      "subject": "处置与有条件放行",
+      "observed": "nonconformance仅单disposition；quality_release无独立处置决定、客户/用途/期限限制，缺多次部分处置额度",
+      "proposal": "独立quality_disposition_decision与scope/usage关系；剩余处置量与已放行量分别守恒，放行流水引用批准决定；受限库存可用范围不降格成qualified",
+      "quality_query_supplement": "102：实际放行身份/批次/正量单位/原检验或不合格处置/用途范围批准与库存流水；反向放行事实保存累计撤销量和影响，不改原release。查询effective/partially_reversed/fully_reversed为投影状态，不能当原数据库已有status列。"
+    },
+    {
+      "id": "GAP-U21-04",
+      "subject": "局部纠正影响",
+      "observed": "reversal_of_id只能表达整单关系，不能充分覆盖多次局部纠正行量/工资发货影响闭包",
+      "proposal": "增加correction_scope及原行量冲销/替代关系，影响快照和批准摘要；下游已发生时受控后期调整"
+    },
+    {
+      "id": "GAP-U21-05",
+      "subject": "原领料退回额度",
+      "observed": "inventory_txn_line无普通退料到原领料行引用，只凭reversal_of不足部分多次退料",
+      "proposal": "material_return_source关联退料流水与原领料流水、返回量单位及receipt；累计不超过未耗用且未退部分"
+    },
+    {
+      "id": "GAP-U21-06",
+      "subject": "盘点截点与移动校准",
+      "observed": "stock_count.snapshot_at有截点，但缺冻结/截点政策、移动水位/复盘证据及差异批准快照",
+      "proposal": "stock_count_revision或专用snapshot对象及审批/移动证据，未变余额之外新增实物在范围内也需重核；数量差与价值调整独立"
+    },
+    {
+      "id": "GAP-U21-07",
+      "subject": "需求预览行与转正来源身份",
+      "observed": "data_exchange行有原规范JSON但source_key无稳定分量/来源系统/设备范围；预览批完整确认与候选行绑定需明示",
+      "proposal": "增加dataset/source命名域与稳定source_row_key、全时间防重唯一；preview水位/内容摘要；正式commit独立，按源行查回执"
+    },
+    {
+      "id": "GAP-U21-08",
+      "subject": "订单变更与客户承诺",
+      "observed": "sales_order/line与工程change_plan不是销售变更申请/批准/应用/客户承诺记录；现累计无法还原多次关闭余量",
+      "proposal": "新增order_change_request/line/application及order_action/commitment；真实FK到订单行、批准、影响快照、receipt；逐行修改范围与原版本冻结"
+    },
+    {
+      "id": "GAP-U21-09",
+      "subject": "资源占用与模拟输入",
+      "observed": "schedule_assignment缺模具及calendar版/仿真输入；没有正式资源时段互斥、余量关闭/重开授权关系",
+      "proposal": "增加simulation/input_snapshot与resource_booking（设备模具人员能力不同约束），正式释放时校验互斥/容量；同任务累计余量动作来源化"
+    },
+    {
+      "id": "GAP-U21-10",
+      "subject": "收货状态与采购商业条件",
+      "observed": "goods_receipt_line缺暂收/确认分量、价格待补和临时来源；采购核准行缺币种政策，requested/approved价numeric20,6与下单20,4不同",
+      "proposal": "数量事实与confirm/reversal分量关系化，缺价独立commercial状态、无计划例外来源；核准冻结币税价单位与舍入版，不隐式截精度"
+    },
+    {
+      "id": "GAP-U21-11",
+      "subject": "交付通知与额度",
+      "observed": "delivery是实际出库头，不足批准通知/拣配范围/地址版/分批交期/允差及多次履行来源",
+      "proposal": "增加delivery_notice/line与fulfillment，出库引用通知行，批准不扣实物；各订单/通知余额受控，签收事件不再次出库"
+    },
+    {
+      "id": "GAP-U21-12",
+      "subject": "结算来源分量与税价快照",
+      "observed": "复核发现v0.7已有billing_source，支持发货/收货/委外/财务/费用/运输六类typed真实FK和部分计费，并已有累计额度事务规则；原称缺结算来源整体桥表过宽。当前缺直接退货/折让来源、计价单位/价格税/舍入版与冲销来源冻结。",
+      "proposal": "优先扩展billing_source的退货/折让typed来源与原计价量/单位/政策/冲销，沿用原互斥来源及额度守卫，不重复新增同职桥表。",
+      "previous_observation": "financial_document_line缺delivery/receipt/return/allowance真实FK和部分未结额度，business_subject仅对象桥不足来源分量"
+    },
+    {
+      "id": "GAP-U21-13",
+      "subject": "分配原币/付款币汇率与撤销量",
+      "observed": "settlement_allocation有金额/汇率/汇差，但无汇率证据版与币种冻结、部分撤销使用金额来源；负向分配类型CHECK需复核",
+      "proposal": "增加汇率政策来源及币种/当时比率冻结、撤销原分配范围与守恒；允许受控反向金额不把资金事实反转"
+    },
+    {
+      "id": "GAP-U21-14",
+      "subject": "期间范围栅栏与有限重开",
+      "observed": "accounting_period.status单值及close_run.scope不足独立库存/资金/工资关闭状态，有限重开命令及有效期缺真实记录",
+      "proposal": "增加period_scope_state/write_fence与reopen_permission/command范围，关闭屏障等待写退出后核水位；操作时再验主体期间动作期限，不能重开全部"
+    },
+    {
+      "id": "GAP-U21-15",
+      "subject": "客户报价与供应商协议关联",
+      "observed": "已有price_rule_revision和supplier_agreement_revision，但缺客户报价稳定身份/修订/生效条件/分项来源与协议文件绑定",
+      "proposal": "客户报价单/修订独立关系化；协议增加受权文档版、税口径和生效/能力复核，不复制旧常数"
+    },
+    {
+      "id": "GAP-U21-16",
+      "subject": "辅料退回、退货批准与折让",
+      "observed": "实物退回和辅料现有对象可用，缺原辅料供给的多次部分退回来源、批准额度履行以及独立商业折让决定",
+      "proposal": "增加明确原来源分量/批准/履行，客户实收隔离、供应商退回、折让分别引用来源；不重复冲应收或物料"
+    },
+    {
+      "id": "GAP-U21-17",
+      "subject": "模具资格与使用防重",
+      "observed": "mold_use已有几何/实测寿命字段；缺受限验收范围、使用来源全时间防重与寿命纠正链、报废恢复资格事件",
+      "proposal": "在现有use/acceptance基础上补来源键/规则版、受限用途范围/恢复与更正来源；几何基准变体显式要求长度直径"
+    },
+    {
+      "id": "GAP-U21-18",
+      "subject": "任职合同工资证据与支付分配",
+      "observed": "现有assignment/payroll_source/adjustment有来源，缺合同续签原版、资格证据、非工时奖金扣款、发布冻结点与实际银行工资行核对",
+      "proposal": "扩展真实关系而非覆盖旧工资；期间归属快照、资格证据、工资源类型与独立支付匹配/未付余额冻结；个人隐私字段另授权"
+    },
+    {
+      "id": "GAP-U21-19",
+      "subject": "维修派工完成验收闭环",
+      "observed": "equipment_downtime已有maintenance_order_id真实引用；maintenance_order尚缺派工人员、完成证据与独立安全/质量验收复机记录，不能把已有停机工单引用误称缺失。",
+      "proposal": "补派工/完成/安全质量验收与停机区间来源，备件引用原库存不重复扣；复机角色独立"
+    },
+    {
+      "id": "GAP-U21-20",
+      "subject": "表计事件分段与分摊单位",
+      "observed": "meter_event已有old_reading/new_baseline但缺新旧修订引用与确认；allocation金额缺币种，基准单位/差额类型未充分显式",
+      "proposal": "分段旧末/新基准/倍率来源完整引用，分摊明示量纲币种损耗/公用/待解释来源，不把差额混入设备量"
+    },
+    {
+      "id": "GAP-U21-21",
+      "subject": "计算冻结与精度/发布调整",
+      "observed": "cost/commission/interest有计算版及源水位，成本缺细来源快照/计价期间/发布批准；rawTotal原高精度须逐字段适配，非四小数一概套用",
+      "proposal": "扩展成本源/发布引用与调整关系；提成/利息原始高精度结果用模型同精度字符串，草算/发布/发放分开"
+    },
+    {
+      "id": "GAP-U21-22",
+      "subject": "票据流转撤销/到期证据",
+      "observed": "bill_event有partner/payment但缺原背书撤销引用、完整银行证据/当前持票来源链",
+      "proposal": "补流转actor/原事件/证据/状态前后；拆票父禁用；到期实收或拒付来源明示，不重复资金事实",
+      "query_supplement": "106：票据/事件/拆票来源真实列查询；币种经bill或parent真FK，子票一致；取消背书/到期拒付需原事件反向链、银行证据和托管版。不能将拆票当现金、到期日期当实收、payment为空当已回款。后续余额需要完整事件水位和守恒，不依部分授权行临时计算。"
+    },
+    {
+      "id": "GAP-U21-23",
+      "subject": "交易成交映射与核准/匹配冻结",
+      "observed": "commodity_trade缺broker外部成交唯一引用/证据批准，close_allocation匹配规则冻结不够；exposure仅外部映射来源",
+      "proposal": "补真实成交防重、批准证据、合约单位冻结和平仓政策/水位；敞口确保受权来源转换，未接入不得推断全覆盖",
+      "query_supplement": "106：成交lots整数但平仓匹配lots numeric(20,6)，新模型跟正整数手合同统一；个人交易ownerKind/ownerEmployeeId与法律主体条件关系、真实主体隔离和授权真FK，当前只有legalEntity不可冒已支持个人。交易场所/经纪主体/合约规格修订/外部成交唯一、单位每手数量冻结，同归属合约方向币种的逐腿剩余守恒；损益有符号金额与fee分开，冻结匹配政策/水位/舍入/核准及撤审链，日终和敞口的来源不能删除。"
+    },
+    {
+      "id": "GAP-U21-24",
+      "subject": "文件和知识发布/适用/阅读证据",
+      "observed": "文档和kb现有修订/来源/ACL/索引充分，但文档生效替代与发布范围、审核申请/阅读挑战等需补明确关系",
+      "proposal": "优先扩展document_revision生效与源替代、受控审批引用、kb审核/阅读证据；发布与索引就绪分开；失效状态即时权限栅栏"
+    },
+    {
+      "id": "GAP-U21-25",
+      "subject": "数据集模板参数与布局受控定义",
+      "observed": "已有dataset/definition/label的schemaJSON，但缺类型化参数版/布局受控格式/敏感目的与解析器注册审查",
+      "proposal": "规范定义Schema并关系化引用策略，禁止任意SQL/scripts模板；变更须兼容评审，dataresolver白名单"
+    },
+    {
+      "id": "GAP-U21-26",
+      "subject": "输出任务与补打原生执行",
+      "observed": "核对nullable后，native_tool_execution.step_id实际允许为空，前必填说法为误判。实际无output_id，缺明确独立输出任务/产物/许可与设备结果来源引用，不能靠可空步骤证明普通打印证据完整。",
+      "proposal": "补output_job/artifact/reprint引用及native具体来源类型与许可、设备证据；AI步可空无需伪建run，至少有效AI步或普通任务受控来源，打印目标产物/摘要/份数强绑定。",
+      "workflow_query_supplement": "103：输出任务冻结数据集/模板/用途/截至、真实产物与document_revision FK、native执行许可/版本/设备/产物/实际证据/unknown对账；生成效力与设备效力分层。非打印按真实AI步或允许产物上下文，无伪份数。"
+    },
+    {
+      "id": "GAP-U21-27",
+      "subject": "有限授权范围与代理动作",
+      "observed": "现有policy/delegation有JSONscope/有效期，但代理缺明确命令子集/资源范围和授权撤销栅栏审计",
+      "proposal": "受控类型范围与动作引用，grantor上下文上限/代理自批守卫；撤销即时执行校验，非等通知缓存"
+    },
+    {
+      "id": "GAP-U21-28",
+      "subject": "业务锁恢复与纠正计划",
+      "observed": "现有command_receipt和approval.subject足以对账，但缺lock终态证据与限定纠正plan/typed载荷、下游闭包执行关系",
+      "proposal": "新增业务锁及释放记录/纠正plan主体清单/载荷摘要与专用回执映射，禁止泛表修复；unknown或活动运行不得解锁重发"
+    },
+    {
+      "id": "GAP-U21-29",
+      "subject": "批导入/期初/内部通知/设备绑定",
+      "observed": "现有batch/row/notice/terminal基础齐全，但缺批原子模式/稳定行键、期初来源防重、通知模板范围和硬件绑定挑战",
+      "proposal": "扩展批模式/行来源/子回执与严格期初类别，通知来源/template/user范围，device_binding与挑战/策略证据；已读不作完成",
+      "workflow_query_supplement": "103：导入批次/行/稳定源键/批准范围/目标注册许可及模式/结果修订/真实领域回执或对账，不能递归导入命令；内部通知分接收人投递阅读，业务handover_task另有范围/责任/完成条件与实际业务事件回执，已读不完成。新对象全FK及状态去向待整合。",
+      "import_manifest_supplement": "104：产品导入目标Manifest受控发布及租户分片不可变镜像真FK，58许可/241禁用；批/行冻结Manifest和目标Schema/依赖/目标批准，childKey全时间唯一，整批外层事务不得子提交/网络外效，按行独立模式不能跨源行别名互引。导入递归和敏感渠道禁止，历史版可读不可重执行。"
+    },
+    {
+      "id": "GAP-U21-30",
+      "subject": "等同规则客户用途范围",
+      "observed": "spec_equivalence已有方向/修订/比例单位，但缺明确客户条件与制造许可/统计用途范围",
+      "proposal": "增加受控客户/用途/期限及质量证据绑定，有限关系不自动传递；执行时目的筛选，不构造普适替代"
+    },
+    {
+      "id": "GAP-U21-31",
+      "subject": "客诉多证据及关闭依赖",
+      "observed": "measure/effectiveness已有单evidence_revision，API多证据和验证方案/客户回应/关闭快照仍需结构承接",
+      "proposal": "增加客诉/措施/效果证据关联与验证规则/关闭客户证据冻结；独立验证及复发重开链保留",
+      "query_supplement": "99/F9b：quality_case新增uom_id真实FK，总量/缺陷量必须有本单位，普通客诉不保证有lot不能只反查批次；查询数量/单位共同可见。"
+    },
+    {
+      "id": "GAP-U21-32",
+      "subject": "端云持久协议与防重恢复",
+      "observed": "run已有session/create_key唯一，但缺goal/规范摘要、交互回执/事件游标策略、工作区lineage/期限、原生许可与结果证据、收件运输批；JSON证据不能冒充明确回执结构",
+      "proposal": "按本九项增加workspace_identity/context lineage、ai_run输入摘要/goal/交互回执与批准桥；native许可/真实结果/未知对账关联；sync_batch/源schema与接收证据；复用既有锚与正式回执，不跨库伪FK",
+      "shared_read_context_supplement": "105：同租户业务分片read_context/read_context_query/read_context_capture/受控投影片段和策略修订真FK；稳定createKey绑定规范计划与Schema摘要，子项键唯一、计划参数类型固定、同readAt/routeEpoch/权限范围；16项候选入口上限及行/字节/时长/留存受控。136查询允许Manifest不可任意扩展；全计划有限短事务捕获后物化，building无结果，全部成功才ready，权限/路由/Schema变化撤销失效，独立效力对账不冻结。不可变结果加密/过期清理与全时间防重身份留存区别。"
+    },
+    {
+      "id": "GAP-U21-33",
+      "subject": "资金计划执行与资金税票独立事实",
+      "observed": "实际已有fund_plan/revision/line/source/allocation，后者金额20,6且payment20,4；payment无发生时刻/来源键/证据/纠正链；financial_document同时混invoice与settlement不足独立税票不重复债务；计划缺当前版和余量关闭谱系",
+      "proposal": "复用资金计划五对象补当前版/发布/余量关闭及跨修订来源解释，计划金额保持20,6但实际匹配限20,4；payment补来源命名域/全时间防重/真实证据/occurred_at及纠正引用；现金账户明确；独立tax_invoice/line/source与作废冲红事件，以真实FK引用债务行，不将税票登记重复写债務；原financial_document.invoice候选明确转为税票边界，全部旧字段去向列明",
+      "counterparty_supplement": "109：payment真实counterparty_kind business_partner/employee/payroll_batch，partner_id/employee_id/payroll_run_id条件恰一真FK，工资批次outgoing；financial_document真实business_partner或employee对应typed身份，原partner非空改条件非空，同主体币种方向额度。工资匹配真实payment→payroll_line/employee，不虚构单客户或银行到账；更正继承原身份。"
+    },
+    {
+      "id": "GAP-U21-34",
+      "subject": "计划处置与真实现金银行账户证据",
+      "observed": "已有fund_plan_revision支持draft/pending/approved/tracking/closed/cancelled，但无处置/关闭余量/重开来源；bank_account有加密号与主体币种，无安全号码收件来源/核验证据/有效状态事件；独立现金账户和保管历史未定义",
+      "proposal": "新增plan_resolution/remaining_action与限范围许可，复用审批且跟踪失效不删历史；bank_account补安全收件引用/指纹/核验/状态有效区间，号码主体变更新对象；独立cash_account/custody_handover及payment真实可选FK，支持现金与银行互斥来源；安全明文输入与密钥管理在专用受控协议后续细化，不把任意cipher当合法账户",
+      "query_supplement": "99/F9b：银行查询候选draft/active/suspended/closed与历史inactive明确待处置，不能将旧inactive当真实已关闭；新模型状态去向须列明。",
+      "secure_intake_supplement": "100/F9c-1：account_number_intake_session/secured_account_number_revision及受限签收，同租户业务分片，银行账户安全版真实FK＋单版至多绑定一个身份；受控指纹与规范化版/key代际防重，旧任意account_number_cipher列须明确去向。收到不核验，绑定/abort同锁，未绑定过期清密文保留防重身份；独立密钥管理和受限证据字节协议尚待详细技术设计。",
+      "restricted_evidence_supplement": "107：安全号码received版前置受限证据收件，解决账户草稿引用循环；独立证据会话/块签收/清单/封存检疫/clean不可变安全证据版/责任任务和读取许可/append-only核验结果及证据关联。同租户业务分片真FK，账户草稿securedOwnershipEvidenceRevisionIds非documentRevision引用。核验结果绑定账户/安全号码版/主体币种/政策，激活再次复核，不把上传或核验当银行或账户启用。原值加密与密钥外置，普通日志/AI/Wiki不可访问，未绑定期限清理字节保留防重身份，已引用按正式留存。"
+    },
+    {
+      "id": "GAP-U21-35",
+      "subject": "文件检疫知识来源与例外真实来源",
+      "observed": "document_revision仅对象键摘要类型大小status，缺上传会话分块/实际扫描/短期许可/知识抽取复核定位；无计划收货/直送/无人报工真实来源需避开强制常规采购行/人工工时；账户关闭和计划批准撤销缺事件",
+      "proposal": "补upload_session/part/scan/read_grant、ingestion/chunk_review/source_locator；clean受扫描结论守卫；敏感安全值独立收件待专用协议；无计划许可与暂收来源、direct_handover真实交接及采购/委外分配、自动报告方式和真实设备源；原正常契约保留，新增方式明确FK及互斥守恒，账户关闭/批准失效谱系沿GAP34扩展",
+      "transport_supplement": "98/F9a：上传会话quarantined、扫描clean绑定正式document_revision，分块tenant/session/partNumber全时间唯一且内容不覆盖，manifest快照分页与签收身份、transfer/read grant失效状态及字节审计；读模型可过期但命令永久防重身份保留。运输9/18Schema尚非已应用模型。"
+    },
+    {
+      "id": "GAP-U21-36",
+      "subject": "主数据草稿与不可变发布版本",
+      "observed": "13主数据既有列已逐项读取，但多数仅当前row_version，缺受控变更草稿/正文版本/生效与历史适用引用；mold.ready不能代表刚建档实物已可用；FK即存在不等上层字段授权",
+      "proposal": "增加master_change_draft及每类明确受限schema/真实目标FK与来源/批准/内容版关系；普通字段草稿受控，发布历史不可覆盖；code/量纲/身份归属等在引用后冻结或独立变更；设备能力版本与真实排程引用明确，mold建档pending_receipt与实体验收隔离；员工/用户/岗位/资格与工资独立；全量字段去向和目标版引用在完整新候选展开，不以任意表名及JSON patch当方案"
+    },
+    {
+      "id": "GAP-U21-37",
+      "subject": "领域草稿与正式转换和工程输入完整",
+      "observed": "17类已有正式对象与行，但多无独立待编辑/送审/转换草稿或客户端稳定行来源；路线前序依赖、质量标准布尔与负指标类型、采购核准到订单分配、生产备货真实来源等不足；不得将现有头status=draft都视为全流程可用",
+      "proposal": "各域明确草稿身份/行schema/来源/依赖冻结/转换引用及正式目标FK；补route_dependency、类型化quality_standard及单据额/单位/来源；工程以受控参数承接而非任意requirements JSON；草稿提交后的批准/原子正式转换/实际来源额独立，行稳定key跨版本可追溯；完整新模型逐字段去向及对应API，不凭泛用JSON掩盖缺项",
+      "expense_variant_supplement": "109：费用草稿external_payable/employee_reimbursement/internal_accrual，外部/员工/无party分支互斥，内部成本计算版或受控人工依据及期间政策，不需伪附件；expense_document法律主体/员工/费用意图/预提期间政策依据/会计引用真实FK。字典完整，普通partner/部门已有可空不误报；六查询typed摘要/原partner真实null与遮蔽区别。"
+    },
+    {
+      "id": "GAP-U21-38",
+      "subject": "草稿正式转换防重与限定审批",
+      "observed": "现有正式对象/command_receipt/approval_instance不足草稿→头行/工程包各修订的唯一转换、稳定行映射、冻结解冻、限定command/type绑定与生效来源；inspection实测时间/人员必填也不足未测任务",
+      "proposal": "补draft_conversion/line_mapping/approval_binding与包成员/冻结依赖/处置事件，按草稿意图全时间防重，真实正式目标FK与受控subject关系；采购和生产来源额度转换守卫，费用债务引用和质量待测字段允许未测不伪当前时刻，关闭取消不删除已转换事实；完整候选逐列与接口核验",
+      "write_variant_supplement": "108：缺测attemptedAt与不适用determinedAt不伪measuredAt；recordedAt可信服务器/真实责任人，待检任务仍无假测量；所有条目不足或缺必检不得accepted，记录成功与判定/独立放行分开。",
+      "expense_conversion_supplement": "109：冻结费用草稿类型转换，外部与员工生成对应真实费用债务来源，内部仅会计费用/分配，不造financial_document/payment；来源替代预提必须反向链防成本双记。人工依据须政策准入与批准，Payroll实际付款匹配单独用途/额度，同一现金事实不可重复。"
+    },
+    {
+      "id": "GAP-U21-39",
+      "subject": "字典类型修订与实盘商业补认",
+      "observed": "质量/工程定义及单位转换现有对象不足不可变定义版；报表/Wiki/模板有draft版但需来源对应；stock_count_line.balance_id必填不能表达账面外发现，单counted_qty不足实盘复盘观察；无计划补认采购分量/补价快照缺记录",
+      "proposal": "字典定义草稿/版与引用适用、typed enum测量语义一致；报表知识模板复用真实draft修订并补来源映射/检疫/ACL；盘点观察/复盘/发现来源与原balance可空互斥真实FK/截点差异，补认来源/分量价格政策/暂估差异同原实物；领域草稿绑定和权限目录扩展到全部真实注册命令，完整模型逐字段去向",
+      "query_supplement": "99/F9b：stock_count_line新增uom_id真实FK，账面或账外来源都冻结本单位，不能依赖非空balance虚构单位；值和权限遮蔽分开。"
+    },
+    {
+      "id": "GAP-U21-40",
+      "subject": "18规则类型注册算法输入与发布执行依据",
+      "observed": "现business_rule_definition/revision/binding/review有JSON契约参数和范围，但未对应18严格专用Schema/engine manifest签发/校验模拟冻结/发布与选版执行证据；authorization policy与业务rule并非同对象",
+      "proposal": "复用4规则对象，按manifest严格类型参数/IO合同、真实算法版/验证模拟/评审批准/范围冲突及执行selection/输入输出冻结关系，保留历史；禁止任意SQL/代码，定义不可突破不变量；18结构类型到物理列/类型化JSON验证由完整候选收敛，U23深化范围组合/退回回滚/舍入边界"
+    }
+  ]
+}

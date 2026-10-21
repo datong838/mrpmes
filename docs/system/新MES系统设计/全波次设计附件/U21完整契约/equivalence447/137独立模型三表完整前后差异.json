@@ -1,0 +1,1752 @@
+{
+  "revision": "MEM-0333",
+  "base136Path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/任职冻结来源136提案443/model-proposal.json",
+  "base136Sha256": "1dac1b2125fce74a5e6b5b326b49719c895889ea823552f50a090de6f251318b",
+  "proposalPath": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/等价范围137提案447/model-proposal.json",
+  "proposalSha256": "2ac58e75228295dec2e365b73e407ffe5d7f9933b1c50b421d1755ad5a42d04e",
+  "counts": {
+    "tables": 847,
+    "columns": 13091,
+    "foreignKeys": 7675
+  },
+  "changes": [
+    {
+      "table": "spec_equivalence_rule",
+      "old": {
+        "name": "spec_equivalence_rule",
+        "domain": "基础",
+        "title": "规格统计等效规则",
+        "grain": "一个规格在一种用途的等效目标版本",
+        "legacy_tables": [
+          "wlPmNo"
+        ],
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定技术主键",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "所属企业/租户",
+            "ref": "tenant"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "创建时间",
+            "ref": ""
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "最近更新时间；不可变记录不更新",
+            "ref": ""
+          },
+          {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "并发版本，修改时加一",
+            "ref": ""
+          },
+          {
+            "name": "source_spec_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "原规格",
+            "ref": "product_spec"
+          },
+          {
+            "name": "target_spec_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "统计等效目标规格",
+            "ref": "product_spec"
+          },
+          {
+            "name": "purpose",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "progress/inventory_report",
+            "ref": ""
+          },
+          {
+            "name": "revision_no",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "版本",
+            "ref": ""
+          },
+          {
+            "name": "valid_from",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "生效",
+            "ref": ""
+          },
+          {
+            "name": "valid_to",
+            "type": "date",
+            "nullable": true,
+            "default_sql": null,
+            "description": "失效",
+            "ref": ""
+          },
+          {
+            "name": "status",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": "'draft'",
+            "description": "draft/released/retired",
+            "ref": ""
+          },
+          {
+            "name": "source_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "新关系冻结来源修订；旧source_spec_id不删除",
+            "ref": "product_spec_revision"
+          },
+          {
+            "name": "target_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "冻结目标修订",
+            "ref": "product_spec_revision"
+          },
+          {
+            "name": "direction",
+            "type": "varchar(32)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "directed/symmetric；不自动传递",
+            "ref": ""
+          },
+          {
+            "name": "conversion_ratio",
+            "type": "numeric(20,10)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "严格正数；必须明确用途和同维度单位",
+            "ref": ""
+          },
+          {
+            "name": "uom_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "比例所属量纲",
+            "ref": "uom"
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "source_spec_id",
+            "purpose",
+            "revision_no"
+          ]
+        ],
+        "rules": "仅在已批准用途合并统计；不合并物理批次、客户要求或规格身份；同型材/单位检查、禁止环和发布区间不重叠在事务检查。",
+        "indexes": [
+          [
+            "tenant_id",
+            "target_spec_id"
+          ],
+          [
+            "tenant_id",
+            "source_revision_id"
+          ],
+          [
+            "tenant_id",
+            "target_revision_id"
+          ],
+          [
+            "tenant_id",
+            "uom_id"
+          ]
+        ],
+        "nulls_not_distinct_uniques": [],
+        "check_constraints": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "purpose"
+            ],
+            "expression": "purpose IN ('progress', 'inventory_report')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'released', 'retired')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "valid_from",
+              "valid_to"
+            ],
+            "expression": "valid_from <= valid_to",
+            "meaning": "时间区间；可空终点不限制无期限"
+          },
+          {
+            "columns": [
+              "source_spec_id",
+              "target_spec_id"
+            ],
+            "expression": "source_spec_id <> target_spec_id",
+            "meaning": "不自映射"
+          },
+          {
+            "columns": [
+              "conversion_ratio"
+            ],
+            "expression": "conversion_ratio <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          }
+        ],
+        "partial_unique_indexes": [],
+        "origin": "v0.3",
+        "record_kind": "业务单据或关系",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "source_spec_id"
+            ],
+            "target": "product_spec",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "target_spec_id"
+            ],
+            "target": "product_spec",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "source_revision_id"
+            ],
+            "target": "product_spec_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "target_revision_id"
+            ],
+            "target": "product_spec_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "uom_id"
+            ],
+            "target": "uom",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+        "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null
+      },
+      "new": {
+        "name": "spec_equivalence_rule",
+        "domain": "基础",
+        "title": "规格统计等效规则",
+        "grain": "一个规格在一种用途的等效目标版本",
+        "legacy_tables": [
+          "wlPmNo"
+        ],
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定技术主键",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "所属企业/租户",
+            "ref": "tenant"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "创建时间",
+            "ref": ""
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "最近更新时间；不可变记录不更新",
+            "ref": ""
+          },
+          {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "并发版本，修改时加一",
+            "ref": ""
+          },
+          {
+            "name": "source_spec_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "原规格",
+            "ref": "product_spec"
+          },
+          {
+            "name": "target_spec_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "统计等效目标规格",
+            "ref": "product_spec"
+          },
+          {
+            "name": "purpose",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "progress/inventory_report",
+            "ref": ""
+          },
+          {
+            "name": "revision_no",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "版本",
+            "ref": ""
+          },
+          {
+            "name": "valid_from",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "生效",
+            "ref": ""
+          },
+          {
+            "name": "valid_to",
+            "type": "date",
+            "nullable": true,
+            "default_sql": null,
+            "description": "失效",
+            "ref": ""
+          },
+          {
+            "name": "status",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": "'draft'",
+            "description": "draft/released/retired",
+            "ref": ""
+          },
+          {
+            "name": "source_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "新关系冻结来源修订；旧source_spec_id不删除",
+            "ref": "product_spec_revision"
+          },
+          {
+            "name": "target_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "冻结目标修订",
+            "ref": "product_spec_revision"
+          },
+          {
+            "name": "direction",
+            "type": "varchar(32)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "directed/symmetric；不自动传递",
+            "ref": ""
+          },
+          {
+            "name": "conversion_ratio",
+            "type": "numeric(20,10)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "严格正数；必须明确用途和同维度单位",
+            "ref": ""
+          },
+          {
+            "name": "uom_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "比例所属量纲",
+            "ref": "uom"
+          },
+          {
+            "name": "effective_from_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "default_sql": null,
+            "description": "新发布精确时刻；历史只有date的行保持NULL/未知，不补造",
+            "ref": ""
+          },
+          {
+            "name": "effective_to_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "default_sql": null,
+            "description": "新发布真实精确半开终点；历史值不从日期推断",
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "source_spec_id",
+            "purpose",
+            "revision_no"
+          ],
+          [
+            "tenant_id",
+            "id",
+            "purpose",
+            "effective_from_at"
+          ]
+        ],
+        "rules": [
+          "仅在已批准用途合并统计；不合并物理批次、客户要求或规格身份；同型材/单位检查、禁止环和发布区间不重叠在事务检查。",
+          "447新scope消费者必须取得真实唯一binding及其精确时刻/用途/固定政策，旧date只历史展示/检索，不能覆盖精确准入",
+          "新出版固定源/目标修订/比率/单位/方向/用途/精确时间；只受控改变可用性status/row_version，变更正文另实际规则；消费核冻结rule body与实际根一致",
+          "不同规则多跳/组统计保原批准图算法，逐边scope相交、比率/单位/路径/去重和环一致性另核；单边准入不冒整图已核",
+          "447重叠/环检查限定同固定修订/用途/精确窗口/Scope实际交集，two_way同一规则反向为精确逆数；多规则图归并仍需固定图算法/去重/环比路径一致性及预算，不取消原群组统计能力",
+          "447原328六位一跳算法保持原准入边界；新增精确有理数能力须单独受控版本及消费者采用，不冒旧能力自动扩大精度。原436制造替代同时要求真实客户证据集合与质量确认，evidence_set按冻结内容核非空客户证据。"
+        ],
+        "indexes": [
+          [
+            "tenant_id",
+            "target_spec_id"
+          ],
+          [
+            "tenant_id",
+            "source_revision_id"
+          ],
+          [
+            "tenant_id",
+            "target_revision_id"
+          ],
+          [
+            "tenant_id",
+            "uom_id"
+          ]
+        ],
+        "nulls_not_distinct_uniques": [],
+        "check_constraints": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "purpose"
+            ],
+            "expression": "purpose IN ('progress','inventory_report','statistics','manufacturing_substitution')",
+            "meaning": "保旧统计口径历史和新API真实用途；不自动互换"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'released', 'retired')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "valid_from",
+              "valid_to"
+            ],
+            "expression": "valid_from <= valid_to",
+            "meaning": "时间区间；可空终点不限制无期限"
+          },
+          {
+            "columns": [
+              "source_revision_id",
+              "target_revision_id"
+            ],
+            "expression": "source_revision_id <> target_revision_id",
+            "meaning": "不同固定修订允许同产品身份；禁止同一修订自映射"
+          },
+          {
+            "columns": [
+              "conversion_ratio"
+            ],
+            "expression": "conversion_ratio <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "columns": [
+              "effective_from_at",
+              "effective_to_at"
+            ],
+            "expression": "(effective_from_at IS NULL AND effective_to_at IS NULL) OR (effective_from_at IS NOT NULL AND (effective_to_at IS NULL OR effective_from_at<effective_to_at))",
+            "meaning": "历史精确值未知，与新真实半开时刻分开"
+          },
+          {
+            "columns": [
+              "conversion_ratio",
+              "direction"
+            ],
+            "expression": "conversion_ratio>0 AND conversion_ratio<>'NaN'::numeric AND direction IN ('one_way','two_way')",
+            "meaning": "新平台有限正精确比率；不接受零/NaN/任意方向"
+          }
+        ],
+        "partial_unique_indexes": [],
+        "origin": "v0.3",
+        "record_kind": "业务单据或关系",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "source_spec_id"
+            ],
+            "target": "product_spec",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "target_spec_id"
+            ],
+            "target": "product_spec",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "source_revision_id"
+            ],
+            "target": "product_spec_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "target_revision_id"
+            ],
+            "target": "product_spec_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "uom_id"
+            ],
+            "target": "uom",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "source_spec_id",
+              "source_revision_id"
+            ],
+            "target": "product_spec_revision",
+            "target_columns": [
+              "tenant_id",
+              "spec_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "target_spec_id",
+              "target_revision_id"
+            ],
+            "target": "product_spec_revision",
+            "target_columns": [
+              "tenant_id",
+              "spec_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+        "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null
+      }
+    },
+    {
+      "table": "spec_equivalence_scope_binding",
+      "old": null,
+      "new": {
+        "name": "spec_equivalence_scope_binding",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实绑定ID",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "租户",
+            "ref": ""
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": null,
+            "description": "实际出版时间",
+            "ref": ""
+          },
+          {
+            "name": "created_by",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实出版用户",
+            "ref": ""
+          },
+          {
+            "name": "equivalence_rule_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实同租户spec_equivalence_rule",
+            "ref": ""
+          },
+          {
+            "name": "scope_schema_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "固定维度/role命名空间/组合语义Schema",
+            "ref": ""
+          },
+          {
+            "name": "scope_document_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "不可变原customerScope完整内容",
+            "ref": ""
+          },
+          {
+            "name": "scope_digest",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实内容摘要",
+            "ref": ""
+          },
+          {
+            "name": "match_policy_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "维内/维间匹配固定政策，不能自由切OR/AND",
+            "ref": ""
+          },
+          {
+            "name": "quality_approval_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实独立质量批准",
+            "ref": ""
+          },
+          {
+            "name": "publication_command_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "实际精确发布命令版",
+            "ref": ""
+          },
+          {
+            "name": "receipt_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实出版回执",
+            "ref": ""
+          },
+          {
+            "name": "evidence_set_schema_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "客户/质量原件集合Schema",
+            "ref": ""
+          },
+          {
+            "name": "evidence_set_document_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实证据集合内容",
+            "ref": ""
+          },
+          {
+            "name": "evidence_set_digest",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "集合摘要",
+            "ref": ""
+          },
+          {
+            "name": "business_purpose_code",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "与新真实根一致的statistics/manufacturing_substitution",
+            "ref": ""
+          },
+          {
+            "name": "effective_from_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实精确生效时刻，不从历史date伪造",
+            "ref": ""
+          },
+          {
+            "name": "effective_to_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实半开终点；原V1提交必须有真实终点",
+            "ref": ""
+          },
+          {
+            "name": "matching_mode",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "固定已批准政策的维间组合；维内任一",
+            "ref": ""
+          },
+          {
+            "name": "member_count",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "完整非空去重成员数",
+            "ref": ""
+          },
+          {
+            "name": "rule_body_schema_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "rule_body_document_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "rule_body_digest",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "quality_scope_schema_revision_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "quality_scope_document_revision_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "quality_scope_digest",
+            "type": "varchar(64)",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "legacy_rule_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "受控新出版所参照的原规则；不改历史旧规则",
+            "ref": ""
+          },
+          {
+            "name": "legacy_mapping_schema_revision_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "legacy_mapping_document_revision_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          },
+          {
+            "name": "legacy_mapping_digest",
+            "type": "varchar(64)",
+            "nullable": true,
+            "default_sql": null,
+            "description": "真实同租户实际值",
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "equivalence_rule_id"
+          ],
+          [
+            "tenant_id",
+            "equivalence_rule_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "receipt_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "created_by"
+            ],
+            "target": "user_account",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "equivalence_rule_id",
+              "business_purpose_code",
+              "effective_from_at"
+            ],
+            "target": "spec_equivalence_rule",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "purpose",
+              "effective_from_at"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "legacy_rule_id"
+            ],
+            "target": "spec_equivalence_rule",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "scope_schema_revision_id"
+            ],
+            "target": "contract_schema_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "scope_document_revision_id",
+              "scope_digest"
+            ],
+            "target": "document_revision",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "sha256"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "match_policy_revision_id"
+            ],
+            "target": "business_rule_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "quality_approval_id"
+            ],
+            "target": "approval_instance",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "publication_command_revision_id"
+            ],
+            "target": "contract_command_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "receipt_id",
+              "publication_command_revision_id"
+            ],
+            "target": "command_receipt_snapshot",
+            "target_columns": [
+              "tenant_id",
+              "receipt_id",
+              "command_revision_id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "evidence_set_schema_revision_id"
+            ],
+            "target": "contract_schema_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "evidence_set_document_revision_id",
+              "evidence_set_digest"
+            ],
+            "target": "document_revision",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "sha256"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "rule_body_schema_revision_id"
+            ],
+            "target": "contract_schema_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "rule_body_document_revision_id",
+              "rule_body_digest"
+            ],
+            "target": "document_revision",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "sha256"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "quality_scope_schema_revision_id"
+            ],
+            "target": "contract_schema_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "quality_scope_document_revision_id",
+              "quality_scope_digest"
+            ],
+            "target": "document_revision",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "sha256"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "legacy_mapping_schema_revision_id"
+            ],
+            "target": "contract_schema_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "legacy_mapping_document_revision_id",
+              "legacy_mapping_digest"
+            ],
+            "target": "document_revision",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "sha256"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "check_constraints": [
+          {
+            "columns": [
+              "business_purpose_code",
+              "matching_mode"
+            ],
+            "expression": "business_purpose_code IN ('statistics','manufacturing_substitution') AND matching_mode IN ('all_dimensions_any_within','any_dimension_any_member')",
+            "meaning": "新用途和固定政策枚举，不能客户端自由换模式"
+          },
+          {
+            "columns": [
+              "effective_from_at",
+              "effective_to_at"
+            ],
+            "expression": "effective_to_at IS NULL OR effective_from_at<effective_to_at",
+            "meaning": "精确半开窗"
+          },
+          {
+            "columns": [
+              "member_count"
+            ],
+            "expression": "member_count BETWEEN 1 AND 2500",
+            "meaning": "至少一维且五维各最多500；完整数另核"
+          },
+          {
+            "columns": [
+              "scope_digest",
+              "evidence_set_digest",
+              "rule_body_digest"
+            ],
+            "expression": "scope_digest ~ '^[0-9a-f]{64}$' AND evidence_set_digest ~ '^[0-9a-f]{64}$' AND rule_body_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "实际固定内容摘要"
+          },
+          {
+            "columns": [
+              "quality_approval_id",
+              "quality_scope_schema_revision_id",
+              "quality_scope_document_revision_id",
+              "quality_scope_digest"
+            ],
+            "expression": "((quality_approval_id IS NULL AND num_nonnulls(quality_scope_schema_revision_id,quality_scope_document_revision_id,quality_scope_digest)=0) OR (quality_approval_id IS NOT NULL AND num_nonnulls(quality_scope_schema_revision_id,quality_scope_document_revision_id,quality_scope_digest)=3 AND quality_scope_digest ~ '^[0-9a-f]{64}$')) AND (business_purpose_code<>'manufacturing_substitution' OR quality_approval_id IS NOT NULL)",
+            "meaning": "制造替代须真实质量确认及适用范围；统计按政策可无质量批准"
+          },
+          {
+            "columns": [
+              "legacy_rule_id",
+              "legacy_mapping_schema_revision_id",
+              "legacy_mapping_document_revision_id",
+              "legacy_mapping_digest",
+              "equivalence_rule_id"
+            ],
+            "expression": "num_nonnulls(legacy_rule_id,legacy_mapping_schema_revision_id,legacy_mapping_document_revision_id,legacy_mapping_digest) IN (0,4) AND (legacy_rule_id IS NULL OR (legacy_rule_id<>equivalence_rule_id AND legacy_mapping_digest ~ '^[0-9a-f]{64}$'))",
+            "meaning": "新受控出版映射保原规则，禁止伪历史回填/半套映射"
+          }
+        ],
+        "partition_policy": "ordinary_identity_table_same_tenant_business_shard_no_time_partition",
+        "runtime_applied": false,
+        "partial_unique_indexes": [],
+        "title": "规格等价的不可变范围/政策/原件出版绑定",
+        "grain": "一份实际规则出版的不可变适用范围",
+        "domain": "工程",
+        "origin": "MEM-0333 新独立产品等价范围",
+        "indexes": [
+          [
+            "tenant_id",
+            "created_by"
+          ],
+          [
+            "tenant_id",
+            "match_policy_revision_id"
+          ],
+          [
+            "tenant_id",
+            "legacy_rule_id"
+          ],
+          [
+            "tenant_id",
+            "scope_document_revision_id"
+          ],
+          [
+            "tenant_id",
+            "rule_body_document_revision_id"
+          ],
+          [
+            "tenant_id",
+            "evidence_set_document_revision_id"
+          ],
+          [
+            "tenant_id",
+            "quality_scope_document_revision_id"
+          ],
+          [
+            "tenant_id",
+            "legacy_mapping_document_revision_id"
+          ],
+          [
+            "tenant_id",
+            "quality_approval_id"
+          ],
+          [
+            "tenant_id",
+            "publication_command_revision_id"
+          ]
+        ],
+        "nulls_not_distinct_uniques": [],
+        "legacy_tables": [],
+        "rules": [
+          "同实际新规则/Scope文档/固定模式/成员/证据/出版回执一事务；批准绑定已存在的源规格/范围内容，不提前造未来rule/binding/member ID",
+          "source/target实际同父固定修订、目的、方向、精确比率/单位和精确时刻必须等于冻结rule body；不以可变状态更新修改原正文",
+          "Scope成员完整并与原文档各维度去重集合/member_count/digest一致，禁止少给限制成员或空集当全局",
+          "manufacturing quality confirmation具备真实已批准状态和同源/目标/用途/范围，不能统计批准或客户原话代质量确认",
+          "未知legacy roleIds命名空间不能猜；有据映射生成新规则/新Scope，原规则/原时刻不改；当前source scope缺失返回unknown而非全局"
+        ],
+        "record_kind": "immutable_publication_binding",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null,
+        "partition_status": "普通身份/发布关系表；最终全部表分区路由另统一核",
+        "deletion_policy": "来源强引用保留；失效用根状态/原生可用性，不删除历史范围",
+        "mutation_policy": "出版后本行/成员/原件和匹配政策固定，改变范围新规则/新绑定，不覆盖历史"
+      }
+    },
+    {
+      "table": "spec_equivalence_scope_member",
+      "old": null,
+      "new": {
+        "name": "spec_equivalence_scope_member",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实成员ID",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "同租户",
+            "ref": ""
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实绑定成员出生时间",
+            "ref": ""
+          },
+          {
+            "name": "created_by",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实受权出版用户",
+            "ref": ""
+          },
+          {
+            "name": "binding_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "实际scope binding",
+            "ref": ""
+          },
+          {
+            "name": "dimension_kind",
+            "type": "varchar(24)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "site/department/subject/iam_role/position",
+            "ref": ""
+          },
+          {
+            "name": "site_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "实际site",
+            "ref": ""
+          },
+          {
+            "name": "department_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "实际department",
+            "ref": ""
+          },
+          {
+            "name": "subject_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "实际business_subject",
+            "ref": ""
+          },
+          {
+            "name": "role_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "新V2明确IAM role表；历史roleIds未知命名空间须原Schema与受控映射",
+            "ref": ""
+          },
+          {
+            "name": "position_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "新V2显式HR position维度，不与IAM role混用",
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "created_by"
+            ],
+            "target": "user_account",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "binding_id"
+            ],
+            "target": "spec_equivalence_scope_binding",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "site_id"
+            ],
+            "target": "site",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "department_id"
+            ],
+            "target": "department",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "subject_id"
+            ],
+            "target": "business_subject",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "role_id"
+            ],
+            "target": "role",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "position_id"
+            ],
+            "target": "position",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "check_constraints": [
+          {
+            "columns": [
+              "site_id",
+              "department_id",
+              "subject_id",
+              "role_id",
+              "position_id"
+            ],
+            "expression": "num_nonnulls(site_id,department_id,subject_id,role_id,position_id)=1",
+            "meaning": "恰一实际字面维度"
+          },
+          {
+            "columns": [
+              "dimension_kind",
+              "site_id",
+              "department_id",
+              "subject_id",
+              "role_id",
+              "position_id"
+            ],
+            "expression": "(dimension_kind='site' AND site_id IS NOT NULL) OR (dimension_kind='department' AND department_id IS NOT NULL) OR (dimension_kind='subject' AND subject_id IS NOT NULL) OR (dimension_kind='iam_role' AND role_id IS NOT NULL) OR (dimension_kind='position' AND position_id IS NOT NULL)",
+            "meaning": "维度和真实非空槽同一"
+          }
+        ],
+        "partition_policy": "ordinary_identity_table_same_tenant_business_shard_no_time_partition",
+        "runtime_applied": false,
+        "partial_unique_indexes": [
+          {
+            "columns": [
+              "tenant_id",
+              "binding_id",
+              "site_id"
+            ],
+            "predicate": "site_id IS NOT NULL"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "binding_id",
+              "department_id"
+            ],
+            "predicate": "department_id IS NOT NULL"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "binding_id",
+              "subject_id"
+            ],
+            "predicate": "subject_id IS NOT NULL"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "binding_id",
+              "role_id"
+            ],
+            "predicate": "role_id IS NOT NULL"
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "binding_id",
+              "position_id"
+            ],
+            "predicate": "position_id IS NOT NULL"
+          }
+        ],
+        "title": "同绑定的字面范围维度实际成员",
+        "grain": "同实际Scope binding的一个字面维度成员",
+        "domain": "工程",
+        "origin": "MEM-0333 新独立产品等价范围",
+        "indexes": [
+          [
+            "tenant_id"
+          ],
+          [
+            "tenant_id",
+            "created_by"
+          ],
+          [
+            "tenant_id",
+            "site_id"
+          ],
+          [
+            "tenant_id",
+            "department_id"
+          ],
+          [
+            "tenant_id",
+            "subject_id"
+          ],
+          [
+            "tenant_id",
+            "role_id"
+          ],
+          [
+            "tenant_id",
+            "position_id"
+          ],
+          [
+            "tenant_id",
+            "binding_id"
+          ]
+        ],
+        "nulls_not_distinct_uniques": [],
+        "legacy_tables": [],
+        "rules": [
+          "IAM role和HR position实际表/命名空间分别FK；字面部门不是actor任职，实际客户subject不等员工本人",
+          "新Scope文档至少一维；维内任一/维间AND或OR只由固定已批准matching policy确定，不能只挑命中一条丢其他限制",
+          "本表不可变；更换范围新规则/新绑定，撤回可用性只影响后续准入，不删除原事实"
+        ],
+        "record_kind": "immutable_publication_binding",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null,
+        "partition_status": "普通身份/发布关系表；最终全部表分区路由另统一核",
+        "deletion_policy": "来源强引用保留；失效用根状态/原生可用性，不删除历史范围",
+        "mutation_policy": "出版后本行/成员/原件和匹配政策固定，改变范围新规则/新绑定，不覆盖历史"
+      }
+    }
+  ],
+  "adopted": false
+}

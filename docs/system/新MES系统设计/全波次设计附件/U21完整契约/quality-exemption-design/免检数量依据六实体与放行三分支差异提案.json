@@ -1,0 +1,886 @@
+{
+  "revision": "MEM0159-exemption-basis-proposal1",
+  "basis_model": "U21-working.85",
+  "basis_model_sha256": "75aaac6e3277b3fcea3073dcadf8cdf7611cb16356d609805d8801ccc700a43d",
+  "tables": [
+    {
+      "name": "quality_exemption_basis_revision",
+      "grain": "一批次/来源余额/用途/受控范围的固定免检数量许可修订",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_lot"
+        },
+        {
+          "name": "item_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "item"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "site"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "legal_entity"
+        },
+        {
+          "name": "source_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "inventory_balance"
+        },
+        {
+          "name": "source_balance_observed_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "basis_mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "quality_set_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_plan_set_revision"
+        },
+        {
+          "name": "spec_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "product_spec_revision"
+        },
+        {
+          "name": "route_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "route_revision"
+        },
+        {
+          "name": "scope_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "business_rule_revision"
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(32)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "business_partner"
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "work_operation"
+        },
+        {
+          "name": "scope_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "authorized_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "restore_limit_on_reversal",
+          "type": "boolean",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "valid_until",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "source_draft_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "domain_draft_revision"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "approval_command_binding"
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "approval_instance"
+        },
+        {
+          "name": "schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "contract_schema_revision"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        },
+        {
+          "name": "content_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "checks": [
+        "authorized_qty>0且非NaN",
+        "valid_from<valid_until",
+        "quality_set_scope三qualitySet/spec/route非空；item_policy_scope三列全NULL",
+        "scope_key显式purpose/客户/工序生成，非opaque hash",
+        "已准免检不是measured accepted，无inspection/resultset占位"
+      ],
+      "strong_parent_tuples": [
+        "lot/item/site同material_lot真元组；qualityset模式lot/spec同根",
+        "source_balance/lot/uom/legal_entity同inventory_balance真元组",
+        "qualityset/spec/route同固定quality_set",
+        "原draft/binding/approval/Schema/receipt完整同源签发"
+      ],
+      "partition": null,
+      "storage_scope": "tenant_shard",
+      "status": "未整合提案；逐列职责及复合FK实施表达式下批联合签发"
+    },
+    {
+      "name": "quality_exemption_basis_member",
+      "grain": "一个固定免检许可覆盖一个原质量集合成员",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "basis_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_revision"
+        },
+        {
+          "name": "quality_set_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_plan_set_revision"
+        },
+        {
+          "name": "quality_set_member_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_plan_set_member"
+        },
+        {
+          "name": "spec_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "product_spec_revision"
+        },
+        {
+          "name": "route_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "route_revision"
+        },
+        {
+          "name": "route_step_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "route_step"
+        },
+        {
+          "name": "operation_type_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "operation_type"
+        },
+        {
+          "name": "inspection_requirement",
+          "type": "varchar(16)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "exemption_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "business_rule_revision"
+        },
+        {
+          "name": "exemption_reason",
+          "type": "text",
+          "nullable": false,
+          "target": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "basis_revision_id",
+          "quality_set_member_id"
+        ]
+      ],
+      "checks": [
+        "inspection_requirement=exempt，原plan为NULL且原免检policy/理由完整",
+        "quality_set_scope全所需成员不截断；item_policy_scope恰零member"
+      ],
+      "strong_parent_tuples": [
+        "basis/set/spec/route强同根",
+        "member原set/spec/route/step/type/exempt/policy同元组；不能邻组冒用"
+      ],
+      "partition": null,
+      "storage_scope": "tenant_shard",
+      "status": "未整合提案；逐列职责及复合FK实施表达式下批联合签发"
+    },
+    {
+      "name": "quality_exemption_basis_control",
+      "grain": "一个免检许可当前可用性及额度控制",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "basis_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_revision"
+        },
+        {
+          "name": "formal_subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "business_subject"
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "status",
+          "type": "varchar(24)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "authorized_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "consumed_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "current_resolution_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_resolution"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "basis_revision_id"
+        ]
+      ],
+      "checks": [
+        "status=active/suspended/revoked；revoked终结",
+        "0<=consumed_qty<=authorized_qty，均非NaN；version>0",
+        "authorized_qty/uom与固定basis原值不可改，消费与复原锁内重建"
+      ],
+      "strong_parent_tuples": [
+        "basis/id/authorized_qty/uom强同父；currentResolution同control/basis/当前afterVersion/status",
+        "formalSubject真实control槽，不能bridge.row_version冒许可版"
+      ],
+      "partition": null,
+      "storage_scope": "tenant_shard",
+      "status": "未整合提案；逐列职责及复合FK实施表达式下批联合签发"
+    },
+    {
+      "name": "quality_exemption_basis_resolution",
+      "grain": "一次免检许可状态或额度的原子推进事件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "basis_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_revision"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_control"
+        },
+        {
+          "name": "previous_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_exemption_basis_resolution"
+        },
+        {
+          "name": "before_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "after_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "before_status",
+          "type": "varchar(24)",
+          "nullable": true,
+          "target": null
+        },
+        {
+          "name": "after_status",
+          "type": "varchar(24)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "action",
+          "type": "varchar(32)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "approval_command_binding"
+        },
+        {
+          "name": "impact_snapshot_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "business_impact_snapshot"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "before_consumed_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "after_consumed_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "basis_use_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_exemption_basis_use"
+        },
+        {
+          "name": "basis_use_reversal_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_exemption_basis_use_reversal"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "after_version"
+        ]
+      ],
+      "checks": [
+        "初生0→1/active空前链；普通before+1=after、真前状态/前事件",
+        "suspend active→suspended；resume suspended→active；revoke active或suspended→revoked",
+        "撤销不覆写已放行事实/不伪自动逆库存；current status与额度CAS共同栅栏",
+        "created/status动作不伪消费；quantity_used同真实use qty，quantity_restored同真实原反向restored qty",
+        "额度动作前后status相同，before/afterConsumed对应全原账本；新CAS和currentResolution同时推进",
+        "quantity_restored即使当前revoked/suspended也不恢复active，实际newUse继续半开窗/当前状态核"
+      ],
+      "strong_parent_tuples": [
+        "control/basis同根；previousResolution同root/前版/前状态",
+        "审批冻结动作/目标/依赖，撤销完整已用影响由真snapshot",
+        "current control→head afterVersion/status/afterConsumed完整同元组",
+        "前事件→samecontrol/basis/beforeVersion/beforeStatus/beforeConsumed，不反向历史after永远等今日版本",
+        "quantityUsed→samebasis/control/use/release/qty；restored→samebasis/control/use/reversal/restoredqty"
+      ],
+      "partition": null,
+      "storage_scope": "tenant_shard",
+      "status": "未整合提案；逐列职责及复合FK实施表达式下批联合签发"
+    },
+    {
+      "name": "quality_exemption_basis_use",
+      "grain": "一次实际quality release对一个原免检许可的消耗",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "basis_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_revision"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_control"
+        },
+        {
+          "name": "quality_release_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_release"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_lot"
+        },
+        {
+          "name": "source_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "inventory_balance"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "legal_entity"
+        },
+        {
+          "name": "scope_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "control_observed_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        },
+        {
+          "name": "used_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "quality_release_id"
+        ]
+      ],
+      "checks": [
+        "quantity>0且非NaN；真实发生在原许可半开有效窗，当前active/剩余额度另核",
+        "同release同lot/余额/owner/uom/scope/quantity，不固定FK历史observedVersion等今日版"
+      ],
+      "strong_parent_tuples": [
+        "basis/control/root量纲范围全元组；与release exemption/use反指同事务延迟",
+        "release同receipt和真实库存事务，不只记录许可使用就宣称出库"
+      ],
+      "partition": null,
+      "storage_scope": "tenant_shard",
+      "status": "未整合提案；逐列职责及复合FK实施表达式下批联合签发"
+    },
+    {
+      "name": "quality_exemption_basis_use_reversal",
+      "grain": "一次真实放行反向对原免检使用的额度恢复分量",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "basis_use_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_use"
+        },
+        {
+          "name": "basis_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_revision"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_control"
+        },
+        {
+          "name": "release_reversal_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_release_reversal"
+        },
+        {
+          "name": "quality_release_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_release"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "restored_limit_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        },
+        {
+          "name": "reversed_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "release_reversal_id"
+        ]
+      ],
+      "checks": [
+        "quantity>0，0<=restored_limit_qty<=quantity，均非NaN",
+        "policy不允许恢复时restored=0；允许且原scope/库存真实返回符合才等quantity",
+        "部分反向累计<=原use，恢复不改变revoked/suspended/过期状态"
+      ],
+      "strong_parent_tuples": [
+        "原use/basis/control/release/uom强同根；反向真release_reversal/release/qty/uom/receipt同元组"
+      ],
+      "partition": null,
+      "storage_scope": "tenant_shard",
+      "status": "未整合提案；逐列职责及复合FK实施表达式下批联合签发"
+    }
+  ],
+  "release_added_columns": [
+    {
+      "name": "exemption_basis_id",
+      "type": "uuid",
+      "nullable": true,
+      "target": "quality_exemption_basis_revision"
+    },
+    {
+      "name": "exemption_control_id",
+      "type": "uuid",
+      "nullable": true,
+      "target": "quality_exemption_basis_control"
+    },
+    {
+      "name": "exemption_use_id",
+      "type": "uuid",
+      "nullable": true,
+      "target": "quality_exemption_basis_use"
+    },
+    {
+      "name": "exemption_scope_key",
+      "type": "varchar(64)",
+      "nullable": true,
+      "target": null
+    },
+    {
+      "name": "exemption_legal_entity_id",
+      "type": "uuid",
+      "nullable": true,
+      "target": "legal_entity"
+    }
+  ],
+  "release_nullable_existing": [
+    "inspection_id",
+    "result_set_revision_id",
+    "set_decision_id"
+  ],
+  "release_branch_check": {
+    "inspection": "原inspection/resultset/setdecision全非NULL，原nonconformance/disposition与5exemption列全NULL",
+    "nonconformance": "原inspection/resultset/setdecision/nonconformance/disposition全非NULL，5exemption列全NULL",
+    "exemption": "原5检测/不合格身份全NULL，5exemption列全非NULL，真basis/use/control全父；不manufacture观测/判定"
+  },
+  "scope_key_sql_design": "(purpose='production' AND customer_id IS NULL AND work_operation_id IS NULL AND scope_key='production') OR (purpose='specified_customer' AND customer_id IS NOT NULL AND work_operation_id IS NULL AND scope_key='customer:'||customer_id::text) OR (purpose='specified_operation' AND work_operation_id IS NOT NULL AND customer_id IS NULL AND scope_key='operation:'||work_operation_id::text)",
+  "new_subject_slot_proposal": "quality_exemption_basis_control_id",
+  "model_integrated": false,
+  "runtime_verified": false
+}

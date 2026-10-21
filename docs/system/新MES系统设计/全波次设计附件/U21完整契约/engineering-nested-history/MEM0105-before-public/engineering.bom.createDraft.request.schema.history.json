@@ -1,0 +1,223 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "u21-core.1"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "businessDate": {
+      "type": "string",
+      "format": "date",
+      "description": "主体经营日历业务日；不会决定created_at分区"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "原因；审批和审计用途"
+    },
+    "approvalRef": {
+      "type": "string",
+      "format": "uuid",
+      "description": "服务端核验的批准身份"
+    },
+    "dependencySnapshotId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "跨对象读取快照身份"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "routeDraft": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "业务对象ID"
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "读取时对象版本"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "clientLineKey": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "稳定BOM行"
+              },
+              "routeStepKey": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000,
+                "description": "目标草稿路线工序key"
+              },
+              "materialItem": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "业务对象ID"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "读取时对象版本"
+                  }
+                },
+                "required": [
+                  "id",
+                  "expectedVersion"
+                ]
+              },
+              "uom": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "业务对象ID"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "读取时对象版本"
+                  }
+                },
+                "required": [
+                  "id",
+                  "expectedVersion"
+                ]
+              },
+              "quantityKind": {
+                "type": "string",
+                "enum": [
+                  "fixed",
+                  "formula"
+                ],
+                "description": "固定量或已准公式"
+              },
+              "fixedQuantity": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+                "description": "正固定投入量；领域守卫要求严格大于0"
+              },
+              "formulaRevision": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "业务对象ID"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "读取时对象版本"
+                  }
+                },
+                "required": [
+                  "id",
+                  "expectedVersion"
+                ]
+              },
+              "scrapRatio": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]{1,6})?$",
+                "description": "损耗率0至1；numeric(12,6)"
+              }
+            },
+            "required": [
+              "clientLineKey",
+              "routeStepKey",
+              "materialItem",
+              "uom",
+              "quantityKind",
+              "scrapRatio"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "quantityKind": {
+                    "const": "fixed"
+                  }
+                },
+                "required": [
+                  "fixedQuantity"
+                ],
+                "not": {
+                  "required": [
+                    "formulaRevision"
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "quantityKind": {
+                    "const": "formula"
+                  }
+                },
+                "required": [
+                  "formulaRevision"
+                ],
+                "not": {
+                  "required": [
+                    "fixedQuantity"
+                  ]
+                }
+              }
+            ]
+          },
+          "description": "完整投入定义"
+        },
+        "draftPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "本域草稿结构及验证政策"
+        }
+      },
+      "required": [
+        "routeDraft",
+        "lines",
+        "draftPolicyRevisionId"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "idempotencyKey",
+    "businessDate",
+    "reason",
+    "payload"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:engineering.bom.createDraft:request",
+  "title": "物料清单修订建立草稿请求"
+}

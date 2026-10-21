@@ -1,0 +1,1661 @@
+{
+  "rows": [
+    {
+      "unitKey": "UNIT515-029bde207a390d698ae0b91c",
+      "actionVariantKey": "AV458-7ed712f1e937cfca8766",
+      "commandCode": "settlement.confirmSources",
+      "original504": {
+        "current": [
+          "billing_price_snapshot",
+          "billing_source",
+          "financial_document",
+          "financial_document_line"
+        ],
+        "history": [
+          "billing_acceptance_allocation",
+          "billing_acceptance_release",
+          "billing_rounding_adjustment"
+        ],
+        "conditional": [
+          "commercial_allowance",
+          "delivery_line",
+          "expense_document",
+          "goods_receipt_line",
+          "purchase_return_line",
+          "sales_return_line",
+          "subcontract_receipt",
+          "subcontract_receipt_pricing_revision",
+          "transport_trip"
+        ],
+        "businessRootSelection": "payload.legalEntityId/partnerId/currencyCode/direction 与 sources 中真实业务来源；尚未创建的financial_document不是输入ID。",
+        "completePredicateResponsibility": "对每项真实来源按原完整identity和度量模式核净可计费量/价税；包括已接受、已退回、credit与撤销，按source根去重后汇总，不能按join后的行求和。",
+        "finalInvariant": "同来源总计费不越真实可用；冻结价税及舍入；正式新单/行/来源/快照/回执原子成立。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "accounting_period",
+        "business_partner",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "expense_lifecycle_control",
+        "order_commercial_terms_revision",
+        "quote_acceptance_billing_capacity",
+        "quote_acceptance_price_snapshot",
+        "quote_order_acceptance",
+        "receipt_commercial_revision",
+        "receipt_pricing_scope",
+        "receivable_interest_balance_event",
+        "rule_revision_control",
+        "sales_order_line"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "nine_sources",
+          "statement": "逐sourceKind读取对应真实源根，allowance必须id+原sourceReceiptId；其他八源取真实row_version。源单头/有效性由各已受准源profile解，不凭当前列表存在就可计费。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "billed",
+          "statement": "每源以billing_source对应唯一typed FK反查全部已提交分配，再经financial_line_id→line.document_id→document取得真实效力。不得只筛status=active或本期；按唯一source allocation归约全部贷项/反向/价格快照。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "pricing",
+          "statement": "source_policy/order_terms/accepted_quote按原B互斥。accepted_quote必须读取每个真实acceptance_snapshot容量的全allocation及release；order_terms绑定真实order_line；收货/委外取当前商业/计价修订而非默认0。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "纯业务新增实际日期申请+真实typed日期依据；final独立核准，不用businessDate默填",
+        "实际文档结果保留，新增真实经济日及一次性解释投影/有据NA；不生成新银行款",
+        "allowance sourceLine采用真实不可变id/sourceReceiptId，不造expectedVersion；157 billing_source.source_version分支待准确模型差异，未冒物理已闭合"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-da09aa4b6a6c481c961bf5a3",
+      "actionVariantKey": "AV458-46774880e1eb9f871bdc",
+      "commandCode": "settlement.bindAcceptanceProvenance",
+      "original504": {
+        "current": [
+          "billing_price_snapshot",
+          "financial_document_line",
+          "quote_acceptance_billing_capacity"
+        ],
+        "history": [
+          "billing_acceptance_allocation",
+          "billing_acceptance_release"
+        ],
+        "conditional": [
+          "quote_acceptance_price_snapshot",
+          "quote_order_acceptance"
+        ],
+        "businessRootSelection": "payload.billPriceSnapshotId、financialLine及bindings的真实acceptance/capacity。",
+        "completePredicateResponsibility": "对选中接受能力及被分配billing行读全原分配/释放，同计量/同币和受准转换；关联到真实quote接受修订。",
+        "finalInvariant": "接受/计费两侧净额度与数量、服务基数、价税分别守恒；新分配不能挤占并发分配。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "financial_document",
+        "order_commercial_terms_revision",
+        "rule_revision_control",
+        "sales_order_line"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "target",
+          "statement": "price_snapshot.financial_line_id=financialLine.id，line.document_id同真实document；读原价税/币/法人/partner。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "capacity",
+          "statement": "每acceptanceSnapshotId取quote_acceptance_price_snapshot及acceptance_id、capacity.acceptance_snapshot_id；target_kind=order或financial_line精确匹配。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "allocations",
+          "statement": "对每capacity_id取全billing_acceptance_allocation及每allocation_id全release；对billing_financial_line_id另取全部allocation，先按id去重后分别核量/service/quote/net/tax/gross。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "全部503业务/结果条件保留，仅准确新wire和来源/producer版本职责"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-069f4bc0a5c5b51b57dc5c0f",
+      "actionVariantKey": "AV458-a1750c13ea0a2f65c017",
+      "commandCode": "settlement.releaseAcceptanceAllocation",
+      "original504": {
+        "current": [
+          "billing_acceptance_allocation",
+          "billing_credit_release_capacity",
+          "billing_price_snapshot"
+        ],
+        "history": [
+          "billing_acceptance_release",
+          "billing_acceptance_release_proof"
+        ],
+        "conditional": [
+          "quote_acceptance_billing_capacity"
+        ],
+        "businessRootSelection": "payload.allocation、creditPriceSnapshotId 与原acceptanceCapacity/creditCapacity的实际版本。",
+        "completePredicateResponsibility": "原分配所有释放及credit能力下所有释放必须完整；真实downstream resolution按原回执解析，不凭count或客户端声明。",
+        "finalInvariant": "只释放原净分量，原接受容量与credit容量同事务推进，不能产生物理退货或付款。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "financial_document",
+        "financial_document_line",
+        "quote_acceptance_price_snapshot",
+        "quote_order_acceptance",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "original",
+          "statement": "billing_acceptance_allocation.id命中且version吻合，capacity_id取当前容量；credit快照→line→document确为同主体币的credit。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "releases",
+          "statement": "allocation_id全release及credit_capacity_id全release双向取齐，credit_release_capacity.credit_price_snapshot_id精确同一真实credit。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "resolved",
+          "statement": "targetKind=order时，所有downstreamResolutionReceiptIds必须是此前已提交的实际下游义务完成证明，核原schema/issuer/用途/范围，不得引用本次结果或未来计划。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "全部503业务/结果条件保留，仅准确新wire和来源/producer版本职责"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-9ea4d75a5d69617792151c50",
+      "actionVariantKey": "AV458-b39c7d61c37938449b93",
+      "commandCode": "invoice.registerIssued",
+      "original504": {
+        "current": [
+          "financial_document",
+          "financial_document_line"
+        ],
+        "history": [
+          "tax_credit_allocation",
+          "tax_debt_allocation",
+          "tax_document",
+          "tax_document_evidence",
+          "tax_document_line",
+          "tax_void_record"
+        ],
+        "conditional": [],
+        "businessRootSelection": "payload来源行与税票issuerIdentity/invoiceNumber及外部sourceSystem/sourceKey；红票指原真实票。",
+        "completePredicateResponsibility": "原票身份、原单行、全部既有蓝/红分配和作废证据；自然身份与外部source两个防重维度均核。",
+        "finalInvariant": "不重复开具/超额关联，蓝红符号与原行口径正确；登记不等开票平台指令发送。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "billing_price_snapshot",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "rule_revision_control",
+        "tax_void_evidence"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "identity",
+          "statement": "tax_document identity/source摘要分别找候选，再按受保护完整原元组精确比较；同摘要异元组拒绝并报冲突，不能截断或换上传重生。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "debts",
+          "statement": "每financialDocumentLine→原document；每财务行全tax_debt_allocation及所属票/void，不依可见页或当前状态单算。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "credit",
+          "statement": "invoiceKind=credit取真实originalInvoiceId及其全部行、tax_credit_allocation和void；逐originalInvoiceLineId核同原票/issuer/主体/partner/币。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "全部503业务/结果条件保留，仅准确新wire和来源/producer版本职责"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-c015aec08438a2e97d8d151f",
+      "actionVariantKey": "AV458-ce8354588b16bae2b56e",
+      "commandCode": "invoice.recordVoid",
+      "original504": {
+        "current": [
+          "tax_document",
+          "tax_document_line"
+        ],
+        "history": [
+          "tax_credit_allocation",
+          "tax_debt_allocation",
+          "tax_document_evidence",
+          "tax_void_evidence",
+          "tax_void_record"
+        ],
+        "conditional": [],
+        "businessRootSelection": "payload.invoice 的真实税票根。",
+        "completePredicateResponsibility": "包括全部关联债务、红票及既有作废；作废外部证据原件与权源分离。",
+        "finalInvariant": "作废只登记真实事实和责任处置，不删税票、不冒已退款或逆转债务。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "financial_document",
+        "financial_document_line",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "invoice",
+          "statement": "取tax_document及其全部line/debt allocation；credit_invoice_id或original_invoice_id涉及的全部credit allocation和相关票必须纳入。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "void",
+          "statement": "按invoice_id取全部tax_void_record及void_evidence；externalVoidEvidenceRevisionIds只解此前真实外部作废证据，不以本次批准或影响报告代替。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "全部503业务/结果条件保留，仅准确新wire和来源/producer版本职责"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-69875a39763caee5d22d321d",
+      "actionVariantKey": "AV458-63433c9e155a12dc1973",
+      "commandCode": "payment.allocate",
+      "original504": {
+        "current": [
+          "financial_document",
+          "financial_document_line",
+          "payment"
+        ],
+        "history": [
+          "allocation_valuation_snapshot",
+          "commercial_bill_maturity_allocation",
+          "debt_valuation_snapshot",
+          "fund_plan_allocation",
+          "payment_counterparty_line",
+          "payment_counterparty_line_revision",
+          "payment_use_event",
+          "payment_use_scope",
+          "payment_valuation_snapshot",
+          "payroll_payment_allocation",
+          "settlement_allocation",
+          "settlement_allocation_reversal"
+        ],
+        "conditional": [
+          "payroll_employee_statement",
+          "payroll_run"
+        ],
+        "businessRootSelection": "payload.payment 与allocations每个document/实际员工成功行及既有估值档；只接受真实已发生款。",
+        "completePredicateResponsibility": "以payment全根和稳定成功line两级覆盖全部净核销、direct/mirror、工资及其它使用，不按当前页/选中债务截取。五维金额/尾差沿原估值而非现价。",
+        "finalInvariant": "direct转mirror与新核销同事务；mirror不重复计，未确认成功份额不分给其他人；资金和债务预算同时成立。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "accounting_period",
+        "bank_journal_allocation",
+        "business_partner",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "cash_account_movement",
+        "payment_bank_event",
+        "receivable_interest_balance_event",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "payment_pool",
+          "statement": "按payment.id取真实不可变原款；取payment_id下全部settlement_allocation/reversal、use_scope与全部use_event、payroll allocation/反向/退款、fund plan匹配和bill maturity分量。各类独立归约，mirror不再计一次，计划匹配不能与其引用的经济占用双加。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "recipient",
+          "statement": "business_partner走无员工行；employee/payroll_batch取全部稳定line与所有revision，current_revision_id/head匹配。仅真实confirmed正额及value_date可用，当前可见子集不冒全批；工资与普通员工义务共用稳定行预算。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "debt",
+          "statement": "每目标document的全部allocation/reversal及真实counterparty/法人/币/方向；从原payment/debt valuation与allocation valuation核五维及原尾差，不用现汇率。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "purpose",
+          "statement": "每scope取全previous_event链及current_event_id；真实source分区决定direct↔mirror，新增allocation只用clientLineKey占位，正式事务才回真实ID。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q5",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "每实际核销行新增日期申请；根/成功行/全部用途及五维原断言保留",
+        "逐实际allocation返回真实日与解释投影；不是每run再登记"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-97009ccf6a8259365dfe1d99",
+      "actionVariantKey": "AV458-428b6b1170d98dba2de6",
+      "commandCode": "payment.cancelAllocation",
+      "original504": {
+        "current": [
+          "financial_document",
+          "payment",
+          "settlement_allocation"
+        ],
+        "history": [
+          "allocation_valuation_snapshot",
+          "commercial_bill_maturity_allocation",
+          "fund_plan_allocation",
+          "payment_counterparty_line",
+          "payment_counterparty_line_revision",
+          "payment_use_event",
+          "payment_use_scope",
+          "payment_valuation_snapshot",
+          "payroll_payment_allocation",
+          "settlement_allocation",
+          "settlement_allocation_reversal"
+        ],
+        "conditional": [],
+        "businessRootSelection": "payload.allocation/payment/document必须同真实原关系，originalValuationSnapshotId与originalDigest对应原档。",
+        "completePredicateResponsibility": "全原反向、原五维金额和分摊残差；取消后仍存在用途必须转direct而非释放根额度。",
+        "finalInvariant": "只能取消原净剩余，不用今天汇率，不自动退款；新反向/用途调整/根预算同事务。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "accounting_period",
+        "bank_journal_allocation",
+        "business_partner",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "cash_account_movement",
+        "debt_valuation_snapshot",
+        "payment_bank_event",
+        "receivable_interest_balance_event",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "original",
+          "statement": "allocation_id取原事实及originalValuationSnapshotId，核snapshot.allocation_id与originalDigest；原allocation row_version技术封存不当可推进预算。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "remaining",
+          "statement": "读取原allocation全部reversal，原五维各自减累计反向，最后分量吸原剩余尾差；不以单币金额推其他四维。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "payment_pool",
+          "statement": "采用payment.allocate相同完整原款/稳定成功行/全部用途谓词；原用途仍在时mirror→direct，不因撤核销就放开经济额度。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "纯业务新增实际日期申请+真实typed日期依据；final独立核准，不用businessDate默填",
+        "反向生效日指本次真实reversal，不强等原allocation日；原五维尾差/用途反向保留"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-757bdb499c2556faad586463",
+      "actionVariantKey": "AV458-6a45e8c56c534f98bc31",
+      "commandCode": "payment.registerActual",
+      "original504": {
+        "current": [
+          "bank_account",
+          "cash_vault"
+        ],
+        "history": [
+          "cash_account_movement",
+          "payment",
+          "payment_bank_event",
+          "payment_counterparty_line",
+          "payment_counterparty_line_revision"
+        ],
+        "conditional": [
+          "business_partner",
+          "employee",
+          "payroll_run"
+        ],
+        "businessRootSelection": "payload真实法人/对手方/方法；银行或现金分支择一；可信issuer/account命名空间与真实外部交易键。",
+        "completePredicateResponsibility": "按500规范paysrc1加载同自然来源的原款与全部真实行/修订；长原始值独立归档、逐原元组比较，不截断/随机盐。",
+        "finalInvariant": "登记实际事实而不发送银行指令；同源重试不新生款；unknown/partial成功行不造0或推整批成功。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bank_journal_allocation",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "payment_use_event",
+        "payment_use_scope",
+        "payment_valuation_snapshot",
+        "payroll_payment_allocation",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "method",
+          "statement": "bank核账户法人/币/状态及当前受限使用资格；cashAccountId真实映cash_vault，不能误查bank_account。普通collector不读号码密文/原件。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "natural_source",
+          "statement": "按可信issuer/account/原交易/互斥component规范源查payment source_namespace+source_event_key；完整原元组受保护精确比较，换文件/key/confirmation不能再生原款。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "facts",
+          "statement": "读取既有payment_bank_event原parent链或cash movement；已有同源payment取全稳定成功行与revision对账。首次仅真实已证成功项形成line；root100/A60/B未知40保未知source/client键，不能假造B UUID/成功。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "全部503业务/结果条件保留，仅准确新wire和来源/producer版本职责"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-284100ae7c286b0420958b36",
+      "actionVariantKey": "AV458-dca981ddb31cf8eb8538",
+      "commandCode": "payment.recordCorrection",
+      "original504": {
+        "current": [
+          "payment"
+        ],
+        "history": [
+          "commercial_bill_maturity_allocation",
+          "fund_plan_allocation",
+          "payment_bank_event",
+          "payment_counterparty_line",
+          "payment_counterparty_line_revision",
+          "payment_use_event",
+          "payment_use_scope",
+          "payroll_payment_allocation",
+          "settlement_allocation",
+          "settlement_allocation_reversal"
+        ],
+        "conditional": [
+          "bank_account",
+          "cash_vault"
+        ],
+        "businessRootSelection": "payload.originalPayment、真实correctionKind及外部交易证据。",
+        "completePredicateResponsibility": "全部原更正、确认成功修订和现有经济使用；更正/退款的新真实方向与原款独立。",
+        "finalInvariant": "原已发生款不覆盖；新incoming不恢复outgoing预算，真实员工退款与公司银行回流区分。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "allocation_valuation_snapshot",
+        "bank_journal_allocation",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "cash_account_movement",
+        "debt_valuation_snapshot",
+        "payment_valuation_snapshot",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "original",
+          "statement": "取原payment，全部bank event父子、cash反向、全部稳定line/revision及当前头；采用同款全用途预算，不只更正对象。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "kind",
+          "statement": "registration_correction只原款追加确认/限制/纠正，保原额/方向/归属；refund真实新incoming及其真证据/新规范源；bank_reversal是银行原关系事实，不冒员工退款。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "overuse",
+          "statement": "确认100改90必须保已用100及过配10；禁止裁0/覆原事实或换revision再开90。原用途已发生者必须有受准真实处置，新用途受限。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "registration_correction仅原款下真实元数据/成功修订，correctionPaymentId=NULL；refund/bank_reversal须真实新增方向款，不能假新ID；不自动清应收"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-03b262f6e8fb305c75ca5d55",
+      "actionVariantKey": "AV458-08aebceba7a605ea50d7",
+      "commandCode": "bill.endorse",
+      "original504": {
+        "current": [
+          "commercial_bill",
+          "commercial_bill_control"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition"
+        ],
+        "conditional": [
+          "financial_document",
+          "payment",
+          "payment_use_event",
+          "payment_use_scope"
+        ],
+        "businessRootSelection": "payload.bill 或 parentBill；control必须确属该票；撤背书指原不可变transition。",
+        "completePredicateResponsibility": "所有控制后继、到期观察/准入、父子责任和用途完整，不能只看control.status；拆票全子成员集合与原票同scope。",
+        "finalInvariant": "真实背书与持有推进，债务不自动清偿。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "fund_plan_allocation",
+        "payment_counterparty_line",
+        "payment_counterparty_line_revision",
+        "payroll_payment_allocation",
+        "rule_revision_control",
+        "settlement_allocation",
+        "settlement_allocation_reversal"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "control",
+          "statement": "同bill/legal/currency取真实control/version/current_transition，取全transition前后继；holder/remaining/status按真实head归约，不由bill.status单列判。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "obligations",
+          "statement": "取全到期观察更正/准入/分量及父子split batch完整成员；已收到未准入观察同样约束控制writer。若关联payment则展开完整付款预算。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "recipient",
+          "statement": "受让人及独立批准当前有效；债务结算和物理持票分别表达，不能背书即自动银行付款。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "实际bill身份来自157 identity；不公开完整原元组"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-aa929fe48d46ef872f5b02b4",
+      "actionVariantKey": "AV458-439f45a2dc1276e86eeb",
+      "commandCode": "bill.cancelEndorsement",
+      "original504": {
+        "current": [
+          "commercial_bill",
+          "commercial_bill_control"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition"
+        ],
+        "conditional": [
+          "financial_document",
+          "payment",
+          "payment_use_event",
+          "payment_use_scope"
+        ],
+        "businessRootSelection": "payload.bill 或 parentBill；control必须确属该票；撤背书指原不可变transition。",
+        "completePredicateResponsibility": "所有控制后继、到期观察/准入、父子责任和用途完整，不能只看control.status；拆票全子成员集合与原票同scope。",
+        "finalInvariant": "原背书可撤销性与后继责任成立；不自动取消银行付款。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "fund_plan_allocation",
+        "payment_counterparty_line",
+        "payment_counterparty_line_revision",
+        "payroll_payment_allocation",
+        "rule_revision_control",
+        "settlement_allocation",
+        "settlement_allocation_reversal"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "original",
+          "statement": "原背书transition必须同票且为真实原endorsement；取其全后继、追索、持有、split及成熟准入和已清分量，不能硬改held。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "obligations",
+          "statement": "沿bill全观察/更正/准入/用途/父子batch完整成员；有关payment预算取全。不把无可见后继当已解决。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "实际bill身份来自157 identity；不公开完整原元组"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-87634d9a3b71876aaed8b1cd",
+      "actionVariantKey": "AV458-bc342d40aae81d5f2a31",
+      "commandCode": "bill.split",
+      "original504": {
+        "current": [
+          "commercial_bill",
+          "commercial_bill_control"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition"
+        ],
+        "conditional": [
+          "financial_document",
+          "payment",
+          "payment_use_event",
+          "payment_use_scope"
+        ],
+        "businessRootSelection": "payload.bill 或 parentBill；control必须确属该票；撤背书指原不可变transition。",
+        "completePredicateResponsibility": "所有控制后继、到期观察/准入、父子责任和用途完整，不能只看control.status；拆票全子成员集合与原票同scope。",
+        "finalInvariant": "至少两子票、同币正额守恒、父子不可双花；真实成员批/transition/control一次提交。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "fund_plan_allocation",
+        "payment_counterparty_line",
+        "payment_counterparty_line_revision",
+        "payroll_payment_allocation",
+        "rule_revision_control",
+        "settlement_allocation",
+        "settlement_allocation_reversal"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "parent",
+          "statement": "真实父control完整head及所有transition/观察/准入/用途/父子batch；只对真实剩余可拆幅度，不复用已清或已分配面额。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "children",
+          "statement": "至少两子，同币正额合计=父受准可拆额；每子从真实原件按可信issuer/codec取完整自然元组(号码<=2000)，同摘要候选逐原元组比较；client key/member raw最长2000原值保全。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "atomic_membership",
+          "statement": "原AV仅reissued_instruments。读所有涉及child身份的既有bill/source_event/split membership，真实子票不可被另一batch复用；完整成员digest/count冻结，一子冲突全批失败。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "原准确AV固定真实独立换发语义；legal_fragments仅待独立profile，不因模型枚举已存就激活；每子证据解析真实issuer"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-5dc54b78d98a7edadf4cf7df",
+      "actionVariantKey": "AV458-2bc6da05921cd82d157b",
+      "commandCode": "bill.reconcileMaturity",
+      "original504": {
+        "current": [
+          "commercial_bill"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition"
+        ],
+        "conditional": [],
+        "businessRootSelection": "payload.bill与原银行sourceNamespace/sourceEventKey/证据及correctsObservationId。",
+        "completePredicateResponsibility": "真实来源全历史和更正关系，拒付0与未知分开；记录观察无须未来payment、admission或allocation。",
+        "finalInvariant": "只记录真实观察并推进相应源事实；不准入、不发款、不核销；既有control写者也必须感知该观察。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "commercial_bill_control",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "identity",
+          "statement": "从bill.identity_id取完整identity及实际issuer/authority；按真实source authority/event_family=maturity_observation/源摘要找候选，再逐完整namespace+event key原元组比较，不能截断/碰撞视同。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "observation",
+          "statement": "bill_id取全部maturity_record，corrects_record_id前后继，关联所有admission/allocation及控制后继，原sourceEvent必须和record/bill/identity/receipt强父一致。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "effect",
+          "statement": "dishonoured已知0；received可以真实0，unknown不填0。仅记录真实观察，不索未来payment/admission、也不自动兑清；与控制writer共同核新增观察。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "实际bill身份来自157 identity；不公开完整原元组",
+        "真实观察与157固定源签收同事务，不升准入；成熟源128/2000保完整解释"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-057f862c891da12e019ff414",
+      "actionVariantKey": "AV458-8cb5ff5c6fedee65535d",
+      "commandCode": "bill.reconcileMaturity",
+      "original504": {
+        "current": [
+          "commercial_bill",
+          "commercial_bill_control",
+          "commercial_bill_maturity_record"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition",
+          "fund_plan_allocation",
+          "payment_counterparty_line",
+          "payment_counterparty_line_revision",
+          "payment_use_event",
+          "payment_use_scope",
+          "payroll_payment_allocation",
+          "settlement_allocation",
+          "settlement_allocation_reversal"
+        ],
+        "conditional": [
+          "bank_account",
+          "cash_vault",
+          "payment",
+          "payment_valuation_snapshot"
+        ],
+        "businessRootSelection": "payload.bill/control/observationId 与 allocations每个真实payment和已存在purpose，或明确本事务创建分支。",
+        "completePredicateResponsibility": "选中观察及所有当前/更正/待决集合，所有既有准入和付款用途，正实收全部分量；received0必须真实独立zeroSettlementBasis。",
+        "finalInvariant": "同币或受准两币换算，根预算与票面剩余均核；新scope/use/billEvent返回真实映射，不要求预知未来ID；事务失败不删银行观察。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "allocation_valuation_snapshot",
+        "bank_journal_allocation",
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "cash_account_movement",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "debt_valuation_snapshot",
+        "financial_document",
+        "payment_bank_event",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "observation",
+          "statement": "精确同票/法人/币/outcome/expectedObservedAmount真实record，取其全更正/后继/admission/allocation、票全控制/观察及split；旧held不能忽略已观测收款。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "payments",
+          "statement": "received正额逐clientLineKey取真实payment及稳定成功行/全用途，核两币正分量、真实conversion与来源分区；同币1，跨币不换今天汇率。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "purpose",
+          "statement": "读取root511纯B原create/bind真实意图。create的scope/use/billEvent为NULL，可信prepare编译新158typed plan，不预建三者；bind_existing读取真实同bill/observation/payment/economic_use_key三者及完整头/前后继，不能再归属一遍。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "zero",
+          "statement": "dishonoured0要求allocations空且zeroSettlementBasis=NULL；received0要求真实独立zero basis、银行毛/费/净及剩余责任；不造0 payment/不自动核销。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q5",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "root511成熟纯B移除服务prepared plan，保完整create/bind原意图；本目录重建实际158 plan内容"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-135f4c9df287d374d9a1f547",
+      "actionVariantKey": "AV458-685ed647d12657efc908",
+      "commandCode": "bill.reception.createDraft",
+      "original504": {
+        "current": [
+          "commercial_bill",
+          "commercial_bill_control",
+          "domain_draft"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition",
+          "domain_draft_line",
+          "domain_draft_reference",
+          "domain_draft_revision",
+          "draft_conversion",
+          "draft_line_mapping",
+          "draft_materialization_claim",
+          "draft_resolution"
+        ],
+        "conditional": [],
+        "businessRootSelection": "body/draft冻结三模式、真实出票人与票号/来源；publish只解本次所选真实新T正文，不套旧producer441。",
+        "completePredicateResponsibility": "按自然票源加载所有既有票/控制/转换和待决原key；verified_opening独立当前权源，verify_existing_custody只能引用真实已有票。",
+        "finalInvariant": "草稿不生正式票；publish原子物化/主体/control/首transition并保三模式效力差异，核验不重复物理收票；同草稿与同自然源分别防重。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_partner",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "identity",
+          "statement": "受信authority+issuer稳定键+instrument type+完整规范票号解析真实identity候选；同摘要逐原元组核，first receive/opening<=64，existing核实有真target/control/identity可完整2000。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "existing",
+          "statement": "真实已有identity/bill则取全control/transition/观察/准入/split/待决原key，模式不能绕既有关系。不存在正式bill不是要求未来bill ID。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "draft",
+          "statement": "查同tenant/domain/create_key全部草稿/修订及原执行；只生真实草稿修订，业务无效/unknown不造正式票或先期claim。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "全部503业务/结果条件保留，仅准确新wire和来源/producer版本职责"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-beb932bb71c68184b89ee0e3",
+      "actionVariantKey": "AV458-0f18be8ede0fc71f5f14",
+      "commandCode": "bill.reception.reviseDraft",
+      "original504": {
+        "current": [
+          "commercial_bill",
+          "commercial_bill_control",
+          "domain_draft"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition",
+          "domain_draft_line",
+          "domain_draft_reference",
+          "domain_draft_revision",
+          "draft_conversion",
+          "draft_line_mapping",
+          "draft_materialization_claim",
+          "draft_resolution"
+        ],
+        "conditional": [],
+        "businessRootSelection": "body/draft冻结三模式、真实出票人与票号/来源；publish只解本次所选真实新T正文，不套旧producer441。",
+        "completePredicateResponsibility": "按自然票源加载所有既有票/控制/转换和待决原key；verified_opening独立当前权源，verify_existing_custody只能引用真实已有票。",
+        "finalInvariant": "草稿不生正式票；publish原子物化/主体/control/首transition并保三模式效力差异，核验不重复物理收票；同草稿与同自然源分别防重。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_partner",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "revision",
+          "statement": "核draft真实domain/tenant/owner权限/current_revision/version及原冻结schema/digest；取全部conversion/materialization claim/resolution确保可修订。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "identity",
+          "statement": "按create同样解析完整票自然identity/真实既有target/control；不能新扫描或改mode重生。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "append",
+          "statement": "新body校完整510版条件；只追加真实修订并CAS草稿head，不改旧正文，不物化bill。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "全部503业务/结果条件保留，仅准确新wire和来源/producer版本职责"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-c71c8d09421021b69161af80",
+      "actionVariantKey": "AV458-8e8359314839c8aa49ec",
+      "commandCode": "bill.reception.publishDraft",
+      "original504": {
+        "current": [
+          "commercial_bill",
+          "commercial_bill_control",
+          "domain_draft"
+        ],
+        "history": [
+          "bill_event",
+          "commercial_bill_evidence",
+          "commercial_bill_maturity_admission",
+          "commercial_bill_maturity_allocation",
+          "commercial_bill_maturity_record",
+          "commercial_bill_split",
+          "commercial_bill_split_batch",
+          "commercial_bill_transition",
+          "domain_draft_line",
+          "domain_draft_reference",
+          "domain_draft_revision",
+          "draft_conversion",
+          "draft_line_mapping",
+          "draft_materialization_claim",
+          "draft_resolution"
+        ],
+        "conditional": [],
+        "businessRootSelection": "body/draft冻结三模式、真实出票人与票号/来源；publish只解本次所选真实新T正文，不套旧producer441。",
+        "completePredicateResponsibility": "按自然票源加载所有既有票/控制/转换和待决原key；verified_opening独立当前权源，verify_existing_custody只能引用真实已有票。",
+        "finalInvariant": "草稿不生正式票；publish原子物化/主体/control/首transition并保三模式效力差异，核验不重复物理收票；同草稿与同自然源分别防重。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "bill_identity_authority",
+        "bill_issuer_identity",
+        "business_partner",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "commercial_bill_identity",
+        "commercial_bill_source_event",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "frozen",
+          "statement": "解真实冻结payload，不能拿domain_draft_revision元数据UUID冒正文；核content_digest及精确schema，不送旧441 v1解新长既有号。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "claim",
+          "statement": "同draft全部revision/conversion/永久materialization_claim/resolution及原key待决；同修订重放查原结果，不换模式重复物化。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "identity",
+          "statement": "重新取完整authority/issuer资格与自然identity/bill/source_event/control/transition/成熟观察及split；actual_receive/opening和existing custody分别核真实条件，opening独立权源仅其分支要求。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "effect",
+          "statement": "existing只追加实际核实，不再receive/经济receive；另两模式按受准真源物化bill/control/head/首transition与来源事件一次成立。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q5",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "实际bill身份来自157 identity；不公开完整原元组",
+        "三模式共用新510正文与新source identity codec；真实id只提交后返回"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-eb7dcd44ad0e9a1ea882ce85",
+      "actionVariantKey": "AV460-81214e97149b71221444",
+      "commandCode": "commercial.approveAllowance",
+      "original504": {
+        "current": [
+          "financial_document",
+          "financial_document_line"
+        ],
+        "history": [
+          "billing_price_snapshot",
+          "billing_source",
+          "commercial_allowance",
+          "settlement_allocation",
+          "settlement_allocation_reversal",
+          "tax_debt_allocation"
+        ],
+        "conditional": [],
+        "businessRootSelection": "payload.sourceFinancialLine及同真实partner/currency/政策/客户证据。",
+        "completePredicateResponsibility": "原行全部allowance及后续计费/税票/净核销，折让符号/金额按受准模式；不以最新一张调整单作完整集。",
+        "finalInvariant": "只形成真实折让/调整单，不自动退款；同原行累计净额度和新单责任同事务。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "billing_acceptance_allocation",
+        "billing_acceptance_release",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "rule_revision_control",
+        "tax_credit_allocation",
+        "tax_document",
+        "tax_void_record"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "origin",
+          "statement": "原line→document并取原price_snapshot、全部commercial_allowance及经billing_source.allowance_id消费的全部credit；不可变allowance原receipt完整保留。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "liability",
+          "statement": "原document全allocation/reversal，原line全tax_debt/credit/void，若接受价则全acceptance allocation/release，区分折让/贷项/实退/冲红/退款五种责任。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "limit",
+          "statement": "原行累计折让和后续消费按唯一根归约；正幅度、受准政策限额、独立批准当前有效，paid100后allowance20不是银行已退20。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "no_debt_effect",
+          "statement": "本入口只批准真实折让额度，不能生成债务调整单或本金投影；正式后续billing/价差writer才核日期并形成经济效力。510强制adjustmentDocument/effectiveDateUsed/interestProjection是待修合同差异，不为迎合它偷做第二动作。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q5",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "511本波准确覆盖510：pure allowance移除balanceDateIntent；R调整单只能NULL，移除economic date/principal projection，真实批准额度与原receipt保留"
+      ],
+      "sourceCodecsAdopted": false
+    },
+    {
+      "unitKey": "UNIT515-3f0f42fcb149e4e0ac1d94a0",
+      "actionVariantKey": "AV460-78c16b1ed45cb565a322",
+      "commandCode": "interest.calculateDaily",
+      "original504": {
+        "current": [
+          "business_partner",
+          "receivable_interest_policy_revision"
+        ],
+        "history": [
+          "financial_document",
+          "financial_document_line",
+          "payment",
+          "receivable_interest_day",
+          "receivable_interest_run",
+          "settlement_allocation",
+          "settlement_allocation_reversal"
+        ],
+        "conditional": [],
+        "businessRootSelection": "payload.partner/startsOn/endsOn/currency/purpose 与真实规则修订/日计息口径。",
+        "completePredicateResponsibility": "按企业业务日逐日重建截至当日的有效应收及真实清偿/反向；起点余额包含区间前未清事实，不能只created_at BETWEEN查询本期。",
+        "finalInvariant": "先原日粒度高精度/每日口径再受准总计舍入，保原日率/信用阈值/负余额政策；未知不造0，不自动生成收款。",
+        "newObjectOrMissingRowProtection": "既有真实父根+固定范围谓词的缺行保护；命中行锁不证明空集；新同一自然键竞争由实际唯一及同根事务解决。"
+      },
+      "addedTables": [
+        "accounting_period",
+        "billing_source",
+        "business_rule_binding",
+        "business_rule_definition",
+        "business_rule_revision",
+        "command_receipt_snapshot",
+        "commercial_allowance",
+        "receivable_interest_assignment_revision",
+        "receivable_interest_balance_event",
+        "receivable_interest_day_customer",
+        "receivable_interest_day_tier",
+        "receivable_interest_input_snapshot",
+        "receivable_interest_rate_tier",
+        "receivable_interest_run_period",
+        "receivable_interest_scope",
+        "receivable_interest_snapshot_assignment_member",
+        "receivable_interest_snapshot_balance_member",
+        "rule_revision_control"
+      ],
+      "removedTables": [],
+      "fixedRecipeSteps": [
+        {
+          "stepId": "Q1",
+          "name": "policy",
+          "statement": "scope_kind=customer且salesperson NULL，purpose仅management/contractual_charge；读取真实发布政策/rule/算法schema及所有rate_tier，核区间无重叠/有据覆盖/负余额/两次舍入/经营日历。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q2",
+          "name": "principal",
+          "statement": "按同tenant/legal/partner/currency取已提交balance_event完整集合，balance_effective_on<=endsOn且在真实读视图/知识截点可知；不得只created_at BETWEEN或当前未结。每document/allocation/reversal分量依真源身份恰一，源事实存在却投影缺失必须incomplete不能计算器补签。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q3",
+          "name": "freeze",
+          "statement": "客户原AV无需salesperson assignment。实际snapshot与全部balance_member在prepare产生，固定read_view_token/knowledge_cutoff/member count/digest及原数据档；不是preflight已存在。范围含起点以前仍影响余额事实，重述不重计旧贡献。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q4",
+          "name": "run",
+          "statement": "同scope读全部旧run/period/day及其原input快照作历史对账；scope.version/last_revision_no CAS确定本次revision与真实supersedes，不MAX猜当前，不覆旧run。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        },
+        {
+          "stepId": "Q5",
+          "name": "policy_candidates",
+          "statement": "按受准命令kind范围加载全规则definition/revision/binding/control候选；site/operation_type/item/spec_revision/partner/employee/team/legal_entity/purpose九维与半开时间完整匹配，原七维NULL不限与legal/purpose新旧NULL须准确profile决定，caller不选global。全最高优先/同优先冲突均核，不能只读B选中policyId。",
+          "captureStage": "business_preflight",
+          "completeness": "required_complete_or_explicit_branch_NA",
+          "capturedCurrentOrHistorical": "same trusted read view"
+        }
+      ],
+      "stageCorrections": [
+        "本次新领域事实/来源事件/input snapshot不是business_preflight必需；同表此前已提交历史仍按实际父加载",
+        "新snapshot/member只在prepare阶段真实产生，当前水位与所有writer锁内复核；新R不作为自己的源"
+      ],
+      "specificChanges": [
+        "客户AV固定customer，未填销售员；任意受准有限档/原两舍入/完整多期间与双时间轴由服务固定算法消费；结果不计费不付款"
+      ],
+      "sourceCodecsAdopted": false
+    }
+  ],
+  "status": "REVIEW_CANDIDATE_NOT_ADOPTION",
+  "globalCorrections": [
+    "bill_no列已删除，读完整identity canonical2000；收票64/既有核实2000分支不混",
+    "成熟观察source_system128/source_key2000并受source_event强父，不套付款200",
+    "158 allowance真实原receipt/无版本；八可变源保正版本，不FK冻结版本到今日row_version",
+    "客户scope不填salesperson；真实本金日期由源writer，不用created_at或businessDate补签",
+    "approveAllowance只批准，不生成调整单/减债/本金事件，503/510强制R另列勘误",
+    "成熟纯B移除服务plan，root511可信port一一对应重建158行/集合，旧499475不能换SHA兼容"
+  ],
+  "open": [
+    "新增财务协调根未正式全序注册/全部writer未采用",
+    "真实源writer数据权限与独立批准实际运行未验",
+    "完整知识截点需实际MVCC读视图+源writer水位；created_at不能证明commit可见性",
+    "所有反向/重述原件仍须可解的typed日期依据，缺失不能回推"
+  ]
+}

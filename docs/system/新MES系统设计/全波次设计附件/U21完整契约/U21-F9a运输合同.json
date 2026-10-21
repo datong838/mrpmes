@@ -1,0 +1,101 @@
+[
+  {
+    "接口": "receipt.byKey",
+    "方法": "GET",
+    "路径": "/v1/command-receipts/by-key",
+    "当前授权": "原命令范围的结果查询权；可受控代理，逐对象字段重新授权",
+    "一致性及重试": "固定租户/代码/原键读取持久事实；not_found不等未执行；不返回明文业务结果",
+    "错误": "RESOURCE_NOT_VISIBLE|INVALID_QUERY",
+    "字节协议": "无",
+    "请求Schema": "transport/receipt.byKey.request.schema.json",
+    "响应Schema": "transport/receipt.byKey.response.schema.json"
+  },
+  {
+    "接口": "receipt.byId",
+    "方法": "GET",
+    "路径": "/v1/command-receipts/{receiptId}",
+    "当前授权": "回执查询权＋当前对象字段目的权",
+    "一致性及重试": "回执原事实不变；权限撤销只改变可见投影，不改完成状态",
+    "错误": "RESOURCE_NOT_VISIBLE|RECEIPT_RETENTION_UNAVAILABLE",
+    "字节协议": "无",
+    "请求Schema": "transport/receipt.byId.request.schema.json",
+    "响应Schema": "transport/receipt.byId.response.schema.json"
+  },
+  {
+    "接口": "reconciliation.get",
+    "方法": "GET",
+    "路径": "/v1/reconciliation-tasks/{taskId}",
+    "当前授权": "任务所属业务范围对账权；无效力认定必须责任确认",
+    "一致性及重试": "只查既有任务，不在GET发起银行动作/工具重跑；无效力认定不自动允许新键执行",
+    "错误": "RESOURCE_NOT_VISIBLE|RECONCILIATION_VERSION_STALE",
+    "字节协议": "无",
+    "请求Schema": "transport/reconciliation.get.request.schema.json",
+    "响应Schema": "transport/reconciliation.get.response.schema.json"
+  },
+  {
+    "接口": "upload.get",
+    "方法": "GET",
+    "路径": "/v1/upload-sessions/{sessionId}",
+    "当前授权": "原上传者/受控接管者及文件用途权",
+    "一致性及重试": "云当前快照含version；clean才有可引用修订；封存/检疫不伪成功",
+    "错误": "RESOURCE_NOT_VISIBLE|UPLOAD_STATE_CONFLICT",
+    "字节协议": "无",
+    "请求Schema": "transport/upload.get.request.schema.json",
+    "响应Schema": "transport/upload.get.response.schema.json"
+  },
+  {
+    "接口": "upload.parts",
+    "方法": "GET",
+    "路径": "/v1/upload-sessions/{sessionId}/parts",
+    "当前授权": "同上传会话读取权",
+    "一致性及重试": "首屏冻结清单；后页绑定manifest和游标；与最新封存前置不混用",
+    "错误": "CURSOR_EXPIRED|CURSOR_SCOPE_MISMATCH|RESOURCE_NOT_VISIBLE",
+    "字节协议": "无",
+    "请求Schema": "transport/upload.parts.request.schema.json",
+    "响应Schema": "transport/upload.parts.response.schema.json"
+  },
+  {
+    "接口": "upload.putPart",
+    "方法": "PUT",
+    "路径": "/v1/upload-sessions/{sessionId}/parts/{partNumber}",
+    "当前授权": "原上传者/受控接管者，当前会话额度/期限再检",
+    "一致性及重试": "同号同内容签收重放；同号不同内容拒绝；服务计算摘要和大小；不确定存储结果先对账",
+    "错误": "PART_CONTENT_CONFLICT|CONTENT_HASH_MISMATCH|UPLOAD_EXPIRED|UPLOAD_ALREADY_FINALIZED",
+    "字节协议": "请求体原始bytes；Content-Length与X-Part-SHA256必须与实际内容一致；JSON结构仅路径/头归一化",
+    "请求Schema": "transport/upload.putPart.request.schema.json",
+    "响应Schema": "transport/upload.putPart.response.schema.json"
+  },
+  {
+    "接口": "file.transferGrant",
+    "方法": "GET",
+    "路径": "/v1/file-transfer-grants/{grantId}",
+    "当前授权": "当前许可持有人及原文件用途权",
+    "一致性及重试": "返回许可状态而非bearer或signedURL；实际PUT独立核验会话/当前许可",
+    "错误": "RESOURCE_NOT_VISIBLE|TRANSFER_GRANT_REVOKED",
+    "字节协议": "无",
+    "请求Schema": "transport/file.transferGrant.request.schema.json",
+    "响应Schema": "transport/file.transferGrant.response.schema.json"
+  },
+  {
+    "接口": "file.readGrant",
+    "方法": "GET",
+    "路径": "/v1/file-read-grants/{readGrantId}",
+    "当前授权": "当前修订/字段分类/用途权，导出批准仍有效",
+    "一致性及重试": "active不缓存授权结论；每次字节获取重检，不因历史许可旁路",
+    "错误": "RESOURCE_NOT_VISIBLE|READ_SCOPE_REVOKED|FILE_NOT_CLEAN",
+    "字节协议": "无",
+    "请求Schema": "transport/file.readGrant.request.schema.json",
+    "响应Schema": "transport/file.readGrant.response.schema.json"
+  },
+  {
+    "接口": "file.readBytes",
+    "方法": "GET",
+    "路径": "/v1/file-read-grants/{readGrantId}/content",
+    "当前授权": "逐请求及分段发送边界重检修订/用途/批准，拒绝新段；既发bytes不能撤回",
+    "一致性及重试": "If-Match摘要绑定不可变修订；只单段范围；领域校验start≤end<size；无JSON二进制base64",
+    "错误": "READ_SCOPE_REVOKED|FILE_NOT_CLEAN|CONTENT_VERSION_CONFLICT|RANGE_NOT_SATISFIABLE",
+    "字节协议": "响应真实bytes；Schema只描述响应头及状态，非JSON业务体；代理禁止公共缓存",
+    "请求Schema": "transport/file.readBytes.request.schema.json",
+    "响应Schema": "transport/file.readBytes.response.schema.json"
+  }
+]

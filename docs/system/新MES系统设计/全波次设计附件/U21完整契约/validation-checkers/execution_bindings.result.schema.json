@@ -1,0 +1,194 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "checkerCode": {
+      "const": "execution_bindings"
+    },
+    "inputDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "outcome": {
+      "enum": [
+        "passed",
+        "failed",
+        "incomplete",
+        "not_applicable"
+      ]
+    },
+    "issues": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ruleCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "severity": {
+            "enum": [
+              "blocking",
+              "warning",
+              "info"
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "fieldPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sourceLineKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "ruleCode",
+          "severity",
+          "reasonCode"
+        ]
+      }
+    },
+    "incompleteReasonCodes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "capture_incomplete",
+          "authorization_incomplete",
+          "required_field_missing",
+          "source_version_unknown",
+          "algorithm_unavailable",
+          "domain_coverage_pending"
+        ]
+      }
+    },
+    "notApplicablePolicyId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "checkerCode",
+    "inputDigest",
+    "outcome",
+    "issues"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "passed",
+              "not_applicable"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "items": {
+              "properties": {
+                "severity": {
+                  "not": {
+                    "const": "blocking"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "minItems": 1,
+            "contains": {
+              "properties": {
+                "severity": {
+                  "const": "blocking"
+                }
+              },
+              "required": [
+                "severity"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "incomplete"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "incompleteReasonCodes"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "incompleteReasonCodes"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "not_applicable"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "notApplicablePolicyId"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "notApplicablePolicyId"
+          ]
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:validation-checker:execution_bindings:result:1",
+  "x-server-derived-only": true,
+  "description": "131固定检查器私有result；客户端不能自报可信源/complete/结果，结构不替代规则执行"
+}

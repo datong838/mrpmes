@@ -1,0 +1,112 @@
+{
+  "baseModelVersion": "U21-working.72",
+  "baseModelSha256": "6bf1bfbb7826af310431ad7006566152aef9345894a36e64b57492c6fd0196a2",
+  "changes": [
+    {
+      "table": "business_subject",
+      "addColumns": [
+        {
+          "name": "quality_evidence_policy_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "quality_evidence_policy_revision"
+        }
+      ],
+      "addUnique": [
+        "tenant_id",
+        "id",
+        "subject_kind"
+      ],
+      "guards": "现有352目标恰一约束扩为353且kind对应实际目标；同租户真实目标FK/独立目标唯一，不只更新enum"
+    },
+    {
+      "table": "domain_draft_reference",
+      "addColumns": [
+        {
+          "name": "reference_mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": "'cas'"
+        },
+        {
+          "name": "content_schema_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "content_digest",
+          "type": "varchar(64)",
+          "nullable": true
+        }
+      ],
+      "modifyColumns": {
+        "expected_version": {
+          "nullable": true
+        },
+        "reference_kind": {
+          "type": "varchar(64)",
+          "semantic": "真实subject_kind，不是任意资料标签"
+        }
+      },
+      "addForeignKeys": [
+        {
+          "columns": [
+            "tenant_id",
+            "subject_id",
+            "reference_kind"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "subject_kind"
+          ]
+        }
+      ],
+      "modeRule": "固定三族identity/content，无CAS；其他族只有完成版本语义登记后准入，不能自动通过",
+      "checks": "(reference_mode='cas' AND expected_version IS NOT NULL AND expected_version>0 AND content_schema_revision_id IS NULL AND content_digest IS NULL) OR (reference_mode='immutable_identity' AND expected_version IS NULL AND content_schema_revision_id IS NULL AND content_digest IS NULL) OR (reference_mode='content' AND expected_version IS NULL AND content_schema_revision_id IS NOT NULL AND content_digest IS NOT NULL AND content_digest ~ '^[0-9a-f]{64}$')"
+    }
+  ],
+  "registryDesign": {
+    "name": "draft_reference_kind_mode",
+    "key": [
+      "subject_kind",
+      "reference_mode"
+    ],
+    "fields": {
+      "subject_kind": "varchar64",
+      "reference_mode": "varchar24"
+    },
+    "ownership": "产品签发登记，不是租户可编辑企业规则",
+    "FK": "domain_draft_reference(reference_kind,reference_mode) -> draft_reference_kind_mode(subject_kind,reference_mode)",
+    "initialRows": [
+      {
+        "subject_kind": "quality_characteristic_revision",
+        "reference_mode": "immutable_identity"
+      },
+      {
+        "subject_kind": "quality_characteristic_revision",
+        "reference_mode": "content"
+      },
+      {
+        "subject_kind": "quality_evidence_policy_revision",
+        "reference_mode": "immutable_identity"
+      },
+      {
+        "subject_kind": "quality_evidence_policy_revision",
+        "reference_mode": "content"
+      },
+      {
+        "subject_kind": "engineering_parameter_definition_revision",
+        "reference_mode": "immutable_identity"
+      },
+      {
+        "subject_kind": "engineering_parameter_definition_revision",
+        "reference_mode": "content"
+      }
+    ],
+    "otherRows": "现有CAS引用须逐族核真实目标列，从既有版本语义登记导入已核族；不得把所有剩余subject_kind自动登记cas"
+  },
+  "status": "差异提案未应用；不得用候选353替代当前352目标槽数"
+}

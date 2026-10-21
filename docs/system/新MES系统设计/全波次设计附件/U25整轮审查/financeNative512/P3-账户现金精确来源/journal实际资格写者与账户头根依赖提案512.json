@@ -1,0 +1,150 @@
+{
+  "revision": "MEM0512-P3",
+  "model": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/财务领域159整合候选511/model-proposal.json",
+    "sha256": "7b51b41db8f4384688396b7b59810b6f520aa688e0f96f07ab5625bec15405ad"
+  },
+  "existingAccountRoots": [
+    {
+      "tableCode": "bank_account",
+      "rank": 2,
+      "resourceClassName": "009.account-security",
+      "primaryKey": [
+        "id"
+      ],
+      "physicalScope": "tenant_shard",
+      "actualVersionColumn": "row_version",
+      "actualVersionType": "bigint",
+      "immutableAnchorWithoutFakeCas": false,
+      "tableDefinitionDigest": "874f6e201cf5a571f887670197497a87731383152e570c7fdd5f5c92992aa3f8"
+    },
+    {
+      "tableCode": "cash_vault",
+      "rank": 2,
+      "resourceClassName": "008.cash-vault",
+      "primaryKey": [
+        "id"
+      ],
+      "physicalScope": "tenant_shard",
+      "actualVersionColumn": "row_version",
+      "actualVersionType": "bigint",
+      "immutableAnchorWithoutFakeCas": false,
+      "tableDefinitionDigest": "397fdc12b4f6a73cb4832e8e4606c9d78cde5adff3485f55822e0f0aa96c5906",
+      "observationMeaning": "真实现有列按所属生命周期/控制语义比较；不凭版本相同推出所有子集合没变，不为锁协议额外伪增版本",
+      "rawPhysicalScopeMetadata": "租户业务分片",
+      "scopeNormalization": "tenant_shard/租户业务分片为受控同义词，仍需实际本地route/fence核对",
+      "collectionChangeProvenByVersionAlone": false,
+      "profileAndWriterAdoption": "CANDIDATE_REGISTRY_DEFINED_NOT_ALL_CONSUMERS_ADOPTED"
+    }
+  ],
+  "writerMatrix": [
+    {
+      "writer": "bank_journal_allocation追加/反向",
+      "actualTables": [
+        "bank_journal_allocation"
+      ],
+      "requiredAccountRoots": "从完整当前既有allocation＋新写入意图计划导出所有实际bank_account/cash_vault（反向原项/双边均含），不是只从已有行找账号",
+      "journalParentGuard": "同事务实际journal_entry PK行锁/当前资格；line经entry_id强父；原ledger binding scope/币种/行与实际posted状态核",
+      "why": "账号根稳定allocation全集，journal头稳定资格，不能以journal row_version证明所有allocation未增加",
+      "cannot": "不更原allocation原金额/归属/源键；更正追加真实reversal_of_id，不能status隐藏"
+    },
+    {
+      "writer": "真实posting writer一次创建新journal头/行/资金allocation；既有头post依赖待证",
+      "actualTables": [
+        "journal_entry",
+        "journal_line",
+        "bank_journal_allocation"
+      ],
+      "requiredAccountRoots": "载入完整凭证行/现有allocation和本次真实allocation写计划，全部受影响bank/cash根；若无资金allocation计划则不凭ledger科目名猜现金影响",
+      "journalParentGuard": "新正式journal_entry/line可由具名真实posting writer同事务一次创建；既有头仅不可变锚/原事实，row_version不加1。准确writer/producer/原命令和期间/平衡/行数/金额资格须实核，本文不凭枚举授post。",
+      "why": "已有不可变journal不做draft→posted原地变化；新生成头/行/allocation真实结果同事务，已有头用于原事实/反向引用，不能预造未来ID作source。",
+      "cannot": "不以status枚举/列并发描述推翻mutation_policy；任何既有头post/edit/unpost均需准确原命令/producer另行方案证据，当前未据此授权。"
+    },
+    {
+      "writer": "已有journal头下的draft编辑/行编辑（当前不得臆定支持）",
+      "actualTables": [
+        "journal_line",
+        "journal_entry"
+      ],
+      "requiredAccountRoots": "已不应有有效资金allocation；若发现任何既有或将创建资金allocation则需同账户根协议并由固定命令判合法",
+      "journalParentGuard": "159 mutation_policy登记后业务载荷不可覆盖；不存在准确允许draft编辑/post的原命令/producer时失败关闭，不仅凭status=draft授编辑。新头/行由真实posting writer同事务一次创建。",
+      "why": "既有头不可变锚保护原事实；如果后续单独设计真实draft载体/生命周期须明确独立模型/命令/根，不能拿技术row_version冒现成CAS。",
+      "cannot": "不得原地改既有头/行金额/资格，未完成独立draft方案前无本路径授权。"
+    },
+    {
+      "writer": "posted凭证更正/反向",
+      "actualTables": [
+        "journal_entry",
+        "journal_line",
+        "bank_journal_allocation"
+      ],
+      "requiredAccountRoots": "原allocation全集与真实新反向allocation所有账号根；原和新实际entry头参与同序；真实本次period权源",
+      "journalParentGuard": "保原posted事实，追加真实reversal_of_id和对应line/分摊，最终scope/原币/金额/反向链核；原posting历史按原receipt解码",
+      "why": "旧事实留存，负向新事实不隐藏原项；仅new journal存在不等所有allocation已完整产生",
+      "cannot": "不改原status使历史金额消失；不能双记movement和journal分摊"
+    },
+    {
+      "writer": "posted unpost/void或任意status降级",
+      "actualTables": [
+        "journal_entry"
+      ],
+      "requiredAccountRoots": "本方案不授这种新动作；如果另行设计影响资金资格的status变迁，必须先枚举全部关联allocation账号根/当前控制和原历史事实",
+      "journalParentGuard": "当前模型rules要求过账后不可编辑，未发现准确允许unpost的冻结原B/消费者；失败关闭并按真实追加更正处理",
+      "why": "不能从varchar status可写推导产品支持unpost",
+      "cannot": "不把已有posted事实修改为未发生、不以本提案造新合法动作"
+    }
+  ],
+  "recommendedAdditionalRootCandidate": {
+    "tableCode": "journal_entry",
+    "primaryKey": [
+      "id"
+    ],
+    "physicalScope": "tenant_shard",
+    "existingColumn": "row_version bigint仅原技术封存值观察，不推进CAS",
+    "purpose": "既有journal_entry不可变锁锚和实际状态/原posting事实观察；不授既有头post/draft编辑/unpost",
+    "needsRootDecision": "采用root裁决：仅不可变锚，actualVersionColumn=null；来源可原值观察row_version但不加1；无额外line/allocation根。准确root顺序由root补第26新根候选。",
+    "sourceObservation": "保既有头status/posted_at/reversal_of_id及原row_version，只按原事实解码，不由draft/posted/reversed枚举臆加状态变更授权。",
+    "notAdditionalRoots": [
+      "journal_line由真实entry父协议保护",
+      "bank_journal_allocation由实际bank/cash归属根保护完整成员，不机械每不可变追加表都另根"
+    ],
+    "status": "root已在158根候选增第26新根journal_entry，非正式运行采用；本目录仅读准确引用"
+  },
+  "allWriterRule": "allocation所有正反向writer共享账户归属根；既有journal头/行原事实不可改，journal_entry仅不可变锚不推进row_version。真实posting writer同事务新建头/行/allocation；反向追加保原链。完整capture不status裁去正/反向历史，不凭头版本证明全集。新draft/edit/post原命令/producer未证不授执行。",
+  "noFutureId": "计划仅原既有头/账号或本次已明确新写意图，不要求未来entry/line/allocation/receipt ID为已存在source。新生成结果在成功同事务取得真实ID，不能装作先验根。",
+  "originalModelRules": {
+    "journal_entry": "过账检查本位币借贷相等、至少两行且期间开放；跨行规则不靠CHECK；过账后不可编辑。",
+    "journal_line": "借/贷恰好一侧>0另一侧0；原币金额>=0且汇率>0；本币四舍五入口径版本化。",
+    "bank_journal_allocation": "遵循337/342/343及原精确版本；不因注册而授予执行权"
+  },
+  "adopted": false,
+  "historical157RootRegistry": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeNative512/主代理完整根与事务/159模型157协调根50类完整设计候选512.json",
+    "sha256": "f67589dd5a8b0c430ae1768d6576f18eaad19b5518074ab79ccf0e1e2800d619"
+  },
+  "currentRootRegistry": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeNative512/主代理完整根与事务/159模型158协调根50类完整设计候选512.json",
+    "sha256": "2de7eab871c566d008ce5ed80d9311c501d6f9a89888a4079e7447ad5862dcfc"
+  },
+  "currentJournalEntryImmutableAnchor": [
+    {
+      "tableCode": "journal_entry",
+      "rank": 2,
+      "resourceClassName": "011.financial-document",
+      "primaryKey": [
+        "id"
+      ],
+      "physicalScope": "tenant_shard",
+      "actualVersionColumn": null,
+      "actualVersionType": null,
+      "immutableAnchorWithoutFakeCas": true,
+      "tableDefinitionDigest": "0e456470ded00ac42cb56a742c276a53720c74556f7d00666cc4d422b6002ae5",
+      "observationMeaning": "159登记后业务载荷不可覆盖；row_version仅技术封存真实原值，不是可推进CAS。真实头状态/正文同序行锁观察；既有posted不改量或降级，真实新posting同事务一次创建正式头/行。",
+      "rawPhysicalScopeMetadata": "tenant_shard",
+      "scopeNormalization": "tenant_shard/租户业务分片为受控同义词，仍需实际本地route/fence核对",
+      "collectionChangeProvenByVersionAlone": false,
+      "profileAndWriterAdoption": "CANDIDATE_REGISTRY_DEFINED_NOT_ALL_CONSUMERS_ADOPTED",
+      "sealedObservedVersionColumn": "row_version"
+    }
+  ]
+}

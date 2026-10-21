@@ -1,0 +1,23 @@
+﻿场景,设计依据,应有结果,证据等级
+免检许可10并发各7,同control锁/CAS；第一笔后consumed=7，第二笔7>剩余3,第二笔拒绝，不能各用旧consumed=0,设计走查非SQL执行
+已用7后暂停再归还2,quantity_restored前后status=suspended，counter7→5,额度5仍不可新用,设计走查非SQL执行
+已用7撤销后归还7,quantity_restored前后status=revoked，counter7→0,不可恢复active,设计走查非SQL执行
+restore=false实际反向2,原policy禁恢复，restored_limit_qty=0,实际反向2，许可consumed不减少,设计走查非SQL执行
+已用7却累计反向8,同原use锁累计quantity,拒绝，多次反向之和不能超7,设计走查非SQL执行
+初生事件被塞quantity_used,before_version=0不能走quantity_used,拒绝；先born0→1,设计走查非SQL执行
+使用事件带签发approval,qty事件approval_binding_id必须NULL,拒绝；实际release批准不能由issuer代替,设计走查非SQL执行
+created缺原签发批准,created必须非NULL且producer核同basis binding,拒绝,设计走查非SQL执行
+暂停无已用影响清单,suspend/revoke impact_snapshot_id须非NULL且全源验证,拒绝,设计走查非SQL执行
+当前control任意consumed,current FK同原head after_consumed；账本守卫再求和,拒绝不能编辑counter授量,设计走查非SQL执行
+旧event afterVersion误连今天control,历史仅静态root FK；当前head单独引用event.after,历史保留，禁止永久FK今日版本,设计走查非SQL执行
+检测branch三个根空一个,inspection原三个检测根显式NONNULL,拒绝，不因新可空列放宽,设计走查非SQL执行
+不合格branch缺原inspection,nonconformance原五根NONNULL,拒绝,设计走查非SQL执行
+免检branch塞旧resultSet,新branch原五检测根全NULL,拒绝，不伪已测,设计走查非SQL执行
+新use换邻库存余额,同basis lot/balance/entity/uom/scope复合FK,拒绝,设计走查非SQL执行
+客户用途A变客户B,scope_key同actual customer且同basis/use,拒绝，不靠NULL客户跳根,设计走查非SQL执行
+item_policy_scope挂qualitymember,member qualitySet/spec/route非NULL且同basis，而item模式全NULL,拒绝,设计走查非SQL执行
+use/event量同但receipt或时间不同,双向FK同量/receipt/resolvedAt与真实usedAt,拒绝,设计走查非SQL执行
+event_qty被改成1但真实use7,exact source quantity FK和before/afterdelta,拒绝,设计走查非SQL执行
+restore=true但未回原库存,实际反向且restorepolicy不自动授额；同锁全源核实际回原范围,不恢复额度,设计走查非SQL执行
+到期许可status仍active,validFrom<=usedAt<validUntil守卫,拒绝窗口外使用,设计走查非SQL执行
+单个工序exempt冒批次通用许可,required scope member全集与强制义务producer核,拒绝,设计走查非SQL执行

@@ -1,0 +1,112 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "mes.command-error.design.467.1"
+    },
+    "commandCode": {
+      "enum": [
+        "materialConversion.releaseOrder",
+        "materialConversion.receiveOutput",
+        "materialConversion.recordLoss",
+        "materialConversion.closeOrder",
+        "materialConversion.recordBatch",
+        "materialConversion.adjustFacts",
+        "materialConversion.reopenOrder",
+        "auxMaterial.postSupply",
+        "auxMaterial.confirmConsumption",
+        "auxMaterial.postReturn",
+        "auxMaterial.resolveReturnQuality"
+      ]
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "SOURCE_STALE",
+            "SOURCE_PARENT_MISMATCH",
+            "ORIGIN_EVENT_ALREADY_POSTED",
+            "QUALITY_SCOPE_INCOMPLETE",
+            "QUALITY_PERMISSION_DENIED",
+            "ALREADY_CONSUMED",
+            "INSUFFICIENT_UNCONSUMED_QUANTITY",
+            "REVERSE_NOT_RECORD_CORRECTION",
+            "RETURN_ALREADY_RESOLVED",
+            "CURRENT_RETURN_STOCK_UNPROVEN",
+            "IDEMPOTENCY_CONFLICT",
+            "APPROVAL_REQUIRED",
+            "VALIDATION_FAILED",
+            "BUSY_RECONCILE_REQUIRED",
+            "PENDING_RETURN_QUALITY_BARRIER"
+          ]
+        },
+        "retryMode": {
+          "enum": [
+            "deny",
+            "reconcile_same_key",
+            "reprepare_same_intent",
+            "prepare_new_intent"
+          ]
+        },
+        "correlationId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "code",
+        "retryMode",
+        "correlationId"
+      ],
+      "additionalProperties": false
+    },
+    "outcomeKnowledge": {
+      "enum": [
+        "known_not_committed",
+        "commit_unknown"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "commandCode",
+    "idempotencyKey",
+    "error",
+    "outcomeKnowledge"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:supply467:error",
+  "description": "467确定失败/未知的有据错误；prepare_new_intent只表示内容需用户/受权流程重新准备，不授权自动新key重做。",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcomeKnowledge": {
+            "const": "commit_unknown"
+          }
+        },
+        "required": [
+          "outcomeKnowledge"
+        ]
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "properties": {
+              "retryMode": {
+                "const": "reconcile_same_key"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

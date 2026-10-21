@@ -1,0 +1,5358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:finance510:p3:account-security-candidates",
+  "title": "账户现金7完整B/R与专用closure多状态运输候选，非正式AV登记",
+  "$defs": {
+    "PositiveBigint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 19,
+      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+    },
+    "Digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+    },
+    "Scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceIdentityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+        },
+        "accountCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?! )[\\s\\S]*[^ ]$(?![\\s\\S])",
+          "description": "原值1—64，拒C0/C1控制与首尾ASCII空格；企业规则可收紧，不静默trim或大小写折叠"
+        },
+        "siteId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "custodianUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "sourceIdentityId",
+        "legalEntityId",
+        "currencyCode",
+        "accountCode",
+        "siteId",
+        "custodianUserId",
+        "displayName"
+      ]
+    },
+    "CashAmount": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,15})\\.[0-9]{4}$(?![\\s\\S])",
+      "description": "非负numeric(20,4)无损十进制；真实零须证据，不是缺省"
+    },
+    "NonnegativeBigint": {
+      "oneOf": [
+        {
+          "const": "0"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 19,
+          "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+          "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+        }
+      ]
+    },
+    "DocRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documentRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "schemaCode": {
+          "enum": [
+            "CashCountEvidence.v1",
+            "CashRecipientConfirmation.v1",
+            "CashSourceWatermark.v1",
+            "CashVaultOpeningAdmission.v1",
+            "BankClosureVerifiedSummary.v1"
+          ]
+        }
+      },
+      "required": [
+        "documentRevisionId",
+        "contentDigest",
+        "schemaCode"
+      ]
+    },
+    "CashCountEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.cash-finance.candidate.509.1"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "cash_initial_admission"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "producerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producerPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contractKind": {
+          "const": "CashCountEvidence.v1"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "countedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "countedByUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amount": {
+          "$ref": "#/$defs/CashAmount"
+        },
+        "sourceRegisterEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceEvidenceRevisionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "sourceIdentityVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "tenantId",
+        "purpose",
+        "issuedAt",
+        "producerUserId",
+        "producerPolicyRevisionId",
+        "contractKind",
+        "scope",
+        "countedAt",
+        "countedByUserId",
+        "amount",
+        "sourceRegisterEvidenceRevisionId",
+        "sourceEvidenceRevisionIds",
+        "sourceIdentityVersion"
+      ]
+    },
+    "CashRecipientConfirmation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.cash-finance.candidate.509.1"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "cash_initial_admission"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "producerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producerPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contractKind": {
+          "const": "CashRecipientConfirmation.v1"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "countEvidence": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DocRef"
+            },
+            {
+              "properties": {
+                "schemaCode": {
+                  "const": "CashCountEvidence.v1"
+                }
+              }
+            }
+          ]
+        },
+        "acceptedAmount": {
+          "$ref": "#/$defs/CashAmount"
+        },
+        "confirmedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "confirmedByUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "confirmationRecordRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "affirmation": {
+          "const": "received_and_accept_responsibility"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "tenantId",
+        "purpose",
+        "issuedAt",
+        "producerUserId",
+        "producerPolicyRevisionId",
+        "contractKind",
+        "scope",
+        "countEvidence",
+        "acceptedAmount",
+        "confirmedAt",
+        "confirmedByUserId",
+        "confirmationRecordRevisionId",
+        "affirmation"
+      ]
+    },
+    "CashSourceWatermark": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.cash-finance.candidate.509.1"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "cash_initial_admission"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "producerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producerPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contractKind": {
+          "const": "CashSourceWatermark.v1"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "sourceIdentityVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "sourceRegisterRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceReadViewRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "predicateProgramCode": {
+          "const": "cash.initial.source_members.v1"
+        },
+        "predicateProgramDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "memberCount": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "memberManifestRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "memberManifestDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "absenceProofRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "knownOriginalAmount": {
+          "$ref": "#/$defs/CashAmount"
+        },
+        "ledgerBasis": {
+          "enum": [
+            "cash_movements",
+            "journal_allocations"
+          ]
+        },
+        "queryCoverage": {
+          "const": "complete_original_register_and_current_source_claims"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "tenantId",
+        "purpose",
+        "issuedAt",
+        "producerUserId",
+        "producerPolicyRevisionId",
+        "contractKind",
+        "scope",
+        "sourceIdentityVersion",
+        "capturedAt",
+        "sourceRegisterRevisionId",
+        "sourceReadViewRevisionId",
+        "predicateProgramCode",
+        "predicateProgramDigest",
+        "memberCount",
+        "memberManifestRevisionId",
+        "memberManifestDigest",
+        "absenceProofRevisionId",
+        "knownOriginalAmount",
+        "ledgerBasis",
+        "queryCoverage"
+      ]
+    },
+    "CashOpeningAdmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.cash-finance.candidate.509.1"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "cash_initial_admission"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "producerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producerPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contractKind": {
+          "const": "CashVaultOpeningAdmission.v1"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "sourceIdentityVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "countEvidence": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DocRef"
+            },
+            {
+              "properties": {
+                "schemaCode": {
+                  "const": "CashCountEvidence.v1"
+                }
+              }
+            }
+          ]
+        },
+        "recipientConfirmation": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DocRef"
+            },
+            {
+              "properties": {
+                "schemaCode": {
+                  "const": "CashRecipientConfirmation.v1"
+                }
+              }
+            }
+          ]
+        },
+        "sourceWatermark": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DocRef"
+            },
+            {
+              "properties": {
+                "schemaCode": {
+                  "const": "CashSourceWatermark.v1"
+                }
+              }
+            }
+          ]
+        },
+        "amount": {
+          "$ref": "#/$defs/CashAmount"
+        },
+        "balanceAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "effectiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "ledgerBasis": {
+          "enum": [
+            "cash_movements",
+            "journal_allocations"
+          ]
+        },
+        "creationPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "intentDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "responsibilityReviewRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "tenantId",
+        "purpose",
+        "issuedAt",
+        "producerUserId",
+        "producerPolicyRevisionId",
+        "contractKind",
+        "scope",
+        "sourceIdentityVersion",
+        "countEvidence",
+        "recipientConfirmation",
+        "sourceWatermark",
+        "amount",
+        "balanceAt",
+        "effectiveAt",
+        "ledgerBasis",
+        "creationPolicyRevisionId",
+        "intentDigest",
+        "responsibilityReviewRevisionId"
+      ]
+    },
+    "BankClosureVerifiedSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.cash-finance.candidate.509.1"
+        },
+        "contractKind": {
+          "const": "BankClosureVerifiedSummary.v1"
+        },
+        "purpose": {
+          "const": "account_closure_verified_summary"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assessmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "numberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+        },
+        "bankIdentityCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "observedAccountVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "externalClosedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "assessedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "assessorUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lifecyclePolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assessmentResultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "producerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "result": {
+          "const": "external_closure_verified"
+        },
+        "redactionProfileCode": {
+          "const": "bank.closure.nonsecret.v1"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "contractKind",
+        "purpose",
+        "tenantId",
+        "assessmentId",
+        "accountId",
+        "numberRevisionId",
+        "legalEntityId",
+        "currencyCode",
+        "bankIdentityCode",
+        "observedAccountVersion",
+        "externalClosedAt",
+        "assessedAt",
+        "assessorUserId",
+        "lifecyclePolicyRevisionId",
+        "assessmentResultDigest",
+        "producerUserId",
+        "issuedAt",
+        "result",
+        "redactionProfileCode"
+      ]
+    },
+    "CashSourceRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.cash-finance.candidate.509.1"
+        },
+        "contractKind": {
+          "const": "CashOpeningSourceRegistration.v1"
+        },
+        "purpose": {
+          "const": "cash_opening_source_register"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+        },
+        "sourceSystemCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$(?![\\s\\S])"
+        },
+        "sourceRegisterCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+        },
+        "sourceIdentityValue": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "registrationEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "contractKind",
+        "purpose",
+        "legalEntityId",
+        "currencyCode",
+        "sourceSystemCode",
+        "sourceRegisterCode",
+        "sourceIdentityValue",
+        "registrationEvidenceRevisionId",
+        "policyRevisionId"
+      ]
+    },
+    "B-bankAccount_activateVerified": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.account-business.design.510.1"
+        },
+        "commandCode": {
+          "const": "bankAccount.activateVerified"
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "description": "主体经营日历业务日；不会决定created_at分区"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "原因；审批和审计用途"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "业务对象ID"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                }
+              },
+              "required": [
+                "id",
+                "expectedVersion"
+              ]
+            },
+            "ownershipVerificationRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "核验主体/账户证据"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
+              "description": "主体币种安全号码版与证据摘要"
+            },
+            "verificationPolicyRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "核验规则"
+            }
+          },
+          "required": [
+            "account",
+            "ownershipVerificationRevisionId",
+            "contentDigest",
+            "verificationPolicyRevisionId"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "businessDate",
+        "reason",
+        "payload"
+      ]
+    },
+    "R-bankAccount_activateVerified": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "当前银行账户"
+        },
+        "state": {
+          "const": "active"
+        },
+        "accountVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "accountId",
+        "state",
+        "accountVersion"
+      ]
+    },
+    "B-bankAccount_close": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.account-business.design.510.1"
+        },
+        "commandCode": {
+          "const": "bankAccount.close"
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "description": "主体经营日历业务日；不会决定created_at分区"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "原因；审批和审计用途"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "业务对象ID"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                }
+              },
+              "required": [
+                "id",
+                "expectedVersion"
+              ]
+            },
+            "closurePolicyRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "关闭规则"
+            },
+            "closureSummaryRevisionIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "account",
+            "closurePolicyRevisionId",
+            "closureSummaryRevisionIds"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "businessDate",
+        "reason",
+        "payload"
+      ]
+    },
+    "R-bankAccount_close": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "关闭身份"
+        },
+        "state": {
+          "const": "closed"
+        },
+        "accountVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "accountId",
+        "state",
+        "accountVersion"
+      ]
+    },
+    "B-bankAccount_createDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.account-business.design.510.1"
+        },
+        "commandCode": {
+          "const": "bankAccount.createDraft"
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "description": "主体经营日历业务日；不会决定created_at分区"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "原因；审批和审计用途"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "legalEntityId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "账户所属法律主体"
+            },
+            "accountCode": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?! )[\\s\\S]*[^ ]$(?![\\s\\S])",
+              "description": "原值1—64，拒C0/C1控制与首尾ASCII空格；企业规则可收紧，不静默trim或大小写折叠"
+            },
+            "bankName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "银行正式名称"
+            },
+            "currencyCode": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$(?![\\s\\S])",
+              "description": "已启用货币代码，不按浏览器语言猜币种"
+            },
+            "securedAccountNumberRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "专用安全收件保存的账户号码版本"
+            },
+            "accountNumberFingerprint": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$(?![\\s\\S])",
+              "description": "服务安全层生成的规范指纹"
+            },
+            "policyRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "账户登记政策"
+            },
+            "securedOwnershipEvidenceRevisionIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "受限通道clean不可变安全证据版，非普通documentRevisionId"
+              },
+              "minItems": 1,
+              "maxItems": 500,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "legalEntityId",
+            "accountCode",
+            "bankName",
+            "currencyCode",
+            "securedAccountNumberRevisionId",
+            "accountNumberFingerprint",
+            "policyRevisionId",
+            "securedOwnershipEvidenceRevisionIds"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "businessDate",
+        "reason",
+        "payload"
+      ]
+    },
+    "R-bankAccount_createDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "账户核验草稿"
+        },
+        "state": {
+          "const": "draft"
+        },
+        "accountVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "accountId",
+        "state",
+        "accountVersion"
+      ]
+    },
+    "B-bankAccount_resume": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.account-business.design.510.1"
+        },
+        "commandCode": {
+          "const": "bankAccount.resume"
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "description": "主体经营日历业务日；不会决定created_at分区"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "原因；审批和审计用途"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "业务对象ID"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                }
+              },
+              "required": [
+                "id",
+                "expectedVersion"
+              ]
+            },
+            "ownershipVerificationRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "有效重新核验证据"
+            },
+            "riskResolutionRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "解除暂停证据"
+            },
+            "policyRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "恢复政策"
+            }
+          },
+          "required": [
+            "account",
+            "ownershipVerificationRevisionId",
+            "riskResolutionRevisionId",
+            "policyRevisionId"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "businessDate",
+        "reason",
+        "payload"
+      ]
+    },
+    "R-bankAccount_resume": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "恢复账户"
+        },
+        "state": {
+          "const": "active"
+        },
+        "accountVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "accountId",
+        "state",
+        "accountVersion"
+      ]
+    },
+    "B-bankAccount_suspend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.account-business.design.510.1"
+        },
+        "commandCode": {
+          "const": "bankAccount.suspend"
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "description": "主体经营日历业务日；不会决定created_at分区"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "原因；审批和审计用途"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "业务对象ID"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                }
+              },
+              "required": [
+                "id",
+                "expectedVersion"
+              ]
+            },
+            "suspensionPolicyRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "暂停规则"
+            }
+          },
+          "required": [
+            "account",
+            "suspensionPolicyRevisionId"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "businessDate",
+        "reason",
+        "payload"
+      ]
+    },
+    "R-bankAccount_suspend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "暂停账户"
+        },
+        "state": {
+          "const": "suspended"
+        },
+        "accountVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "accountId",
+        "state",
+        "accountVersion"
+      ]
+    },
+    "B-cashAccount_create": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.account-business.design.510.1"
+        },
+        "commandCode": {
+          "const": "cashAccount.create"
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "description": "主体经营日历业务日；不会决定created_at分区"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "原因；审批和审计用途"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "legalEntityId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "现金所属主体"
+            },
+            "accountCode": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f])(?! )[\\s\\S]*[^ ]$(?![\\s\\S])",
+              "description": "原值1—64，拒C0/C1控制与首尾ASCII空格；企业规则可收紧，不静默trim或大小写折叠"
+            },
+            "currencyCode": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$(?![\\s\\S])",
+              "description": "已启用货币代码，不按浏览器语言猜币种"
+            },
+            "custodianUserId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "负责出纳"
+            },
+            "siteId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "物理保管地点工厂"
+            },
+            "openingSourceRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "真实已签发CashVaultOpeningAdmission.v1文档修订ID，非未来cash_account_opening ID"
+            },
+            "policyRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "现金核验政策"
+            },
+            "displayName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "legalEntityId",
+            "accountCode",
+            "currencyCode",
+            "custodianUserId",
+            "siteId",
+            "openingSourceRevisionId",
+            "policyRevisionId",
+            "displayName"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "businessDate",
+        "reason",
+        "payload"
+      ]
+    },
+    "R-cashAccount_create": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cashAccountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "真实cash_vault稳定主键；不存在cash_account表"
+        },
+        "state": {
+          "const": "active"
+        },
+        "accountVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "initialCustodyEventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "openingFactId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "cashAccountId",
+        "state",
+        "accountVersion",
+        "initialCustodyEventId",
+        "openingFactId"
+      ]
+    },
+    "B-cashAccount_transferCustody": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.account-business.design.510.1"
+        },
+        "commandCode": {
+          "const": "cashAccount.transferCustody"
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "description": "主体经营日历业务日；不会决定created_at分区"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "原因；审批和审计用途"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cashAccount": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "业务对象ID"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 19,
+                  "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+                  "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+                }
+              },
+              "required": [
+                "id",
+                "expectedVersion"
+              ]
+            },
+            "newCustodianUserId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "新保管人"
+            },
+            "countEvidenceRevisionId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "截至实盘及移动证据"
+            },
+            "oldCustodianConfirmationId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "原保管确认"
+            },
+            "newCustodianConfirmationId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "新保管确认"
+            },
+            "handoverAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$(?![\\s\\S])",
+              "description": "真实交接时间"
+            },
+            "movementWatermark": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "新510准确cashwm1:真实已有document_revision UUID:完整内容SHA256定位；消费CashCustodyWatermark.v1并核当前scope/版本/全流水，令牌不授信",
+              "pattern": "^cashwm1:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{64}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "cashAccount",
+            "newCustodianUserId",
+            "countEvidenceRevisionId",
+            "oldCustodianConfirmationId",
+            "newCustodianConfirmationId",
+            "handoverAt",
+            "movementWatermark"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "businessDate",
+        "reason",
+        "payload"
+      ]
+    },
+    "R-cashAccount_transferCustody": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cashAccountId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "现金账户"
+        },
+        "handoverEventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "交接事件"
+        }
+      },
+      "required": [
+        "cashAccountId",
+        "handoverEventId"
+      ]
+    },
+    "AlgorithmRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registryKind": {
+          "const": "product_algorithm_revision"
+        },
+        "revisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifestDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "slotCode": {
+          "enum": [
+            "account_security.number_normalize.v1",
+            "account_security.bank_resolve.v1",
+            "account_security.fingerprint.v1",
+            "account_security.crypto_envelope.v1",
+            "account_security.crypto_rotate.v1",
+            "account_security.scanner.v1",
+            "account_security.scan_admit.v1",
+            "account_security.retention_hold.v1",
+            "account_security.asset_erase.v1",
+            "account_security.restore_tombstone.v1",
+            "account_security.account_register.v1",
+            "account_security.current_risk.v1"
+          ]
+        }
+      },
+      "required": [
+        "registryKind",
+        "revisionId",
+        "manifestDigest",
+        "slotCode"
+      ]
+    },
+    "AccessPolicyRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registryKind": {
+          "const": "access_policy_revision"
+        },
+        "revisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "registryKind",
+        "revisionId",
+        "contentDigest"
+      ]
+    },
+    "AppliesTo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bankSelection": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "all_registered"
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "selected"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+                  },
+                  "minItems": 1,
+                  "maxItems": 500,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "mode",
+                "values"
+              ]
+            }
+          ]
+        },
+        "currencySelection": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "all_registered"
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "selected"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+                  },
+                  "minItems": 1,
+                  "maxItems": 500,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "mode",
+                "values"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "bankSelection",
+        "currencySelection"
+      ]
+    },
+    "Policy-evidence_intake-closure-v2": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "account_security.evidence_intake"
+        },
+        "policyKind": {
+          "const": "evidence_intake"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/AppliesTo"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowedEvidenceKinds": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "bank_account_certificate",
+                  "bank_ownership_confirmation",
+                  "bank_closure_confirmation"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "allowedMediaProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "maxBytes": {
+              "$ref": "#/$defs/PositiveBigint"
+            },
+            "maxPartBytes": {
+              "$ref": "#/$defs/PositiveBigint"
+            },
+            "maxParts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "intakeTtlSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "uploadGrantTtlSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "requireWholeDigestAndManifest": {
+              "const": true
+            },
+            "allowGeneralFileGrant": {
+              "const": false
+            },
+            "allowPublicObjectUrl": {
+              "const": false
+            }
+          },
+          "required": [
+            "allowedEvidenceKinds",
+            "allowedMediaProfileCodes",
+            "maxBytes",
+            "maxPartBytes",
+            "maxParts",
+            "intakeTtlSeconds",
+            "uploadGrantTtlSeconds",
+            "requireWholeDigestAndManifest",
+            "allowGeneralFileGrant",
+            "allowPublicObjectUrl"
+          ]
+        }
+      },
+      "required": [
+        "contractKind",
+        "policyKind",
+        "appliesTo",
+        "settings"
+      ]
+    },
+    "Policy-ownership_verification-closure-v2": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "account_security.ownership_verification"
+        },
+        "policyKind": {
+          "const": "ownership_verification"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/AppliesTo"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "acceptedEvidenceKinds": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "bank_account_certificate",
+                  "bank_ownership_confirmation",
+                  "bank_closure_confirmation"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "reviewGrantTtlSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "reviewerEligibilityPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "separation": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "const": "distinct_persons"
+                    }
+                  },
+                  "required": [
+                    "mode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "const": "exception_gated"
+                    },
+                    "exceptionAuthorityPolicy": {
+                      "$ref": "#/$defs/AccessPolicyRef"
+                    },
+                    "exceptionApproverIndependentOfRequester": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "exceptionAuthorityPolicy",
+                    "exceptionApproverIndependentOfRequester"
+                  ]
+                }
+              ]
+            },
+            "requireFourChecksTrue": {
+              "const": true
+            },
+            "requireCurrentEvidenceAndNumberState": {
+              "const": true
+            },
+            "aiMayReadOriginalBytes": {
+              "const": false
+            },
+            "grantIsBearer": {
+              "const": false
+            },
+            "ordinaryExportOriginalBytes": {
+              "const": false
+            },
+            "responseCacheMode": {
+              "const": "no_store"
+            }
+          },
+          "required": [
+            "acceptedEvidenceKinds",
+            "reviewGrantTtlSeconds",
+            "reviewerEligibilityPolicy",
+            "separation",
+            "requireFourChecksTrue",
+            "requireCurrentEvidenceAndNumberState",
+            "aiMayReadOriginalBytes",
+            "grantIsBearer",
+            "ordinaryExportOriginalBytes",
+            "responseCacheMode"
+          ]
+        }
+      },
+      "required": [
+        "contractKind",
+        "policyKind",
+        "appliesTo",
+        "settings"
+      ]
+    },
+    "SecureClosureEvidenceBegin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.1"
+        },
+        "beginKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "account": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expectedVersion": {
+              "$ref": "#/$defs/PositiveBigint"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+        },
+        "evidenceKind": {
+          "const": "bank_closure_confirmation"
+        },
+        "expectedByteSize": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "expectedDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "intakePolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_intake"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "beginKey",
+        "account",
+        "securedAccountNumberRevisionId",
+        "legalEntityId",
+        "currencyCode",
+        "evidenceKind",
+        "expectedByteSize",
+        "expectedDigest",
+        "intakePolicyRevisionId",
+        "purpose"
+      ]
+    },
+    "SecureClosureReviewGrant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.1"
+        },
+        "grantKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedOwnershipEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verificationPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "account_closure_verification"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "grantKey",
+        "accountId",
+        "securedAccountNumberRevisionId",
+        "securedOwnershipEvidenceRevisionId",
+        "reviewTaskId",
+        "verificationPolicyRevisionId",
+        "purpose"
+      ]
+    },
+    "SecureClosureAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.1"
+        },
+        "verificationKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "account": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expectedVersion": {
+              "$ref": "#/$defs/PositiveBigint"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ownershipVerificationRevisionId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "只在真实存在同账户/号码旧核验时使用；NULL不削弱本次专用closure task及实际关户验真"
+        },
+        "lifecyclePolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedEvidenceRevisionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "externalClosedAt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "accountMatches": {
+              "type": "boolean"
+            },
+            "externalClosureConfirmed": {
+              "type": "boolean"
+            },
+            "evidenceAdmissible": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "accountMatches",
+            "externalClosureConfirmed",
+            "evidenceAdmissible"
+          ]
+        },
+        "purpose": {
+          "const": "account_closure_assessment"
+        },
+        "verdict": {
+          "enum": [
+            "verified_closed",
+            "rejected"
+          ]
+        },
+        "rejectionReasonCodes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "account_mismatch",
+              "closure_not_confirmed",
+              "evidence_untrusted",
+              "evidence_incomplete",
+              "current_authority_missing"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "verificationKey",
+        "account",
+        "securedAccountNumberRevisionId",
+        "reviewTaskId",
+        "ownershipVerificationRevisionId",
+        "lifecyclePolicyRevisionId",
+        "securedEvidenceRevisionIds",
+        "externalClosedAt",
+        "checks",
+        "purpose",
+        "verdict",
+        "rejectionReasonCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "verified_closed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "externalClosedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+              },
+              "checks": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "accountMatches": {
+                    "const": true
+                  },
+                  "externalClosureConfirmed": {
+                    "const": true
+                  },
+                  "evidenceAdmissible": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "accountMatches",
+                  "externalClosureConfirmed",
+                  "evidenceAdmissible"
+                ]
+              },
+              "rejectionReasonCodes": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "externalClosedAt": {
+                "type": "null"
+              },
+              "rejectionReasonCodes": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SecureClosureAssessmentResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assessmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "numberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "resultDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "verdict": {
+          "enum": [
+            "verified_closed",
+            "rejected"
+          ]
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "rejectionReasonCodes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "account_mismatch",
+              "closure_not_confirmed",
+              "evidence_untrusted",
+              "evidence_incomplete",
+              "current_authority_missing"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "externalClosedAt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "assessmentId",
+        "accountId",
+        "numberRevisionId",
+        "resultDigest",
+        "verdict",
+        "recordedAt",
+        "rejectionReasonCodes",
+        "externalClosedAt"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "verified_closed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "externalClosedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+              },
+              "rejectionReasonCodes": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "externalClosedAt": {
+                "type": "null"
+              },
+              "rejectionReasonCodes": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SecureClosureReviewTaskRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.root.1"
+        },
+        "taskCreateKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "account": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expectedVersion": {
+              "$ref": "#/$defs/PositiveBigint"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assignedReviewerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lifecyclePolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requestedExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "purpose": {
+          "const": "account_closure_verification"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "taskCreateKey",
+        "account",
+        "securedAccountNumberRevisionId",
+        "assignedReviewerUserId",
+        "lifecyclePolicyRevisionId",
+        "requestedExpiresAt",
+        "reason",
+        "purpose"
+      ]
+    },
+    "SecureClosureReviewTaskResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "taskVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assignedReviewerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "actualExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "state": {
+          "const": "open"
+        },
+        "purpose": {
+          "const": "account_closure_verification"
+        }
+      },
+      "required": [
+        "reviewTaskId",
+        "taskVersion",
+        "accountId",
+        "securedAccountNumberRevisionId",
+        "assignedReviewerUserId",
+        "actualExpiresAt",
+        "state",
+        "purpose"
+      ]
+    },
+    "ClosurePurpose": {
+      "const": "account_closure_verification"
+    },
+    "PartNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "PageSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "Unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "const": "unknown"
+        },
+        "operationReceiptId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retryAfterSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        }
+      },
+      "required": [
+        "outcome",
+        "operationReceiptId",
+        "retryAfterSeconds"
+      ]
+    },
+    "NotFound": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "const": "not_found"
+        }
+      },
+      "required": [
+        "outcome"
+      ]
+    },
+    "Denied": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "const": "denied"
+        },
+        "reasonCode": {
+          "enum": [
+            "not_visible",
+            "purpose_forbidden",
+            "current_authority_missing",
+            "task_inactive",
+            "grant_inactive",
+            "evidence_unavailable",
+            "policy_unavailable",
+            "version_stale",
+            "immutable_state",
+            "content_conflict"
+          ]
+        }
+      },
+      "required": [
+        "outcome",
+        "reasonCode"
+      ]
+    },
+    "ClosureTaskSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "taskVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assignedReviewerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "actualExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "completed",
+            "cancelled",
+            "expired"
+          ]
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        }
+      },
+      "required": [
+        "reviewTaskId",
+        "taskVersion",
+        "accountId",
+        "securedAccountNumberRevisionId",
+        "assignedReviewerUserId",
+        "actualExpiresAt",
+        "state",
+        "purpose"
+      ]
+    },
+    "TaskCreateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.root.1"
+        },
+        "taskCreateKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "account": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expectedVersion": {
+              "$ref": "#/$defs/PositiveBigint"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assignedReviewerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lifecyclePolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requestedExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "purpose": {
+          "const": "account_closure_verification"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "taskCreateKey",
+        "account",
+        "securedAccountNumberRevisionId",
+        "assignedReviewerUserId",
+        "lifecyclePolicyRevisionId",
+        "requestedExpiresAt",
+        "reason",
+        "purpose"
+      ]
+    },
+    "TaskCreateResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/ClosureTaskSnapshot"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "TaskGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        }
+      },
+      "required": [
+        "reviewTaskId",
+        "purpose"
+      ]
+    },
+    "TaskGetResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "result": {
+              "$ref": "#/$defs/ClosureTaskSnapshot"
+            }
+          },
+          "required": [
+            "outcome",
+            "result"
+          ]
+        },
+        {
+          "$ref": "#/$defs/NotFound"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        }
+      ]
+    },
+    "TaskCancelRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "cancelKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        }
+      },
+      "required": [
+        "reviewTaskId",
+        "expectedVersion",
+        "cancelKey",
+        "reason",
+        "purpose"
+      ]
+    },
+    "TaskCancelResult": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ClosureTaskSnapshot"
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "cancelled"
+            }
+          }
+        }
+      ]
+    },
+    "TaskCancelResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/TaskCancelResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "UploadGrantSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uploadGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_upload"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked",
+            "expired",
+            "sealed"
+          ]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "maxParts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "maxPartBytes": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "maxTotalBytes": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "uploadGrantId",
+        "version",
+        "sessionId",
+        "purpose",
+        "state",
+        "expiresAt",
+        "maxParts",
+        "maxPartBytes",
+        "maxTotalBytes"
+      ]
+    },
+    "EvidenceSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "numberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "evidenceKind": {
+          "const": "bank_closure_confirmation"
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_intake"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "sealed",
+            "scan_pending",
+            "scanning",
+            "clean",
+            "blocked",
+            "aborted",
+            "expired"
+          ]
+        },
+        "manifestRevision": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "uploadGrant": {
+          "$ref": "#/$defs/UploadGrantSnapshot"
+        },
+        "securedEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "blockingReasonCodes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "malware",
+              "unsupported_format",
+              "digest_mismatch",
+              "unsafe_content",
+              "policy_blocked"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "sessionId",
+        "version",
+        "accountId",
+        "numberRevisionId",
+        "evidenceKind",
+        "purpose",
+        "state",
+        "manifestRevision"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "open"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "expiresAt",
+              "uploadGrant"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "uploadGrant"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "clean"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "securedEvidenceRevisionId"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "securedEvidenceRevisionId"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "blocked"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "blockingReasonCodes"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "blockingReasonCodes"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "EvidenceBeginRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.1"
+        },
+        "beginKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "account": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expectedVersion": {
+              "$ref": "#/$defs/PositiveBigint"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+        },
+        "evidenceKind": {
+          "const": "bank_closure_confirmation"
+        },
+        "expectedByteSize": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "expectedDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "intakePolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_intake"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "beginKey",
+        "account",
+        "securedAccountNumberRevisionId",
+        "legalEntityId",
+        "currencyCode",
+        "evidenceKind",
+        "expectedByteSize",
+        "expectedDigest",
+        "intakePolicyRevisionId",
+        "purpose"
+      ]
+    },
+    "EvidenceBeginResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/EvidenceSnapshot"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "EvidenceGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_intake"
+        }
+      },
+      "required": [
+        "sessionId",
+        "purpose"
+      ]
+    },
+    "EvidenceGetResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "result": {
+              "$ref": "#/$defs/EvidenceSnapshot"
+            }
+          },
+          "required": [
+            "outcome",
+            "result"
+          ]
+        },
+        {
+          "$ref": "#/$defs/NotFound"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        }
+      ]
+    },
+    "UploadGrantGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uploadGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_upload"
+        }
+      },
+      "required": [
+        "uploadGrantId",
+        "purpose"
+      ]
+    },
+    "UploadGrantGetResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "result": {
+              "$ref": "#/$defs/UploadGrantSnapshot"
+            }
+          },
+          "required": [
+            "outcome",
+            "result"
+          ]
+        },
+        {
+          "$ref": "#/$defs/NotFound"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        }
+      ]
+    },
+    "PartPutRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "uploadGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "partNumber": {
+          "$ref": "#/$defs/PartNumber"
+        },
+        "contentLength": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "partDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "declaredContentType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_upload"
+        }
+      },
+      "required": [
+        "sessionId",
+        "uploadGrantId",
+        "partNumber",
+        "contentLength",
+        "partDigest",
+        "declaredContentType",
+        "purpose"
+      ]
+    },
+    "PartMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "partId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "partNumber": {
+          "$ref": "#/$defs/PartNumber"
+        },
+        "byteCount": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "contentDigest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "partId",
+        "sessionId",
+        "partNumber",
+        "byteCount",
+        "contentDigest"
+      ]
+    },
+    "PartPutResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "$ref": "#/$defs/PartMetadata"
+        },
+        "manifestRevision": {
+          "$ref": "#/$defs/PositiveBigint"
+        }
+      },
+      "required": [
+        "part",
+        "manifestRevision"
+      ]
+    },
+    "PartPutResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/PartPutResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "PartsRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "pageSize": {
+              "$ref": "#/$defs/PageSize"
+            },
+            "purpose": {
+              "const": "bank_closure_evidence_intake"
+            }
+          },
+          "required": [
+            "sessionId",
+            "pageSize",
+            "purpose"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "pageSize": {
+              "$ref": "#/$defs/PageSize"
+            },
+            "manifestRevision": {
+              "$ref": "#/$defs/PositiveBigint"
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "purpose": {
+              "const": "bank_closure_evidence_intake"
+            }
+          },
+          "required": [
+            "sessionId",
+            "pageSize",
+            "manifestRevision",
+            "cursor",
+            "purpose"
+          ]
+        }
+      ]
+    },
+    "PartsResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifestRevision": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "memberCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "totalBytes": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PartMetadata"
+          },
+          "minItems": 0,
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "hasMore": {
+          "type": "boolean"
+        },
+        "nextCursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "sessionId",
+        "manifestRevision",
+        "memberCount",
+        "totalBytes",
+        "parts",
+        "hasMore"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "hasMore": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "nextCursor"
+            ],
+            "properties": {
+              "parts": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "nextCursor"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "PartsResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/PartsResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "SealRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "sealKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "manifestRevision": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "totalByteSize": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "contentDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_intake"
+        }
+      },
+      "required": [
+        "sessionId",
+        "expectedVersion",
+        "sealKey",
+        "manifestRevision",
+        "totalByteSize",
+        "contentDigest",
+        "purpose"
+      ]
+    },
+    "SealResult": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EvidenceSnapshot"
+        },
+        {
+          "properties": {
+            "state": {
+              "enum": [
+                "sealed",
+                "scan_pending",
+                "scanning",
+                "clean",
+                "blocked"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SealResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/SealResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "EvidenceAbortRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "abortKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_intake"
+        }
+      },
+      "required": [
+        "sessionId",
+        "expectedVersion",
+        "abortKey",
+        "reason",
+        "purpose"
+      ]
+    },
+    "EvidenceAbortResult": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/EvidenceSnapshot"
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "aborted"
+            }
+          }
+        }
+      ]
+    },
+    "EvidenceAbortResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/EvidenceAbortResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "ScanRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scanKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifestRevision": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "scanSequence": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "scannerProfileRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scanAdmissionPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "providerEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "wholeDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "verdict": {
+          "enum": [
+            "clean",
+            "blocked",
+            "error"
+          ]
+        },
+        "detectedContentType": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "purpose": {
+          "const": "bank_closure_evidence_scan"
+        }
+      },
+      "required": [
+        "scanKey",
+        "sessionId",
+        "manifestId",
+        "manifestRevision",
+        "scanSequence",
+        "scannerProfileRevisionId",
+        "scanAdmissionPolicyRevisionId",
+        "providerEvidenceRevisionId",
+        "wholeDigest",
+        "verdict",
+        "detectedContentType",
+        "purpose"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "clean"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "detectedContentType": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ScanResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scanResultId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scanSequence": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "verdict": {
+          "enum": [
+            "clean",
+            "blocked",
+            "error"
+          ]
+        },
+        "detectedContentType": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scannedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "securedEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "scanResultId",
+        "sessionId",
+        "manifestId",
+        "scanSequence",
+        "verdict",
+        "detectedContentType",
+        "scannedAt"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "clean"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "securedEvidenceRevisionId"
+            ],
+            "properties": {
+              "detectedContentType": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "securedEvidenceRevisionId"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ScanResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/ScanResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "GrantRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.1"
+        },
+        "grantKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedOwnershipEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "verificationPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "account_closure_verification"
+        },
+        "rangeStart": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "rangeEndInclusive": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "grantKey",
+        "accountId",
+        "securedAccountNumberRevisionId",
+        "securedOwnershipEvidenceRevisionId",
+        "reviewTaskId",
+        "verificationPolicyRevisionId",
+        "purpose"
+      ],
+      "dependentRequired": {
+        "rangeStart": [
+          "rangeEndInclusive"
+        ],
+        "rangeEndInclusive": [
+          "rangeStart"
+        ]
+      }
+    },
+    "GrantSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "numberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "evidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reviewerUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked",
+            "expired",
+            "consumed"
+          ]
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "contentDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "byteSize": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "rangeStart": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "rangeEndInclusive": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        }
+      },
+      "required": [
+        "reviewGrantId",
+        "version",
+        "reviewTaskId",
+        "accountId",
+        "numberRevisionId",
+        "evidenceRevisionId",
+        "reviewerUserId",
+        "purpose",
+        "state",
+        "startsAt",
+        "expiresAt",
+        "contentDigest",
+        "byteSize",
+        "rangeStart",
+        "rangeEndInclusive"
+      ]
+    },
+    "GrantResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/GrantSnapshot"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "GrantGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        }
+      },
+      "required": [
+        "reviewGrantId",
+        "purpose"
+      ]
+    },
+    "GrantGetResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "result": {
+              "$ref": "#/$defs/GrantSnapshot"
+            }
+          },
+          "required": [
+            "outcome",
+            "result"
+          ]
+        },
+        {
+          "$ref": "#/$defs/NotFound"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        }
+      ]
+    },
+    "GrantRevokeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "revokeKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        }
+      },
+      "required": [
+        "reviewGrantId",
+        "expectedVersion",
+        "revokeKey",
+        "reason",
+        "purpose"
+      ]
+    },
+    "GrantRevokeResult": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/GrantSnapshot"
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "revoked"
+            }
+          }
+        }
+      ]
+    },
+    "GrantRevokeResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/GrantRevokeResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "ReadBytesRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "readKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "ifMatchDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "rangeStart": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "rangeEndInclusive": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        }
+      },
+      "required": [
+        "reviewGrantId",
+        "readKey",
+        "ifMatchDigest",
+        "purpose"
+      ],
+      "dependentRequired": {
+        "rangeStart": [
+          "rangeEndInclusive"
+        ],
+        "rangeEndInclusive": [
+          "rangeStart"
+        ]
+      }
+    },
+    "ReadBytesResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "readReceiptId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "contentType": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "contentLength": {
+              "$ref": "#/$defs/PositiveBigint"
+            },
+            "cacheControl": {
+              "const": "no-store"
+            },
+            "contentDisposition": {
+              "const": "inline; filename=\"secured-evidence\""
+            },
+            "bodyTransport": {
+              "const": "raw_bytes_not_json_base64"
+            },
+            "httpStatus": {
+              "const": 200
+            }
+          },
+          "required": [
+            "readReceiptId",
+            "contentDigest",
+            "contentType",
+            "contentLength",
+            "cacheControl",
+            "contentDisposition",
+            "bodyTransport",
+            "httpStatus"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "readReceiptId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "contentType": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "contentLength": {
+              "$ref": "#/$defs/PositiveBigint"
+            },
+            "cacheControl": {
+              "const": "no-store"
+            },
+            "contentDisposition": {
+              "const": "inline; filename=\"secured-evidence\""
+            },
+            "bodyTransport": {
+              "const": "raw_bytes_not_json_base64"
+            },
+            "httpStatus": {
+              "const": 206
+            },
+            "rangeStart": {
+              "$ref": "#/$defs/NonnegativeBigint"
+            },
+            "rangeEndInclusive": {
+              "$ref": "#/$defs/NonnegativeBigint"
+            },
+            "totalByteSize": {
+              "$ref": "#/$defs/PositiveBigint"
+            }
+          },
+          "required": [
+            "readReceiptId",
+            "contentDigest",
+            "contentType",
+            "contentLength",
+            "cacheControl",
+            "contentDisposition",
+            "bodyTransport",
+            "httpStatus",
+            "rangeStart",
+            "rangeEndInclusive",
+            "totalByteSize"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "original_send_already_authorized_or_completed"
+            },
+            "originalReadStatus": {
+              "$ref": "#/$defs/ReadStatusResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "originalReadStatus"
+          ]
+        }
+      ]
+    },
+    "ReadStatusRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewGrantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "readKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "purpose": {
+          "$ref": "#/$defs/ClosurePurpose"
+        }
+      },
+      "required": [
+        "reviewGrantId",
+        "readKey",
+        "purpose"
+      ]
+    },
+    "ReadStatusResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "readReceiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "grantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "enum": [
+            "authorized",
+            "sent",
+            "denied",
+            "delivery_unknown"
+          ]
+        },
+        "rangeStart": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "rangeEndInclusive": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "authorizedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "finishedAt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "safeResultCode": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "readReceiptId",
+        "grantId",
+        "state",
+        "rangeStart",
+        "rangeEndInclusive",
+        "authorizedAt",
+        "finishedAt",
+        "safeResultCode"
+      ]
+    },
+    "ReadStatusResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "result": {
+              "$ref": "#/$defs/ReadStatusResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "result"
+          ]
+        },
+        {
+          "$ref": "#/$defs/NotFound"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        }
+      ]
+    },
+    "AssessmentRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.secure-closure.candidate.509.1"
+        },
+        "verificationKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "account": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expectedVersion": {
+              "$ref": "#/$defs/PositiveBigint"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "securedAccountNumberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reviewTaskId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ownershipVerificationRevisionId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "只在真实存在同账户/号码旧核验时使用；NULL不削弱本次专用closure task及实际关户验真"
+        },
+        "lifecyclePolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "securedEvidenceRevisionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "externalClosedAt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "accountMatches": {
+              "type": "boolean"
+            },
+            "externalClosureConfirmed": {
+              "type": "boolean"
+            },
+            "evidenceAdmissible": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "accountMatches",
+            "externalClosureConfirmed",
+            "evidenceAdmissible"
+          ]
+        },
+        "purpose": {
+          "const": "account_closure_assessment"
+        },
+        "verdict": {
+          "enum": [
+            "verified_closed",
+            "rejected"
+          ]
+        },
+        "rejectionReasonCodes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "account_mismatch",
+              "closure_not_confirmed",
+              "evidence_untrusted",
+              "evidence_incomplete",
+              "current_authority_missing"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "verificationKey",
+        "account",
+        "securedAccountNumberRevisionId",
+        "reviewTaskId",
+        "ownershipVerificationRevisionId",
+        "lifecyclePolicyRevisionId",
+        "securedEvidenceRevisionIds",
+        "externalClosedAt",
+        "checks",
+        "purpose",
+        "verdict",
+        "rejectionReasonCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "verified_closed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "externalClosedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+              },
+              "checks": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "accountMatches": {
+                    "const": true
+                  },
+                  "externalClosureConfirmed": {
+                    "const": true
+                  },
+                  "evidenceAdmissible": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "accountMatches",
+                  "externalClosureConfirmed",
+                  "evidenceAdmissible"
+                ]
+              },
+              "rejectionReasonCodes": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "externalClosedAt": {
+                "type": "null"
+              },
+              "rejectionReasonCodes": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AssessmentResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/SecureClosureAssessmentResult"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "SummaryRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "assessmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedResultDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "summaryKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "purpose": {
+          "const": "account_closure_verified_summary"
+        }
+      },
+      "required": [
+        "assessmentId",
+        "expectedResultDigest",
+        "summaryKey",
+        "purpose"
+      ]
+    },
+    "SummaryIssued": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documentRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "schemaCode": {
+          "const": "BankClosureVerifiedSummary.v1"
+        },
+        "assessmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "issuedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "documentRevisionId",
+        "contentDigest",
+        "schemaCode",
+        "assessmentId",
+        "issuedAt"
+      ]
+    },
+    "SummaryResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "known"
+            },
+            "result": {
+              "$ref": "#/$defs/SummaryIssued"
+            },
+            "replayed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "outcome",
+            "result",
+            "replayed"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    },
+    "SummaryGetRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summaryRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "purpose": {
+          "const": "account_closure_verified_summary"
+        }
+      },
+      "required": [
+        "summaryRevisionId",
+        "purpose"
+      ]
+    },
+    "SummaryGetResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "result": {
+              "$ref": "#/$defs/BankClosureVerifiedSummary"
+            }
+          },
+          "required": [
+            "outcome",
+            "result"
+          ]
+        },
+        {
+          "$ref": "#/$defs/NotFound"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        }
+      ]
+    },
+    "BankRiskResolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "BankRiskResolution.v1"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "numberRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+        },
+        "originalRestrictionReceiptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "riskFindingEvidenceRevisionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "resolutionEvidenceRevisionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "resolutionAuthorityPolicyRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "responsibleUserId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "resolutionResult": {
+          "const": "resolved"
+        },
+        "resultDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "producerUserId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "contractKind",
+        "tenantId",
+        "accountId",
+        "numberRevisionId",
+        "legalEntityId",
+        "currencyCode",
+        "originalRestrictionReceiptId",
+        "riskFindingEvidenceRevisionIds",
+        "resolutionEvidenceRevisionIds",
+        "resolutionAuthorityPolicyRevisionId",
+        "responsibleUserId",
+        "resolvedAt",
+        "resolutionResult",
+        "resultDigest",
+        "producerUserId"
+      ]
+    },
+    "CashCustodyWatermark": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "CashCustodyWatermark.v1"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cashVaultId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "observedVaultVersion": {
+          "$ref": "#/$defs/PositiveBigint"
+        },
+        "currentCustodyEventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "legalEntityId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "currencyCode": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$(?![\\s\\S])"
+        },
+        "readViewRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "predicateProgramCode": {
+          "const": "cash.custody.full_movements.v1"
+        },
+        "memberManifestRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "memberManifestDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "memberCount": {
+          "$ref": "#/$defs/NonnegativeBigint"
+        },
+        "openingEvidenceRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceWatermarkDigest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "producerUserId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "contractKind",
+        "tenantId",
+        "cashVaultId",
+        "observedVaultVersion",
+        "currentCustodyEventId",
+        "legalEntityId",
+        "currencyCode",
+        "capturedAt",
+        "readViewRevisionId",
+        "predicateProgramCode",
+        "memberManifestRevisionId",
+        "memberManifestDigest",
+        "memberCount",
+        "openingEvidenceRevisionId",
+        "sourceWatermarkDigest",
+        "producerUserId"
+      ]
+    },
+    "Policy-scanner_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "account_security.scanner_profile"
+        },
+        "policyKind": {
+          "const": "scanner_profile"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/AppliesTo"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scannerAlgorithm": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/AlgorithmRef"
+                },
+                {
+                  "properties": {
+                    "slotCode": {
+                      "const": "account_security.scanner.v1"
+                    }
+                  }
+                }
+              ]
+            },
+            "scannerIssuerPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "supportedMediaProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "scannerConfigurationCode": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+            },
+            "clientMayAssertScanVerdict": {
+              "const": false
+            },
+            "scanErrorMeaning": {
+              "const": "not_clean"
+            },
+            "returnOcrToOrdinaryLogs": {
+              "const": false
+            }
+          },
+          "required": [
+            "scannerAlgorithm",
+            "scannerIssuerPolicy",
+            "supportedMediaProfileCodes",
+            "scannerConfigurationCode",
+            "clientMayAssertScanVerdict",
+            "scanErrorMeaning",
+            "returnOcrToOrdinaryLogs"
+          ]
+        }
+      },
+      "required": [
+        "contractKind",
+        "policyKind",
+        "appliesTo",
+        "settings"
+      ]
+    },
+    "Policy-scan_admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "account_security.scan_admission"
+        },
+        "policyKind": {
+          "const": "scan_admission"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/AppliesTo"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scannerProfilePolicyRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "acceptedMediaProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "requireVerdict": {
+              "const": "clean"
+            },
+            "requireExactManifestDigest": {
+              "const": true
+            },
+            "scanFailureAction": {
+              "const": "blocked_or_pending_no_evidence_identity"
+            },
+            "admissionProcedure": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/AlgorithmRef"
+                },
+                {
+                  "properties": {
+                    "slotCode": {
+                      "const": "account_security.scan_admit.v1"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "scannerProfilePolicyRevisionId",
+            "acceptedMediaProfileCodes",
+            "requireVerdict",
+            "requireExactManifestDigest",
+            "scanFailureAction",
+            "admissionProcedure"
+          ]
+        }
+      },
+      "required": [
+        "contractKind",
+        "policyKind",
+        "appliesTo",
+        "settings"
+      ]
+    },
+    "Policy-account_lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "account_security.account_lifecycle"
+        },
+        "policyKind": {
+          "const": "account_lifecycle"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/AppliesTo"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowedActions": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "activateVerified",
+                  "suspend",
+                  "resume",
+                  "close"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true
+            },
+            "ownershipVerificationPolicyRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "requiredEvidenceProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "currentRiskEvaluator": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/AlgorithmRef"
+                },
+                {
+                  "properties": {
+                    "slotCode": {
+                      "const": "account_security.current_risk.v1"
+                    }
+                  }
+                }
+              ]
+            },
+            "approvalAuthorityPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "closedMayResume": {
+              "const": false
+            },
+            "closingMayDeleteHistoricalPayments": {
+              "const": false
+            },
+            "requireCurrentAuthorityPerExecution": {
+              "const": true
+            },
+            "historicalVerificationAloneAuthorizesActivation": {
+              "const": false
+            },
+            "sendBankInstruction": {
+              "const": false
+            }
+          },
+          "required": [
+            "allowedActions",
+            "ownershipVerificationPolicyRevisionId",
+            "requiredEvidenceProfileCodes",
+            "currentRiskEvaluator",
+            "approvalAuthorityPolicy",
+            "closedMayResume",
+            "closingMayDeleteHistoricalPayments",
+            "requireCurrentAuthorityPerExecution",
+            "historicalVerificationAloneAuthorizesActivation",
+            "sendBankInstruction"
+          ]
+        }
+      },
+      "required": [
+        "contractKind",
+        "policyKind",
+        "appliesTo",
+        "settings"
+      ]
+    },
+    "LookupRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "operationCode": {
+          "enum": [
+            "task.create",
+            "task.cancel",
+            "evidence.begin",
+            "part.put",
+            "seal",
+            "abort",
+            "scan.record",
+            "grant.request",
+            "grant.revoke",
+            "assessment.record",
+            "summary.issue"
+          ]
+        },
+        "originalOperationKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "purpose": {
+          "const": "account_closure_original_result"
+        }
+      },
+      "required": [
+        "operationCode",
+        "originalOperationKey",
+        "purpose"
+      ]
+    },
+    "LookupResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "task.create"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/ClosureTaskSnapshot"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "task.cancel"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/TaskCancelResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "evidence.begin"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/EvidenceSnapshot"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "part.put"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/PartPutResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "seal"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/SealResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "abort"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/EvidenceAbortResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "scan.record"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/ScanResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "grant.request"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/GrantSnapshot"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "grant.revoke"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/GrantRevokeResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "assessment.record"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/SecureClosureAssessmentResult"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "const": "found"
+            },
+            "operationCode": {
+              "const": "summary.issue"
+            },
+            "originalResult": {
+              "$ref": "#/$defs/SummaryIssued"
+            }
+          },
+          "required": [
+            "outcome",
+            "operationCode",
+            "originalResult"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        },
+        {
+          "$ref": "#/$defs/NotFound"
+        },
+        {
+          "$ref": "#/$defs/Denied"
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/B-bankAccount_activateVerified"
+    },
+    {
+      "$ref": "#/$defs/B-bankAccount_close"
+    },
+    {
+      "$ref": "#/$defs/B-bankAccount_createDraft"
+    },
+    {
+      "$ref": "#/$defs/B-bankAccount_resume"
+    },
+    {
+      "$ref": "#/$defs/B-bankAccount_suspend"
+    },
+    {
+      "$ref": "#/$defs/B-cashAccount_create"
+    },
+    {
+      "$ref": "#/$defs/B-cashAccount_transferCustody"
+    }
+  ]
+}

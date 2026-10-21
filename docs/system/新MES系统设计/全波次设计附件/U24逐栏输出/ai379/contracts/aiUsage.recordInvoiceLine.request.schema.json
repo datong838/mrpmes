@@ -1,0 +1,248 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "u24-ai-ingestion.design.1"
+    },
+    "producerEventKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sourceArchive": {
+      "type": "object",
+      "properties": {
+        "schemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "documentRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "schemaRevisionId",
+        "documentRevisionId",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "providerAccountKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "invoiceKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "lineKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "lineRevisionNo": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,18}$"
+    },
+    "scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "request"
+            },
+            "requestId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "requestId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "period_aggregate"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "periodFrom": {
+      "type": "string",
+      "format": "date"
+    },
+    "periodToExclusive": {
+      "type": "string",
+      "format": "date"
+    },
+    "currencyCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,8})?$"
+    },
+    "itemKind": {
+      "enum": [
+        "charge",
+        "credit"
+      ]
+    },
+    "entryMode": {
+      "enum": [
+        "initial",
+        "replacement"
+      ]
+    },
+    "correctionOfId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "supersedesLineId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "financialKind": {
+      "enum": [
+        "standard",
+        "adjustment"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "producerEventKey",
+    "sourceArchive",
+    "observedAt",
+    "providerAccountKey",
+    "invoiceKey",
+    "lineKey",
+    "lineRevisionNo",
+    "scope",
+    "periodFrom",
+    "periodToExclusive",
+    "currencyCode",
+    "amount",
+    "itemKind",
+    "entryMode",
+    "correctionOfId",
+    "supersedesLineId",
+    "financialKind"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "entryMode": {
+            "const": "initial"
+          }
+        },
+        "required": [
+          "entryMode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "lineRevisionNo": {
+            "const": "1"
+          },
+          "supersedesLineId": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entryMode": {
+            "const": "replacement"
+          }
+        },
+        "required": [
+          "entryMode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "lineRevisionNo": {
+            "type": "string",
+            "pattern": "^(?:[2-9]|[1-9][0-9]{1,18})$"
+          },
+          "supersedesLineId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "financialKind": {
+            "const": "standard"
+          }
+        },
+        "required": [
+          "financialKind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "correctionOfId": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "correctionOfId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u24:ai379:recordInvoiceLine:request:design.1",
+  "title": "aiUsage.recordInvoiceLine request 私有设计候选"
+}

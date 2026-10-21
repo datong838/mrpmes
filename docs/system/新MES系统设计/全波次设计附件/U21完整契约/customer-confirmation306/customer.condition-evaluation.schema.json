@@ -1,0 +1,363 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "customer.condition-evaluation.1"
+    },
+    "evaluationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "conditionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "confirmationFactId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "targetSpecRevisionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dischargeMode": {
+      "enum": [
+        "customer_followup",
+        "verified_object_predicate"
+      ]
+    },
+    "customerFollowupFactId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "result": {
+      "enum": [
+        "satisfied",
+        "failed",
+        "incomplete"
+      ]
+    },
+    "algorithmRevisionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+    },
+    "comparisonDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sources": {
+      "$ref": "#/$defs/SourceSet"
+    },
+    "issueCodes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+      },
+      "minItems": 0,
+      "maxItems": 100,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "evaluationId",
+    "conditionId",
+    "confirmationFactId",
+    "targetSpecRevisionId",
+    "dischargeMode",
+    "customerFollowupFactId",
+    "result",
+    "algorithmRevisionId",
+    "expiresAt",
+    "comparisonDigest",
+    "sources",
+    "issueCodes"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "dischargeMode": {
+            "const": "customer_followup"
+          }
+        },
+        "required": [
+          "dischargeMode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "customerFollowupFactId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "customerFollowupFactId"
+        ]
+      },
+      "else": {
+        "properties": {
+          "customerFollowupFactId": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "customerFollowupFactId"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "satisfied"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sources": {
+            "properties": {
+              "completeness": {
+                "const": "complete"
+              },
+              "records": {
+                "minItems": 1
+              }
+            }
+          },
+          "issueCodes": {
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "sources",
+          "issueCodes"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "SourceSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "completeness": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ]
+        },
+        "observedCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expectedCount": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manifestDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRecord"
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        },
+        "incompleteReasonCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "completeness",
+        "observedCount",
+        "expectedCount",
+        "manifestDigest",
+        "records",
+        "incompleteReasonCodes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "completeness": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "completeness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expectedCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "incompleteReasonCodes": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "expectedCount",
+              "incompleteReasonCodes"
+            ]
+          }
+        }
+      ]
+    },
+    "SourceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tableCode": {
+          "enum": [
+            "customer_engineering_authority_revision",
+            "customer_engineering_authority_control",
+            "customer_engineering_review_package",
+            "customer_engineering_package_document",
+            "customer_engineering_confirmation_case",
+            "customer_engineering_response_observation",
+            "customer_engineering_verification",
+            "customer_engineering_confirmation_fact",
+            "customer_engineering_confirmation_condition",
+            "customer_engineering_condition_evaluation",
+            "customer_engineering_resolution",
+            "customer_engineering_confirmation_application",
+            "customer_engineering_hold",
+            "business_partner",
+            "partner_contact",
+            "legal_entity",
+            "product_spec",
+            "product_spec_revision",
+            "domain_draft_revision",
+            "engineering_bundle_revision",
+            "engineering_bundle_member",
+            "engineering_bundle_conversion",
+            "sales_order",
+            "sales_order_line",
+            "document_revision",
+            "business_rule_revision",
+            "business_rule_binding",
+            "approval_instance",
+            "product_algorithm_revision",
+            "contract_schema_revision",
+            "command_receipt",
+            "command_receipt_snapshot",
+            "contract_command_revision",
+            "business_rule_definition",
+            "approval_step",
+            "approval_route_node",
+            "approval_command_binding",
+            "user_account",
+            "role",
+            "permission",
+            "role_permission",
+            "user_role",
+            "access_policy_revision",
+            "authorization_delegation",
+            "read_context_scope_snapshot",
+            "rule_definition_profile_adoption",
+            "rule_trust_governance_execution",
+            "engineering_parameter_definition",
+            "engineering_parameter_definition_revision",
+            "engineering_parameter_value",
+            "uom",
+            "item",
+            "production_order",
+            "work_operation",
+            "delivery",
+            "delivery_line",
+            "delivery_notice",
+            "delivery_notice_line",
+            "customer_quote",
+            "customer_quote_revision",
+            "customer_quote_line",
+            "quote_customer_condition",
+            "quote_order_acceptance"
+          ]
+        },
+        "sourceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceVersion": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 19,
+              "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$",
+              "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceSchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recordDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "rawRecordJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1048576
+        }
+      },
+      "required": [
+        "tableCode",
+        "sourceId",
+        "sourceVersion",
+        "sourceSchemaRevisionId",
+        "recordDigest",
+        "rawRecordJson"
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:customer-confirmation306:customer.condition-evaluation.schema.json"
+}

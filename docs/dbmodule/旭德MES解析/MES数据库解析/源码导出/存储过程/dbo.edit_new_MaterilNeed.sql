@@ -1,0 +1,114 @@
+﻿-- dbo.edit_new_MaterilNeed  [SQL_STORED_PROCEDURE]  created=2023-06-02 08:43:57  modified=2024-12-06 22:45:29  params=15  encrypted=0
+
+CREATE PROCEDURE [dbo].[edit_new_MaterilNeed]
+@sqdh	varchar(10),
+@sqrq	varchar(10),
+@sqbm	varchar(10),
+@zdrdm	varchar(16),
+@cx	int	,
+@cldm	varchar(16),
+@needReason	varchar(30),
+@needQuantity	decimal(10, 3),
+@iNote	varchar(100),
+@bindWfddbh varchar(1000),
+@bindScsb varchar(2000),
+@lyyPerson varchar(16),
+@monthFlag int ,
+@jj varchar(3),
+@result char(2) output 
+as
+set @result='01'
+if @jj='add'
+begin
+  if @cx=1 
+  begin
+    insert into materialNeedCata(sqdh,sqrq,sqbm,zdrdm,createDate,lastUpdateDate,monthFlag) values 
+      (@sqdh,@sqrq,@sqbm,@zdrdm,CONVERT(varchar(30), GETDATE(), 120),CONVERT(varchar(30), GETDATE(), 120),@monthFlag)
+    if @@error<>0 
+     set @result='00'  
+  end
+  insert into materialNeedDetails(sqdh,cx,cldm,needReason,needQuantity,iNote,iState,bindWfddbh,bindScsb,lyyPerson) values
+  (@sqdh,@cx,@cldm,@needReason,@needQuantity,@iNote,'01',@bindWfddbh,@bindScsb,@lyyPerson)
+  if @@error<>0 
+   set @result='00'
+
+end
+if @jj='upe'
+begin
+  if @cx=1 
+  begin
+    update materialNeedCata
+      set sqrq=@sqrq,sqbm=@sqbm,lastUpdateDate=CONVERT(varchar(30), GETDATE(), 120),monthFlag=@monthFlag
+    where sqdh=@sqdh  
+  end
+  if exists( select * from materialNeedDetails where sqdh=@sqdh and cx=@cx)
+  begin
+    update materialNeedDetails
+      set cldm=@cldm,needReason=@needReason,needQuantity=@needQuantity,iNote=@iNote,
+      bindWfddbh=@bindWfddbh,bindScsb=@bindScsb,lyyPerson=@lyyPerson,
+      iState=case when iState='03' then '01' else iState end
+    where sqdh=@sqdh
+     and cx=@cx
+    if @@error<>0 
+      set @result='00' 
+  end
+  else
+  begin
+   insert into materialNeedDetails(sqdh,cx,cldm,needReason,needQuantity,iNote,iState,bindWfddbh,bindScsb,lyyPerson) values
+    (@sqdh,@cx,@cldm,@needReason,@needQuantity,@iNote,'01',@bindWfddbh,@bindScsb,@lyyPerson)
+    if @@error<>0 
+     set @result='00'
+  end
+end
+if @jj='del'
+begin
+  delete from materialNeedDetails 
+  where sqdh=@sqdh
+   and cx=@cx
+  if @@error<>0 
+   set @result='00'
+  if exists( select * from materialNeedDetails where sqdh=@sqdh)
+  begin   
+    update materialNeedDetails
+      set cx=cx-1
+    where sqdh=@sqdh 
+      and cx>@cx
+    if @@error<>0 
+     set @result='00'  
+  end
+  else
+  begin
+    delete from materialNeedCata
+    where sqdh=@sqdh
+    if @@error<>0 
+     set @result='00'
+  end 
+  --删除相关订单
+  delete materialNeedBindkhdd where sqdh=@sqdh and sqdcx=@cx
+  if @@error<>0 
+     set @result='00'
+  update materialNeedBindkhdd
+    set sqdcx=sqdcx-1
+  where sqdh=@sqdh 
+      and sqdcx>@cx
+  if @@error<>0 
+     set @result='00'             
+  --删除相关设备
+  delete materialNeedBindScsb where sqdh=@sqdh and sqdcx=@cx
+  if @@error<>0 
+     set @result='00'
+  update materialNeedBindScsb
+    set sqdcx=sqdcx-1
+  where sqdh=@sqdh 
+      and sqdcx>@cx
+  if @@error<>0 
+     set @result='00'    
+end
+
+
+ if @@error<>0 
+   set @result='00'
+ return
+
+
+

@@ -1,0 +1,70 @@
+{
+  "revision": "MEM-0429",
+  "programId": "assembly429",
+  "producerStages": [
+    {
+      "stage": "prepare",
+      "rule": "同原transport key＋封存纯意图构造logical；业务事实/批准不改变；完整logical摘要含key，纯意图摘要不含。当前源刷新不改变业务意图。"
+    },
+    {
+      "stage": "invoke",
+      "rule": "依实际领域profile完整来源/预算/锁序及最终重核，仅调用该unit一次领域函数；不得调用旧endpoint生成第二receipt。"
+    },
+    {
+      "stage": "compose",
+      "rule": "真实领域响应按该AV精确domainResponse Schema保存在/result；当前receipt与事件元数据来自唯一实际receipt。外层completed仅已提交命令；失败/unknown不得伪造posted。"
+    },
+    {
+      "stage": "persist",
+      "rule": "同事务按141实际FK先command_receipt_snapshot再execution binding；request/response Schema与JSON同层同版。原字段payload/transport/private/子结果/完整response摘要分别固定，禁止父子摘要环。"
+    }
+  ],
+  "consumerRules": [
+    {
+      "consumer": "desktop_and_ai",
+      "rule": "先按精确AV与command schema解码，外层/status及/receipt只定命令终态；原领域状态从/result对应Schema读取。unknown沿原key查询，不能换key重做。AI不得把草稿或诊断当正式生效。"
+    },
+    {
+      "consumer": "domain_detail",
+      "rule": "有nativeResult时精确读/result/nativeResult；无该属性时读/result。联合分支由原业务Schema判定，不凭字段存在取first/last。业务更深层result原样保留，不通用扁平化。"
+    },
+    {
+      "consumer": "import",
+      "rule": "目标receipt只来自该unit的/receipt，目标领域正文在/result；导入编排本身的回执与被调目标真实回执不混。whole_batch回滚不留已提交目标，per_unit保各完整unit终态；不得按CSV行重做。"
+    },
+    {
+      "consumer": "correction",
+      "rule": "固定计划精确target AV/Schema/unit决定调用，五种目标11个unit不按code任取；纠正只登记工资草稿时不可显示工资发布/付款。"
+    },
+    {
+      "consumer": "worker_and_internal",
+      "rule": "2后台/4内部沿原caller权限及阶段；outbox只重投已有消息，不再次领域写；event使用独立event Schema，不给它添加响应/result前缀。"
+    },
+    {
+      "consumer": "reports_and_knowledge",
+      "rule": "22输出仍按冻结Dataset与154主列/59辅助原粒度读取真实事实；不得把完整response摊成报表总计。39知识库/25视图解释领域状态，不以回执或Wiki授权限。"
+    },
+    {
+      "consumer": "by_key",
+      "rule": "核当前访问权后返回原完整response副本，只改顶层/receipt/replayed=true；保存原件及内层receipt、完成时间、源与hash不改。查询自己的key不自动获得原私有执行上下文或撤权后业务正文。"
+    }
+  ],
+  "rejectPredicates": [
+    "transport/logical key不等",
+    "AV/code/当前逻辑URI或实际命令版不等",
+    "原snapshot请求/响应Schema与消息层次不等",
+    "外层与当前内层receipt身份、key、原完成时点不等",
+    "把执行INPUT摘要当logical payload摘要",
+    "子结果投影URI或摘要Codec错误",
+    "生产者再调用旧endpoint或同事件换key再产生效力",
+    "把event响应前缀化",
+    "把unknown/rejected转换为completed",
+    "将撤权后的原键查询当正文访问授权"
+  ],
+  "notProven": [
+    "全部来源正文与writer配方完备",
+    "完整Schema引擎验证",
+    "SQL或部署",
+    "真实企业等价验收"
+  ]
+}

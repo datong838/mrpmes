@@ -1,0 +1,3122 @@
+{
+  "revision": "MEM-0200",
+  "modelBefore": {
+    "version": "U21-working.99",
+    "sha256": "03a1152e62d08b7ed99f1c972298512f0df08e02d44b385cb463dbc31cbe24b2"
+  },
+  "status": "DETAILED_SIX_OBJECT_PROPOSAL_NOT_APPLIED",
+  "tables": [
+    {
+      "name": "physical_occurrence_case",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "服务器登记时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实actor",
+          "ref": "user_account"
+        },
+        {
+          "name": "occurrence_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "execution或shipment",
+          "ref": ""
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际有权场地",
+          "ref": "site"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "待核实可未知；入账前必须定位",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "实际CAS",
+          "ref": ""
+        },
+        {
+          "name": "canonical_case_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "重复归并root；禁止链/环",
+          "ref": "physical_occurrence_case"
+        },
+        {
+          "name": "assurance_state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "reported/confirmed/disputed/incomplete",
+          "ref": ""
+        },
+        {
+          "name": "posting_state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "not_requested/pending/partial/materialized/no_post",
+          "ref": ""
+        },
+        {
+          "name": "management_state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "open/under_review/closed/merged",
+          "ref": ""
+        },
+        {
+          "name": "current_verification_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "仅当前已接受occurrence核验，不接identity/reconciliation报告替代",
+          "ref": "physical_verification"
+        },
+        {
+          "name": "last_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "最后处置",
+          "ref": "physical_resolution"
+        },
+        {
+          "name": "identity_state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "unknown/verified/collision",
+          "ref": ""
+        },
+        {
+          "name": "identity_namespace",
+          "type": "varchar(128)",
+          "nullable": true,
+          "meaning": "实际受准命名空间",
+          "ref": ""
+        },
+        {
+          "name": "identity_digest",
+          "type": "varchar(64)",
+          "nullable": true,
+          "meaning": "规范真实事件身份",
+          "ref": ""
+        },
+        {
+          "name": "identity_policy_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实受准身份匹配规则",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "current_identity_verification_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "仅当前已接受identity核验；不替发生事实核验",
+          "ref": "physical_verification"
+        },
+        {
+          "name": "current_reconciliation_verification_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "仅当前已接受reconciliation核验；不替事实/身份",
+          "ref": "physical_verification"
+        },
+        {
+          "name": "needs_revalidation",
+          "type": "boolean",
+          "nullable": false,
+          "meaning": "新报告/证据使待正式效果须重核；不自动撤销既确认事实或冻结全部业务",
+          "ref": ""
+        }
+      ],
+      "immutable": false,
+      "partition": null,
+      "routing": "tenant业务分片，与实际领域效果/回执同片",
+      "status": "PROPOSAL_NOT_APPLIED",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "lifecycle_version"
+          ],
+          "expression": "lifecycle_version >= 1",
+          "meaning": "正数CAS"
+        },
+        {
+          "columns": [
+            "canonical_case_id",
+            "id"
+          ],
+          "expression": "canonical_case_id IS NULL OR canonical_case_id <> id",
+          "meaning": "跨行无链/环与已有效果冲突仍事务核"
+        },
+        {
+          "columns": [
+            "identity_state",
+            "identity_namespace",
+            "identity_digest",
+            "identity_policy_revision_id"
+          ],
+          "expression": "identity_state <> 'verified' OR (identity_namespace IS NOT NULL AND identity_digest IS NOT NULL AND identity_policy_revision_id IS NOT NULL)",
+          "meaning": "verified身份必须真实规范来源"
+        },
+        {
+          "columns": [
+            "management_state",
+            "canonical_case_id"
+          ],
+          "expression": "(management_state='merged' AND canonical_case_id IS NOT NULL) OR (management_state<>'merged' AND canonical_case_id IS NULL)",
+          "meaning": "根和已归并case明确"
+        },
+        {
+          "columns": [
+            "occurrence_kind"
+          ],
+          "expression": "occurrence_kind IN ('execution','shipment')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        },
+        {
+          "columns": [
+            "assurance_state"
+          ],
+          "expression": "assurance_state IN ('reported','confirmed','disputed','incomplete')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        },
+        {
+          "columns": [
+            "posting_state"
+          ],
+          "expression": "posting_state IN ('not_requested','pending','partial','materialized','no_post')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        },
+        {
+          "columns": [
+            "management_state"
+          ],
+          "expression": "management_state IN ('open','under_review','closed','merged')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        },
+        {
+          "columns": [
+            "identity_state"
+          ],
+          "expression": "identity_state IN ('unknown','verified','collision')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "site_id",
+            "occurrence_kind",
+            "identity_namespace",
+            "identity_digest"
+          ],
+          "where": "identity_state='verified' AND canonical_case_id IS NULL",
+          "meaning": "同受准身份只一个root；部分唯一不自动等于真正物理身份已核实"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "site_id"
+          ],
+          "target": "site",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "canonical_case_id"
+          ],
+          "target": "physical_occurrence_case",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "last_resolution_id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_identity_verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_reconciliation_verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_verification_id",
+            "id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "last_resolution_id",
+            "id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_identity_verification_id",
+            "id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_reconciliation_verification_id",
+            "id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        }
+      ]
+    },
+    {
+      "name": "physical_observation",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "服务器登记时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实actor",
+          "ref": "user_account"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "原案件",
+          "ref": "physical_occurrence_case"
+        },
+        {
+          "name": "previous_observation_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "追加更正原报告",
+          "ref": "physical_observation"
+        },
+        {
+          "name": "source_channel",
+          "type": "varchar(32)",
+          "nullable": false,
+          "meaning": "manual/device/carrier/import等受准渠道",
+          "ref": ""
+        },
+        {
+          "name": "source_namespace",
+          "type": "varchar(128)",
+          "nullable": true,
+          "meaning": "真实来源账户/通道域，不存凭据",
+          "ref": ""
+        },
+        {
+          "name": "source_event_key",
+          "type": "varchar(256)",
+          "nullable": true,
+          "meaning": "该域内原事件号；未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "time_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "exact/bounded/unknown",
+          "ref": ""
+        },
+        {
+          "name": "occurred_from",
+          "type": "timestamptz",
+          "nullable": true,
+          "meaning": "已知原发生时点/下界",
+          "ref": ""
+        },
+        {
+          "name": "occurred_until",
+          "type": "timestamptz",
+          "nullable": true,
+          "meaning": "精确同from或真实上界",
+          "ref": ""
+        },
+        {
+          "name": "time_unknown_reason",
+          "type": "varchar(2000)",
+          "nullable": true,
+          "meaning": "未知发生时间原原因",
+          "ref": ""
+        },
+        {
+          "name": "quantity_state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "known/unknown/not_applicable",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "meaning": "真实声称数量，未知不得0",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "已知数量实际单位",
+          "ref": "uom"
+        },
+        {
+          "name": "quantity_unknown_reason",
+          "type": "varchar(2000)",
+          "nullable": true,
+          "meaning": "数量未知原因",
+          "ref": ""
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "实际收件时间",
+          "ref": ""
+        },
+        {
+          "name": "claim_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "封闭原报告结构",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "claim_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "原声称/证据清单归档",
+          "ref": "document_revision"
+        },
+        {
+          "name": "claim_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "原归档sha",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "原收件命令回执",
+          "ref": "command_receipt"
+        }
+      ],
+      "immutable": true,
+      "partition": null,
+      "routing": "tenant业务分片，与实际领域效果/回执同片",
+      "status": "PROPOSAL_NOT_APPLIED",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "case_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "time_kind",
+            "occurred_from",
+            "occurred_until",
+            "time_unknown_reason"
+          ],
+          "expression": "(time_kind='exact' AND occurred_from IS NOT NULL AND occurred_until IS NOT NULL AND occurred_from=occurred_until AND time_unknown_reason IS NULL) OR (time_kind='bounded' AND occurred_from IS NOT NULL AND occurred_until IS NOT NULL AND occurred_from<occurred_until AND time_unknown_reason IS NULL) OR (time_kind='unknown' AND occurred_from IS NULL AND occurred_until IS NULL AND time_unknown_reason IS NOT NULL AND length(btrim(time_unknown_reason))>0)",
+          "meaning": "明确原发生时点，不用收件替代"
+        },
+        {
+          "columns": [
+            "quantity_state",
+            "quantity",
+            "uom_id",
+            "quantity_unknown_reason"
+          ],
+          "expression": "(quantity_state='known' AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL AND quantity_unknown_reason IS NULL) OR (quantity_state='unknown' AND quantity IS NULL AND uom_id IS NULL AND quantity_unknown_reason IS NOT NULL AND length(btrim(quantity_unknown_reason))>0) OR (quantity_state='not_applicable' AND quantity IS NULL AND uom_id IS NULL AND quantity_unknown_reason IS NULL)",
+          "meaning": "不适用由原报告kind/受准政策核，不以此绕已知发运数量"
+        },
+        {
+          "columns": [
+            "source_namespace",
+            "source_event_key"
+          ],
+          "expression": "(source_namespace IS NULL AND source_event_key IS NULL) OR (source_namespace IS NOT NULL AND source_event_key IS NOT NULL)",
+          "meaning": "未明来源保NULL，实际认证/命名空间另核"
+        },
+        {
+          "columns": [
+            "source_channel"
+          ],
+          "expression": "source_channel IN ('manual','device','carrier','import','email','paper')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "source_channel",
+            "source_namespace",
+            "source_event_key"
+          ],
+          "where": "previous_observation_id IS NULL AND source_namespace IS NOT NULL AND source_event_key IS NOT NULL",
+          "meaning": "原报告按可靠来源键防重；更正追加原链不覆原声称"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "case_id"
+          ],
+          "target": "physical_occurrence_case",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_observation_id"
+          ],
+          "target": "physical_observation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "claim_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "claim_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_observation_id",
+            "case_id"
+          ],
+          "target": "physical_observation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        }
+      ]
+    },
+    {
+      "name": "physical_verification",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "服务器登记时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实actor",
+          "ref": "user_account"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实原案件身份，同租户同scope",
+          "ref": "physical_occurrence_case"
+        },
+        {
+          "name": "verification_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "occurrence/identity/reconciliation",
+          "ref": ""
+        },
+        {
+          "name": "result",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "confirmed/disputed/incomplete",
+          "ref": ""
+        },
+        {
+          "name": "algorithm_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "受准固定核验/解释算法，非客户端passed",
+          "ref": "product_algorithm_revision"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际受准核验政策修订",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "capture_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "原capture解释结构身份",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "capture_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "全源原核验归档原件身份",
+          "ref": "document_revision"
+        },
+        {
+          "name": "capture_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "全源原核验归档",
+          "ref": ""
+        },
+        {
+          "name": "comparison_digest",
+          "type": "varchar(64)",
+          "nullable": true,
+          "meaning": "完整稳定比较，未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "source_member_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "实际完整源集合",
+          "ref": ""
+        },
+        {
+          "name": "source_complete",
+          "type": "boolean",
+          "nullable": false,
+          "meaning": "真实采集完整，不由client填",
+          "ref": ""
+        },
+        {
+          "name": "observed_case_version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "原核验case版本",
+          "ref": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "meaning": "准入窗口，原报告不改",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "本次真实原命令回执",
+          "ref": "command_receipt"
+        }
+      ],
+      "immutable": true,
+      "partition": null,
+      "routing": "tenant业务分片，与实际领域效果/回执同片",
+      "status": "PROPOSAL_NOT_APPLIED",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "case_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "verification_kind"
+          ],
+          "expression": "verification_kind IN ('occurrence','identity','reconciliation')",
+          "meaning": "三目的不能互换"
+        },
+        {
+          "columns": [
+            "result",
+            "source_complete",
+            "comparison_digest"
+          ],
+          "expression": "result <> 'confirmed' OR (source_complete IS TRUE AND comparison_digest IS NOT NULL)",
+          "meaning": "真完整和比较摘要只是门，可信生产者/同源另核"
+        },
+        {
+          "columns": [
+            "result"
+          ],
+          "expression": "result IN ('confirmed','disputed','incomplete')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "case_id"
+          ],
+          "target": "physical_occurrence_case",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "algorithm_revision_id"
+          ],
+          "target": "product_algorithm_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "capture_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "capture_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        }
+      ]
+    },
+    {
+      "name": "physical_resolution",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "服务器登记时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实actor",
+          "ref": "user_account"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实原案件身份，同租户同scope",
+          "ref": "physical_occurrence_case"
+        },
+        {
+          "name": "action",
+          "type": "varchar(32)",
+          "nullable": false,
+          "meaning": "accept/dispute/merge/plan/no_post/close/correct等有限动作",
+          "ref": ""
+        },
+        {
+          "name": "from_version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "操作前真实case CAS",
+          "ref": ""
+        },
+        {
+          "name": "to_version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "成功提交后的相邻case CAS",
+          "ref": ""
+        },
+        {
+          "name": "verification_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "具名原核验，需核case/kind/result/当前准入",
+          "ref": "physical_verification"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "需要独立批准时真实限定binding",
+          "ref": "approval_command_binding"
+        },
+        {
+          "name": "target_canonical_case_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "仅merge/correction合法",
+          "ref": "physical_occurrence_case"
+        },
+        {
+          "name": "reason",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "meaning": "实际处置或限制原因，非空白",
+          "ref": ""
+        },
+        {
+          "name": "impact_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "完整影响原档解释结构",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "impact_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "完整影响原档身份",
+          "ref": "document_revision"
+        },
+        {
+          "name": "impact_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "原影响档sha，不等实际处置已完成",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "本次真实原命令回执",
+          "ref": "command_receipt"
+        }
+      ],
+      "immutable": true,
+      "partition": null,
+      "routing": "tenant业务分片，与实际领域效果/回执同片",
+      "status": "PROPOSAL_NOT_APPLIED",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "case_id",
+          "to_version"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "case_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "from_version",
+            "to_version"
+          ],
+          "expression": "from_version >= 1 AND to_version=from_version+1",
+          "meaning": "同case一真实相邻处置，旧链不可覆盖"
+        },
+        {
+          "columns": [
+            "action"
+          ],
+          "expression": "action IN ('observe','correct_observation','accept_occurrence','accept_identity','accept_reconciliation','dispute','merge','plan','materialize','no_post','close','correct_resolution','restrict_scope','release_restriction')",
+          "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "case_id"
+          ],
+          "target": "physical_occurrence_case",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_canonical_case_id"
+          ],
+          "target": "physical_occurrence_case",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verification_id",
+            "case_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        }
+      ]
+    },
+    {
+      "name": "physical_application",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "服务器登记时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实actor",
+          "ref": "user_account"
+        },
+        {
+          "name": "canonical_case_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际无父root案件，非随意新UUID",
+          "ref": "physical_occurrence_case"
+        },
+        {
+          "name": "verification_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "本实际效果的原reconciliation核验，必须同canonical case",
+          "ref": "physical_verification"
+        },
+        {
+          "name": "resolution_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "原受控处置，需同root和具名action",
+          "ref": "physical_resolution"
+        },
+        {
+          "name": "effect_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "meaning": "execution/resource_observation/live_hold/delivery/inventory_txn",
+          "ref": ""
+        },
+        {
+          "name": "effect_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "meaning": "可信计划内稳定业务单元键",
+          "ref": ""
+        },
+        {
+          "name": "effect_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "固定效果与原来源业务摘要",
+          "ref": ""
+        },
+        {
+          "name": "resource_execution_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实正式执行尝试效果，不造未知assignment",
+          "ref": "resource_execution"
+        },
+        {
+          "name": "resource_observation_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实现场观察效果，不冒完整execution",
+          "ref": "resource_actual_observation"
+        },
+        {
+          "name": "resource_live_hold_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实物理占用效果，不能与管理restriction混淆",
+          "ref": "resource_live_hold"
+        },
+        {
+          "name": "delivery_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实发货事实效果，必须与实际库存依赖闭包一致",
+          "ref": "delivery"
+        },
+        {
+          "name": "inventory_txn_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实已核库存效果，不造虚假批次/余额",
+          "ref": "inventory_txn"
+        },
+        {
+          "name": "origin_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "meaning": "固定observed_exception",
+          "ref": ""
+        },
+        {
+          "name": "effect_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "原效果证明结构身份",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "effect_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际效果及来源完整证明原档",
+          "ref": "document_revision"
+        },
+        {
+          "name": "effect_document_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "原效果证明sha",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "该实际效果/编排原命令回执",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "occurrence_verification_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "该效果实际依据的原occurrence核验",
+          "ref": "physical_verification"
+        },
+        {
+          "name": "identity_verification_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "该效果实际依据的原identity核验",
+          "ref": "physical_verification"
+        }
+      ],
+      "immutable": true,
+      "partition": null,
+      "routing": "tenant业务分片，与实际领域效果/回执同片",
+      "status": "PROPOSAL_NOT_APPLIED",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "canonical_case_id",
+          "effect_kind",
+          "effect_key"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "effect_kind",
+            "resource_execution_id",
+            "resource_observation_id",
+            "resource_live_hold_id",
+            "delivery_id",
+            "inventory_txn_id"
+          ],
+          "expression": "(effect_kind='execution' AND resource_execution_id IS NOT NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NULL AND delivery_id IS NULL AND inventory_txn_id IS NULL) OR (effect_kind='resource_observation' AND resource_execution_id IS NULL AND resource_observation_id IS NOT NULL AND resource_live_hold_id IS NULL AND delivery_id IS NULL AND inventory_txn_id IS NULL) OR (effect_kind='live_hold' AND resource_execution_id IS NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NOT NULL AND delivery_id IS NULL AND inventory_txn_id IS NULL) OR (effect_kind='delivery' AND resource_execution_id IS NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NULL AND delivery_id IS NOT NULL AND inventory_txn_id IS NULL) OR (effect_kind='inventory_txn' AND resource_execution_id IS NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NULL AND delivery_id IS NULL AND inventory_txn_id IS NOT NULL)",
+          "meaning": "恰一真实typed分支，kind与目标对应"
+        },
+        {
+          "columns": [
+            "origin_kind"
+          ],
+          "expression": "origin_kind='observed_exception'",
+          "meaning": "不冒正常授权出生"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "resource_execution_id"
+          ],
+          "where": "resource_execution_id IS NOT NULL",
+          "meaning": "同真实目标只一个原application，异root冲突先对账"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resource_observation_id"
+          ],
+          "where": "resource_observation_id IS NOT NULL",
+          "meaning": "同真实目标只一个原application，异root冲突先对账"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resource_live_hold_id"
+          ],
+          "where": "resource_live_hold_id IS NOT NULL",
+          "meaning": "同真实目标只一个原application，异root冲突先对账"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_id"
+          ],
+          "where": "delivery_id IS NOT NULL",
+          "meaning": "同真实目标只一个原application，异root冲突先对账"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_txn_id"
+          ],
+          "where": "inventory_txn_id IS NOT NULL",
+          "meaning": "同真实目标只一个原application，异root冲突先对账"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "canonical_case_id"
+          ],
+          "target": "physical_occurrence_case",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resolution_id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resource_execution_id"
+          ],
+          "target": "resource_execution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resource_observation_id"
+          ],
+          "target": "resource_actual_observation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resource_live_hold_id"
+          ],
+          "target": "resource_live_hold",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_id"
+          ],
+          "target": "delivery",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_txn_id"
+          ],
+          "target": "inventory_txn",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "effect_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "effect_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "occurrence_verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verification_id",
+            "canonical_case_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resolution_id",
+            "canonical_case_id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "occurrence_verification_id",
+            "canonical_case_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_verification_id",
+            "canonical_case_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        }
+      ]
+    },
+    {
+      "name": "physical_restriction",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "服务器登记时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实actor",
+          "ref": "user_account"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实原案件身份，同租户同scope",
+          "ref": "physical_occurrence_case"
+        },
+        {
+          "name": "verification_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "具名原核验，需核case/kind/result/当前准入",
+          "ref": "physical_verification"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "独立管理限制批准，不能无依据限制",
+          "ref": "approval_command_binding"
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "真实CAS，成功处置进版",
+          "ref": ""
+        },
+        {
+          "name": "scope_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "resource/inventory_balance/material_lot/warehouse",
+          "ref": ""
+        },
+        {
+          "name": "resource_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "受限制的真实生产资源",
+          "ref": "production_resource"
+        },
+        {
+          "name": "inventory_balance_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "受限制的准确库存余额身份",
+          "ref": "inventory_balance"
+        },
+        {
+          "name": "material_lot_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "受限制的真实物料批次",
+          "ref": "material_lot"
+        },
+        {
+          "name": "warehouse_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "受限制的真实仓库，不能由未知推全仓",
+          "ref": "warehouse"
+        },
+        {
+          "name": "reason",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "meaning": "实际处置或限制原因，非空白",
+          "ref": ""
+        },
+        {
+          "name": "opened_resolution_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "本限制的真实opening处置",
+          "ref": "physical_resolution"
+        },
+        {
+          "name": "opened_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "真实限制生效时点",
+          "ref": ""
+        },
+        {
+          "name": "review_due_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "meaning": "待重核，不等自动解除",
+          "ref": ""
+        },
+        {
+          "name": "closed_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "实际解除处置，未解除NULL",
+          "ref": "physical_resolution"
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "meaning": "真实解除时点，未解除NULL",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "active/released，时钟不直接release",
+          "ref": ""
+        }
+      ],
+      "immutable": false,
+      "partition": null,
+      "routing": "tenant业务分片，与实际领域效果/回执同片",
+      "status": "PROPOSAL_NOT_APPLIED",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "scope_kind",
+            "resource_id",
+            "inventory_balance_id",
+            "material_lot_id",
+            "warehouse_id"
+          ],
+          "expression": "(scope_kind='resource' AND resource_id IS NOT NULL AND inventory_balance_id IS NULL AND material_lot_id IS NULL AND warehouse_id IS NULL) OR (scope_kind='inventory_balance' AND resource_id IS NULL AND inventory_balance_id IS NOT NULL AND material_lot_id IS NULL AND warehouse_id IS NULL) OR (scope_kind='material_lot' AND resource_id IS NULL AND inventory_balance_id IS NULL AND material_lot_id IS NOT NULL AND warehouse_id IS NULL) OR (scope_kind='warehouse' AND resource_id IS NULL AND inventory_balance_id IS NULL AND material_lot_id IS NULL AND warehouse_id IS NOT NULL)",
+          "meaning": "恰一真实typed分支，kind与目标对应"
+        },
+        {
+          "columns": [
+            "verification_id",
+            "approval_binding_id"
+          ],
+          "expression": "verification_id IS NOT NULL OR approval_binding_id IS NOT NULL",
+          "meaning": "引用存在不够，核真实核验目的/独立批准和有据范围"
+        },
+        {
+          "columns": [
+            "state",
+            "closed_resolution_id",
+            "closed_at"
+          ],
+          "expression": "(state='active' AND closed_resolution_id IS NULL AND closed_at IS NULL) OR (state='released' AND closed_resolution_id IS NOT NULL AND closed_at IS NOT NULL)",
+          "meaning": "review_due时钟不直接release"
+        },
+        {
+          "columns": [
+            "lifecycle_version"
+          ],
+          "expression": "lifecycle_version>=1",
+          "meaning": "实际限制CAS"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "case_id"
+          ],
+          "target": "physical_occurrence_case",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verification_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resource_id"
+          ],
+          "target": "production_resource",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "material_lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "warehouse_id"
+          ],
+          "target": "warehouse",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "opened_resolution_id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "closed_resolution_id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false,
+          "status": "PROPOSED"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verification_id",
+            "case_id"
+          ],
+          "target": "physical_verification",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "opened_resolution_id",
+            "case_id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "closed_resolution_id",
+            "case_id"
+          ],
+          "target": "physical_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "case_id"
+          ],
+          "on_delete": "NO ACTION",
+          "deferrable": true,
+          "status": "PROPOSED_SAME_CASE"
+        }
+      ]
+    }
+  ],
+  "crossRowRules": [
+    "全部引用同tenant，case/report/resolution/application/restriction同根",
+    "canonical root无链无环；有冲突已落地效果不能直接merge",
+    "case/effect_kind/effect_key与各typed正式目标全时间唯一",
+    "application五typed目标恰一且kind对应",
+    "restriction四typed scope恰一且kind对应，verification或独立批准至少一",
+    "case当前核验/处置必须同根，变更CAS相邻",
+    "原稿exact/bounded/unknown时间、known/unknown数量分支一致",
+    "所有文档ID/schema/digest真实同源",
+    "clock到review_due仅待复核，不自动释放实物占用",
+    "normal消费者必须识别observed_exception；领域效果/receipt/snapshot/outbox依赖闭包原子",
+    "所有原观察追加需锁canonical root并进真实版本/标needs_revalidation，未核新报告不自动抹旧已确认事实/不自动冻结",
+    "核验自身自然产物不纳稳定业务输入防自循环；原观察/完整证据/当前受准源变化须重新核",
+    "materialize核三个原报告同root和各自目的/准入，不能用身份报告冒发生或用发生报告冒可入账",
+    "approval_instance.subject_id必须真实business_subject桥；其physical_occurrence_case_id等本canonical case，binding命令/意图/依赖/期限/独立步骤同本操作；不得把case UUID填subject_id"
+  ],
+  "publicCommandsRegistered": false,
+  "runtimeVerified": false,
+  "currentReportPurposes": "case occurrence/identity/reconciliation三个指针独立；application永久保三种原报告，不能互换",
+  "existingTableChanges": [
+    {
+      "table": "business_subject",
+      "status": "PROPOSED_NOT_APPLIED",
+      "newFields": [
+        {
+          "name": "physical_occurrence_case_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实物理案件审批主体槽，不把case UUID冒subject ID",
+          "ref": "physical_occurrence_case"
+        }
+      ],
+      "newUnique": [
+        [
+          "tenant_id",
+          "physical_occurrence_case_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "physical_occurrence_case_id"
+        ]
+      ],
+      "newForeignKey": {
+        "columns": [
+          "tenant_id",
+          "physical_occurrence_case_id"
+        ],
+        "target": "physical_occurrence_case",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT"
+      },
+      "checkChanges": [
+        {
+          "old_expression_sha256": "0be8d0edfd28b86d6172e3d287b36eaba515a5fd0d93e022327e7b2a64cae4c3",
+          "new_check": {
+            "columns": [
+              "site_id",
+              "department_id",
+              "employee_id",
+              "user_account_id",
+              "role_id",
+              "item_id",
+              "product_spec_id",
+              "product_spec_revision_id",
+              "warehouse_id",
+              "location_id",
+              "operation_type_id",
+              "equipment_id",
+              "business_partner_id",
+              "material_lot_id",
+              "sales_order_id",
+              "sales_order_line_id",
+              "production_order_id",
+              "work_operation_id",
+              "production_report_id",
+              "purchase_request_id",
+              "purchase_order_id",
+              "purchase_order_line_id",
+              "goods_receipt_id",
+              "goods_receipt_line_id",
+              "subcontract_order_id",
+              "subcontract_receipt_id",
+              "delivery_id",
+              "delivery_line_id",
+              "financial_document_id",
+              "financial_document_line_id",
+              "payment_id",
+              "expense_document_id",
+              "payroll_run_id",
+              "maintenance_order_id",
+              "nonconformance_id",
+              "quality_case_id",
+              "mold_id",
+              "document_revision_id",
+              "business_rule_revision_id",
+              "engineering_change_plan_id",
+              "master_retirement_request_id",
+              "stock_count_id",
+              "schedule_revision_id",
+              "journal_entry_id",
+              "commercial_bill_id",
+              "commodity_trade_id",
+              "demand_request_id",
+              "fund_plan_revision_id",
+              "fund_plan_line_id",
+              "legal_entity_id",
+              "energy_meter_id",
+              "kb_article_id",
+              "kb_article_revision_id",
+              "energy_meter_revision_id",
+              "mold_acceptance_id",
+              "credit_policy_revision_id",
+              "payroll_adjustment_id",
+              "purchase_return_id",
+              "sales_return_id",
+              "data_exchange_batch_id",
+              "inventory_txn_id",
+              "inventory_txn_line_id",
+              "production_report_line_id",
+              "journal_line_id",
+              "settlement_allocation_id",
+              "payroll_line_id",
+              "labor_entry_id",
+              "material_consumption_id",
+              "lot_genealogy_id",
+              "energy_reading_id",
+              "quantity_conversion_result_id",
+              "fund_plan_allocation_id",
+              "subcontract_dispatch_line_id",
+              "subcontract_source_allocation_id",
+              "mold_custody_event_id",
+              "mold_maintenance_id",
+              "commercial_bill_split_id",
+              "uom_id",
+              "inspection_id",
+              "quality_plan_revision_id",
+              "quality_plan_item_id",
+              "quality_characteristic_id",
+              "quality_characteristic_revision_id",
+              "measurement_instrument_id",
+              "instrument_calibration_revision_id",
+              "quality_input_evidence_revision_id",
+              "quality_result_set_revision_id",
+              "quality_observation_id",
+              "quality_result_decision_id",
+              "quality_set_decision_id",
+              "quality_disposition_decision_id",
+              "quality_release_id",
+              "quality_release_reversal_id",
+              "business_impact_snapshot_id",
+              "business_impact_snapshot_item_id",
+              "report_output_allocation_id",
+              "production_report_exception_id",
+              "shared_labor_group_id",
+              "shared_labor_allocation_id",
+              "material_return_source_id",
+              "correction_payload_revision_id",
+              "business_correction_plan_id",
+              "correction_scope_id",
+              "correction_application_id",
+              "stock_count_revision_id",
+              "stock_count_scope_location_id",
+              "stock_count_observation_id",
+              "stock_count_observation_evidence_id",
+              "stock_count_review_id",
+              "stock_count_adjustment_id",
+              "stock_count_line_id",
+              "order_change_request_id",
+              "order_change_line_id",
+              "order_change_evidence_id",
+              "order_change_application_id",
+              "order_change_application_line_id",
+              "sales_order_action_id",
+              "sales_order_action_line_id",
+              "order_commitment_id",
+              "partner_address_revision_id",
+              "delivery_pick_scope_id",
+              "delivery_pick_scope_balance_id",
+              "delivery_notice_id",
+              "delivery_notice_line_id",
+              "delivery_notice_fulfillment_id",
+              "delivery_shipment_evidence_id",
+              "purchase_commercial_revision_id",
+              "receipt_source_binding_id",
+              "receipt_confirmation_id",
+              "receipt_commercial_revision_id",
+              "receipt_source_evidence_id",
+              "receipt_confirmation_evidence_id",
+              "receipt_commercial_evidence_id",
+              "delivery_direct_scope_id",
+              "delivery_direct_fulfillment_id",
+              "return_authorization_id",
+              "return_authorization_line_id",
+              "return_fulfillment_id",
+              "return_disposition_application_id",
+              "auxiliary_return_source_id",
+              "commercial_allowance_id",
+              "return_authorization_evidence_id",
+              "return_fulfillment_evidence_id",
+              "commercial_allowance_evidence_id",
+              "sales_return_line_id",
+              "purchase_return_line_id",
+              "subcontract_aux_material_id",
+              "billing_price_snapshot_id",
+              "billing_rounding_adjustment_id",
+              "tax_document_id",
+              "tax_document_line_id",
+              "tax_debt_allocation_id",
+              "tax_credit_allocation_id",
+              "tax_void_record_id",
+              "tax_document_evidence_id",
+              "tax_void_evidence_id",
+              "billing_source_id",
+              "fx_rate_revision_id",
+              "payment_valuation_snapshot_id",
+              "debt_valuation_snapshot_id",
+              "allocation_valuation_snapshot_id",
+              "settlement_allocation_reversal_id",
+              "fx_rate_evidence_id",
+              "payment_valuation_evidence_id",
+              "debt_valuation_evidence_id",
+              "period_scope_state_id",
+              "period_command_scope_requirement_id",
+              "period_write_fence_use_id",
+              "period_precheck_run_id",
+              "period_precheck_subject_id",
+              "period_precheck_blocker_id",
+              "period_close_scope_binding_id",
+              "period_reopen_grant_id",
+              "period_reopen_command_id",
+              "period_reopen_subject_id",
+              "period_reopen_report_definition_id",
+              "period_reopen_use_id",
+              "period_reopen_resolution_id",
+              "accounting_period_id",
+              "period_close_run_id",
+              "customer_quote_id",
+              "customer_quote_revision_id",
+              "quote_line_identity_id",
+              "customer_quote_line_id",
+              "quote_price_component_id",
+              "quote_market_source_id",
+              "quote_process_scope_id",
+              "quote_customer_condition_id",
+              "quote_order_acceptance_id",
+              "quote_lifecycle_event_id",
+              "quote_reprice_batch_id",
+              "quote_reprice_batch_item_id",
+              "quote_revision_scope_state_id",
+              "quote_reprice_group_id",
+              "quote_reprice_instruction_id",
+              "quote_reprice_market_input_id",
+              "order_commercial_terms_revision_id",
+              "quote_acceptance_capacity_id",
+              "quote_acceptance_price_snapshot_id",
+              "quote_acceptance_reversal_id",
+              "quote_acceptance_reversal_proof_id",
+              "quote_acceptance_billing_capacity_id",
+              "billing_acceptance_allocation_id",
+              "billing_credit_release_capacity_id",
+              "billing_acceptance_release_id",
+              "billing_acceptance_release_proof_id",
+              "process_commercial_price_id",
+              "process_commercial_price_revision_id",
+              "process_price_sync_id",
+              "process_price_sync_item_id",
+              "process_price_piece_surcharge_id",
+              "resource_capacity_pool_id",
+              "production_resource_id",
+              "resource_capacity_revision_id",
+              "resource_capability_revision_id",
+              "resource_calendar_revision_id",
+              "resource_calendar_interval_id",
+              "resource_calendar_interval_source_id",
+              "resource_team_member_id",
+              "resource_operator_qualification_snapshot_id",
+              "resource_booking_id",
+              "resource_booking_resolution_id",
+              "resource_constraint_impact_id",
+              "schedule_input_snapshot_id",
+              "schedule_input_source_id",
+              "schedule_input_predicate_id",
+              "schedule_input_task_id",
+              "schedule_input_resource_id",
+              "schedule_input_material_id",
+              "schedule_simulation_id",
+              "schedule_candidate_assignment_id",
+              "schedule_candidate_resource_id",
+              "schedule_candidate_material_id",
+              "schedule_simulation_blocker_id",
+              "schedule_simulation_score_id",
+              "schedule_input_resource_capability_id",
+              "schedule_release_id",
+              "schedule_release_item_id",
+              "schedule_assignment_resource_id",
+              "schedule_assignment_material_id",
+              "resource_actual_state_id",
+              "resource_actual_observation_id",
+              "resource_execution_id",
+              "resource_execution_end_id",
+              "resource_live_hold_id",
+              "resource_live_hold_resolution_id",
+              "schedule_start_condition_id",
+              "resource_observation_hold_detail_id",
+              "resource_live_hold_booking_id",
+              "resource_execution_phase_id",
+              "resource_execution_phase_end_id",
+              "resource_hold_phase_fact_id",
+              "resource_hold_phase_booking_id",
+              "schedule_remaining_balance_id",
+              "schedule_action_snapshot_id",
+              "schedule_action_assignment_id",
+              "schedule_change_id",
+              "schedule_change_allocation_id",
+              "schedule_closure_id",
+              "schedule_closure_item_id",
+              "schedule_closure_capacity_id",
+              "schedule_reopen_id",
+              "schedule_reopen_line_id",
+              "schedule_reopen_capacity_id",
+              "schedule_reopen_consumption_id",
+              "schedule_booking_disposition_id",
+              "schedule_material_disposition_id",
+              "schedule_input_reopen_id",
+              "operation_output_plan_revision_id",
+              "operation_output_plan_line_id",
+              "report_execution_context_id",
+              "report_execution_binding_id",
+              "report_output_profile_id",
+              "report_completion_component_id",
+              "report_completion_reversal_id",
+              "assignment_completion_projection_id",
+              "operation_completion_projection_id",
+              "report_labor_correction_id",
+              "report_labor_state_id",
+              "labor_entry_state_id",
+              "labor_entry_resolution_id",
+              "shared_labor_state_id",
+              "labor_correction_payroll_impact_id",
+              "labor_correction_cost_impact_id",
+              "source_identity_verification_id",
+              "terminal_identity_id",
+              "source_device_identity_id",
+              "source_device_binding_id",
+              "source_binding_scope_id",
+              "source_event_identity_id",
+              "source_event_capture_id",
+              "source_event_consumption_id",
+              "report_source_event_link_id",
+              "draft_validation_checker_revision_id",
+              "draft_validation_report_id",
+              "draft_validation_dependency_set_id",
+              "draft_validation_dependency_member_id",
+              "draft_validation_issue_id",
+              "access_policy_revision_id",
+              "approval_instance_id",
+              "domain_draft_id",
+              "inventory_balance_id",
+              "inventory_reservation_id",
+              "operator_qualification_id",
+              "schedule_assignment_id",
+              "user_role_id",
+              "report_control_state_id",
+              "resource_team_member_resolution_id",
+              "engineering_bundle_control_id",
+              "engineering_parameter_definition_id",
+              "engineering_parameter_value_id",
+              "engineering_parameter_definition_revision_id",
+              "business_rule_binding_id",
+              "business_rule_definition_id",
+              "rule_scenario_suite_revision_id",
+              "rule_scenario_case_id",
+              "approval_command_binding_id",
+              "approval_step_id",
+              "rule_definition_profile_adoption_id",
+              "rule_publisher_key_revision_id",
+              "rule_publisher_key_control_id",
+              "rule_capability_profile_revision_id",
+              "rule_capability_profile_control_id",
+              "rule_profile_required_case_id",
+              "rule_profile_status_resolution_id",
+              "rule_trust_governance_execution_id",
+              "material_dimension_group_id",
+              "inventory_dimension_balance_id",
+              "inventory_dimension_txn_allocation_id",
+              "inventory_dimension_reservation_id",
+              "inventory_dimension_availability_state_id",
+              "inventory_dimension_reservation_resolution_id",
+              "inventory_dimension_hold_transfer_id",
+              "stock_count_dimension_observation_id",
+              "stock_count_dimension_adjustment_id",
+              "quality_release_dimension_allocation_id",
+              "inventory_dimension_availability_resolution_id",
+              "stock_count_dimension_cutoff_id",
+              "stock_count_source_capture_id",
+              "material_classified_use_event_id",
+              "inventory_dimension_scope_evidence_id",
+              "inventory_dimension_classification_id",
+              "inventory_dimension_classified_flow_id",
+              "inventory_dimension_native_resolution_id",
+              "material_native_use_event_id",
+              "material_custody_event_id",
+              "material_use_cost_reallocation_id",
+              "report_birth_capture_id",
+              "report_physical_correction_event_id",
+              "bom_component_resolution_id",
+              "quality_plan_set_revision_id",
+              "quality_plan_set_member_id",
+              "quality_evidence_policy_revision_id",
+              "route_parameter_profile_revision_id",
+              "quality_plan_item_criterion_source_id",
+              "quality_criterion_resolution_id",
+              "bom_revision_id",
+              "formula_revision_id",
+              "quality_sampling_method_revision_id",
+              "quality_sample_piece_control_id",
+              "quality_sampling_collection_control_id",
+              "quality_measurement_attempt_control_id",
+              "physical_occurrence_case_id"
+            ],
+            "expression": "pg_catalog.num_nonnulls(VARIADIC ARRAY[site_id,department_id,employee_id,user_account_id,role_id,item_id,product_spec_id,product_spec_revision_id,warehouse_id,location_id,operation_type_id,equipment_id,business_partner_id,material_lot_id,sales_order_id,sales_order_line_id,production_order_id,work_operation_id,production_report_id,purchase_request_id,purchase_order_id,purchase_order_line_id,goods_receipt_id,goods_receipt_line_id,subcontract_order_id,subcontract_receipt_id,delivery_id,delivery_line_id,financial_document_id,financial_document_line_id,payment_id,expense_document_id,payroll_run_id,maintenance_order_id,nonconformance_id,quality_case_id,mold_id,document_revision_id,business_rule_revision_id,engineering_change_plan_id,master_retirement_request_id,stock_count_id,schedule_revision_id,journal_entry_id,commercial_bill_id,commodity_trade_id,demand_request_id,fund_plan_revision_id,fund_plan_line_id,legal_entity_id,energy_meter_id,kb_article_id,kb_article_revision_id,energy_meter_revision_id,mold_acceptance_id,credit_policy_revision_id,payroll_adjustment_id,purchase_return_id,sales_return_id,data_exchange_batch_id,inventory_txn_id,inventory_txn_line_id,production_report_line_id,journal_line_id,settlement_allocation_id,payroll_line_id,labor_entry_id,material_consumption_id,lot_genealogy_id,energy_reading_id,quantity_conversion_result_id,fund_plan_allocation_id,subcontract_dispatch_line_id,subcontract_source_allocation_id,mold_custody_event_id,mold_maintenance_id,commercial_bill_split_id,uom_id,inspection_id,quality_plan_revision_id,quality_plan_item_id,quality_characteristic_id,quality_characteristic_revision_id,measurement_instrument_id,instrument_calibration_revision_id,quality_input_evidence_revision_id,quality_result_set_revision_id,quality_observation_id,quality_result_decision_id,quality_set_decision_id,quality_disposition_decision_id,quality_release_id,quality_release_reversal_id,business_impact_snapshot_id,business_impact_snapshot_item_id,report_output_allocation_id,production_report_exception_id,shared_labor_group_id,shared_labor_allocation_id,material_return_source_id,correction_payload_revision_id,business_correction_plan_id,correction_scope_id,correction_application_id,stock_count_revision_id,stock_count_scope_location_id,stock_count_observation_id,stock_count_observation_evidence_id,stock_count_review_id,stock_count_adjustment_id,stock_count_line_id,order_change_request_id,order_change_line_id,order_change_evidence_id,order_change_application_id,order_change_application_line_id,sales_order_action_id,sales_order_action_line_id,order_commitment_id,partner_address_revision_id,delivery_pick_scope_id,delivery_pick_scope_balance_id,delivery_notice_id,delivery_notice_line_id,delivery_notice_fulfillment_id,delivery_shipment_evidence_id,purchase_commercial_revision_id,receipt_source_binding_id,receipt_confirmation_id,receipt_commercial_revision_id,receipt_source_evidence_id,receipt_confirmation_evidence_id,receipt_commercial_evidence_id,delivery_direct_scope_id,delivery_direct_fulfillment_id,return_authorization_id,return_authorization_line_id,return_fulfillment_id,return_disposition_application_id,auxiliary_return_source_id,commercial_allowance_id,return_authorization_evidence_id,return_fulfillment_evidence_id,commercial_allowance_evidence_id,sales_return_line_id,purchase_return_line_id,subcontract_aux_material_id,billing_price_snapshot_id,billing_rounding_adjustment_id,tax_document_id,tax_document_line_id,tax_debt_allocation_id,tax_credit_allocation_id,tax_void_record_id,tax_document_evidence_id,tax_void_evidence_id,billing_source_id,fx_rate_revision_id,payment_valuation_snapshot_id,debt_valuation_snapshot_id,allocation_valuation_snapshot_id,settlement_allocation_reversal_id,fx_rate_evidence_id,payment_valuation_evidence_id,debt_valuation_evidence_id,period_scope_state_id,period_command_scope_requirement_id,period_write_fence_use_id,period_precheck_run_id,period_precheck_subject_id,period_precheck_blocker_id,period_close_scope_binding_id,period_reopen_grant_id,period_reopen_command_id,period_reopen_subject_id,period_reopen_report_definition_id,period_reopen_use_id,period_reopen_resolution_id,accounting_period_id,period_close_run_id,customer_quote_id,customer_quote_revision_id,quote_line_identity_id,customer_quote_line_id,quote_price_component_id,quote_market_source_id,quote_process_scope_id,quote_customer_condition_id,quote_order_acceptance_id,quote_lifecycle_event_id,quote_reprice_batch_id,quote_reprice_batch_item_id,quote_revision_scope_state_id,quote_reprice_group_id,quote_reprice_instruction_id,quote_reprice_market_input_id,order_commercial_terms_revision_id,quote_acceptance_capacity_id,quote_acceptance_price_snapshot_id,quote_acceptance_reversal_id,quote_acceptance_reversal_proof_id,quote_acceptance_billing_capacity_id,billing_acceptance_allocation_id,billing_credit_release_capacity_id,billing_acceptance_release_id,billing_acceptance_release_proof_id,process_commercial_price_id,process_commercial_price_revision_id,process_price_sync_id,process_price_sync_item_id,process_price_piece_surcharge_id,resource_capacity_pool_id,production_resource_id,resource_capacity_revision_id,resource_capability_revision_id,resource_calendar_revision_id,resource_calendar_interval_id,resource_calendar_interval_source_id,resource_team_member_id,resource_operator_qualification_snapshot_id,resource_booking_id,resource_booking_resolution_id,resource_constraint_impact_id,schedule_input_snapshot_id,schedule_input_source_id,schedule_input_predicate_id,schedule_input_task_id,schedule_input_resource_id,schedule_input_material_id,schedule_simulation_id,schedule_candidate_assignment_id,schedule_candidate_resource_id,schedule_candidate_material_id,schedule_simulation_blocker_id,schedule_simulation_score_id,schedule_input_resource_capability_id,schedule_release_id,schedule_release_item_id,schedule_assignment_resource_id,schedule_assignment_material_id,resource_actual_state_id,resource_actual_observation_id,resource_execution_id,resource_execution_end_id,resource_live_hold_id,resource_live_hold_resolution_id,schedule_start_condition_id,resource_observation_hold_detail_id,resource_live_hold_booking_id,resource_execution_phase_id,resource_execution_phase_end_id,resource_hold_phase_fact_id,resource_hold_phase_booking_id,schedule_remaining_balance_id,schedule_action_snapshot_id,schedule_action_assignment_id,schedule_change_id,schedule_change_allocation_id,schedule_closure_id,schedule_closure_item_id,schedule_closure_capacity_id,schedule_reopen_id,schedule_reopen_line_id,schedule_reopen_capacity_id,schedule_reopen_consumption_id,schedule_booking_disposition_id,schedule_material_disposition_id,schedule_input_reopen_id,operation_output_plan_revision_id,operation_output_plan_line_id,report_execution_context_id,report_execution_binding_id,report_output_profile_id,report_completion_component_id,report_completion_reversal_id,assignment_completion_projection_id,operation_completion_projection_id,report_labor_correction_id,report_labor_state_id,labor_entry_state_id,labor_entry_resolution_id,shared_labor_state_id,labor_correction_payroll_impact_id,labor_correction_cost_impact_id,source_identity_verification_id,terminal_identity_id,source_device_identity_id,source_device_binding_id,source_binding_scope_id,source_event_identity_id,source_event_capture_id,source_event_consumption_id,report_source_event_link_id,draft_validation_checker_revision_id,draft_validation_report_id,draft_validation_dependency_set_id,draft_validation_dependency_member_id,draft_validation_issue_id,access_policy_revision_id,approval_instance_id,domain_draft_id,inventory_balance_id,inventory_reservation_id,operator_qualification_id,schedule_assignment_id,user_role_id,report_control_state_id,resource_team_member_resolution_id,engineering_bundle_control_id,engineering_parameter_definition_id,engineering_parameter_value_id,engineering_parameter_definition_revision_id,business_rule_binding_id,business_rule_definition_id,rule_scenario_suite_revision_id,rule_scenario_case_id,approval_command_binding_id,approval_step_id,rule_definition_profile_adoption_id,rule_publisher_key_revision_id,rule_publisher_key_control_id,rule_capability_profile_revision_id,rule_capability_profile_control_id,rule_profile_required_case_id,rule_profile_status_resolution_id,rule_trust_governance_execution_id,material_dimension_group_id,inventory_dimension_balance_id,inventory_dimension_txn_allocation_id,inventory_dimension_reservation_id,inventory_dimension_availability_state_id,inventory_dimension_reservation_resolution_id,inventory_dimension_hold_transfer_id,stock_count_dimension_observation_id,stock_count_dimension_adjustment_id,quality_release_dimension_allocation_id,inventory_dimension_availability_resolution_id,stock_count_dimension_cutoff_id,stock_count_source_capture_id,material_classified_use_event_id,inventory_dimension_scope_evidence_id,inventory_dimension_classification_id,inventory_dimension_classified_flow_id,inventory_dimension_native_resolution_id,material_native_use_event_id,material_custody_event_id,material_use_cost_reallocation_id,report_birth_capture_id,report_physical_correction_event_id,bom_component_resolution_id,quality_plan_set_revision_id,quality_plan_set_member_id,quality_evidence_policy_revision_id,route_parameter_profile_revision_id,quality_plan_item_criterion_source_id,quality_criterion_resolution_id,bom_revision_id,formula_revision_id,quality_sampling_method_revision_id,quality_sample_piece_control_id,quality_sampling_collection_control_id,quality_measurement_attempt_control_id,physical_occurrence_case_id]::uuid[])=1",
+            "meaning": "旧目标与新physical case目标恰一"
+          }
+        },
+        {
+          "old_expression_sha256": "5d602fb3861d12e11602236ae2c38bf8240aed75e959a9eb1b8b0c0d193b3059",
+          "new_check": {
+            "columns": [
+              "subject_kind",
+              "site_id",
+              "department_id",
+              "employee_id",
+              "user_account_id",
+              "role_id",
+              "item_id",
+              "product_spec_id",
+              "product_spec_revision_id",
+              "warehouse_id",
+              "location_id",
+              "operation_type_id",
+              "equipment_id",
+              "business_partner_id",
+              "material_lot_id",
+              "sales_order_id",
+              "sales_order_line_id",
+              "production_order_id",
+              "work_operation_id",
+              "production_report_id",
+              "purchase_request_id",
+              "purchase_order_id",
+              "purchase_order_line_id",
+              "goods_receipt_id",
+              "goods_receipt_line_id",
+              "subcontract_order_id",
+              "subcontract_receipt_id",
+              "delivery_id",
+              "delivery_line_id",
+              "financial_document_id",
+              "financial_document_line_id",
+              "payment_id",
+              "expense_document_id",
+              "payroll_run_id",
+              "maintenance_order_id",
+              "nonconformance_id",
+              "quality_case_id",
+              "mold_id",
+              "document_revision_id",
+              "business_rule_revision_id",
+              "engineering_change_plan_id",
+              "master_retirement_request_id",
+              "stock_count_id",
+              "schedule_revision_id",
+              "journal_entry_id",
+              "commercial_bill_id",
+              "commodity_trade_id",
+              "demand_request_id",
+              "fund_plan_revision_id",
+              "fund_plan_line_id",
+              "legal_entity_id",
+              "energy_meter_id",
+              "kb_article_id",
+              "kb_article_revision_id",
+              "energy_meter_revision_id",
+              "mold_acceptance_id",
+              "credit_policy_revision_id",
+              "payroll_adjustment_id",
+              "purchase_return_id",
+              "sales_return_id",
+              "data_exchange_batch_id",
+              "inventory_txn_id",
+              "inventory_txn_line_id",
+              "production_report_line_id",
+              "journal_line_id",
+              "settlement_allocation_id",
+              "payroll_line_id",
+              "labor_entry_id",
+              "material_consumption_id",
+              "lot_genealogy_id",
+              "energy_reading_id",
+              "quantity_conversion_result_id",
+              "fund_plan_allocation_id",
+              "subcontract_dispatch_line_id",
+              "subcontract_source_allocation_id",
+              "mold_custody_event_id",
+              "mold_maintenance_id",
+              "commercial_bill_split_id",
+              "uom_id",
+              "inspection_id",
+              "quality_plan_revision_id",
+              "quality_plan_item_id",
+              "quality_characteristic_id",
+              "quality_characteristic_revision_id",
+              "measurement_instrument_id",
+              "instrument_calibration_revision_id",
+              "quality_input_evidence_revision_id",
+              "quality_result_set_revision_id",
+              "quality_observation_id",
+              "quality_result_decision_id",
+              "quality_set_decision_id",
+              "quality_disposition_decision_id",
+              "quality_release_id",
+              "quality_release_reversal_id",
+              "business_impact_snapshot_id",
+              "business_impact_snapshot_item_id",
+              "report_output_allocation_id",
+              "production_report_exception_id",
+              "shared_labor_group_id",
+              "shared_labor_allocation_id",
+              "material_return_source_id",
+              "correction_payload_revision_id",
+              "business_correction_plan_id",
+              "correction_scope_id",
+              "correction_application_id",
+              "stock_count_revision_id",
+              "stock_count_scope_location_id",
+              "stock_count_observation_id",
+              "stock_count_observation_evidence_id",
+              "stock_count_review_id",
+              "stock_count_adjustment_id",
+              "stock_count_line_id",
+              "order_change_request_id",
+              "order_change_line_id",
+              "order_change_evidence_id",
+              "order_change_application_id",
+              "order_change_application_line_id",
+              "sales_order_action_id",
+              "sales_order_action_line_id",
+              "order_commitment_id",
+              "partner_address_revision_id",
+              "delivery_pick_scope_id",
+              "delivery_pick_scope_balance_id",
+              "delivery_notice_id",
+              "delivery_notice_line_id",
+              "delivery_notice_fulfillment_id",
+              "delivery_shipment_evidence_id",
+              "purchase_commercial_revision_id",
+              "receipt_source_binding_id",
+              "receipt_confirmation_id",
+              "receipt_commercial_revision_id",
+              "receipt_source_evidence_id",
+              "receipt_confirmation_evidence_id",
+              "receipt_commercial_evidence_id",
+              "delivery_direct_scope_id",
+              "delivery_direct_fulfillment_id",
+              "return_authorization_id",
+              "return_authorization_line_id",
+              "return_fulfillment_id",
+              "return_disposition_application_id",
+              "auxiliary_return_source_id",
+              "commercial_allowance_id",
+              "return_authorization_evidence_id",
+              "return_fulfillment_evidence_id",
+              "commercial_allowance_evidence_id",
+              "sales_return_line_id",
+              "purchase_return_line_id",
+              "subcontract_aux_material_id",
+              "billing_price_snapshot_id",
+              "billing_rounding_adjustment_id",
+              "tax_document_id",
+              "tax_document_line_id",
+              "tax_debt_allocation_id",
+              "tax_credit_allocation_id",
+              "tax_void_record_id",
+              "tax_document_evidence_id",
+              "tax_void_evidence_id",
+              "billing_source_id",
+              "fx_rate_revision_id",
+              "payment_valuation_snapshot_id",
+              "debt_valuation_snapshot_id",
+              "allocation_valuation_snapshot_id",
+              "settlement_allocation_reversal_id",
+              "fx_rate_evidence_id",
+              "payment_valuation_evidence_id",
+              "debt_valuation_evidence_id",
+              "period_scope_state_id",
+              "period_command_scope_requirement_id",
+              "period_write_fence_use_id",
+              "period_precheck_run_id",
+              "period_precheck_subject_id",
+              "period_precheck_blocker_id",
+              "period_close_scope_binding_id",
+              "period_reopen_grant_id",
+              "period_reopen_command_id",
+              "period_reopen_subject_id",
+              "period_reopen_report_definition_id",
+              "period_reopen_use_id",
+              "period_reopen_resolution_id",
+              "accounting_period_id",
+              "period_close_run_id",
+              "customer_quote_id",
+              "customer_quote_revision_id",
+              "quote_line_identity_id",
+              "customer_quote_line_id",
+              "quote_price_component_id",
+              "quote_market_source_id",
+              "quote_process_scope_id",
+              "quote_customer_condition_id",
+              "quote_order_acceptance_id",
+              "quote_lifecycle_event_id",
+              "quote_reprice_batch_id",
+              "quote_reprice_batch_item_id",
+              "quote_revision_scope_state_id",
+              "quote_reprice_group_id",
+              "quote_reprice_instruction_id",
+              "quote_reprice_market_input_id",
+              "order_commercial_terms_revision_id",
+              "quote_acceptance_capacity_id",
+              "quote_acceptance_price_snapshot_id",
+              "quote_acceptance_reversal_id",
+              "quote_acceptance_reversal_proof_id",
+              "quote_acceptance_billing_capacity_id",
+              "billing_acceptance_allocation_id",
+              "billing_credit_release_capacity_id",
+              "billing_acceptance_release_id",
+              "billing_acceptance_release_proof_id",
+              "process_commercial_price_id",
+              "process_commercial_price_revision_id",
+              "process_price_sync_id",
+              "process_price_sync_item_id",
+              "process_price_piece_surcharge_id",
+              "resource_capacity_pool_id",
+              "production_resource_id",
+              "resource_capacity_revision_id",
+              "resource_capability_revision_id",
+              "resource_calendar_revision_id",
+              "resource_calendar_interval_id",
+              "resource_calendar_interval_source_id",
+              "resource_team_member_id",
+              "resource_operator_qualification_snapshot_id",
+              "resource_booking_id",
+              "resource_booking_resolution_id",
+              "resource_constraint_impact_id",
+              "schedule_input_snapshot_id",
+              "schedule_input_source_id",
+              "schedule_input_predicate_id",
+              "schedule_input_task_id",
+              "schedule_input_resource_id",
+              "schedule_input_material_id",
+              "schedule_simulation_id",
+              "schedule_candidate_assignment_id",
+              "schedule_candidate_resource_id",
+              "schedule_candidate_material_id",
+              "schedule_simulation_blocker_id",
+              "schedule_simulation_score_id",
+              "schedule_input_resource_capability_id",
+              "schedule_release_id",
+              "schedule_release_item_id",
+              "schedule_assignment_resource_id",
+              "schedule_assignment_material_id",
+              "resource_actual_state_id",
+              "resource_actual_observation_id",
+              "resource_execution_id",
+              "resource_execution_end_id",
+              "resource_live_hold_id",
+              "resource_live_hold_resolution_id",
+              "schedule_start_condition_id",
+              "resource_observation_hold_detail_id",
+              "resource_live_hold_booking_id",
+              "resource_execution_phase_id",
+              "resource_execution_phase_end_id",
+              "resource_hold_phase_fact_id",
+              "resource_hold_phase_booking_id",
+              "schedule_remaining_balance_id",
+              "schedule_action_snapshot_id",
+              "schedule_action_assignment_id",
+              "schedule_change_id",
+              "schedule_change_allocation_id",
+              "schedule_closure_id",
+              "schedule_closure_item_id",
+              "schedule_closure_capacity_id",
+              "schedule_reopen_id",
+              "schedule_reopen_line_id",
+              "schedule_reopen_capacity_id",
+              "schedule_reopen_consumption_id",
+              "schedule_booking_disposition_id",
+              "schedule_material_disposition_id",
+              "schedule_input_reopen_id",
+              "operation_output_plan_revision_id",
+              "operation_output_plan_line_id",
+              "report_execution_context_id",
+              "report_execution_binding_id",
+              "report_output_profile_id",
+              "report_completion_component_id",
+              "report_completion_reversal_id",
+              "assignment_completion_projection_id",
+              "operation_completion_projection_id",
+              "report_labor_correction_id",
+              "report_labor_state_id",
+              "labor_entry_state_id",
+              "labor_entry_resolution_id",
+              "shared_labor_state_id",
+              "labor_correction_payroll_impact_id",
+              "labor_correction_cost_impact_id",
+              "source_identity_verification_id",
+              "terminal_identity_id",
+              "source_device_identity_id",
+              "source_device_binding_id",
+              "source_binding_scope_id",
+              "source_event_identity_id",
+              "source_event_capture_id",
+              "source_event_consumption_id",
+              "report_source_event_link_id",
+              "draft_validation_checker_revision_id",
+              "draft_validation_report_id",
+              "draft_validation_dependency_set_id",
+              "draft_validation_dependency_member_id",
+              "draft_validation_issue_id",
+              "access_policy_revision_id",
+              "approval_instance_id",
+              "domain_draft_id",
+              "inventory_balance_id",
+              "inventory_reservation_id",
+              "operator_qualification_id",
+              "schedule_assignment_id",
+              "user_role_id",
+              "report_control_state_id",
+              "resource_team_member_resolution_id",
+              "engineering_bundle_control_id",
+              "engineering_parameter_definition_id",
+              "engineering_parameter_value_id",
+              "engineering_parameter_definition_revision_id",
+              "business_rule_binding_id",
+              "business_rule_definition_id",
+              "rule_scenario_suite_revision_id",
+              "rule_scenario_case_id",
+              "approval_command_binding_id",
+              "approval_step_id",
+              "rule_definition_profile_adoption_id",
+              "rule_publisher_key_revision_id",
+              "rule_publisher_key_control_id",
+              "rule_capability_profile_revision_id",
+              "rule_capability_profile_control_id",
+              "rule_profile_required_case_id",
+              "rule_profile_status_resolution_id",
+              "rule_trust_governance_execution_id",
+              "material_dimension_group_id",
+              "inventory_dimension_balance_id",
+              "inventory_dimension_txn_allocation_id",
+              "inventory_dimension_reservation_id",
+              "inventory_dimension_availability_state_id",
+              "inventory_dimension_reservation_resolution_id",
+              "inventory_dimension_hold_transfer_id",
+              "stock_count_dimension_observation_id",
+              "stock_count_dimension_adjustment_id",
+              "quality_release_dimension_allocation_id",
+              "inventory_dimension_availability_resolution_id",
+              "stock_count_dimension_cutoff_id",
+              "stock_count_source_capture_id",
+              "material_classified_use_event_id",
+              "inventory_dimension_scope_evidence_id",
+              "inventory_dimension_classification_id",
+              "inventory_dimension_classified_flow_id",
+              "inventory_dimension_native_resolution_id",
+              "material_native_use_event_id",
+              "material_custody_event_id",
+              "material_use_cost_reallocation_id",
+              "report_birth_capture_id",
+              "report_physical_correction_event_id",
+              "bom_component_resolution_id",
+              "quality_plan_set_revision_id",
+              "quality_plan_set_member_id",
+              "quality_evidence_policy_revision_id",
+              "route_parameter_profile_revision_id",
+              "quality_plan_item_criterion_source_id",
+              "quality_criterion_resolution_id",
+              "bom_revision_id",
+              "formula_revision_id",
+              "quality_sampling_method_revision_id",
+              "quality_sample_piece_control_id",
+              "quality_sampling_collection_control_id",
+              "quality_measurement_attempt_control_id",
+              "quality_exemption_basis_control_id",
+              "quality_scope_account_id",
+              "physical_occurrence_case_id"
+            ],
+            "expression": "(subject_kind='site' AND site_id IS NOT NULL) OR (subject_kind='department' AND department_id IS NOT NULL) OR (subject_kind='employee' AND employee_id IS NOT NULL) OR (subject_kind='user_account' AND user_account_id IS NOT NULL) OR (subject_kind='role' AND role_id IS NOT NULL) OR (subject_kind='item' AND item_id IS NOT NULL) OR (subject_kind='product_spec' AND product_spec_id IS NOT NULL) OR (subject_kind='product_spec_revision' AND product_spec_revision_id IS NOT NULL) OR (subject_kind='warehouse' AND warehouse_id IS NOT NULL) OR (subject_kind='location' AND location_id IS NOT NULL) OR (subject_kind='operation_type' AND operation_type_id IS NOT NULL) OR (subject_kind='equipment' AND equipment_id IS NOT NULL) OR (subject_kind='business_partner' AND business_partner_id IS NOT NULL) OR (subject_kind='material_lot' AND material_lot_id IS NOT NULL) OR (subject_kind='sales_order' AND sales_order_id IS NOT NULL) OR (subject_kind='sales_order_line' AND sales_order_line_id IS NOT NULL) OR (subject_kind='production_order' AND production_order_id IS NOT NULL) OR (subject_kind='work_operation' AND work_operation_id IS NOT NULL) OR (subject_kind='production_report' AND production_report_id IS NOT NULL) OR (subject_kind='purchase_request' AND purchase_request_id IS NOT NULL) OR (subject_kind='purchase_order' AND purchase_order_id IS NOT NULL) OR (subject_kind='purchase_order_line' AND purchase_order_line_id IS NOT NULL) OR (subject_kind='goods_receipt' AND goods_receipt_id IS NOT NULL) OR (subject_kind='goods_receipt_line' AND goods_receipt_line_id IS NOT NULL) OR (subject_kind='subcontract_order' AND subcontract_order_id IS NOT NULL) OR (subject_kind='subcontract_receipt' AND subcontract_receipt_id IS NOT NULL) OR (subject_kind='delivery' AND delivery_id IS NOT NULL) OR (subject_kind='delivery_line' AND delivery_line_id IS NOT NULL) OR (subject_kind='financial_document' AND financial_document_id IS NOT NULL) OR (subject_kind='financial_document_line' AND financial_document_line_id IS NOT NULL) OR (subject_kind='payment' AND payment_id IS NOT NULL) OR (subject_kind='expense_document' AND expense_document_id IS NOT NULL) OR (subject_kind='payroll_run' AND payroll_run_id IS NOT NULL) OR (subject_kind='maintenance_order' AND maintenance_order_id IS NOT NULL) OR (subject_kind='nonconformance' AND nonconformance_id IS NOT NULL) OR (subject_kind='quality_case' AND quality_case_id IS NOT NULL) OR (subject_kind='mold' AND mold_id IS NOT NULL) OR (subject_kind='document_revision' AND document_revision_id IS NOT NULL) OR (subject_kind='business_rule_revision' AND business_rule_revision_id IS NOT NULL) OR (subject_kind='engineering_change_plan' AND engineering_change_plan_id IS NOT NULL) OR (subject_kind='master_retirement_request' AND master_retirement_request_id IS NOT NULL) OR (subject_kind='stock_count' AND stock_count_id IS NOT NULL) OR (subject_kind='schedule_revision' AND schedule_revision_id IS NOT NULL) OR (subject_kind='journal_entry' AND journal_entry_id IS NOT NULL) OR (subject_kind='commercial_bill' AND commercial_bill_id IS NOT NULL) OR (subject_kind='commodity_trade' AND commodity_trade_id IS NOT NULL) OR (subject_kind='demand_request' AND demand_request_id IS NOT NULL) OR (subject_kind='fund_plan_revision' AND fund_plan_revision_id IS NOT NULL) OR (subject_kind='fund_plan_line' AND fund_plan_line_id IS NOT NULL) OR (subject_kind='legal_entity' AND legal_entity_id IS NOT NULL) OR (subject_kind='energy_meter' AND energy_meter_id IS NOT NULL) OR (subject_kind='kb_article' AND kb_article_id IS NOT NULL) OR (subject_kind='kb_article_revision' AND kb_article_revision_id IS NOT NULL) OR (subject_kind='energy_meter_revision' AND energy_meter_revision_id IS NOT NULL) OR (subject_kind='mold_acceptance' AND mold_acceptance_id IS NOT NULL) OR (subject_kind='credit_policy_revision' AND credit_policy_revision_id IS NOT NULL) OR (subject_kind='payroll_adjustment' AND payroll_adjustment_id IS NOT NULL) OR (subject_kind='purchase_return' AND purchase_return_id IS NOT NULL) OR (subject_kind='sales_return' AND sales_return_id IS NOT NULL) OR (subject_kind='data_exchange_batch' AND data_exchange_batch_id IS NOT NULL) OR (subject_kind='inventory_txn' AND inventory_txn_id IS NOT NULL) OR (subject_kind='inventory_txn_line' AND inventory_txn_line_id IS NOT NULL) OR (subject_kind='production_report_line' AND production_report_line_id IS NOT NULL) OR (subject_kind='journal_line' AND journal_line_id IS NOT NULL) OR (subject_kind='settlement_allocation' AND settlement_allocation_id IS NOT NULL) OR (subject_kind='payroll_line' AND payroll_line_id IS NOT NULL) OR (subject_kind='labor_entry' AND labor_entry_id IS NOT NULL) OR (subject_kind='material_consumption' AND material_consumption_id IS NOT NULL) OR (subject_kind='lot_genealogy' AND lot_genealogy_id IS NOT NULL) OR (subject_kind='energy_reading' AND energy_reading_id IS NOT NULL) OR (subject_kind='quantity_conversion_result' AND quantity_conversion_result_id IS NOT NULL) OR (subject_kind='fund_plan_allocation' AND fund_plan_allocation_id IS NOT NULL) OR (subject_kind='subcontract_dispatch_line' AND subcontract_dispatch_line_id IS NOT NULL) OR (subject_kind='subcontract_source_allocation' AND subcontract_source_allocation_id IS NOT NULL) OR (subject_kind='mold_custody_event' AND mold_custody_event_id IS NOT NULL) OR (subject_kind='mold_maintenance' AND mold_maintenance_id IS NOT NULL) OR (subject_kind='commercial_bill_split' AND commercial_bill_split_id IS NOT NULL) OR (subject_kind='uom' AND uom_id IS NOT NULL) OR (subject_kind='inspection' AND inspection_id IS NOT NULL) OR (subject_kind='quality_plan_revision' AND quality_plan_revision_id IS NOT NULL) OR (subject_kind='quality_plan_item' AND quality_plan_item_id IS NOT NULL) OR (subject_kind='quality_characteristic' AND quality_characteristic_id IS NOT NULL) OR (subject_kind='quality_characteristic_revision' AND quality_characteristic_revision_id IS NOT NULL) OR (subject_kind='measurement_instrument' AND measurement_instrument_id IS NOT NULL) OR (subject_kind='instrument_calibration_revision' AND instrument_calibration_revision_id IS NOT NULL) OR (subject_kind='quality_input_evidence_revision' AND quality_input_evidence_revision_id IS NOT NULL) OR (subject_kind='quality_result_set_revision' AND quality_result_set_revision_id IS NOT NULL) OR (subject_kind='quality_observation' AND quality_observation_id IS NOT NULL) OR (subject_kind='quality_result_decision' AND quality_result_decision_id IS NOT NULL) OR (subject_kind='quality_set_decision' AND quality_set_decision_id IS NOT NULL) OR (subject_kind='quality_disposition_decision' AND quality_disposition_decision_id IS NOT NULL) OR (subject_kind='quality_release' AND quality_release_id IS NOT NULL) OR (subject_kind='quality_release_reversal' AND quality_release_reversal_id IS NOT NULL) OR (subject_kind='business_impact_snapshot' AND business_impact_snapshot_id IS NOT NULL) OR (subject_kind='business_impact_snapshot_item' AND business_impact_snapshot_item_id IS NOT NULL) OR (subject_kind='report_output_allocation' AND report_output_allocation_id IS NOT NULL) OR (subject_kind='production_report_exception' AND production_report_exception_id IS NOT NULL) OR (subject_kind='shared_labor_group' AND shared_labor_group_id IS NOT NULL) OR (subject_kind='shared_labor_allocation' AND shared_labor_allocation_id IS NOT NULL) OR (subject_kind='material_return_source' AND material_return_source_id IS NOT NULL) OR (subject_kind='correction_payload_revision' AND correction_payload_revision_id IS NOT NULL) OR (subject_kind='business_correction_plan' AND business_correction_plan_id IS NOT NULL) OR (subject_kind='correction_scope' AND correction_scope_id IS NOT NULL) OR (subject_kind='correction_application' AND correction_application_id IS NOT NULL) OR (subject_kind='stock_count_revision' AND stock_count_revision_id IS NOT NULL) OR (subject_kind='stock_count_scope_location' AND stock_count_scope_location_id IS NOT NULL) OR (subject_kind='stock_count_observation' AND stock_count_observation_id IS NOT NULL) OR (subject_kind='stock_count_observation_evidence' AND stock_count_observation_evidence_id IS NOT NULL) OR (subject_kind='stock_count_review' AND stock_count_review_id IS NOT NULL) OR (subject_kind='stock_count_adjustment' AND stock_count_adjustment_id IS NOT NULL) OR (subject_kind='stock_count_line' AND stock_count_line_id IS NOT NULL) OR (subject_kind='order_change_request' AND order_change_request_id IS NOT NULL) OR (subject_kind='order_change_line' AND order_change_line_id IS NOT NULL) OR (subject_kind='order_change_evidence' AND order_change_evidence_id IS NOT NULL) OR (subject_kind='order_change_application' AND order_change_application_id IS NOT NULL) OR (subject_kind='order_change_application_line' AND order_change_application_line_id IS NOT NULL) OR (subject_kind='sales_order_action' AND sales_order_action_id IS NOT NULL) OR (subject_kind='sales_order_action_line' AND sales_order_action_line_id IS NOT NULL) OR (subject_kind='order_commitment' AND order_commitment_id IS NOT NULL) OR (subject_kind='partner_address_revision' AND partner_address_revision_id IS NOT NULL) OR (subject_kind='delivery_pick_scope' AND delivery_pick_scope_id IS NOT NULL) OR (subject_kind='delivery_pick_scope_balance' AND delivery_pick_scope_balance_id IS NOT NULL) OR (subject_kind='delivery_notice' AND delivery_notice_id IS NOT NULL) OR (subject_kind='delivery_notice_line' AND delivery_notice_line_id IS NOT NULL) OR (subject_kind='delivery_notice_fulfillment' AND delivery_notice_fulfillment_id IS NOT NULL) OR (subject_kind='delivery_shipment_evidence' AND delivery_shipment_evidence_id IS NOT NULL) OR (subject_kind='purchase_commercial_revision' AND purchase_commercial_revision_id IS NOT NULL) OR (subject_kind='receipt_source_binding' AND receipt_source_binding_id IS NOT NULL) OR (subject_kind='receipt_confirmation' AND receipt_confirmation_id IS NOT NULL) OR (subject_kind='receipt_commercial_revision' AND receipt_commercial_revision_id IS NOT NULL) OR (subject_kind='receipt_source_evidence' AND receipt_source_evidence_id IS NOT NULL) OR (subject_kind='receipt_confirmation_evidence' AND receipt_confirmation_evidence_id IS NOT NULL) OR (subject_kind='receipt_commercial_evidence' AND receipt_commercial_evidence_id IS NOT NULL) OR (subject_kind='delivery_direct_scope' AND delivery_direct_scope_id IS NOT NULL) OR (subject_kind='delivery_direct_fulfillment' AND delivery_direct_fulfillment_id IS NOT NULL) OR (subject_kind='return_authorization' AND return_authorization_id IS NOT NULL) OR (subject_kind='return_authorization_line' AND return_authorization_line_id IS NOT NULL) OR (subject_kind='return_fulfillment' AND return_fulfillment_id IS NOT NULL) OR (subject_kind='return_disposition_application' AND return_disposition_application_id IS NOT NULL) OR (subject_kind='auxiliary_return_source' AND auxiliary_return_source_id IS NOT NULL) OR (subject_kind='commercial_allowance' AND commercial_allowance_id IS NOT NULL) OR (subject_kind='return_authorization_evidence' AND return_authorization_evidence_id IS NOT NULL) OR (subject_kind='return_fulfillment_evidence' AND return_fulfillment_evidence_id IS NOT NULL) OR (subject_kind='commercial_allowance_evidence' AND commercial_allowance_evidence_id IS NOT NULL) OR (subject_kind='sales_return_line' AND sales_return_line_id IS NOT NULL) OR (subject_kind='purchase_return_line' AND purchase_return_line_id IS NOT NULL) OR (subject_kind='subcontract_aux_material' AND subcontract_aux_material_id IS NOT NULL) OR (subject_kind='billing_price_snapshot' AND billing_price_snapshot_id IS NOT NULL) OR (subject_kind='billing_rounding_adjustment' AND billing_rounding_adjustment_id IS NOT NULL) OR (subject_kind='tax_document' AND tax_document_id IS NOT NULL) OR (subject_kind='tax_document_line' AND tax_document_line_id IS NOT NULL) OR (subject_kind='tax_debt_allocation' AND tax_debt_allocation_id IS NOT NULL) OR (subject_kind='tax_credit_allocation' AND tax_credit_allocation_id IS NOT NULL) OR (subject_kind='tax_void_record' AND tax_void_record_id IS NOT NULL) OR (subject_kind='tax_document_evidence' AND tax_document_evidence_id IS NOT NULL) OR (subject_kind='tax_void_evidence' AND tax_void_evidence_id IS NOT NULL) OR (subject_kind='billing_source' AND billing_source_id IS NOT NULL) OR (subject_kind='fx_rate_revision' AND fx_rate_revision_id IS NOT NULL) OR (subject_kind='payment_valuation_snapshot' AND payment_valuation_snapshot_id IS NOT NULL) OR (subject_kind='debt_valuation_snapshot' AND debt_valuation_snapshot_id IS NOT NULL) OR (subject_kind='allocation_valuation_snapshot' AND allocation_valuation_snapshot_id IS NOT NULL) OR (subject_kind='settlement_allocation_reversal' AND settlement_allocation_reversal_id IS NOT NULL) OR (subject_kind='fx_rate_evidence' AND fx_rate_evidence_id IS NOT NULL) OR (subject_kind='payment_valuation_evidence' AND payment_valuation_evidence_id IS NOT NULL) OR (subject_kind='debt_valuation_evidence' AND debt_valuation_evidence_id IS NOT NULL) OR (subject_kind='period_scope_state' AND period_scope_state_id IS NOT NULL) OR (subject_kind='period_command_scope_requirement' AND period_command_scope_requirement_id IS NOT NULL) OR (subject_kind='period_write_fence_use' AND period_write_fence_use_id IS NOT NULL) OR (subject_kind='period_precheck_run' AND period_precheck_run_id IS NOT NULL) OR (subject_kind='period_precheck_subject' AND period_precheck_subject_id IS NOT NULL) OR (subject_kind='period_precheck_blocker' AND period_precheck_blocker_id IS NOT NULL) OR (subject_kind='period_close_scope_binding' AND period_close_scope_binding_id IS NOT NULL) OR (subject_kind='period_reopen_grant' AND period_reopen_grant_id IS NOT NULL) OR (subject_kind='period_reopen_command' AND period_reopen_command_id IS NOT NULL) OR (subject_kind='period_reopen_subject' AND period_reopen_subject_id IS NOT NULL) OR (subject_kind='period_reopen_report_definition' AND period_reopen_report_definition_id IS NOT NULL) OR (subject_kind='period_reopen_use' AND period_reopen_use_id IS NOT NULL) OR (subject_kind='period_reopen_resolution' AND period_reopen_resolution_id IS NOT NULL) OR (subject_kind='accounting_period' AND accounting_period_id IS NOT NULL) OR (subject_kind='period_close_run' AND period_close_run_id IS NOT NULL) OR (subject_kind='customer_quote' AND customer_quote_id IS NOT NULL) OR (subject_kind='customer_quote_revision' AND customer_quote_revision_id IS NOT NULL) OR (subject_kind='quote_line_identity' AND quote_line_identity_id IS NOT NULL) OR (subject_kind='customer_quote_line' AND customer_quote_line_id IS NOT NULL) OR (subject_kind='quote_price_component' AND quote_price_component_id IS NOT NULL) OR (subject_kind='quote_market_source' AND quote_market_source_id IS NOT NULL) OR (subject_kind='quote_process_scope' AND quote_process_scope_id IS NOT NULL) OR (subject_kind='quote_customer_condition' AND quote_customer_condition_id IS NOT NULL) OR (subject_kind='quote_order_acceptance' AND quote_order_acceptance_id IS NOT NULL) OR (subject_kind='quote_lifecycle_event' AND quote_lifecycle_event_id IS NOT NULL) OR (subject_kind='quote_reprice_batch' AND quote_reprice_batch_id IS NOT NULL) OR (subject_kind='quote_reprice_batch_item' AND quote_reprice_batch_item_id IS NOT NULL) OR (subject_kind='quote_revision_scope_state' AND quote_revision_scope_state_id IS NOT NULL) OR (subject_kind='quote_reprice_group' AND quote_reprice_group_id IS NOT NULL) OR (subject_kind='quote_reprice_instruction' AND quote_reprice_instruction_id IS NOT NULL) OR (subject_kind='quote_reprice_market_input' AND quote_reprice_market_input_id IS NOT NULL) OR (subject_kind='order_commercial_terms_revision' AND order_commercial_terms_revision_id IS NOT NULL) OR (subject_kind='quote_acceptance_capacity' AND quote_acceptance_capacity_id IS NOT NULL) OR (subject_kind='quote_acceptance_price_snapshot' AND quote_acceptance_price_snapshot_id IS NOT NULL) OR (subject_kind='quote_acceptance_reversal' AND quote_acceptance_reversal_id IS NOT NULL) OR (subject_kind='quote_acceptance_reversal_proof' AND quote_acceptance_reversal_proof_id IS NOT NULL) OR (subject_kind='quote_acceptance_billing_capacity' AND quote_acceptance_billing_capacity_id IS NOT NULL) OR (subject_kind='billing_acceptance_allocation' AND billing_acceptance_allocation_id IS NOT NULL) OR (subject_kind='billing_credit_release_capacity' AND billing_credit_release_capacity_id IS NOT NULL) OR (subject_kind='billing_acceptance_release' AND billing_acceptance_release_id IS NOT NULL) OR (subject_kind='billing_acceptance_release_proof' AND billing_acceptance_release_proof_id IS NOT NULL) OR (subject_kind='process_commercial_price' AND process_commercial_price_id IS NOT NULL) OR (subject_kind='process_commercial_price_revision' AND process_commercial_price_revision_id IS NOT NULL) OR (subject_kind='process_price_sync' AND process_price_sync_id IS NOT NULL) OR (subject_kind='process_price_sync_item' AND process_price_sync_item_id IS NOT NULL) OR (subject_kind='process_price_piece_surcharge' AND process_price_piece_surcharge_id IS NOT NULL) OR (subject_kind='resource_capacity_pool' AND resource_capacity_pool_id IS NOT NULL) OR (subject_kind='production_resource' AND production_resource_id IS NOT NULL) OR (subject_kind='resource_capacity_revision' AND resource_capacity_revision_id IS NOT NULL) OR (subject_kind='resource_capability_revision' AND resource_capability_revision_id IS NOT NULL) OR (subject_kind='resource_calendar_revision' AND resource_calendar_revision_id IS NOT NULL) OR (subject_kind='resource_calendar_interval' AND resource_calendar_interval_id IS NOT NULL) OR (subject_kind='resource_calendar_interval_source' AND resource_calendar_interval_source_id IS NOT NULL) OR (subject_kind='resource_team_member' AND resource_team_member_id IS NOT NULL) OR (subject_kind='resource_operator_qualification_snapshot' AND resource_operator_qualification_snapshot_id IS NOT NULL) OR (subject_kind='resource_booking' AND resource_booking_id IS NOT NULL) OR (subject_kind='resource_booking_resolution' AND resource_booking_resolution_id IS NOT NULL) OR (subject_kind='resource_constraint_impact' AND resource_constraint_impact_id IS NOT NULL) OR (subject_kind='schedule_input_snapshot' AND schedule_input_snapshot_id IS NOT NULL) OR (subject_kind='schedule_input_source' AND schedule_input_source_id IS NOT NULL) OR (subject_kind='schedule_input_predicate' AND schedule_input_predicate_id IS NOT NULL) OR (subject_kind='schedule_input_task' AND schedule_input_task_id IS NOT NULL) OR (subject_kind='schedule_input_resource' AND schedule_input_resource_id IS NOT NULL) OR (subject_kind='schedule_input_material' AND schedule_input_material_id IS NOT NULL) OR (subject_kind='schedule_simulation' AND schedule_simulation_id IS NOT NULL) OR (subject_kind='schedule_candidate_assignment' AND schedule_candidate_assignment_id IS NOT NULL) OR (subject_kind='schedule_candidate_resource' AND schedule_candidate_resource_id IS NOT NULL) OR (subject_kind='schedule_candidate_material' AND schedule_candidate_material_id IS NOT NULL) OR (subject_kind='schedule_simulation_blocker' AND schedule_simulation_blocker_id IS NOT NULL) OR (subject_kind='schedule_simulation_score' AND schedule_simulation_score_id IS NOT NULL) OR (subject_kind='schedule_input_resource_capability' AND schedule_input_resource_capability_id IS NOT NULL) OR (subject_kind='schedule_release' AND schedule_release_id IS NOT NULL) OR (subject_kind='schedule_release_item' AND schedule_release_item_id IS NOT NULL) OR (subject_kind='schedule_assignment_resource' AND schedule_assignment_resource_id IS NOT NULL) OR (subject_kind='schedule_assignment_material' AND schedule_assignment_material_id IS NOT NULL) OR (subject_kind='resource_actual_state' AND resource_actual_state_id IS NOT NULL) OR (subject_kind='resource_actual_observation' AND resource_actual_observation_id IS NOT NULL) OR (subject_kind='resource_execution' AND resource_execution_id IS NOT NULL) OR (subject_kind='resource_execution_end' AND resource_execution_end_id IS NOT NULL) OR (subject_kind='resource_live_hold' AND resource_live_hold_id IS NOT NULL) OR (subject_kind='resource_live_hold_resolution' AND resource_live_hold_resolution_id IS NOT NULL) OR (subject_kind='schedule_start_condition' AND schedule_start_condition_id IS NOT NULL) OR (subject_kind='resource_observation_hold_detail' AND resource_observation_hold_detail_id IS NOT NULL) OR (subject_kind='resource_live_hold_booking' AND resource_live_hold_booking_id IS NOT NULL) OR (subject_kind='resource_execution_phase' AND resource_execution_phase_id IS NOT NULL) OR (subject_kind='resource_execution_phase_end' AND resource_execution_phase_end_id IS NOT NULL) OR (subject_kind='resource_hold_phase_fact' AND resource_hold_phase_fact_id IS NOT NULL) OR (subject_kind='resource_hold_phase_booking' AND resource_hold_phase_booking_id IS NOT NULL) OR (subject_kind='schedule_remaining_balance' AND schedule_remaining_balance_id IS NOT NULL) OR (subject_kind='schedule_action_snapshot' AND schedule_action_snapshot_id IS NOT NULL) OR (subject_kind='schedule_action_assignment' AND schedule_action_assignment_id IS NOT NULL) OR (subject_kind='schedule_change' AND schedule_change_id IS NOT NULL) OR (subject_kind='schedule_change_allocation' AND schedule_change_allocation_id IS NOT NULL) OR (subject_kind='schedule_closure' AND schedule_closure_id IS NOT NULL) OR (subject_kind='schedule_closure_item' AND schedule_closure_item_id IS NOT NULL) OR (subject_kind='schedule_closure_capacity' AND schedule_closure_capacity_id IS NOT NULL) OR (subject_kind='schedule_reopen' AND schedule_reopen_id IS NOT NULL) OR (subject_kind='schedule_reopen_line' AND schedule_reopen_line_id IS NOT NULL) OR (subject_kind='schedule_reopen_capacity' AND schedule_reopen_capacity_id IS NOT NULL) OR (subject_kind='schedule_reopen_consumption' AND schedule_reopen_consumption_id IS NOT NULL) OR (subject_kind='schedule_booking_disposition' AND schedule_booking_disposition_id IS NOT NULL) OR (subject_kind='schedule_material_disposition' AND schedule_material_disposition_id IS NOT NULL) OR (subject_kind='schedule_input_reopen' AND schedule_input_reopen_id IS NOT NULL) OR (subject_kind='operation_output_plan_revision' AND operation_output_plan_revision_id IS NOT NULL) OR (subject_kind='operation_output_plan_line' AND operation_output_plan_line_id IS NOT NULL) OR (subject_kind='report_execution_context' AND report_execution_context_id IS NOT NULL) OR (subject_kind='report_execution_binding' AND report_execution_binding_id IS NOT NULL) OR (subject_kind='report_output_profile' AND report_output_profile_id IS NOT NULL) OR (subject_kind='report_completion_component' AND report_completion_component_id IS NOT NULL) OR (subject_kind='report_completion_reversal' AND report_completion_reversal_id IS NOT NULL) OR (subject_kind='assignment_completion_projection' AND assignment_completion_projection_id IS NOT NULL) OR (subject_kind='operation_completion_projection' AND operation_completion_projection_id IS NOT NULL) OR (subject_kind='report_labor_correction' AND report_labor_correction_id IS NOT NULL) OR (subject_kind='report_labor_state' AND report_labor_state_id IS NOT NULL) OR (subject_kind='labor_entry_state' AND labor_entry_state_id IS NOT NULL) OR (subject_kind='labor_entry_resolution' AND labor_entry_resolution_id IS NOT NULL) OR (subject_kind='shared_labor_state' AND shared_labor_state_id IS NOT NULL) OR (subject_kind='labor_correction_payroll_impact' AND labor_correction_payroll_impact_id IS NOT NULL) OR (subject_kind='labor_correction_cost_impact' AND labor_correction_cost_impact_id IS NOT NULL) OR (subject_kind='source_identity_verification' AND source_identity_verification_id IS NOT NULL) OR (subject_kind='terminal_identity' AND terminal_identity_id IS NOT NULL) OR (subject_kind='source_device_identity' AND source_device_identity_id IS NOT NULL) OR (subject_kind='source_device_binding' AND source_device_binding_id IS NOT NULL) OR (subject_kind='source_binding_scope' AND source_binding_scope_id IS NOT NULL) OR (subject_kind='source_event_identity' AND source_event_identity_id IS NOT NULL) OR (subject_kind='source_event_capture' AND source_event_capture_id IS NOT NULL) OR (subject_kind='source_event_consumption' AND source_event_consumption_id IS NOT NULL) OR (subject_kind='report_source_event_link' AND report_source_event_link_id IS NOT NULL) OR (subject_kind='draft_validation_checker_revision' AND draft_validation_checker_revision_id IS NOT NULL) OR (subject_kind='draft_validation_report' AND draft_validation_report_id IS NOT NULL) OR (subject_kind='draft_validation_dependency_set' AND draft_validation_dependency_set_id IS NOT NULL) OR (subject_kind='draft_validation_dependency_member' AND draft_validation_dependency_member_id IS NOT NULL) OR (subject_kind='draft_validation_issue' AND draft_validation_issue_id IS NOT NULL) OR (subject_kind='access_policy_revision' AND access_policy_revision_id IS NOT NULL) OR (subject_kind='approval_instance' AND approval_instance_id IS NOT NULL) OR (subject_kind='domain_draft' AND domain_draft_id IS NOT NULL) OR (subject_kind='inventory_balance' AND inventory_balance_id IS NOT NULL) OR (subject_kind='inventory_reservation' AND inventory_reservation_id IS NOT NULL) OR (subject_kind='operator_qualification' AND operator_qualification_id IS NOT NULL) OR (subject_kind='schedule_assignment' AND schedule_assignment_id IS NOT NULL) OR (subject_kind='user_role' AND user_role_id IS NOT NULL) OR (subject_kind='report_control_state' AND report_control_state_id IS NOT NULL) OR (subject_kind='resource_team_member_resolution' AND resource_team_member_resolution_id IS NOT NULL) OR (subject_kind='engineering_bundle_control' AND engineering_bundle_control_id IS NOT NULL) OR (subject_kind='engineering_parameter_definition' AND engineering_parameter_definition_id IS NOT NULL) OR (subject_kind='engineering_parameter_value' AND engineering_parameter_value_id IS NOT NULL) OR (subject_kind='engineering_parameter_definition_revision' AND engineering_parameter_definition_revision_id IS NOT NULL) OR (subject_kind='business_rule_binding' AND business_rule_binding_id IS NOT NULL) OR (subject_kind='business_rule_definition' AND business_rule_definition_id IS NOT NULL) OR (subject_kind='rule_scenario_suite_revision' AND rule_scenario_suite_revision_id IS NOT NULL) OR (subject_kind='rule_scenario_case' AND rule_scenario_case_id IS NOT NULL) OR (subject_kind='approval_command_binding' AND approval_command_binding_id IS NOT NULL) OR (subject_kind='approval_step' AND approval_step_id IS NOT NULL) OR (subject_kind='rule_definition_profile_adoption' AND rule_definition_profile_adoption_id IS NOT NULL) OR (subject_kind='rule_publisher_key_revision' AND rule_publisher_key_revision_id IS NOT NULL) OR (subject_kind='rule_publisher_key_control' AND rule_publisher_key_control_id IS NOT NULL) OR (subject_kind='rule_capability_profile_revision' AND rule_capability_profile_revision_id IS NOT NULL) OR (subject_kind='rule_capability_profile_control' AND rule_capability_profile_control_id IS NOT NULL) OR (subject_kind='rule_profile_required_case' AND rule_profile_required_case_id IS NOT NULL) OR (subject_kind='rule_profile_status_resolution' AND rule_profile_status_resolution_id IS NOT NULL) OR (subject_kind='rule_trust_governance_execution' AND rule_trust_governance_execution_id IS NOT NULL) OR (subject_kind='material_dimension_group' AND material_dimension_group_id IS NOT NULL) OR (subject_kind='inventory_dimension_balance' AND inventory_dimension_balance_id IS NOT NULL) OR (subject_kind='inventory_dimension_txn_allocation' AND inventory_dimension_txn_allocation_id IS NOT NULL) OR (subject_kind='inventory_dimension_reservation' AND inventory_dimension_reservation_id IS NOT NULL) OR (subject_kind='inventory_dimension_availability_state' AND inventory_dimension_availability_state_id IS NOT NULL) OR (subject_kind='inventory_dimension_reservation_resolution' AND inventory_dimension_reservation_resolution_id IS NOT NULL) OR (subject_kind='inventory_dimension_hold_transfer' AND inventory_dimension_hold_transfer_id IS NOT NULL) OR (subject_kind='stock_count_dimension_observation' AND stock_count_dimension_observation_id IS NOT NULL) OR (subject_kind='stock_count_dimension_adjustment' AND stock_count_dimension_adjustment_id IS NOT NULL) OR (subject_kind='quality_release_dimension_allocation' AND quality_release_dimension_allocation_id IS NOT NULL) OR (subject_kind='inventory_dimension_availability_resolution' AND inventory_dimension_availability_resolution_id IS NOT NULL) OR (subject_kind='stock_count_dimension_cutoff' AND stock_count_dimension_cutoff_id IS NOT NULL) OR (subject_kind='stock_count_source_capture' AND stock_count_source_capture_id IS NOT NULL) OR (subject_kind='material_classified_use_event' AND material_classified_use_event_id IS NOT NULL) OR (subject_kind='inventory_dimension_scope_evidence' AND inventory_dimension_scope_evidence_id IS NOT NULL) OR (subject_kind='inventory_dimension_classification' AND inventory_dimension_classification_id IS NOT NULL) OR (subject_kind='inventory_dimension_classified_flow' AND inventory_dimension_classified_flow_id IS NOT NULL) OR (subject_kind='inventory_dimension_native_resolution' AND inventory_dimension_native_resolution_id IS NOT NULL) OR (subject_kind='material_native_use_event' AND material_native_use_event_id IS NOT NULL) OR (subject_kind='material_custody_event' AND material_custody_event_id IS NOT NULL) OR (subject_kind='material_use_cost_reallocation' AND material_use_cost_reallocation_id IS NOT NULL) OR (subject_kind='report_birth_capture' AND report_birth_capture_id IS NOT NULL) OR (subject_kind='report_physical_correction_event' AND report_physical_correction_event_id IS NOT NULL) OR (subject_kind='bom_component_resolution' AND bom_component_resolution_id IS NOT NULL) OR (subject_kind='quality_plan_set_revision' AND quality_plan_set_revision_id IS NOT NULL) OR (subject_kind='quality_plan_set_member' AND quality_plan_set_member_id IS NOT NULL) OR (subject_kind='quality_evidence_policy_revision' AND quality_evidence_policy_revision_id IS NOT NULL) OR (subject_kind='route_parameter_profile_revision' AND route_parameter_profile_revision_id IS NOT NULL) OR (subject_kind='quality_plan_item_criterion_source' AND quality_plan_item_criterion_source_id IS NOT NULL) OR (subject_kind='quality_criterion_resolution' AND quality_criterion_resolution_id IS NOT NULL) OR (subject_kind='bom_revision' AND bom_revision_id IS NOT NULL) OR (subject_kind='formula_revision' AND formula_revision_id IS NOT NULL) OR (subject_kind='quality_sampling_method_revision' AND quality_sampling_method_revision_id IS NOT NULL) OR (subject_kind='quality_sample_piece_control' AND quality_sample_piece_control_id IS NOT NULL) OR (subject_kind='quality_sampling_collection_control' AND quality_sampling_collection_control_id IS NOT NULL) OR (subject_kind='quality_measurement_attempt_control' AND quality_measurement_attempt_control_id IS NOT NULL) OR (subject_kind='quality_exemption_basis_control' AND quality_exemption_basis_control_id IS NOT NULL) OR (subject_kind='quality_scope_account' AND quality_scope_account_id IS NOT NULL) OR (subject_kind='physical_occurrence_case' AND physical_occurrence_case_id IS NOT NULL)",
+            "meaning": "旧kind/槽全部保留，新增physical case精确映射"
+          }
+        }
+      ]
+    }
+  ]
+}

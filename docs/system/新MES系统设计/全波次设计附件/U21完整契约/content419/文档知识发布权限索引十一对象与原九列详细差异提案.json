@@ -1,0 +1,3319 @@
+{
+  "revision": "MEM-0305",
+  "baseModelSha256": "b20db5d8f671c4112a933acc848e8f9ec2e6b82aa6f02d83961a7223ebaeb8ff",
+  "tables": [
+    {
+      "name": "file_scan_result",
+      "title": "不可变文件检疫结果",
+      "grain": "一个真实transfer/固定已核字节的一次实际安全检查，不等上传成功",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "transfer_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实已封存传输",
+          "ref": ""
+        },
+        {
+          "name": "scan_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "transfer内序号",
+          "ref": ""
+        },
+        {
+          "name": "byte_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实核验字节sha256",
+          "ref": ""
+        },
+        {
+          "name": "byte_size",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实长度",
+          "ref": ""
+        },
+        {
+          "name": "scanner_profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准引擎/规则/分类/版本原件",
+          "ref": ""
+        },
+        {
+          "name": "verdict",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "clean/quarantined/incomplete/failed",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际检查结果原件，不信caller clean",
+          "ref": ""
+        },
+        {
+          "name": "scanned_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实检查时刻",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "检查结果登记回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "transfer_id",
+          "scan_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "transfer_id",
+          "byte_digest",
+          "byte_size"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "transfer_id",
+            "byte_digest",
+            "byte_size"
+          ],
+          "target": "file_transfer",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "verified_sha256",
+            "byte_size"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scanner_profile_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "scan_no>0 AND byte_size>=0 AND byte_digest ~ '^[0-9a-f]{64}$' AND verdict IN ('clean','quarantined','incomplete','failed')",
+          "meaning": "新结果不覆盖原扫描；current指针另以transfer CAS推进"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_release_control",
+      "title": "具体内容修订当前发布控制",
+      "grain": "某一个真实document revision或article revision的当前可用性，不是ACL",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "owner_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "document_revision/article_revision",
+          "ref": ""
+        },
+        {
+          "name": "document_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "具体文件版",
+          "ref": ""
+        },
+        {
+          "name": "article_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "具体文章版",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实事件头版本",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "pending/published/withdrawn/expired/quarantined/superseded",
+          "ref": ""
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同control/version/state实际头",
+          "ref": ""
+        },
+        {
+          "name": "current_publication_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "当前有限发布版，pending可NULL",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "document_revision_id"
+        ],
+        [
+          "tenant_id",
+          "article_revision_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "article_revision_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "article_revision_id"
+          ],
+          "target": "kb_article_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "content_release_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "event_no",
+            "to_state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_publication_id",
+            "id"
+          ],
+          "target": "content_publication",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "current_publication_id",
+            "id"
+          ],
+          "target": "content_release_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "publication_id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "num_nonnulls(document_revision_id,article_revision_id)=1 AND ((owner_kind='document_revision' AND document_revision_id IS NOT NULL) OR (owner_kind='article_revision' AND article_revision_id IS NOT NULL)) AND version>0 AND state IN ('pending','published','withdrawn','expired','quarantined','superseded') AND (state<>'published' OR current_publication_id IS NOT NULL)",
+          "meaning": "内容版恰一，不把文章和源文件混为一个owner"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_release_event",
+      "title": "内容发布限制与替代事件",
+      "grain": "某修订控制内不可变真实迁移；不删除历史内容",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实内容控制根",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前版本序号",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "前事件同根",
+          "ref": ""
+        },
+        {
+          "name": "from_state",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "首生NULL",
+          "ref": ""
+        },
+        {
+          "name": "to_state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际后态",
+          "ref": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "initialize/publish/withdraw/expire/quarantine/supersede",
+          "ref": ""
+        },
+        {
+          "name": "publication_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际发布，initialize可NULL",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受信决定/实际生效时刻；不伪改过去",
+          "ref": ""
+        },
+        {
+          "name": "source_snapshot_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整当前依赖/原件/权限/影响",
+          "ref": ""
+        },
+        {
+          "name": "reason_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "限制/发布真实理由",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "发布/恢复批准",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实批准同binding",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本操作真实回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "event_no",
+          "to_state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "publication_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "event_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "content_release_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id",
+            "control_id"
+          ],
+          "target": "content_release_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "publication_id",
+            "control_id"
+          ],
+          "target": "content_publication",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_snapshot_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reason_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND ((event_no=1 AND previous_event_id IS NULL AND from_state IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL AND from_state IS NOT NULL)) AND num_nonnulls(approval_binding_id,approval_id) IN (0,2) AND (operation<>'publish' OR approval_id IS NOT NULL)",
+          "meaning": "发布/重新发布须真实批准，限制不等业务回滚"
+        },
+        {
+          "expression": "(operation='initialize' AND to_state='pending' AND publication_id IS NULL) OR (operation='publish' AND to_state='published' AND publication_id IS NOT NULL) OR (operation='withdraw' AND to_state='withdrawn') OR (operation='expire' AND to_state='expired') OR (operation='quarantine' AND to_state='quarantined') OR (operation='supersede' AND to_state='superseded')",
+          "meaning": "具体发布与限制到状态固定，不让initialize偷变published"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id"
+          ],
+          "predicate": "previous_event_id IS NOT NULL"
+        }
+      ],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_publication",
+      "title": "内容批准发布不可变版",
+      "grain": "真实修订的一份完整发布/受众/适用范围/时窗/批准快照",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同具体内容控制",
+          "ref": ""
+        },
+        {
+          "name": "publication_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "control内正序号",
+          "ref": ""
+        },
+        {
+          "name": "body_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定typed完整发布正文Schema",
+          "ref": ""
+        },
+        {
+          "name": "body_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实完整发布正文",
+          "ref": ""
+        },
+        {
+          "name": "body_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正文原字节sha，与document_revision同父",
+          "ref": ""
+        },
+        {
+          "name": "content_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具体文件/文章规范原内容摘要",
+          "ref": ""
+        },
+        {
+          "name": "scope_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整受众/有限范围",
+          "ref": ""
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实生效下界",
+          "ref": ""
+        },
+        {
+          "name": "valid_until",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实结束，NULL仅受准until_revoked",
+          "ref": ""
+        },
+        {
+          "name": "validity_mode",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "finite/until_revoked",
+          "ref": ""
+        },
+        {
+          "name": "draft_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整冻结发布草稿",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整批准binding",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际独立批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次发布实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "publication_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "content_release_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "body_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "body_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scope_revision_id"
+          ],
+          "target": "access_scope_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "body_revision_id",
+            "body_digest"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "sha256"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "publication_no>0 AND content_digest ~ '^[0-9a-f]{64}$' AND body_digest ~ '^[0-9a-f]{64}$' AND ((validity_mode='finite' AND valid_until IS NOT NULL AND valid_until>valid_from) OR (validity_mode='until_revoked' AND valid_until IS NULL))",
+          "meaning": "审批不代表索引ready；未知时窗不可无限"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_publication_dependency",
+      "title": "固定发布来源与披露依赖",
+      "grain": "一发布版对一个实际来源控制/定位的固定依赖，不是今天的许可",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "publication_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本实际发布版",
+          "ref": ""
+        },
+        {
+          "name": "source_control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实来源文档/文章具体版控制",
+          "ref": ""
+        },
+        {
+          "name": "observed_source_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "捕获时真实source事件",
+          "ref": ""
+        },
+        {
+          "name": "requirement",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "live_normative/historical_evidence",
+          "ref": ""
+        },
+        {
+          "name": "disclosure_mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "inherit_source_acl/redacted_approved",
+          "ref": ""
+        },
+        {
+          "name": "locator",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准有界原文位置",
+          "ref": ""
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定原source内容摘要",
+          "ref": ""
+        },
+        {
+          "name": "declassification_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "redacted须实际有限脱敏发布证明，不是AI声明",
+          "ref": ""
+        },
+        {
+          "name": "dependency_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "发布内稳定序号",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "publication_id",
+          "dependency_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "publication_id"
+          ],
+          "target": "content_publication",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_control_id"
+          ],
+          "target": "content_release_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "observed_source_event_id",
+            "source_control_id"
+          ],
+          "target": "content_release_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "declassification_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "dependency_no>0 AND requirement IN ('live_normative','historical_evidence') AND ((disclosure_mode='inherit_source_acl' AND declassification_revision_id IS NULL) OR (disclosure_mode='redacted_approved' AND declassification_revision_id IS NOT NULL))",
+          "meaning": "现行规范依赖与历史出处分开；脱敏不能自动取消来源义务"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_access_control",
+      "title": "内容与知识组织当前访问控制",
+      "grain": "真实document/library/view/article的一份当前完整ACL头",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "owner_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "document/library/view/article",
+          "ref": ""
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实document",
+          "ref": ""
+        },
+        {
+          "name": "library_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实逻辑库",
+          "ref": ""
+        },
+        {
+          "name": "view_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实岗位视图",
+          "ref": ""
+        },
+        {
+          "name": "article_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实文章身份",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "访问控制当前代次",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "pending/active/restricted/retired",
+          "ref": ""
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际同根事件",
+          "ref": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "当前完整访问版",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "document_id"
+        ],
+        [
+          "tenant_id",
+          "library_id"
+        ],
+        [
+          "tenant_id",
+          "view_id"
+        ],
+        [
+          "tenant_id",
+          "article_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "document_id"
+          ],
+          "target": "document",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "library_id"
+          ],
+          "target": "kb_library",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "view_id"
+          ],
+          "target": "kb_view",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "article_id"
+          ],
+          "target": "kb_article",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "content_access_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "event_no",
+            "to_state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_revision_id",
+            "id"
+          ],
+          "target": "content_access_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "current_revision_id",
+            "id"
+          ],
+          "target": "content_access_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "new_revision_id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "num_nonnulls(document_id,library_id,view_id,article_id)=1 AND ((owner_kind='document' AND document_id IS NOT NULL) OR (owner_kind='library' AND library_id IS NOT NULL) OR (owner_kind='view' AND view_id IS NOT NULL) OR (owner_kind='article' AND article_id IS NOT NULL)) AND version>0 AND state IN ('pending','active','restricted','retired') AND (state<>'pending' OR current_revision_id IS NULL) AND (state<>'active' OR current_revision_id IS NOT NULL)",
+          "meaning": "组织ACL不是内容发布，当前IAM/源ACL/有效性还须交集"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_access_revision",
+      "title": "内容完整ACL不可变版",
+      "grain": "一个实际ACL control的完整受众/字段目的/范围/deny/有限期限版",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实ACL根",
+          "ref": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内修订号",
+          "ref": ""
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "精确前版同根",
+          "ref": ""
+        },
+        {
+          "name": "body_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定访问规则正文Schema",
+          "ref": ""
+        },
+        {
+          "name": "body_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整typed rules正文",
+          "ref": ""
+        },
+        {
+          "name": "body_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正文实际字节sha",
+          "ref": ""
+        },
+        {
+          "name": "scope_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准有限范围",
+          "ref": ""
+        },
+        {
+          "name": "source_authority_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前可授图、范围子集与正反例",
+          "ref": ""
+        },
+        {
+          "name": "draft_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结草稿",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "扩大/恢复需要实际独立批准",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实批准同binding",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本变更真实回执",
+          "ref": ""
+        },
+        {
+          "name": "change_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "publish扩大/恢复须独立批准；restrict只缩小",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "change_kind"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "content_access_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id",
+            "control_id"
+          ],
+          "target": "content_access_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "body_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "body_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scope_revision_id"
+          ],
+          "target": "access_scope_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_authority_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "body_revision_id",
+            "body_digest"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "sha256"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "revision_no>0 AND (previous_revision_id IS NULL OR previous_revision_id<>id) AND num_nonnulls(approval_binding_id,approval_id) IN (0,2) AND body_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "缩小可立即限制；扩大/恢复必须完整独立批准，另固定守卫核"
+        },
+        {
+          "expression": "change_kind IN ('publish','restrict') AND (change_kind<>'publish' OR approval_id IS NOT NULL)",
+          "meaning": "扩大/恢复不能由NULL批准绕过"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id"
+          ],
+          "predicate": "previous_revision_id IS NOT NULL"
+        }
+      ],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_access_event",
+      "title": "内容访问代次事件",
+      "grain": "完整ACL头/状态改变的一个不可变真实事件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同ACL根",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实version",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "精确前事件",
+          "ref": ""
+        },
+        {
+          "name": "from_state",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "首生NULL",
+          "ref": ""
+        },
+        {
+          "name": "to_state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际后态",
+          "ref": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "initialize/publish/restrict/retire",
+          "ref": ""
+        },
+        {
+          "name": "new_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "新完整ACL，首生可NULL",
+          "ref": ""
+        },
+        {
+          "name": "source_snapshot_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实全图/变化与影响原件",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "event_no",
+          "to_state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "new_revision_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "event_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "content_access_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id",
+            "control_id"
+          ],
+          "target": "content_access_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "new_revision_id",
+            "control_id"
+          ],
+          "target": "content_access_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_snapshot_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "new_revision_id",
+            "control_id",
+            "operation"
+          ],
+          "target": "content_access_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "change_kind"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND ((event_no=1 AND previous_event_id IS NULL AND from_state IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL AND from_state IS NOT NULL))",
+          "meaning": "迁移/新头/独立批准由当前固定守卫核"
+        },
+        {
+          "expression": "(operation='initialize' AND to_state='pending' AND new_revision_id IS NULL) OR (operation='publish' AND to_state='active' AND new_revision_id IS NOT NULL) OR (operation='restrict' AND to_state='restricted' AND new_revision_id IS NOT NULL) OR (operation='retire' AND to_state='retired' AND new_revision_id IS NULL)",
+          "meaning": "首生只pending；retire清当前访问版，历史原件仍在"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id"
+          ],
+          "predicate": "previous_event_id IS NOT NULL"
+        }
+      ],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "kb_index_generation",
+      "title": "索引构建代次与封存",
+      "grain": "真实collection的一次构建代次；成员可分批写，完整封存后才可采用",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "collection_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定受准collection",
+          "ref": ""
+        },
+        {
+          "name": "generation_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "collection内目标代次",
+          "ref": ""
+        },
+        {
+          "name": "source_manifest_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全部文章/分块/实际发布与ACL完整源",
+          "ref": ""
+        },
+        {
+          "name": "source_manifest_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "规范来源全量摘要",
+          "ref": ""
+        },
+        {
+          "name": "build_contract_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定处理/分块/索引算法角色",
+          "ref": ""
+        },
+        {
+          "name": "artifact_manifest_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实索引分片/块及计数/digest",
+          "ref": ""
+        },
+        {
+          "name": "readiness_evidence_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "完整构建验证原件，不信caller ready",
+          "ref": ""
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际完成时刻",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际创建构建根回执；封存回执在当前真实resolution原件，不伪覆盖初始回执",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "构建/封存当前CAS",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "building/sealed/abandoned；sealed内容永久冻结",
+          "ref": ""
+        },
+        {
+          "name": "current_resolution_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实受准构建/封存状态迁移原件，含前版与实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "collection_id",
+          "generation_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "collection_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "collection_id",
+          "generation_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "collection_id"
+          ],
+          "target": "kb_embedding_collection",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_manifest_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "build_contract_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "artifact_manifest_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "readiness_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_resolution_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "generation_no>0 AND source_manifest_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "同collection/generation唯一；构建根已有真实ID，封存与完整成员围栏另核"
+        },
+        {
+          "expression": "version>0 AND state IN ('building','sealed','abandoned') AND ((state='sealed' AND artifact_manifest_revision_id IS NOT NULL AND readiness_evidence_revision_id IS NOT NULL AND completed_at IS NOT NULL) OR (state IN ('building','abandoned') AND artifact_manifest_revision_id IS NULL AND readiness_evidence_revision_id IS NULL AND completed_at IS NULL))",
+          "meaning": "building真实ID不冒sealed资格；封存后内容/成员冻结，放弃构建不是删除已采用代次"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "kb_generation_chunk",
+      "title": "索引代次真实分块成员",
+      "grain": "一个sealed generation里的一个真实chunk/hash与外部索引记录",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "generation_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际sealed generation",
+          "ref": ""
+        },
+        {
+          "name": "collection_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实collection",
+          "ref": ""
+        },
+        {
+          "name": "chunk_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实chunk",
+          "ref": ""
+        },
+        {
+          "name": "article_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原chunk具体文章版",
+          "ref": ""
+        },
+        {
+          "name": "content_hash",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "强同chunk实际hash",
+          "ref": ""
+        },
+        {
+          "name": "source_release_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "构建捕获时具体发布事件",
+          "ref": ""
+        },
+        {
+          "name": "index_record_key",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "tenant/collection/generation隔离命名空间中的原record key",
+          "ref": ""
+        },
+        {
+          "name": "artifact_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际索引成员原件摘要",
+          "ref": ""
+        },
+        {
+          "name": "source_release_control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "强同chunk具体article revision的来源控制，不可串另文章事件",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "generation_id",
+          "chunk_id"
+        ],
+        [
+          "tenant_id",
+          "generation_id",
+          "index_record_key"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "generation_id",
+            "collection_id"
+          ],
+          "target": "kb_index_generation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "collection_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "chunk_id",
+            "article_revision_id",
+            "content_hash"
+          ],
+          "target": "kb_chunk",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "article_revision_id",
+            "content_hash"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_release_event_id"
+          ],
+          "target": "content_release_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_release_event_id",
+            "source_release_control_id"
+          ],
+          "target": "content_release_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_release_control_id",
+            "article_revision_id"
+          ],
+          "target": "content_release_control",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "article_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "artifact_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "迟到upsert不影响当前权威；同gen member只入一次"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    },
+    {
+      "name": "content_invalidation_task",
+      "title": "内容及ACL失效传播任务",
+      "grain": "一次真实内容/访问事件到一个受准消费者的幂等清理/重裁任务",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "source_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "release/access",
+          "ref": ""
+        },
+        {
+          "name": "release_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际内容事件",
+          "ref": ""
+        },
+        {
+          "name": "access_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际ACL事件",
+          "ref": ""
+        },
+        {
+          "name": "expected_generation",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际该源事件版本",
+          "ref": ""
+        },
+        {
+          "name": "consumer_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "index/cache/cursor/download/ai_context/answer_replay/offline_copy/job",
+          "ref": ""
+        },
+        {
+          "name": "consumer_namespace",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准具体worker/profile namespace",
+          "ref": ""
+        },
+        {
+          "name": "consumer_key",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定typed serializer出的实际consumer身份",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "pending/acknowledged/failed",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "任务CAS",
+          "ref": ""
+        },
+        {
+          "name": "acknowledgement_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实清理/隔离/重裁证明，缺网不假删除",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "创建/推进任务原回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "release_event_id",
+          "consumer_kind",
+          "consumer_namespace",
+          "consumer_key"
+        ],
+        [
+          "tenant_id",
+          "access_event_id",
+          "consumer_kind",
+          "consumer_namespace",
+          "consumer_key"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_event_id",
+            "expected_generation"
+          ],
+          "target": "content_release_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "event_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "access_event_id",
+            "expected_generation"
+          ],
+          "target": "content_access_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "event_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acknowledgement_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "expected_generation>0 AND version>0 AND ((source_kind='release' AND release_event_id IS NOT NULL AND access_event_id IS NULL) OR (source_kind='access' AND access_event_id IS NOT NULL AND release_event_id IS NULL)) AND state IN ('pending','acknowledged','failed') AND (state<>'acknowledged' OR acknowledgement_revision_id IS NOT NULL)",
+          "meaning": "源恰一；ACK是实际清理证明，不是授权；NULL未ack也不复活旧内容"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING130"
+    }
+  ],
+  "existingChanges": {
+    "file_transfer": {
+      "newColumns": [
+        {
+          "name": "current_scan_result_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "现代真实当前scan；旧NULL不猜clean",
+          "ref": ""
+        }
+      ],
+      "newForeignKeys": [
+        {
+          "columns": [
+            "tenant_id",
+            "current_scan_result_id",
+            "id",
+            "verified_sha256",
+            "byte_size"
+          ],
+          "target": "file_scan_result",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "transfer_id",
+            "byte_digest",
+            "byte_size"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "newChecks": [
+        {
+          "expression": "current_scan_result_id IS NULL OR (verified_sha256 IS NOT NULL AND byte_size IS NOT NULL)",
+          "meaning": "现代scan指针不能通过可空字节/大小跳过复合强父"
+        }
+      ],
+      "partialUniqueIndexesAdded": []
+    },
+    "kb_embedding_collection": {
+      "newColumns": [
+        {
+          "name": "modern_namespace_key",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "受准稳定namespace；旧同code多行不自动采用",
+          "ref": ""
+        },
+        {
+          "name": "active_generation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实sealed ready generation；未ready NULL不可检索",
+          "ref": ""
+        }
+      ],
+      "newForeignKeys": [
+        {
+          "columns": [
+            "tenant_id",
+            "active_generation_id",
+            "id",
+            "index_generation"
+          ],
+          "target": "kb_index_generation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "collection_id",
+            "generation_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "newChecks": [
+        {
+          "expression": "active_generation_id IS NULL OR modern_namespace_key IS NOT NULL",
+          "meaning": "旧两NULL未采用；现代namespace待ready允许NULL active，不能检索"
+        },
+        {
+          "expression": "modern_namespace_key IS NULL OR modern_namespace_key=code",
+          "meaning": "稳定namespace同实际code，模型/维度改变另新code/collection，不原地改"
+        }
+      ],
+      "partialUniqueIndexesAdded": [
+        {
+          "columns": [
+            "tenant_id",
+            "modern_namespace_key"
+          ],
+          "predicate": "modern_namespace_key IS NOT NULL"
+        }
+      ]
+    },
+    "kb_index_task": {
+      "newColumns": [
+        {
+          "name": "collection_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "现代目标collection",
+          "ref": ""
+        },
+        {
+          "name": "source_context_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "完整固定source/layout/readView",
+          "ref": ""
+        },
+        {
+          "name": "source_context_digest",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际原件摘要",
+          "ref": ""
+        },
+        {
+          "name": "source_fence_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "当前release/access/IAM/源依赖围栏",
+          "ref": ""
+        },
+        {
+          "name": "build_contract_schema_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "受准完整处理角色",
+          "ref": ""
+        },
+        {
+          "name": "operation_key",
+          "type": "varchar(128)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "具名任务幂等键，不凭generation字符串覆盖",
+          "ref": ""
+        }
+      ],
+      "newForeignKeys": [
+        {
+          "columns": [
+            "tenant_id",
+            "collection_id"
+          ],
+          "target": "kb_embedding_collection",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_context_revision_id",
+            "source_context_digest"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "sha256"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_fence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "build_contract_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "newChecks": [
+        {
+          "expression": "num_nonnulls(collection_id,source_context_revision_id,source_context_digest,source_fence_revision_id,build_contract_schema_revision_id,operation_key) IN (0,6)",
+          "meaning": "历史六NULL或现代六齐，未知旧task不能猜兼容"
+        }
+      ],
+      "partialUniqueIndexesAdded": [
+        {
+          "columns": [
+            "tenant_id",
+            "collection_id",
+            "operation_key"
+          ],
+          "predicate": "operation_key IS NOT NULL"
+        }
+      ]
+    }
+  },
+  "existingUniqueAdditions": {
+    "file_transfer": [
+      [
+        "tenant_id",
+        "id",
+        "verified_sha256",
+        "byte_size"
+      ]
+    ],
+    "kb_chunk": [
+      [
+        "tenant_id",
+        "id",
+        "article_revision_id",
+        "content_hash"
+      ]
+    ]
+  },
+  "materializedInWorkingModel": false,
+  "reuse": "原document/Wiki16对象和read_context/audit；旧kb_chunk_embedding保原唯一，现代按kb_generation_chunk保并行代次，不改旧约束",
+  "generationBatchCorrection": "登记building真实根/来源与契约，分批实际成员同gen写入，封存独占根重核全部成员/缺项/摘要/当前源围栏；sealed后不新增/改成员，最后CAS切active；禁止等ready时一个巨型事务插全量成员"
+}

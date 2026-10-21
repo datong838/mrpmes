@@ -1,0 +1,155 @@
+﻿报表,列,值类型,聚合,现行公式,实际物理列,原映射只作历史
+RPT-001,orderLineId,typed_entity_reference,not_aggregatable,"REF(sales_order_line,order_commitment_series.order_line_id)",order_commitment_series.order_line_id,True
+RPT-001,deliveryBucketKey,typed_entity_reference,not_aggregatable,"REF(order_commitment_series,order_commitment_series.id)",order_commitment_series.id,True
+RPT-001,committedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,order_commitment.quantity at selected exact current_commitment_id/cut,order_commitment.quantity,True
+RPT-001,fulfilledQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,F1 = SUM(shipment.quantity) - SUM(reverse_shipment.quantity) - SUM(return_reopen.quantity),,True
+RPT-001,approvedClosedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,C1 = SUM(close.quantity) - SUM(reopen.quantity),,True
+RPT-001,outstandingQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"max(committedQty-F1-C1,0); overfulfilled=max(F1+C1-committedQty,0) in anomaly companion",,True
+RPT-001,uom,uom_reference,not_aggregatable,"REF(uom,order_commitment_series.uom_id)",order_commitment_series.uom_id,True
+RPT-002,demandId,typed_entity_reference,not_aggregatable,"REF(demand_request,demand_request.id)",demand_request.id,True
+RPT-002,requestedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,demand_request_revision.quantity at exact selected revision/cut,demand_request_revision.quantity,True
+RPT-002,convertedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,D2 = SUM(original demand_conversion.quantity) - SUM(bounded reversal demand_conversion.quantity),demand_conversion.quantity;demand_conversion.quantity,True
+RPT-002,remainingQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"requestedQty-D2-(SUM(close.quantity)-SUM(reopen.quantity)); negative is CONFLICT, not clamped",,True
+RPT-002,uom,uom_reference,not_aggregatable,"REF(uom,demand_request_revision.uom_id)",demand_request_revision.uom_id,True
+RPT-002,conversionState,dataset_vocabulary_code,not_aggregatable,"fixed demand vocabulary projection(authorization_state,authorized_until,D2,netClosed,remainingQty); expiry never reverses converted facts",,True
+RPT-003,targetKey,typed_entity_reference,not_aggregatable,"REF(work_operation,work_operation.id)",work_operation.id,True
+RPT-003,specRevisionId,typed_entity_reference,not_aggregatable,"REF(product_spec_revision,production_order.spec_revision_id)",production_order.spec_revision_id,True
+RPT-003,routeRevisionId,typed_entity_reference,not_aggregatable,"REF(route_revision,production_order.route_revision_id)",production_order.route_revision_id,True
+RPT-003,approvalState,dataset_vocabulary_code,not_aggregatable,exact engineering_bundle_conversion approval_binding_id/validation_outcome for the referenced formal revisions; absent legacy proof UNKNOWN,,True
+RPT-003,customerEligibility,dataset_vocabulary_code,not_aggregatable,"exact306/311 declared-target eligibility result for selected package/customer/spec/route, not last response text",,True
+RPT-003,effectiveAt,timestamptz,not_aggregatable,engineering_bundle_conversion.effective_at for that exact conversion,engineering_bundle_conversion.effective_at,True
+RPT-004,simulationKey,typed_entity_reference,not_aggregatable,"REF(rule_evaluation_run,rule_evaluation_case.run_id)",rule_evaluation_case.run_id,True
+RPT-004,policyRevisionId,typed_entity_reference,not_aggregatable,"REF(business_rule_revision,rule_evaluation_run.rule_revision_id)",rule_evaluation_run.rule_revision_id,True
+RPT-004,stockLength,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,cutting_input.stockLengthMm,,True
+RPT-004,productLength,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,cutting_result.pieceCount * cutting_input.pieceLengthMm,,True
+RPT-004,kerfLength,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,cutting_result.kerfCount * cutting_input.kerfMm,,True
+RPT-004,remainderLength,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,cutting_result.remainingLengthMm; head/tail allowance companion closes conservation,,True
+RPT-004,lengthUom,uom_reference,not_aggregatable,"actual approved UOM registry identity for mm from the fixed320 capability, not a fabricated UUID",,True
+RPT-005,resourceId,typed_entity_reference,not_aggregatable,"REF(production_resource,resource_booking.resource_id or selected schedule_candidate_resource.resource_id by scenario)",resource_booking.resource_id;schedule_candidate_resource.resource_id,True
+RPT-005,windowStart,timestamptz,not_aggregatable,"clip_start(boundary slice,[query.from,query.until))",,True
+RPT-005,windowEnd,timestamptz,not_aggregatable,"clip_end(boundary slice,[query.from,query.until))",,True
+RPT-005,mode,resource_mode_tuple,not_aggregatable,"{scenario:published/candidate,capacityMode:exclusive/shared_quantity,purpose:setup/production/hold} from fixed source",,True
+RPT-005,occupiedSeconds,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"exclusive only: duration(UNION(valid clipped booking intervals)); shared NA, integrals companion",,True
+RPT-005,availableSeconds,decimal_text_38_12,non_additive_across_time_or_source_overlaps,exclusive only: duration(UNION(work intervals) MINUS UNION(break/unavailable)); shared NA,,True
+RPT-005,loadRatio,exact_ratio,recompute_ratio_from_unique_components,exclusive occupiedSeconds/availableSeconds; shared SUM(demandQty*sliceSeconds)/SUM(workCapacityQty*sliceSeconds) with same normalized UOM; denominator0 UNKNOWN,,True
+RPT-006,reportLineId,typed_entity_reference,not_aggregatable,"REF(production_report_line,report_output_allocation.report_line_id)",report_output_allocation.report_line_id,True
+RPT-006,sourceAllocationKey,typed_entity_reference,not_aggregatable,"REF(report_output_allocation,report_output_allocation.id) for original positive allocation",report_output_allocation.id,True
+RPT-006,outputClass,process_quality_tuple,not_aggregatable,"{processClass:report_output_allocation.output_kind,qualityClass:fixed original production_report_line_data classification}; no first_pass=good inference",report_output_allocation.output_kind,True
+RPT-006,quantity,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"report_output_allocation.quantity for original allocation, not repeated full physical output",report_output_allocation.quantity,True
+RPT-006,reversedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(child report_output_allocation.quantity WHERE child.reverses_id=original.id with actual correction fact),report_output_allocation.quantity,True
+RPT-006,netQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"quantity-reversedQty, negative CONFLICT",,True
+RPT-006,uom,uom_reference,not_aggregatable,"REF(uom,report_output_allocation.uom_id)",report_output_allocation.uom_id,True
+RPT-007,qualityAccountId,physical_quality_snapshot_local_selector,not_aggregatable,"physical quality snapshot-local selector over actual inventory_balance or current material_custody_event root, including dimension/identity/fungible scope and purpose; not a new business UUID",,True
+RPT-007,physicalQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,measure(U7 actual physical set at cut) in native UOM; all unreleased/undecided roots included,,True
+RPT-007,ordinaryRightQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"measure(U7 INTERSECT ordinary-permitted-set for declared purpose from exact407 normal map), not SUM releases",,True
+RPT-007,scopeRightQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,measure(U7 INTERSECT scope-permitted-set for declared purpose from quality_scope_account and original scope origin/consumer trace),,True
+RPT-007,heldQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"measure(U7 INTERSECT UNION(actual applicable restrictions)), overlaps counted once",,True
+RPT-007,pendingQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"measure(U7 MINUS UNION(held_set,admissible_normal_or_scope_set)); missing intersection evidence UNKNOWN",,True
+RPT-007,uom,uom_reference,not_aggregatable,"REF(uom,inventory_balance.uom_id or actual custody native UOM); no implicit piece/weight conversion",inventory_balance.uom_id,True
+RPT-008,caseId,typed_entity_reference,not_aggregatable,"REF(quality_case,quality_case.id)",quality_case.id,True
+RPT-008,caseState,dataset_vocabulary_code,not_aggregatable,"quality_case.status at fixed cut plus exact current resolution mapping, never latest-row-by-time guess",quality_case.status,True
+RPT-008,openMeasureCount,integer_text,derive_or_group_exact_native_facts,COUNT DISTINCT quality_case_measure.id whose fixed state is not completed/cancelled under pinned vocabulary,quality_case_measure.id,True
+RPT-008,failedEffectCount,integer_text,derive_or_group_exact_native_facts,"COUNT DISTINCT quality_effectiveness_check.id with actual failed result; failures are attempts, not current open measures",quality_effectiveness_check.id,True
+RPT-008,customerReplyState,dataset_vocabulary_code,not_aggregatable,fixed projection of exact quality_case_response_fact sent/delivered/customer_reply and reply_decision; sent/read is not accepted,,True
+RPT-008,closedAt,timestamptz,not_aggregatable,"quality_case.closed_at for exact closure; open NA, unknown historical cut UNKNOWN",quality_case.closed_at,True
+RPT-009,moldId,typed_entity_reference,not_aggregatable,"REF(mold,mold_use.mold_id)",mold_use.mold_id,True
+RPT-009,useEventId,typed_entity_reference,not_aggregatable,"REF(mold_use,mold_use.id); opening-only rows use NA",mold_use.id,True
+RPT-009,cyclesDelta,integer_text,derive_or_group_exact_native_facts,SUM(mold_life_event.quantity signed by kind for metric=cycles and original use); missing measurement UNKNOWN not0,mold_life_event.quantity,True
+RPT-009,massDeltaKg,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(mold_life_event.quantity signed by kind for metric=kg and original use),mold_life_event.quantity,True
+RPT-009,cumulativeCycles,integer_text,non_additive_across_time_or_source_overlaps,explicit opening cycles + SUM(use-reversal cycles through cut); do not sum per-row cumulative values,,True
+RPT-009,cumulativeMassKg,decimal_text_38_12,non_additive_across_time_or_source_overlaps,explicit opening kg + SUM(use-reversal kg through cut); unknown opening prevents formal cumulative,,True
+RPT-009,custodyState,dataset_vocabulary_code,not_aggregatable,"mold_custody_control.current_state or frozen corresponding head at cut, not mold.status guessed as custody",mold_custody_control.current_state;mold.status,True
+RPT-010,purchaseLineId,typed_entity_reference,not_aggregatable,"REF(purchase_order_line,purchase_order_line.id)",purchase_order_line.id,True
+RPT-010,orderedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,purchase_order_line_quantity_revision.quantity from exact current_quantity_revision_id/cut,purchase_order_line_quantity_revision.quantity,True
+RPT-010,netReceivedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(receipt_confirmation.confirmed_quantity) - NET confirmed receipt_confirmation_return_allocation.quantity in same PO source/UOM,receipt_confirmation.confirmed_quantity;receipt_confirmation_return_allocation.quantity,True
+RPT-010,closedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(purchase_order_line_resolution.quantity WHERE kind='close')-SUM(quantity WHERE kind='reopen'),purchase_order_line_resolution.quantity,True
+RPT-010,outstandingQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"orderedQty-netReceivedQty-closedQty; negative conflict anomaly, not silent0",,True
+RPT-010,priceStatus,dataset_vocabulary_code,not_aggregatable,fixed complete pricing-scope coverage map: pending/partially_priced/confirmed; absent or mixed price basis UNKNOWN,,True
+RPT-010,knownAmount,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(unique net confirmed pricing scopes valued under their exact receipt_commercial_revision price/tax/UOM/rounding); partial known subtotal diagnostic only,,True
+RPT-010,currency,currency_code,not_aggregatable,"purchase_commercial_revision.currency_code or exact receipt price branch; mixed currencies split, not choose first",purchase_commercial_revision.currency_code,True
+RPT-011,dispatchSourceId,typed_entity_reference,not_aggregatable,"REF(subcontract_dispatch_line,subcontract_dispatch_line.id)",subcontract_dispatch_line.id,True
+RPT-011,dispatchedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,subcontract_dispatch_line.quantity original native input,subcontract_dispatch_line.quantity,True
+RPT-011,returnedInputEquivalentQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(valid original allocations kind good/reject/scrap_return source_quantity)-SUM(their bounded reversals); never subtract output product weight without fixed conversion,,True
+RPT-011,approvedLossQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"NET original allocations kind approved_loss source_quantity with real approval, same original dispatch",,True
+RPT-011,outsideQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,dispatchedQty-returnedInputEquivalentQty-approvedLossQty; negative CONFLICT,,True
+RPT-011,inputUom,uom_reference,not_aggregatable,"REF(uom,subcontract_dispatch_line.uom_id)",subcontract_dispatch_line.uom_id,True
+RPT-012,agreementRevisionId,typed_entity_reference,not_aggregatable,"REF(supplier_agreement_revision,subcontract_aux_material.agreement_revision_id); legacy missing UNKNOWN",subcontract_aux_material.agreement_revision_id,True
+RPT-012,materialId,typed_entity_reference,not_aggregatable,"REF(item,subcontract_aux_material.item_id)",subcontract_aux_material.item_id,True
+RPT-012,suppliedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,SUM(unique native supply quantity) at agreement/item/order/owner/UOM grain,,True
+RPT-012,returnedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(auxiliary_return_source.quantity actually returned from original supplies); permission cancellation is not return,auxiliary_return_source.quantity,True
+RPT-012,approvedConsumedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,SUM(auxiliary_consumption_fact.quantity WHERE kind='consume')-SUM(quantity WHERE kind='reverse') tied to original supplies,auxiliary_consumption_fact.quantity,True
+RPT-012,outstandingQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,suppliedQty-returnedQty-approvedConsumedQty; negative CONFLICT; custody/quality restrictions do not rewrite physical remainder,,True
+RPT-012,uom,uom_reference,not_aggregatable,"REF(uom,subcontract_aux_material.uom_id)",subcontract_aux_material.uom_id,True
+RPT-013,locationId,typed_entity_reference,not_aggregatable,"REF(location,inventory_balance.location_id)",inventory_balance.location_id,True
+RPT-013,lotId,typed_entity_reference,not_aggregatable,"REF(material_lot,inventory_balance.lot_id)",inventory_balance.lot_id,True
+RPT-013,ownerKey,typed_ownership,not_aggregatable,"{kind:self,legalEntityId:inventory_balance.legal_entity_id} if source has approved self branch; else {kind:partner,id:inventory_balance.owner_partner_id}; NULL unknown is not self",inventory_balance.legal_entity_id;inventory_balance.owner_partner_id,True
+RPT-013,physicalState,dataset_vocabulary_code,not_aggregatable,"fixed inventory physical-state vocabulary from inventory_balance.stock_status, not normal quality/admission status",inventory_balance.stock_status,True
+RPT-013,onHandQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,inventory_balance.quantity at exact snapshot cut; groups/piece counts are companions and not added again,inventory_balance.quantity,True
+RPT-013,reservedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,SUM(reserved_qty-fulfilled_qty-released_qty) across exact active reservation facts for balance/UOM; legacy missing release history UNKNOWN,,True
+RPT-013,availableQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"onHandQty-reservedQty; negative displayed as conflict, quality/customer gates are additional admission conditions",,True
+RPT-013,uom,uom_reference,not_aggregatable,"REF(uom,inventory_balance.uom_id)",inventory_balance.uom_id,True
+RPT-014,deliveryLineId,typed_entity_reference,not_aggregatable,"REF(delivery_line,delivery_line.id)",delivery_line.id,True
+RPT-014,shippedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,delivery_line.quantity under actual shipment fact; approved notice alone is not shipped,delivery_line.quantity,True
+RPT-014,acceptedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"NET accepted delivery_line_acknowledgement.quantity by original acknowledgment, actual411 typed event result link retained",delivery_line_acknowledgement.quantity,True
+RPT-014,returnedQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,NET actual return_fulfillment/return_disposition_allocation original delivery source quantity; refusal alone is not returned,,True
+RPT-014,inTransitQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"shippedQty-acceptedQty-returned_not_already_acceptedQty; intersection tracked by exact physical/source selection, unknown overlap UNKNOWN",,True
+RPT-014,uom,uom_reference,not_aggregatable,"REF(uom,delivery_line.uom_id)",delivery_line.uom_id,True
+RPT-014,transportState,dataset_vocabulary_code,not_aggregatable,fixed projection of actual transport_event with effective admit/revoke and original physical acknowledgments; route planned not delivered,,True
+RPT-015,documentId,typed_entity_reference,not_aggregatable,"REF(financial_document,financial_document.id) for original debt document",financial_document.id,True
+RPT-015,legalEntityId,typed_entity_reference,not_aggregatable,"REF(legal_entity,financial_document.legal_entity_id)",financial_document.legal_entity_id,True
+RPT-015,currency,currency_code,not_aggregatable,financial_document.currency_code,financial_document.currency_code,True
+RPT-015,dueDate,business_date,not_aggregatable,financial_document.due_on by legal business calendar,financial_document.due_on,True
+RPT-015,remainingAmount,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"financial_document.total_amount - NET settlement_allocation.allocated_amount - NET credit_offset.amount applied to this debit; amount-only credit facts separate, no FX current-rate substitution",financial_document.total_amount;settlement_allocation.allocated_amount;credit_offset.amount,True
+RPT-015,overdueDays,integer_text,derive_or_group_exact_native_facts,"if remainingAmount>0 and due known: max(asOfBusinessDate-dueDate,0); settled/credit variant0 or NA by fixed dataset vocabulary",,True
+RPT-015,agingBucket,dataset_vocabulary_code,not_aggregatable,match exact versioned nonoverlapping complete aging day intervals for this debt/currency; no company-specific bands hardcoded globally,,True
+RPT-016,accountId,typed_entity_reference,not_aggregatable,"REF(bank_account,cash account identity) or REF(cash_vault,cash vault identity); bill-only rows NA",,True
+RPT-016,currency,currency_code,not_aggregatable,exact bank/cash original currency or commercial_bill.currency_code for leaf variant,commercial_bill.currency_code,True
+RPT-016,cashNetAmount,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"selected explicit ledger-basis opening amount + SUM(unique cash_account_movement.amount_original signed through cut); bank observed and book balances separate, no payment double add",cash_account_movement.amount_original,True
+RPT-016,billId,typed_entity_reference,not_aggregatable,"REF(commercial_bill,actual effective unsplit leaf id); account-only rows NA",,True
+RPT-016,billState,dataset_vocabulary_code,not_aggregatable,exact commercial_bill_control.status at cut with original transition history; latest event timestamp is not head,commercial_bill_control.status,True
+RPT-016,leafFaceAmount,decimal_text_38_12,non_additive_across_time_or_source_overlaps,commercial_bill.face_amount only effective leaf after valid complete split batch; parent is lineage only,commercial_bill.face_amount,True
+RPT-016,leafHeldAmount,decimal_text_38_12,non_additive_across_time_or_source_overlaps,company-held effective leaf remaining_face_amount; endorsed/discounted/matured cash conversion not counted twice as held bill,,True
+RPT-017,calculationRevisionId,typed_entity_reference,not_aggregatable,"typed REF(cost_calculation or commission_run or receivable_interest_run, exact frozen revision)",,True
+RPT-017,sourceKey,typed_source_reference,not_aggregatable,"typed REF(cost_source_allocation or commission_line or commission_expense_allocation or receivable_interest_day, exact component); group totals are independent variants",,True
+RPT-017,amountKind,dataset_vocabulary_code,not_aggregatable,fixed calculation-kind/component vocabulary; original expense/source allocation and result total never additive together,,True
+RPT-017,amount,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"cost source component cost_amount OR frozen commission line turnover/profit/guarantee component OR interest_day.raw_interest; published totals read their own exact result, not recomputed by today policy",,True
+RPT-017,currency,currency_code,not_aggregatable,cost_calculation_context.currency_code or commission_run.currency_code or receivable_interest_run.currency_code,cost_calculation_context.currency_code;commission_run.currency_code;receivable_interest_run.currency_code,True
+RPT-017,policyRevisionId,typed_entity_reference,not_aggregatable,"REF(business_rule_revision,cost_calculation_context.policy_revision_id) OR exact commission/interest policy reference; old policy_version text never cast UUID",cost_calculation_context.policy_revision_id,True
+RPT-017,publishedState,dataset_vocabulary_code,not_aggregatable,exact cost_publication_event/commission_run.status/receivable_interest_run.status vocabulary; calculated/approved is not payment or GL posting,commission_run.status;receivable_interest_run.status,True
+RPT-018,snapshotId,typed_entity_reference,not_aggregatable,"REF(exposure_snapshot,exposure_coverage_view.snapshot_id)",exposure_coverage_view.snapshot_id,True
+RPT-018,sourceKey,typed_source_reference,not_aggregatable,"typed REF(exposure_snapshot_root or commodity_trade,exact frozen economic root/trade leg)",,True
+RPT-018,sourceClass,dataset_vocabulary_code,not_aggregatable,fixed physical-source family/direction or trade open/close-leg vocabulary; same economic root across stages deduplicated,,True
+RPT-018,openQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,physical root exposure_snapshot_root.quantity_tonnes OR (open lots-NET commodity_close_allocation.lots)*commodity_trade.quantity_per_lot with approved tonnes conversion,exposure_snapshot_root.quantity_tonnes;commodity_close_allocation.lots;commodity_trade.quantity_per_lot,True
+RPT-018,matchedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,NET exposure_match_allocation.quantity_tonnes for exact coverage_view/source/trade/original_match; close allocation is not hedge match,exposure_match_allocation.quantity_tonnes,True
+RPT-018,unmatchedQty,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"openQty-matchedQty; overcoverage signed anomaly retained, no false0",,True
+RPT-018,weightUom,uom_reference,not_aggregatable,actual approved tonne UOM identity from frozen conversion; lots not weight,,True
+RPT-018,currency,currency_code,not_aggregatable,trade original currency; physical quantity-only variant NA,,True
+RPT-019,employeeId,typed_entity_reference,not_aggregatable,"REF(employee,payroll_employee_statement.employee_id)",payroll_employee_statement.employee_id,True
+RPT-019,payrollRevisionKey,typed_entity_reference,not_aggregatable,"REF(payroll_run,payroll_employee_statement.run_id), exact statement/basis retained in rowKey/companion",payroll_employee_statement.run_id,True
+RPT-019,payItem,dataset_vocabulary_code,not_aggregatable,component code fixed by payroll_component_revision; summary variant reserved system.statement_total in dataset vocabulary,,True
+RPT-019,earnedAmount,decimal_text_38_12,non_additive_across_time_or_source_overlaps,component row payroll_statement_line.source_amount with pinned net_effect; statement summary additions_amount/deductions/net_payable shown in separate summary fields,payroll_statement_line.source_amount,True
+RPT-019,adjustmentAmount,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"NET actual payroll_adjustment.amount_delta applied to selected statement/basis; already-included adjustment is annotation, not added twice to revised earned amount",payroll_adjustment.amount_delta,True
+RPT-019,paidAmount,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"NA on component rows; statement summary NET payroll_payment_allocation.payroll_amount by liability root/currency across all legitimate historical bases, current basis only selects liability amount, not repeated per component",payroll_payment_allocation.payroll_amount,True
+RPT-019,currency,currency_code,not_aggregatable,payroll_employee_statement.currency_code,payroll_employee_statement.currency_code,True
+RPT-020,sourceKey,typed_source_reference,not_aggregatable,"typed REF(equipment_downtime or energy_usage_interval or energy_allocation_line,exact source); meter segment legacy locator only with fixed endpoints",,True
+RPT-020,sourceKind,dataset_vocabulary_code,not_aggregatable,"downtime/usage_interval/allocation; frozen dataset discriminator, not actual-vs-estimated conflation",,True
+RPT-020,startAt,timestamptz,not_aggregatable,equipment_downtime.started_at OR energy_usage_interval.coverage_from; allocation derives exact source-use intervals in companion,equipment_downtime.started_at;energy_usage_interval.coverage_from,True
+RPT-020,endAt,timestamptz,not_aggregatable,equipment_downtime.ended_at or clip-to-cut with open marker OR energy_usage_interval.coverage_until; missing endpoint UNKNOWN,equipment_downtime.ended_at;energy_usage_interval.coverage_until,True
+RPT-020,downtimeSeconds,decimal_text_38_12,non_additive_across_time_or_source_overlaps,"duration(clipped actual event interval); report total uses per-device interval UNION, not SUM overlapping events",,True
+RPT-020,consumptionQty,decimal_text_38_12,sum_only_disjoint_complete_fact_scope,"exact energy_usage_revision.quantity OR energy_allocation_line.quantity; source interval total and allocations are separate variants, never additive together",energy_usage_revision.quantity;energy_allocation_line.quantity,True
+RPT-020,estimated,boolean,not_aggregatable,exact usage revision measurement_kind and contributing endpoint/configuration proof; incomplete estimate provenance UNKNOWN,,True
+RPT-020,uom,uom_reference,not_aggregatable,exact energy_usage_interval.uom_id/energy_allocation_run.uom_id; downtime-only variant NA,energy_usage_interval.uom_id;energy_allocation_run.uom_id,True
+RPT-021,documentRevisionId,typed_entity_reference,not_aggregatable,"REF(document_revision,exact content_publication document revision or approval subject target)",,True
+RPT-021,sourceState,dataset_vocabulary_code,not_aggregatable,exact content release/publication/dependency availability at cut; published alone not source-valid,,True
+RPT-021,grantScope,dataset_vocabulary_code,not_aggregatable,versioned redacted purpose/scope-class code from exact416/420 access paths; never raw scope JSON,,True
+RPT-021,grantExpiresAt,timestamptz,not_aggregatable,"each legitimate grant path intersects its terms/delegation/expiry, alternate paths union; effective expiry=max of applicable path ends, proven unbounded NA, deny overrides and unknown evidence UNKNOWN",,True
+RPT-021,approvalInstanceId,typed_entity_reference,not_aggregatable,"REF(approval_instance,exact publication approval_binding subject relation); not by workflow_code text",,True
+RPT-021,approvalState,dataset_vocabulary_code,not_aggregatable,"approval_instance.status at fixed cut; approval steps separate, not document duplicate rows",approval_instance.status,True
+RPT-022,answerKey,typed_entity_reference,not_aggregatable,"REF(ai_answer,ai_answer.id) on answer/citation variants; unrelated tools/usage need not fabricate answer",ai_answer.id,True
+RPT-022,articleRevisionId,typed_entity_reference,not_aggregatable,"REF(kb_article_revision,kb_source_reference.article_revision_id) via exact ai_citation.source_reference_id; business-fact citation NA",kb_source_reference.article_revision_id;ai_citation.source_reference_id,True
+RPT-022,usageEventId,typed_entity_reference,not_aggregatable,"REF(ai_usage_request,exact actual request id) for normalized usage variant; legacy summary id is companion only",,True
+RPT-022,inputTokens,integer_text,derive_or_group_exact_native_facts,"exact current ai_usage_projection_revision basis/summary input_tokens for each actual request, never sum observed revisions or cumulative snapshots",,True
+RPT-022,cachedInputTokens,integer_text,derive_or_group_exact_native_facts,"exact cached subset of that request input, 0<=cached<=input; do not add cached again to total input",,True
+RPT-022,outputTokens,integer_text,derive_or_group_exact_native_facts,exact request output_tokens including reasoned subset; different actual retry requests counted once each,,True
+RPT-022,priceRevisionKey,fixed_price_archive_digest,not_aggregatable,ai_usage_request.pricing_digest with actual pricing_schema_revision_id/document_revision_id and original units/model/tier/time; no invented pricing UUID,ai_usage_request.pricing_digest,True
+RPT-022,costKind,dataset_vocabulary_code,not_aggregatable,"estimated/noncached_reference/actual_billed distinct; actual_billed only exact official line current coverage, no invoice multiplication by citations; noncached_reference prices all input without cache discount",,True

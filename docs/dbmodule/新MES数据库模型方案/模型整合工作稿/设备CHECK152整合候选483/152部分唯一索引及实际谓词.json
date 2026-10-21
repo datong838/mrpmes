@@ -1,0 +1,951 @@
+{
+  "revision": "MEM-0483",
+  "model": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/设备CHECK152整合候选483/model-proposal.json",
+    "sha256": "13cf6f6e83a07bf209dc0d40478b2b7e07886e0152fad44184485b3ad1b0be8e"
+  },
+  "rows": [
+    {
+      "table": "inventory_valuation_entry",
+      "columns": [
+        "tenant_id",
+        "inventory_txn_line_id"
+      ],
+      "predicate": "is_effective = true",
+      "predicate_columns": [
+        "is_effective"
+      ],
+      "meaning": "每条数量分录至多一个生效计价版本"
+    },
+    {
+      "table": "file_transfer",
+      "columns": [
+        "tenant_id",
+        "revision_id"
+      ],
+      "predicate": "upload_context_revision_id IS NOT NULL AND revision_id IS NOT NULL"
+    },
+    {
+      "table": "mold_custody_event",
+      "columns": [
+        "tenant_id",
+        "control_id"
+      ],
+      "predicate": "custody_protocol='mold-custody-native.1' AND previous_event_id IS NULL",
+      "predicate_columns": [
+        "custody_protocol",
+        "previous_event_id"
+      ],
+      "meaning": "仅native每control一个真初版；不碰legacy NULL历史"
+    },
+    {
+      "table": "mold_custody_event",
+      "columns": [
+        "tenant_id",
+        "control_id",
+        "previous_event_id"
+      ],
+      "predicate": "custody_protocol='mold-custody-native.1' AND previous_event_id IS NOT NULL",
+      "predicate_columns": [
+        "custody_protocol",
+        "previous_event_id"
+      ],
+      "meaning": "仅native同前序一个后继，实际无环仍需head CAS"
+    },
+    {
+      "table": "mold_custody_event",
+      "columns": [
+        "tenant_id",
+        "transfer_id",
+        "event_kind"
+      ],
+      "predicate": "custody_protocol='mold-custody-native.1' AND event_kind IN ('custody_dispatched','custody_received')",
+      "predicate_columns": [
+        "custody_protocol",
+        "event_kind"
+      ],
+      "meaning": "每任务各一实际发出/接收事实，不以更正重造物理动作"
+    },
+    {
+      "table": "kb_embedding_collection",
+      "columns": [
+        "tenant_id",
+        "modern_namespace_key"
+      ],
+      "predicate": "modern_namespace_key IS NOT NULL"
+    },
+    {
+      "table": "kb_index_task",
+      "columns": [
+        "tenant_id",
+        "collection_id",
+        "operation_key"
+      ],
+      "predicate": "operation_key IS NOT NULL"
+    },
+    {
+      "table": "business_subject",
+      "columns": [
+        "tenant_id",
+        "simulation_profile_revision_id"
+      ],
+      "predicate": "simulation_profile_revision_id IS NOT NULL",
+      "predicate_columns": [
+        "tenant_id",
+        "simulation_profile_revision_id"
+      ]
+    },
+    {
+      "table": "business_subject",
+      "columns": [
+        "tenant_id",
+        "simulation_profile_control_id"
+      ],
+      "predicate": "simulation_profile_control_id IS NOT NULL",
+      "predicate_columns": [
+        "tenant_id",
+        "simulation_profile_control_id"
+      ]
+    },
+    {
+      "table": "business_subject",
+      "columns": [
+        "tenant_id",
+        "simulation_adoption_id"
+      ],
+      "predicate": "simulation_adoption_id IS NOT NULL",
+      "predicate_columns": [
+        "tenant_id",
+        "simulation_adoption_id"
+      ]
+    },
+    {
+      "table": "business_subject",
+      "columns": [
+        "tenant_id",
+        "purchase_inquiry_id"
+      ],
+      "where": "purchase_inquiry_id IS NOT NULL",
+      "meaning": "一真实询价/报价只一个subject"
+    },
+    {
+      "table": "business_subject",
+      "columns": [
+        "tenant_id",
+        "supplier_quote_id"
+      ],
+      "where": "supplier_quote_id IS NOT NULL",
+      "meaning": "一真实询价/报价只一个subject"
+    },
+    {
+      "table": "shared_labor_allocation",
+      "columns": [
+        "tenant_id",
+        "labor_entry_id"
+      ],
+      "predicate": "reverses_id IS NULL",
+      "meaning": "原正分配每劳动身份一次，反向可同原entry追加且按源守恒"
+    },
+    {
+      "table": "delivery_notice_line",
+      "columns": [
+        "tenant_id",
+        "source_draft_line_id"
+      ],
+      "where": "source_draft_line_id IS NOT NULL",
+      "meaning": "一冻结草稿行只产生一真实通知行"
+    },
+    {
+      "table": "receipt_commercial_revision",
+      "columns": [
+        "tenant_id",
+        "pricing_scope_id"
+      ],
+      "predicate": "pricing_scope_id IS NOT NULL AND previous_id IS NULL"
+    },
+    {
+      "table": "receipt_commercial_revision",
+      "columns": [
+        "tenant_id",
+        "pricing_scope_id",
+        "previous_id"
+      ],
+      "predicate": "pricing_scope_id IS NOT NULL AND previous_id IS NOT NULL"
+    },
+    {
+      "table": "billing_acceptance_allocation",
+      "columns": [
+        "tenant_id",
+        "bill_price_snapshot_id",
+        "acceptance_snapshot_id"
+      ],
+      "predicate": "target_kind='service_debt' AND service_basis_amount=0",
+      "predicate_columns": [
+        "target_kind",
+        "service_basis_amount"
+      ],
+      "meaning": "同零价既有债务/原接受仅一真实来源，释放保原行不重新重复零绑定"
+    },
+    {
+      "table": "resource_execution",
+      "columns": [
+        "tenant_id",
+        "assignment_id"
+      ],
+      "predicate": "state='running'",
+      "meaning": "同正式任务一实际运行尝试"
+    },
+    {
+      "table": "resource_live_hold",
+      "columns": [
+        "tenant_id",
+        "resource_id"
+      ],
+      "predicate": "is_active=true AND mode='exclusive'",
+      "meaning": "真实当前一资源不能两份独占；普通全时间，不按创建月分开"
+    },
+    {
+      "table": "labor_entry_state",
+      "columns": [
+        "tenant_id",
+        "report_id",
+        "employee_id",
+        "starts_at"
+      ],
+      "predicate": "state='active'",
+      "meaning": "只当前有效自然键唯一，同人同开始替代可留原旧身份；普通全时间不按月各唯一"
+    },
+    {
+      "table": "labor_entry_resolution",
+      "columns": [
+        "tenant_id",
+        "old_entry_id"
+      ],
+      "predicate": "old_entry_id IS NOT NULL",
+      "meaning": "每原劳动全时间只终结一次，不跨key重复消耗"
+    },
+    {
+      "table": "source_device_binding",
+      "columns": [
+        "tenant_id",
+        "device_id"
+      ],
+      "predicate": "state='active' AND direction='capture'",
+      "meaning": "原源同时一采集通路，不按创建月有两主producer"
+    },
+    {
+      "table": "source_binding_scope",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "site_id"
+      ],
+      "predicate": "site_id IS NOT NULL",
+      "meaning": "真实同维度成员不重复，完整scope不分页装作齐"
+    },
+    {
+      "table": "source_binding_scope",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "department_id"
+      ],
+      "predicate": "department_id IS NOT NULL",
+      "meaning": "真实同维度成员不重复，完整scope不分页装作齐"
+    },
+    {
+      "table": "source_binding_scope",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "role_id"
+      ],
+      "predicate": "role_id IS NOT NULL",
+      "meaning": "真实同维度成员不重复，完整scope不分页装作齐"
+    },
+    {
+      "table": "source_binding_scope",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "subject_id"
+      ],
+      "predicate": "subject_id IS NOT NULL",
+      "meaning": "真实同维度成员不重复，完整scope不分页装作齐"
+    },
+    {
+      "table": "resource_team_member_resolution",
+      "columns": [
+        "tenant_id",
+        "previous_resolution_id"
+      ],
+      "predicate": "previous_resolution_id IS NOT NULL",
+      "meaning": "同成员前事件仅一后继，不能分叉"
+    },
+    {
+      "table": "inventory_dimension_reservation_resolution",
+      "columns": [
+        "tenant_id",
+        "availability_state_id",
+        "after_availability_version"
+      ],
+      "predicate": "availability_resolution_id IS NULL",
+      "predicate_columns": [
+        "availability_resolution_id"
+      ],
+      "meaning": "旧single成员可用量提交版唯一；新根自行唯一，不丢成员"
+    },
+    {
+      "table": "material_classified_use_event",
+      "columns": [
+        "tenant_id",
+        "native_use_event_id"
+      ],
+      "where": "native_use_event_id IS NOT NULL",
+      "purpose": "新分类主明细一对一，旧NULL保留"
+    },
+    {
+      "table": "inventory_dimension_native_resolution",
+      "columns": [
+        "tenant_id",
+        "previous_resolution_id"
+      ],
+      "predicate": "previous_resolution_id IS NOT NULL",
+      "meaning": "前次仅一个后继防分叉"
+    },
+    {
+      "table": "material_native_use_event",
+      "columns": [
+        "tenant_id",
+        "direct_consumption_id"
+      ],
+      "predicate": "event_kind='use' AND accounting_route='direct_issue'",
+      "predicate_columns": [
+        "event_kind",
+        "accounting_route"
+      ],
+      "meaning": "每个直接别名仅一条初次正主事实，反向和余料再用独立"
+    },
+    {
+      "table": "data_exchange_row_revision",
+      "columns": [
+        "tenant_id",
+        "previous_revision_id"
+      ],
+      "predicate": "previous_revision_id IS NOT NULL",
+      "predicate_columns": [
+        "previous_revision_id"
+      ],
+      "meaning": "同原前版仅一个后继，CAS与连续序号共同防分叉"
+    },
+    {
+      "table": "quality_criterion_sampling_method_binding",
+      "columns": [
+        "tenant_id",
+        "criterion_source_id"
+      ],
+      "predicate": "is_default",
+      "meaning": "每source最多一默认，至少一由全源发布守卫核"
+    },
+    {
+      "table": "quality_scope_movement",
+      "columns": [
+        "tenant_id",
+        "origin_id"
+      ],
+      "predicate": "movement_kind='release_allocation'",
+      "predicate_columns": [
+        "movement_kind"
+      ],
+      "meaning": "每个真实放行维度origin恰至多一初生quantity allocation，完整存在性由caller守卫"
+    },
+    {
+      "table": "customer_engineering_resolution",
+      "columns": [
+        "tenant_id",
+        "hold_id"
+      ],
+      "predicate": "action IN ('register_adverse','suspend')",
+      "meaning": "同hold唯一打开处置；这些动作hold_id必非NULL",
+      "predicate_columns": [
+        "action",
+        "hold_id"
+      ]
+    },
+    {
+      "table": "customer_engineering_resolution",
+      "columns": [
+        "tenant_id",
+        "hold_id"
+      ],
+      "predicate": "action IN ('apply_verified_decision','invalidate_verification','release_hold') AND hold_id IS NOT NULL",
+      "meaning": "三种互斥关闭动作共用一个唯一槽，不能每动作各关一次",
+      "predicate_columns": [
+        "action",
+        "hold_id"
+      ]
+    },
+    {
+      "table": "customer_engineering_hold",
+      "columns": [
+        "tenant_id",
+        "case_id",
+        "source_verification_id"
+      ],
+      "predicate": "reason_kind='verified_adverse'",
+      "meaning": "一个原passed负面核验只有一个原因身份，关闭后也不释放该键",
+      "predicate_columns": [
+        "reason_kind"
+      ]
+    },
+    {
+      "table": "receipt_pricing_scope",
+      "columns": [
+        "tenant_id",
+        "receipt_line_id"
+      ],
+      "predicate": "parent_scope_id IS NULL"
+    },
+    {
+      "table": "cash_account_movement",
+      "columns": [
+        "tenant_id",
+        "bank_account_id",
+        "payment_id"
+      ],
+      "predicate": "payment_id IS NOT NULL AND movement_kind='original'"
+    },
+    {
+      "table": "exposure_economic_source",
+      "columns": [
+        "tenant_id",
+        "origin_namespace",
+        "origin_event_key"
+      ],
+      "predicate": "source_protocol = 'exposure_native.2'",
+      "predicate_columns": [
+        "source_protocol"
+      ],
+      "meaning": "可信命名空间原事件防重；异载荷冲突/相同经济事实跨事件另由可信codec归一"
+    },
+    {
+      "table": "exposure_match_allocation",
+      "columns": [
+        "tenant_id",
+        "coverage_view_id",
+        "source_event_key"
+      ],
+      "predicate": "match_protocol = 'exposure_native.2'",
+      "predicate_columns": [
+        "match_protocol"
+      ],
+      "meaning": "同分析账可信原event唯一；不能换幂等key重复写同原事件"
+    },
+    {
+      "table": "payroll_employee_statement",
+      "columns": [
+        "tenant_id",
+        "previous_statement_id"
+      ],
+      "predicate": "statement_mode='replacement'"
+    },
+    {
+      "table": "payroll_payment_allocation",
+      "columns": [
+        "tenant_id",
+        "payment_id",
+        "source_event_key"
+      ],
+      "predicate": "payment_evidence_kind IS NOT NULL",
+      "predicate_columns": [
+        "payment_evidence_kind"
+      ],
+      "meaning": "可信原匹配事件防重；按真实部分分配事件编码，不能换caller key绕银行/付款总预算"
+    },
+    {
+      "table": "ai_usage_request",
+      "columns": [
+        "tenant_id",
+        "provider_account_key",
+        "provider_request_id"
+      ],
+      "predicate": "provider_request_id IS NOT NULL"
+    },
+    {
+      "table": "ai_usage_observation",
+      "columns": [
+        "tenant_id",
+        "supersedes_observation_id"
+      ],
+      "predicate": "supersedes_observation_id IS NOT NULL"
+    },
+    {
+      "table": "ai_invoice_line",
+      "columns": [
+        "tenant_id",
+        "supersedes_line_id"
+      ],
+      "predicate": "supersedes_line_id IS NOT NULL"
+    },
+    {
+      "table": "payment_bank_event",
+      "columns": [
+        "tenant_id",
+        "payment_id"
+      ],
+      "predicate": "event_kind = 'payment_root'",
+      "predicate_columns": [
+        "event_kind"
+      ],
+      "meaning": "一个真实payment只有一个canonical银行根；部分受益分量不再作现金"
+    },
+    {
+      "table": "ai_invoice_coverage_revision",
+      "columns": [
+        "tenant_id",
+        "previous_revision_id"
+      ],
+      "predicate": "previous_revision_id IS NOT NULL"
+    },
+    {
+      "table": "ai_usage_projection_revision",
+      "columns": [
+        "tenant_id",
+        "previous_revision_id"
+      ],
+      "predicate": "previous_revision_id IS NOT NULL"
+    },
+    {
+      "table": "mold_custody_transfer",
+      "columns": [
+        "tenant_id",
+        "source_control_id"
+      ],
+      "predicate": "transfer_state='dispatched'",
+      "predicate_columns": [
+        "transfer_state"
+      ],
+      "meaning": "同一模具当前至多一个未确认完成的已发出任务；prepared可多但dispatch必须重核head"
+    },
+    {
+      "table": "physical_occurrence_case",
+      "columns": [
+        "tenant_id",
+        "site_id",
+        "occurrence_kind",
+        "identity_namespace",
+        "identity_digest"
+      ],
+      "meaning": "同受准身份只一个root；部分唯一不自动等于真正物理身份已核实",
+      "predicate": "identity_state='verified' AND canonical_case_id IS NULL",
+      "predicate_columns": [
+        "canonical_case_id",
+        "identity_state"
+      ]
+    },
+    {
+      "table": "physical_observation",
+      "columns": [
+        "tenant_id",
+        "source_channel",
+        "source_namespace",
+        "source_event_key"
+      ],
+      "meaning": "原报告按可靠来源键防重；更正追加原链不覆原声称",
+      "predicate": "previous_observation_id IS NULL AND source_namespace IS NOT NULL AND source_event_key IS NOT NULL",
+      "predicate_columns": [
+        "previous_observation_id",
+        "source_namespace",
+        "source_event_key"
+      ]
+    },
+    {
+      "table": "physical_application",
+      "columns": [
+        "tenant_id",
+        "resource_execution_id"
+      ],
+      "meaning": "同真实目标只一个原application，异root冲突先对账",
+      "predicate": "resource_execution_id IS NOT NULL",
+      "predicate_columns": [
+        "resource_execution_id"
+      ]
+    },
+    {
+      "table": "physical_application",
+      "columns": [
+        "tenant_id",
+        "resource_observation_id"
+      ],
+      "meaning": "同真实目标只一个原application，异root冲突先对账",
+      "predicate": "resource_observation_id IS NOT NULL",
+      "predicate_columns": [
+        "resource_observation_id"
+      ]
+    },
+    {
+      "table": "physical_application",
+      "columns": [
+        "tenant_id",
+        "resource_live_hold_id"
+      ],
+      "meaning": "同真实目标只一个原application，异root冲突先对账",
+      "predicate": "resource_live_hold_id IS NOT NULL",
+      "predicate_columns": [
+        "resource_live_hold_id"
+      ]
+    },
+    {
+      "table": "physical_application",
+      "columns": [
+        "tenant_id",
+        "delivery_id"
+      ],
+      "meaning": "同真实目标只一个原application，异root冲突先对账",
+      "predicate": "delivery_id IS NOT NULL",
+      "predicate_columns": [
+        "delivery_id"
+      ]
+    },
+    {
+      "table": "physical_application",
+      "columns": [
+        "tenant_id",
+        "inventory_txn_id"
+      ],
+      "meaning": "同真实目标只一个原application，异root冲突先对账",
+      "predicate": "inventory_txn_id IS NOT NULL",
+      "predicate_columns": [
+        "inventory_txn_id"
+      ]
+    },
+    {
+      "table": "quality_release_gate_event",
+      "columns": [
+        "tenant_id",
+        "gate_id",
+        "previous_event_id"
+      ],
+      "where": "previous_event_id IS NOT NULL",
+      "meaning": "一个原head只有一个真实后继"
+    },
+    {
+      "table": "supplier_quote_decision",
+      "columns": [
+        "tenant_id",
+        "quote_id"
+      ],
+      "where": "previous_decision_id IS NULL",
+      "meaning": "同报价仅一次初始决定"
+    },
+    {
+      "table": "supplier_quote_decision",
+      "columns": [
+        "tenant_id",
+        "quote_id",
+        "previous_decision_id"
+      ],
+      "where": "previous_decision_id IS NOT NULL",
+      "meaning": "每前head最多一后继"
+    },
+    {
+      "table": "material_conversion_input",
+      "columns": [
+        "tenant_id",
+        "conversion_order_id",
+        "batch_id",
+        "supplier_source_namespace",
+        "supplier_source_event_key",
+        "receipt_id"
+      ],
+      "where": "source_kind='supplier_added' AND kind='allocate'",
+      "meaning": "同提交内不重复来源；跨批/更正按原供应商事件全根净额预算，不把批次key当新实物"
+    },
+    {
+      "table": "material_conversion_resolution",
+      "columns": [
+        "tenant_id",
+        "conversion_order_id",
+        "previous_resolution_id"
+      ],
+      "where": "previous_resolution_id IS NOT NULL",
+      "meaning": "一个head只有一个后继"
+    },
+    {
+      "table": "transport_route_revision",
+      "columns": [
+        "tenant_id",
+        "previous_revision_id"
+      ],
+      "predicate": "previous_revision_id IS NOT NULL"
+    },
+    {
+      "table": "transport_freight_assessment",
+      "columns": [
+        "tenant_id",
+        "previous_assessment_id"
+      ],
+      "predicate": "previous_assessment_id IS NOT NULL"
+    },
+    {
+      "table": "payroll_appeal_submission",
+      "columns": [
+        "tenant_id",
+        "previous_submission_id"
+      ],
+      "predicate": "previous_submission_id IS NOT NULL"
+    },
+    {
+      "table": "payroll_appeal_assignment",
+      "columns": [
+        "tenant_id",
+        "previous_assignment_id"
+      ],
+      "predicate": "previous_assignment_id IS NOT NULL"
+    },
+    {
+      "table": "payroll_appeal_investigation",
+      "columns": [
+        "tenant_id",
+        "previous_report_id"
+      ],
+      "predicate": "previous_report_id IS NOT NULL"
+    },
+    {
+      "table": "payroll_appeal_event",
+      "columns": [
+        "tenant_id",
+        "previous_event_id"
+      ],
+      "predicate": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "access_assignment_revision",
+      "columns": [
+        "tenant_id",
+        "previous_revision_id"
+      ],
+      "predicate": "previous_revision_id IS NOT NULL"
+    },
+    {
+      "table": "emergency_use_outcome",
+      "columns": [
+        "tenant_id",
+        "previous_outcome_id"
+      ],
+      "predicate": "previous_outcome_id IS NOT NULL"
+    },
+    {
+      "table": "improvement_plan_revision",
+      "columns": [
+        "tenant_id",
+        "previous_revision_id"
+      ],
+      "predicate": "previous_revision_id IS NOT NULL"
+    },
+    {
+      "table": "improvement_event",
+      "columns": [
+        "tenant_id",
+        "previous_event_id"
+      ],
+      "predicate": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "improvement_measure_result",
+      "columns": [
+        "tenant_id",
+        "previous_result_id"
+      ],
+      "predicate": "previous_result_id IS NOT NULL"
+    },
+    {
+      "table": "content_release_event",
+      "columns": [
+        "tenant_id",
+        "previous_event_id"
+      ],
+      "predicate": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "content_access_revision",
+      "columns": [
+        "tenant_id",
+        "previous_revision_id"
+      ],
+      "predicate": "previous_revision_id IS NOT NULL"
+    },
+    {
+      "table": "content_access_event",
+      "columns": [
+        "tenant_id",
+        "previous_event_id"
+      ],
+      "predicate": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "equipment_maintenance_event",
+      "columns": [
+        "tenant_id",
+        "previous_event_id"
+      ],
+      "predicate": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "equipment_maintenance_completion",
+      "columns": [
+        "tenant_id",
+        "previous_completion_id"
+      ],
+      "predicate": "previous_completion_id IS NOT NULL"
+    },
+    {
+      "table": "equipment_qualification_event",
+      "columns": [
+        "tenant_id",
+        "previous_event_id"
+      ],
+      "predicate": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "commercial_bill_transition",
+      "columns": [
+        "tenant_id",
+        "control_id",
+        "previous_transition_id"
+      ],
+      "predicate": "previous_transition_id IS NOT NULL",
+      "meaning": "一个真实前序只能有一个后继；首次由sequence=1唯一控制"
+    },
+    {
+      "table": "commercial_bill_evidence",
+      "columns": [
+        "tenant_id",
+        "transition_id",
+        "evidence_revision_id",
+        "purpose"
+      ],
+      "predicate": "transition_id IS NOT NULL"
+    },
+    {
+      "table": "commercial_bill_evidence",
+      "columns": [
+        "tenant_id",
+        "maturity_record_id",
+        "evidence_revision_id",
+        "purpose"
+      ],
+      "predicate": "maturity_record_id IS NOT NULL"
+    },
+    {
+      "table": "employment_assignment_event",
+      "columns": [
+        "tenant_id",
+        "control_id",
+        "previous_event_id"
+      ],
+      "predicate": "previous_event_id IS NOT NULL",
+      "meaning": "一个真实前序只能有一个后继；首次由sequence=1唯一控制"
+    },
+    {
+      "table": "spec_equivalence_scope_member",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "site_id"
+      ],
+      "predicate": "site_id IS NOT NULL"
+    },
+    {
+      "table": "spec_equivalence_scope_member",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "department_id"
+      ],
+      "predicate": "department_id IS NOT NULL"
+    },
+    {
+      "table": "spec_equivalence_scope_member",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "subject_id"
+      ],
+      "predicate": "subject_id IS NOT NULL"
+    },
+    {
+      "table": "spec_equivalence_scope_member",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "role_id"
+      ],
+      "predicate": "role_id IS NOT NULL"
+    },
+    {
+      "table": "spec_equivalence_scope_member",
+      "columns": [
+        "tenant_id",
+        "binding_id",
+        "position_id"
+      ],
+      "predicate": "position_id IS NOT NULL"
+    },
+    {
+      "table": "labor_correction_payroll_handling_event",
+      "columns": [
+        "tenant_id",
+        "impact_id"
+      ],
+      "where": "previous_event_id IS NULL"
+    },
+    {
+      "table": "labor_correction_payroll_handling_event",
+      "columns": [
+        "tenant_id",
+        "impact_id",
+        "previous_event_id"
+      ],
+      "where": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "labor_correction_cost_handling_event",
+      "columns": [
+        "tenant_id",
+        "impact_id"
+      ],
+      "where": "previous_event_id IS NULL"
+    },
+    {
+      "table": "labor_correction_cost_handling_event",
+      "columns": [
+        "tenant_id",
+        "impact_id",
+        "previous_event_id"
+      ],
+      "where": "previous_event_id IS NOT NULL"
+    },
+    {
+      "table": "material_native_attribution_set",
+      "columns": [
+        "tenant_id",
+        "previous_set_id"
+      ],
+      "predicate": "previous_set_id IS NOT NULL",
+      "meaning": "同前次唯一后继"
+    },
+    {
+      "table": "purchase_demand_allocation",
+      "columns": [
+        "tenant_id",
+        "releases_allocation_id"
+      ],
+      "predicate": "kind='release'",
+      "meaning": "一个正分配只能整段释放一次",
+      "predicate_columns": [
+        "kind"
+      ]
+    }
+  ]
+}

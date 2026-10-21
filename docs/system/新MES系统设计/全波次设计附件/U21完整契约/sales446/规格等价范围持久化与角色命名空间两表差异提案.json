@@ -1,0 +1,208 @@
+{
+  "revision": "MEM-0332",
+  "base136Sha256": "1dac1b2125fce74a5e6b5b326b49719c895889ea823552f50a090de6f251318b",
+  "problem": "native publishEquivalence accepts customerScope/quality approval/customer evidence but spec_equivalence_rule has no direct scope or typed binding; a strong persistence/consumer chain has not been located; command RPC retention alone is not proof of enforceable scope",
+  "oldImplementationProvenAbsent": false,
+  "modelChanged": false,
+  "proposedTables": [
+    {
+      "name": "spec_equivalence_scope_binding",
+      "grain": "one actual immutable publication scope binding per real equivalence rule identity",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实绑定ID"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "实际出版时间"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实出版用户"
+        },
+        {
+          "name": "equivalence_rule_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实同租户spec_equivalence_rule"
+        },
+        {
+          "name": "scope_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "固定维度/role命名空间/组合语义Schema"
+        },
+        {
+          "name": "scope_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "不可变原customerScope完整内容"
+        },
+        {
+          "name": "scope_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "真实内容摘要"
+        },
+        {
+          "name": "match_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "维内/维间匹配固定政策，不能自由切OR/AND"
+        },
+        {
+          "name": "quality_approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "真实独立质量批准"
+        },
+        {
+          "name": "publication_command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际精确发布命令版"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实出版回执"
+        },
+        {
+          "name": "evidence_set_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "客户/质量原件集合Schema"
+        },
+        {
+          "name": "evidence_set_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实证据集合内容"
+        },
+        {
+          "name": "evidence_set_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "集合摘要"
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "equivalence_rule_id"
+        ]
+      ],
+      "fkDuties": [
+        "tenant/rule_id -> actual spec_equivalence_rule",
+        "tenant/document/digest -> actual document_revision",
+        "schema/policy/approval/command/receipt -> actual governed roots"
+      ],
+      "immutable": true,
+      "qualityApprovalRequiredOnlyByExplicitNativePolicy": true,
+      "emptyEvidenceSetMustBeActualTypedContentNotUnknownAsEmpty": true
+    },
+    {
+      "name": "spec_equivalence_scope_member",
+      "grain": "one literal typed site/department/subject/role scope value under the actual binding",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实成员ID"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "同租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "真实绑定成员出生时间"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实受权出版用户"
+        },
+        {
+          "name": "binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际scope binding"
+        },
+        {
+          "name": "dimension_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "site/department/subject/iam_role/position"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "实际site"
+        },
+        {
+          "name": "department_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "实际department"
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "实际business_subject"
+        },
+        {
+          "name": "role_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "新V2明确IAM role表；历史roleIds未知命名空间须原Schema与受控映射"
+        },
+        {
+          "name": "position_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "新V2显式HR position维度，不与IAM role混用"
+        }
+      ],
+      "constraintDuties": [
+        "exactly one dimension identity and matching kind",
+        "same tenant binding and each actual literal typed FK",
+        "per-binding same-kind/id unique",
+        "whole content dimension/count/digest and evidence must equal immutable scope doc"
+      ],
+      "roleNamespaceMustBeResolvedBeforePhysicalForeignKeyFinalized": false,
+      "legacyRoleIdInterpretationStillRequiresControlledEvidence": true
+    }
+  ],
+  "publicationApprovalOnActualExistingScopeOrSpecSubjectNotFutureRuleUuid": true,
+  "consumerRequirement": "resolve same actual rule -> bound immutable scope/evidence/matching policy -> exact business dimensions/time/purpose/current availability; missing scope is unknown, not global applicability",
+  "newScopeDoesNotMergeProductIdentities": true,
+  "implementationOrRuntimeVerified": false,
+  "newProductScopeSchemaUri": "urn:mrpmes:sales446:equivalence.scope.v2",
+  "newIamRoleNamespace": "role",
+  "newPositionNamespace": "position",
+  "legacyAmbiguousRoleIdsMustUseActualPriorScopeSchemaAndControlledMapping": true,
+  "newScopeIsNotSilentLegacyRoleIdReinterpretation": true
+}

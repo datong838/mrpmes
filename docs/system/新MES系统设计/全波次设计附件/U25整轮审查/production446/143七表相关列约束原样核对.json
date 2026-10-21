@@ -1,0 +1,5112 @@
+{
+  "revision": "MEM-0446",
+  "model": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/共享物量预约143整合候选439/model-proposal.json",
+    "sha256": "353859eef43c2995b74e6265ba8eaf05a4d32f9575515272ce599931a5d98446"
+  },
+  "tables": [
+    {
+      "table": "material_native_use_event",
+      "tableBodySha256": "e3a67583b99082c82b5e4346a7066b71cdd2689c114f21257c03e7694b3ce14a",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "origin_issue_line_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "origin_issue_line_created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "input_lot_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "report_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "custody_event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "varchar(24)",
+          "nullable": false
+        },
+        {
+          "name": "native_quantity",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "signed_native_use",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "original_use_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "classification_kind",
+          "type": "varchar(24)",
+          "nullable": false
+        },
+        {
+          "name": "client_use_key",
+          "type": "varchar(128)",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "measurement_document_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "source_body",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "input_lot_id",
+          "uom_id",
+          "classification_kind"
+        ],
+        [
+          "tenant_id",
+          "report_id",
+          "receipt_id",
+          "client_use_key"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "report_id",
+          "work_operation_id",
+          "uom_id",
+          "event_kind",
+          "native_quantity",
+          "signed_native_use",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "input_lot_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "report_id",
+          "work_operation_id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "custody_event_id",
+          "input_lot_id",
+          "uom_id",
+          "native_quantity",
+          "receipt_id"
+        ]
+      ],
+      "checkConstraints": [
+        {
+          "columns": [
+            "native_quantity"
+          ],
+          "expression": "native_quantity<>'NaN'::numeric",
+          "meaning": "拒非实际NaN"
+        },
+        {
+          "columns": [
+            "signed_native_use"
+          ],
+          "expression": "signed_native_use<>'NaN'::numeric",
+          "meaning": "拒非实际NaN"
+        },
+        {
+          "columns": [
+            "source_body"
+          ],
+          "expression": "jsonb_typeof(source_body)='object'",
+          "meaning": "正文顶层；二次内容另核"
+        },
+        {
+          "columns": [
+            "source_digest"
+          ],
+          "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定摘要形状"
+        },
+        {
+          "columns": [
+            "native_quantity",
+            "signed_native_use",
+            "event_kind",
+            "original_use_event_id",
+            "id"
+          ],
+          "expression": "native_quantity>0 AND ((event_kind='use' AND original_use_event_id IS NULL AND signed_native_use=native_quantity) OR (event_kind='reverse_use' AND original_use_event_id IS NOT NULL AND original_use_event_id<>id AND signed_native_use=-native_quantity))",
+          "meaning": "真实正耗用/反向"
+        },
+        {
+          "columns": [
+            "classification_kind"
+          ],
+          "expression": "classification_kind IN ('classified','unclassified')",
+          "meaning": "禁止假分类默认"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_issue_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "input_lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "work_operation_id"
+          ],
+          "target": "work_operation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "report_id"
+          ],
+          "target": "production_report",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_event_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_use_event_id"
+          ],
+          "target": "material_native_use_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "measurement_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "target": "inventory_txn_line_data",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "report_id",
+            "work_operation_id"
+          ],
+          "target": "production_report",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "work_operation_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_event_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id",
+            "work_operation_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id",
+            "to_work_operation_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_use_event_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id",
+            "classification_kind"
+          ],
+          "target": "material_native_use_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id",
+            "classification_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "table": "material_consumption",
+      "tableBodySha256": "135a3c7f549ed929f6a241068e91bf327b1b80324d103f9187024aebc09421ec",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "inventory_txn_line_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "inventory_txn_line_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at",
+          "inventory_txn_line_id"
+        ]
+      ],
+      "checkConstraints": [],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_txn_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "created_at"
+          ],
+          "target": "material_consumption_data",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ]
+    },
+    {
+      "table": "material_consumption_data",
+      "tableBodySha256": "b68f3193539c876d5a6c1468e14b948ec96e95243a6ad361feb31da9d4656f3d",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "input_lot_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "inventory_txn_line_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "weight_kg",
+          "type": "numeric(20,6)",
+          "nullable": true
+        }
+      ],
+      "primaryKey": [
+        "tenant_id",
+        "id",
+        "created_at"
+      ],
+      "unique": [],
+      "checkConstraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "weight_kg"
+          ],
+          "expression": "weight_kg <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity > 0",
+          "meaning": "正值耗用事实"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "work_operation_id"
+          ],
+          "target": "work_operation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "input_lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_txn_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "inventory_txn_line_id"
+          ],
+          "target": "material_consumption",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "inventory_txn_line_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ]
+    },
+    {
+      "table": "quality_scope_account",
+      "tableBodySha256": "dc82546ed8727f7115cc8ddab38e33782a4ecaf0518c522c6a222e8c3cb07e44",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "account_kind",
+          "type": "varchar(24)",
+          "nullable": false
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "scope_key",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "parent_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "dimension_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "custody_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "native_use_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "delivery_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "release_reversal_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "account_locator_key",
+          "type": "varchar(128)",
+          "nullable": false
+        },
+        {
+          "name": "current_qty",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "formal_subject_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "release_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "purchase_return_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_supply_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_consumption_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_consumption_kind",
+          "type": "varchar(16)",
+          "nullable": true
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "origin_id",
+          "account_locator_key"
+        ],
+        [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "formal_subject_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_id",
+          "uom_id",
+          "account_kind"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "parent_balance_id",
+          "dimension_balance_id",
+          "origin_id",
+          "uom_id",
+          "lot_id",
+          "dimension_group_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "custody_event_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "delivery_line_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "release_reversal_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "native_use_event_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_id",
+          "parent_balance_id",
+          "dimension_balance_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "purchase_return_line_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "aux_supply_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "aux_consumption_id"
+        ]
+      ],
+      "checkConstraints": [
+        {
+          "columns": [
+            "current_qty"
+          ],
+          "expression": "current_qty<>'NaN'::numeric",
+          "meaning": "精确numeric typmod不容Infinity，拒NaN"
+        },
+        {
+          "columns": [
+            "account_kind",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "custody_event_id",
+            "native_use_event_id",
+            "delivery_line_id",
+            "release_reversal_id"
+          ],
+          "expression": "(((((account_kind='stock' AND parent_balance_id IS NOT NULL AND dimension_balance_id IS NOT NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND delivery_line_id IS NULL AND release_reversal_id IS NULL) OR (account_kind='custody' AND custody_event_id IS NOT NULL AND parent_balance_id IS NULL AND dimension_balance_id IS NULL AND native_use_event_id IS NULL AND delivery_line_id IS NULL AND release_reversal_id IS NULL) OR (account_kind='production_consumed' AND native_use_event_id IS NOT NULL AND parent_balance_id IS NULL AND dimension_balance_id IS NULL AND custody_event_id IS NULL AND delivery_line_id IS NULL AND release_reversal_id IS NULL) OR (account_kind='delivered' AND delivery_line_id IS NOT NULL AND parent_balance_id IS NULL AND dimension_balance_id IS NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND release_reversal_id IS NULL) OR (account_kind='returned_unlicensed' AND release_reversal_id IS NOT NULL AND parent_balance_id IS NULL AND dimension_balance_id IS NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND delivery_line_id IS NULL)) AND purchase_return_line_id IS NULL) OR (account_kind='supplier_returned' AND purchase_return_line_id IS NOT NULL AND parent_balance_id IS NULL AND dimension_balance_id IS NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND delivery_line_id IS NULL AND release_reversal_id IS NULL)) AND aux_supply_id IS NULL AND aux_consumption_id IS NULL AND aux_consumption_kind IS NULL) OR (account_kind='supplier_aux_custody' AND aux_supply_id IS NOT NULL AND aux_consumption_id IS NULL AND aux_consumption_kind IS NULL AND parent_balance_id IS NULL AND dimension_balance_id IS NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND delivery_line_id IS NULL AND release_reversal_id IS NULL AND purchase_return_line_id IS NULL) OR (account_kind='supplier_aux_consumed' AND aux_supply_id IS NOT NULL AND aux_consumption_id IS NOT NULL AND aux_consumption_kind IS NOT NULL AND aux_consumption_kind='consume' AND parent_balance_id IS NULL AND dimension_balance_id IS NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND delivery_line_id IS NULL AND release_reversal_id IS NULL AND purchase_return_line_id IS NULL)",
+          "meaning": "355保原六locator；供应商保管/消耗终点采用真实aux Supply/consume，其他locator互斥"
+        },
+        {
+          "columns": [
+            "current_qty",
+            "lifecycle_version"
+          ],
+          "expression": "current_qty>=0 AND lifecycle_version>0",
+          "meaning": "正CAS与非负current量"
+        },
+        {
+          "columns": [
+            "account_kind",
+            "account_locator_key",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "custody_event_id",
+            "native_use_event_id",
+            "delivery_line_id",
+            "release_reversal_id"
+          ],
+          "expression": "(((((account_kind='stock' AND account_locator_key='stock:'||parent_balance_id::text||':'||dimension_balance_id::text) OR (account_kind='custody' AND account_locator_key='custody:'||custody_event_id::text) OR (account_kind='production_consumed' AND account_locator_key='production_consumed:'||native_use_event_id::text) OR (account_kind='delivered' AND account_locator_key='delivered:'||delivery_line_id::text) OR (account_kind='returned_unlicensed' AND account_locator_key='returned_unlicensed:'||release_reversal_id::text)) AND purchase_return_line_id IS NULL) OR (account_kind='supplier_returned' AND purchase_return_line_id IS NOT NULL AND account_locator_key='supplier_returned:'||purchase_return_line_id::text)) AND aux_supply_id IS NULL AND aux_consumption_id IS NULL AND aux_consumption_kind IS NULL) OR (account_kind='supplier_aux_custody' AND aux_supply_id IS NOT NULL AND account_locator_key='supplier_aux:'||aux_supply_id::text) OR (account_kind='supplier_aux_consumed' AND aux_consumption_id IS NOT NULL AND account_locator_key='supplier_aux_consumed:'||aux_consumption_id::text)",
+          "meaning": "355真实供应商语义位置键；不是员工custody或客户delivery"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "parent_balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "dimension_balance_id"
+          ],
+          "target": "inventory_dimension_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_event_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id"
+          ],
+          "target": "material_native_use_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_line_id"
+          ],
+          "target": "delivery_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_reversal_id"
+          ],
+          "target": "quality_release_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id"
+          ],
+          "target": "quality_scope_account_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formal_subject_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "dimension_group_id"
+          ],
+          "target": "material_dimension_group",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id",
+            "lot_id",
+            "dimension_group_id",
+            "uom_id",
+            "legal_entity_id",
+            "scope_key"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "dimension_group_id",
+            "uom_id",
+            "legal_entity_id",
+            "scope_key"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "dimension_group_id",
+            "lot_id"
+          ],
+          "target": "inventory_dimension_balance",
+          "target_columns": [
+            "tenant_id",
+            "parent_balance_id",
+            "id",
+            "dimension_group_id",
+            "lot_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "parent_balance_id",
+            "lot_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_event_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "material_native_use_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_line_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "delivery_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "origin_id",
+            "uom_id",
+            "lifecycle_version",
+            "current_qty"
+          ],
+          "target": "quality_scope_account_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "account_id",
+            "origin_id",
+            "uom_id",
+            "after_version",
+            "after_qty"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formal_subject_id",
+            "id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "quality_scope_account_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_id"
+          ],
+          "target": "quality_release",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id",
+            "release_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_reversal_id",
+            "release_id",
+            "uom_id"
+          ],
+          "target": "quality_release_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "purchase_return_line_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "purchase_return_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_supply_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "subcontract_aux_material",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_consumption_id",
+            "aux_supply_id",
+            "uom_id",
+            "aux_consumption_kind"
+          ],
+          "target": "auxiliary_consumption_fact",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_supply_id",
+            "uom_id",
+            "kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "table": "quality_scope_movement",
+      "tableBodySha256": "68dc2c029083303b8119057f7660cdc4d4c84e2b6d389906a657561cbfa3561c",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "movement_kind",
+          "type": "varchar(32)",
+          "nullable": false
+        },
+        {
+          "name": "source_account_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "source_observed_version",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "target_observed_version",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "source_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_event_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "consumer_link_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "client_scope_key",
+          "type": "varchar(128)",
+          "nullable": false
+        },
+        {
+          "name": "selection_schema_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "selection_body",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "selection_digest",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "reversal_of_movement_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "source_event_side",
+          "type": "varchar(8)",
+          "nullable": true
+        },
+        {
+          "name": "target_event_side",
+          "type": "varchar(8)",
+          "nullable": false
+        },
+        {
+          "name": "source_account_kind",
+          "type": "varchar(24)",
+          "nullable": true
+        },
+        {
+          "name": "target_account_kind",
+          "type": "varchar(24)",
+          "nullable": false
+        },
+        {
+          "name": "initial_origin_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "initial_parent_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "initial_dimension_balance_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "origin_id",
+          "receipt_id",
+          "client_scope_key"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_id",
+          "native_qty",
+          "uom_id",
+          "occurred_at",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "source_event_id",
+          "source_account_id",
+          "origin_id",
+          "native_qty",
+          "uom_id",
+          "source_observed_version",
+          "occurred_at",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "target_event_id",
+          "target_account_id",
+          "origin_id",
+          "native_qty",
+          "uom_id",
+          "target_observed_version",
+          "occurred_at",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "consumer_link_id",
+          "origin_id",
+          "movement_kind",
+          "target_account_id",
+          "target_account_kind",
+          "uom_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_id",
+          "source_account_id",
+          "source_account_kind",
+          "uom_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "consumer_link_id",
+          "origin_id",
+          "source_account_id",
+          "source_account_kind",
+          "source_observed_version",
+          "target_account_id",
+          "native_qty",
+          "uom_id",
+          "receipt_id"
+        ]
+      ],
+      "checkConstraints": [
+        {
+          "columns": [
+            "native_qty"
+          ],
+          "expression": "native_qty<>'NaN'::numeric",
+          "meaning": "精确numeric typmod不容Infinity，拒NaN"
+        },
+        {
+          "columns": [
+            "movement_kind",
+            "target_event_side",
+            "target_observed_version",
+            "native_qty",
+            "source_account_id",
+            "source_observed_version",
+            "source_event_id",
+            "source_event_side",
+            "source_account_kind"
+          ],
+          "expression": "native_qty>0 AND target_event_side='credit' AND target_observed_version>=0 AND ((movement_kind='release_allocation' AND source_account_id IS NULL AND source_observed_version IS NULL AND source_event_id IS NULL AND source_event_side IS NULL AND source_account_kind IS NULL) OR (movement_kind<>'release_allocation' AND source_account_id IS NOT NULL AND source_observed_version IS NOT NULL AND source_event_id IS NOT NULL AND source_event_side IS NOT NULL AND source_account_kind IS NOT NULL AND source_observed_version>0 AND source_event_side='debit'))",
+          "meaning": "初生整source为空；普通source全部真实，NULL不逃父"
+        },
+        {
+          "columns": [
+            "movement_kind",
+            "source_account_kind",
+            "target_account_kind"
+          ],
+          "expression": "((((movement_kind='release_allocation' AND source_account_kind IS NULL AND target_account_kind='stock') OR (movement_kind='stock_transfer' AND source_account_kind IN ('stock') AND target_account_kind='stock') OR (movement_kind='issue_to_custody' AND source_account_kind IN ('stock') AND target_account_kind='custody') OR (movement_kind='custody_handover' AND source_account_kind IN ('custody') AND target_account_kind='custody') OR (movement_kind='production_consume' AND source_account_kind IN ('custody') AND target_account_kind='production_consumed') OR (movement_kind='ship' AND source_account_kind IN ('stock','custody') AND target_account_kind='delivered') OR (movement_kind='unused_return' AND source_account_kind IN ('custody') AND target_account_kind='stock') OR (movement_kind='delivery_return' AND source_account_kind IN ('delivered') AND target_account_kind='stock') OR (movement_kind='reverse_release' AND source_account_kind IN ('stock','custody') AND target_account_kind='returned_unlicensed')) OR (movement_kind='supplier_return' AND source_account_kind='stock' AND target_account_kind='supplier_returned')) OR (movement_kind='aux_supply' AND source_account_kind='stock' AND target_account_kind='supplier_aux_custody') OR (movement_kind='aux_consume' AND source_account_kind='supplier_aux_custody' AND target_account_kind='supplier_aux_consumed') OR (movement_kind='aux_consume_reverse' AND source_account_kind='supplier_aux_consumed' AND target_account_kind='supplier_aux_custody') OR (movement_kind='aux_unused_return' AND source_account_kind='supplier_aux_custody' AND target_account_kind='stock')) OR (movement_kind='revoke_component' AND source_account_kind IN ('stock','custody','supplier_aux_custody') AND target_account_kind='returned_unlicensed')",
+          "meaning": "356三真实未耗source的实际权利退出；已消耗/已交付不改写成可回收量"
+        },
+        {
+          "columns": [
+            "source_account_id",
+            "target_account_id"
+          ],
+          "expression": "source_account_id IS NULL OR source_account_id<>target_account_id",
+          "meaning": "不得本账户自转产生假消耗"
+        },
+        {
+          "columns": [
+            "movement_kind",
+            "origin_id",
+            "initial_origin_id",
+            "initial_parent_balance_id",
+            "initial_dimension_balance_id",
+            "target_observed_version"
+          ],
+          "expression": "(movement_kind='release_allocation' AND initial_origin_id IS NOT NULL AND initial_origin_id=origin_id AND initial_parent_balance_id IS NOT NULL AND initial_dimension_balance_id IS NOT NULL AND target_observed_version=0) OR (movement_kind<>'release_allocation' AND initial_origin_id IS NULL AND initial_parent_balance_id IS NULL AND initial_dimension_balance_id IS NULL)",
+          "meaning": "初生exact原量/原目标，只one origin born；其他流转不得冒原量全额"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_event_id"
+          ],
+          "target": "quality_scope_account_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_event_id"
+          ],
+          "target": "quality_scope_account_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "consumer_link_id"
+          ],
+          "target": "quality_scope_consumer_link",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "selection_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_of_movement_id"
+          ],
+          "target": "quality_scope_movement",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "origin_id",
+            "uom_id",
+            "source_account_kind"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_id",
+            "uom_id",
+            "account_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_event_id",
+            "id",
+            "source_account_id",
+            "origin_id",
+            "source_event_side",
+            "native_qty",
+            "uom_id",
+            "source_observed_version",
+            "occurred_at",
+            "receipt_id"
+          ],
+          "target": "quality_scope_account_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "movement_id",
+            "account_id",
+            "origin_id",
+            "side",
+            "native_qty",
+            "uom_id",
+            "before_version",
+            "occurred_at",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "origin_id",
+            "uom_id",
+            "target_account_kind"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_id",
+            "uom_id",
+            "account_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_event_id",
+            "id",
+            "target_account_id",
+            "origin_id",
+            "target_event_side",
+            "native_qty",
+            "uom_id",
+            "target_observed_version",
+            "occurred_at",
+            "receipt_id"
+          ],
+          "target": "quality_scope_account_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "movement_id",
+            "account_id",
+            "origin_id",
+            "side",
+            "native_qty",
+            "uom_id",
+            "before_version",
+            "occurred_at",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "consumer_link_id",
+            "id",
+            "origin_id",
+            "movement_kind",
+            "uom_id",
+            "receipt_id"
+          ],
+          "target": "quality_scope_consumer_link",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "movement_id",
+            "origin_id",
+            "consumer_kind",
+            "uom_id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_origin_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_parent_balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_dimension_balance_id"
+          ],
+          "target": "inventory_dimension_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_origin_id",
+            "initial_parent_balance_id",
+            "initial_dimension_balance_id",
+            "native_qty",
+            "uom_id",
+            "receipt_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "root_target_parent_balance_id",
+            "root_target_dimension_balance_id",
+            "origin_qty",
+            "uom_id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "origin_id",
+            "initial_parent_balance_id",
+            "initial_dimension_balance_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_id",
+            "parent_balance_id",
+            "dimension_balance_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ]
+    },
+    {
+      "table": "quality_scope_consumer_link",
+      "tableBodySha256": "b349cc7cb7f64e286ee23771fb9a3fd0ba0fcb8cf57e20b1c2f33589b7460709",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "movement_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "consumer_kind",
+          "type": "varchar(32)",
+          "nullable": false
+        },
+        {
+          "name": "inventory_txn_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_allocation_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_allocation_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "issue_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "issue_line_created_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "custody_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "native_use_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "report_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "delivery_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "sales_return_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "material_return_source_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "release_reversal_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "consumer_total_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "physical_confirmation_document_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "scope_key",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "source_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_line_created_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "target_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_line_created_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "delivery_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "allocated_scope_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "other_quality_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "other_quality_source_set_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_account_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "source_account_kind",
+          "type": "varchar(24)",
+          "nullable": true
+        },
+        {
+          "name": "target_account_kind",
+          "type": "varchar(24)",
+          "nullable": false
+        },
+        {
+          "name": "source_custody_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "ship_delivery_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_parent_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_dimension_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_parent_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_dimension_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "release_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "target_custody_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "initial_origin_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "purchase_return_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "purchase_return_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_supply_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_supply_post_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_consumption_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "original_aux_consumption_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_return_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_consumption_kind",
+          "type": "varchar(16)",
+          "nullable": true
+        },
+        {
+          "name": "subcontract_order_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_aux_supply_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_aux_supply_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_aux_consumption_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "reversal_component_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "component_reversal_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "reversal_effect_kind",
+          "type": "varchar(24)",
+          "nullable": true
+        },
+        {
+          "name": "shipment_source_kind",
+          "type": "varchar(16)",
+          "nullable": true
+        },
+        {
+          "name": "custody_shipment_source_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "movement_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "movement_id",
+          "origin_id",
+          "consumer_kind",
+          "uom_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "reversal_component_id"
+        ]
+      ],
+      "checkConstraints": [
+        {
+          "columns": [
+            "consumer_total_native_qty",
+            "allocated_scope_native_qty",
+            "other_quality_native_qty"
+          ],
+          "expression": "consumer_total_native_qty<>'NaN'::numeric AND allocated_scope_native_qty<>'NaN'::numeric AND other_quality_native_qty<>'NaN'::numeric",
+          "meaning": "精确numeric typmod不容Infinity，拒NaN"
+        },
+        {
+          "columns": [
+            "allocated_scope_native_qty",
+            "other_quality_native_qty",
+            "consumer_total_native_qty",
+            "other_quality_source_set_id"
+          ],
+          "expression": "allocated_scope_native_qty>0 AND other_quality_native_qty>=0 AND consumer_total_native_qty=allocated_scope_native_qty+other_quality_native_qty AND ((other_quality_native_qty=0 AND other_quality_source_set_id IS NULL) OR (other_quality_native_qty>0 AND other_quality_source_set_id IS NOT NULL))",
+          "meaning": "scope与真实其他质量分摊合实际总行，集合语义/跨origin sum另caller核"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "source_account_id",
+            "source_account_kind",
+            "target_account_id",
+            "target_account_kind"
+          ],
+          "expression": "target_account_id IS NOT NULL AND target_account_kind IS NOT NULL AND ((consumer_kind='release_allocation' AND source_account_id IS NULL AND source_account_kind IS NULL) OR (consumer_kind<>'release_allocation' AND source_account_id IS NOT NULL AND source_account_kind IS NOT NULL))",
+          "meaning": "consumer核心target非空、普通source完整，不依NULL全跳"
+        },
+        {
+          "columns": [
+            "source_allocation_id",
+            "source_parent_balance_id",
+            "source_dimension_balance_id",
+            "source_line_id",
+            "source_line_created_at",
+            "inventory_txn_id"
+          ],
+          "expression": "(source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL) OR (source_allocation_id IS NOT NULL AND source_parent_balance_id IS NOT NULL AND source_dimension_balance_id IS NOT NULL AND source_line_id IS NOT NULL AND source_line_created_at IS NOT NULL AND inventory_txn_id IS NOT NULL)",
+          "meaning": "实际source库存分量全时间完整"
+        },
+        {
+          "columns": [
+            "target_allocation_id",
+            "target_parent_balance_id",
+            "target_dimension_balance_id",
+            "target_line_id",
+            "target_line_created_at",
+            "inventory_txn_id"
+          ],
+          "expression": "(target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL) OR (target_allocation_id IS NOT NULL AND target_parent_balance_id IS NOT NULL AND target_dimension_balance_id IS NOT NULL AND target_line_id IS NOT NULL AND target_line_created_at IS NOT NULL AND inventory_txn_id IS NOT NULL)",
+          "meaning": "实际target库存分量全时间完整"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "custody_event_id",
+            "source_custody_event_id",
+            "native_use_event_id",
+            "report_id",
+            "work_operation_id",
+            "delivery_line_id",
+            "delivery_id",
+            "customer_id",
+            "ship_delivery_line_id",
+            "sales_return_line_id",
+            "material_return_source_id",
+            "release_reversal_id"
+          ],
+          "expression": "(((((((consumer_kind='release_allocation' AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='stock_transfer' AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='issue_to_custody' AND custody_event_id IS NOT NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='custody_handover' AND custody_event_id IS NOT NULL AND source_custody_event_id IS NOT NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='production_consume' AND custody_event_id IS NOT NULL AND source_custody_event_id IS NOT NULL AND native_use_event_id IS NOT NULL AND report_id IS NOT NULL AND work_operation_id IS NOT NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='ship' AND delivery_line_id IS NOT NULL AND delivery_id IS NOT NULL AND customer_id IS NOT NULL AND ship_delivery_line_id IS NOT NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='unused_return' AND source_custody_event_id IS NOT NULL AND material_return_source_id IS NOT NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='delivery_return' AND delivery_line_id IS NOT NULL AND delivery_id IS NOT NULL AND customer_id IS NOT NULL AND sales_return_line_id IS NOT NULL AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND ship_delivery_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL) OR (consumer_kind='reverse_release' AND release_reversal_id IS NOT NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL)) AND purchase_return_id IS NULL AND purchase_return_line_id IS NULL AND supplier_id IS NULL) OR (consumer_kind='supplier_return' AND purchase_return_id IS NOT NULL AND purchase_return_line_id IS NOT NULL AND supplier_id IS NOT NULL AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL AND issue_line_id IS NULL AND issue_line_created_at IS NULL)) AND aux_supply_id IS NULL AND aux_supply_post_id IS NULL AND aux_consumption_id IS NULL AND original_aux_consumption_id IS NULL AND aux_return_id IS NULL AND aux_consumption_kind IS NULL AND subcontract_order_id IS NULL AND source_aux_supply_id IS NULL AND target_aux_supply_id IS NULL AND target_aux_consumption_id IS NULL) OR (consumer_kind='aux_supply' AND supplier_id IS NOT NULL AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL AND issue_line_id IS NULL AND issue_line_created_at IS NULL AND purchase_return_id IS NULL AND purchase_return_line_id IS NULL AND aux_supply_id IS NOT NULL AND aux_supply_post_id IS NOT NULL AND aux_supply_post_id=aux_supply_id AND aux_consumption_id IS NULL AND original_aux_consumption_id IS NULL AND aux_return_id IS NULL AND aux_consumption_kind IS NULL AND subcontract_order_id IS NOT NULL AND source_aux_supply_id IS NULL AND target_aux_supply_id IS NOT NULL AND target_aux_supply_id=aux_supply_id AND target_aux_consumption_id IS NULL) OR (consumer_kind='aux_consume' AND supplier_id IS NOT NULL AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL AND issue_line_id IS NULL AND issue_line_created_at IS NULL AND purchase_return_id IS NULL AND purchase_return_line_id IS NULL AND aux_supply_id IS NOT NULL AND aux_supply_post_id IS NULL AND aux_consumption_id IS NOT NULL AND original_aux_consumption_id IS NULL AND aux_return_id IS NULL AND aux_consumption_kind IS NOT NULL AND aux_consumption_kind='consume' AND subcontract_order_id IS NOT NULL AND source_aux_supply_id IS NOT NULL AND source_aux_supply_id=aux_supply_id AND target_aux_supply_id IS NOT NULL AND target_aux_supply_id=aux_supply_id AND target_aux_consumption_id IS NOT NULL AND target_aux_consumption_id=aux_consumption_id) OR (consumer_kind='aux_consume_reverse' AND supplier_id IS NOT NULL AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL AND issue_line_id IS NULL AND issue_line_created_at IS NULL AND purchase_return_id IS NULL AND purchase_return_line_id IS NULL AND aux_supply_id IS NOT NULL AND aux_supply_post_id IS NULL AND aux_consumption_id IS NOT NULL AND original_aux_consumption_id IS NOT NULL AND aux_return_id IS NULL AND aux_consumption_kind IS NOT NULL AND aux_consumption_kind='reverse' AND subcontract_order_id IS NOT NULL AND source_aux_supply_id IS NOT NULL AND source_aux_supply_id=aux_supply_id AND target_aux_supply_id IS NOT NULL AND target_aux_supply_id=aux_supply_id AND target_aux_consumption_id IS NULL) OR (consumer_kind='aux_unused_return' AND supplier_id IS NOT NULL AND custody_event_id IS NULL AND source_custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND release_reversal_id IS NULL AND issue_line_id IS NULL AND issue_line_created_at IS NULL AND purchase_return_id IS NULL AND purchase_return_line_id IS NULL AND aux_supply_id IS NOT NULL AND aux_supply_post_id IS NULL AND aux_consumption_id IS NULL AND original_aux_consumption_id IS NULL AND aux_return_id IS NOT NULL AND aux_consumption_kind IS NULL AND subcontract_order_id IS NOT NULL AND source_aux_supply_id IS NOT NULL AND source_aux_supply_id=aux_supply_id AND target_aux_supply_id IS NULL AND target_aux_consumption_id IS NULL)) AND reversal_component_id IS NULL AND component_reversal_id IS NULL AND reversal_effect_kind IS NULL) OR (consumer_kind='revoke_component' AND reversal_component_id IS NOT NULL AND component_reversal_id IS NOT NULL AND reversal_effect_kind IS NOT NULL AND release_reversal_id IS NULL AND custody_event_id IS NULL AND native_use_event_id IS NULL AND report_id IS NULL AND work_operation_id IS NULL AND delivery_line_id IS NULL AND delivery_id IS NULL AND customer_id IS NULL AND ship_delivery_line_id IS NULL AND sales_return_line_id IS NULL AND material_return_source_id IS NULL AND issue_line_id IS NULL AND issue_line_created_at IS NULL AND purchase_return_id IS NULL AND purchase_return_line_id IS NULL AND aux_supply_post_id IS NULL AND aux_consumption_id IS NULL AND original_aux_consumption_id IS NULL AND aux_return_id IS NULL AND aux_consumption_kind IS NULL AND target_aux_supply_id IS NULL AND target_aux_consumption_id IS NULL AND ((source_account_kind='stock' AND source_custody_event_id IS NULL AND aux_supply_id IS NULL AND subcontract_order_id IS NULL AND supplier_id IS NULL AND source_aux_supply_id IS NULL) OR (source_account_kind='custody' AND source_custody_event_id IS NOT NULL AND aux_supply_id IS NULL AND subcontract_order_id IS NULL AND supplier_id IS NULL AND source_aux_supply_id IS NULL) OR (source_account_kind='supplier_aux_custody' AND source_custody_event_id IS NULL AND aux_supply_id IS NOT NULL AND subcontract_order_id IS NOT NULL AND supplier_id IS NOT NULL AND source_aux_supply_id IS NOT NULL AND source_aux_supply_id=aux_supply_id)))",
+          "meaning": "356保旧全部业务根，新增实际撤权分量+typed source，旧header全量引用NULL只供旧kind"
+        },
+        {
+          "columns": [
+            "source_account_kind",
+            "source_custody_event_id"
+          ],
+          "expression": "(source_account_kind='custody' AND source_custody_event_id IS NOT NULL) OR ((source_account_kind IS NULL OR source_account_kind<>'custody') AND source_custody_event_id IS NULL)",
+          "meaning": "真实源custody同时对账原account locator"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "delivery_line_id",
+            "ship_delivery_line_id"
+          ],
+          "expression": "(consumer_kind='ship' AND ship_delivery_line_id IS NOT NULL AND ship_delivery_line_id=delivery_line_id) OR (consumer_kind<>'ship' AND ship_delivery_line_id IS NULL)",
+          "meaning": "ship总量FK只ship分支，return不误匹配原整发货量"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "issue_line_id",
+            "issue_line_created_at"
+          ],
+          "expression": "((issue_line_id IS NULL AND issue_line_created_at IS NULL) OR (issue_line_id IS NOT NULL AND issue_line_created_at IS NOT NULL)) AND (consumer_kind NOT IN ('issue_to_custody','custody_handover','production_consume','unused_return') OR (issue_line_id IS NOT NULL AND issue_line_created_at IS NOT NULL))",
+          "meaning": "原issue完整时间身份，不UUID-only"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "native_use_event_id",
+            "custody_event_id",
+            "source_custody_event_id"
+          ],
+          "expression": "consumer_kind<>'production_consume' OR (custody_event_id=source_custody_event_id AND custody_event_id IS NOT NULL)",
+          "meaning": "实际nativeUse custody就是源custody，不跳到另持有人"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "source_allocation_id",
+            "target_allocation_id",
+            "inventory_txn_id"
+          ],
+          "expression": "consumer_kind NOT IN ('release_allocation','stock_transfer','reverse_release') OR (source_allocation_id IS NOT NULL AND target_allocation_id IS NOT NULL AND inventory_txn_id IS NOT NULL)",
+          "meaning": "真实初生/转库/原释放反向双边实际库存，不假账"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "origin_id",
+            "initial_origin_id"
+          ],
+          "expression": "(consumer_kind='release_allocation' AND initial_origin_id IS NOT NULL AND initial_origin_id=origin_id) OR (consumer_kind<>'release_allocation' AND initial_origin_id IS NULL)",
+          "meaning": "初始化actual target分量必须本originalocation root"
+        },
+        {
+          "columns": [
+            "target_account_kind",
+            "target_custody_event_id",
+            "custody_event_id"
+          ],
+          "expression": "(target_account_kind='custody' AND target_custody_event_id IS NOT NULL AND custody_event_id IS NOT NULL AND target_custody_event_id=custody_event_id) OR (target_account_kind<>'custody' AND target_custody_event_id IS NULL)",
+          "meaning": "target custody不借生产消费source custody错credit"
+        },
+        {
+          "columns": [
+            "target_account_kind",
+            "target_allocation_id",
+            "target_line_id",
+            "target_line_created_at",
+            "inventory_txn_id"
+          ],
+          "expression": "target_account_kind<>'stock' OR (target_allocation_id IS NOT NULL AND target_line_id IS NOT NULL AND target_line_created_at IS NOT NULL AND inventory_txn_id IS NOT NULL)",
+          "meaning": "stock actual credit必须真实入库/转入分量，未入库单据不授库存权利"
+        },
+        {
+          "columns": [
+            "source_account_kind",
+            "source_allocation_id",
+            "source_line_id",
+            "source_line_created_at",
+            "inventory_txn_id"
+          ],
+          "expression": "consumer_kind='revoke_component' OR (source_account_kind IS NULL OR source_account_kind<>'stock' OR (source_allocation_id IS NOT NULL AND source_line_id IS NOT NULL AND source_line_created_at IS NOT NULL AND inventory_txn_id IS NOT NULL))",
+          "meaning": "356旧stock真实debit要求保留；现代分量用实际效果决定是否存在物理变动，另CHECK+FK全约束"
+        },
+        {
+          "columns": [
+            "consumer_kind",
+            "other_quality_native_qty",
+            "allocated_scope_native_qty",
+            "consumer_total_native_qty"
+          ],
+          "expression": "consumer_kind NOT IN ('release_allocation','reverse_release') OR (other_quality_native_qty=0 AND allocated_scope_native_qty=consumer_total_native_qty)",
+          "meaning": "免检初生/原放行反向全scope，不能借普通质量补差而保留重复权利"
+        },
+        {
+          "expression": "consumer_kind<>'supplier_return' OR (source_account_kind='stock' AND target_account_kind='supplier_returned' AND source_allocation_id IS NOT NULL AND source_parent_balance_id IS NOT NULL AND source_dimension_balance_id IS NOT NULL AND source_line_id IS NOT NULL AND source_line_created_at IS NOT NULL AND inventory_txn_id IS NOT NULL AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL)",
+          "meaning": "352供应商出库必须真实stock debit及完整时间身份；terminal不是库存credit不造目标库存分量"
+        },
+        {
+          "expression": "consumer_kind NOT IN ('aux_supply','aux_consume','aux_consume_reverse','aux_unused_return') OR ((consumer_kind='aux_supply' AND inventory_txn_id IS NOT NULL AND source_allocation_id IS NOT NULL AND source_parent_balance_id IS NOT NULL AND source_dimension_balance_id IS NOT NULL AND source_line_id IS NOT NULL AND source_line_created_at IS NOT NULL AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL) OR (consumer_kind IN ('aux_consume','aux_consume_reverse') AND inventory_txn_id IS NULL AND source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL) OR (consumer_kind='aux_unused_return' AND inventory_txn_id IS NOT NULL AND source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL AND target_allocation_id IS NOT NULL AND target_parent_balance_id IS NOT NULL AND target_dimension_balance_id IS NOT NULL AND target_line_id IS NOT NULL AND target_line_created_at IS NOT NULL))",
+          "meaning": "355真实供应只stock debit、未耗返只stock credit；库外耗用及记录反向无厂内库存分量，不伪造双侧"
+        },
+        {
+          "expression": "consumer_kind<>'revoke_component' OR (other_quality_native_qty=0 AND allocated_scope_native_qty=consumer_total_native_qty AND target_account_kind='returned_unlicensed' AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL AND ((reversal_effect_kind='stock_reclassification' AND inventory_txn_id IS NOT NULL AND source_allocation_id IS NOT NULL AND source_parent_balance_id IS NOT NULL AND source_dimension_balance_id IS NOT NULL AND source_line_id IS NOT NULL AND source_line_created_at IS NOT NULL) OR (reversal_effect_kind IN ('stock_rights_only','custody_rights_only','supplier_rights_only') AND inventory_txn_id IS NULL AND source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL)))",
+          "meaning": "356现代consumer全量等自己的component，不等头；physical target在component内，纯权利无伪库存"
+        },
+        {
+          "expression": "(shipment_source_kind IS NULL AND custody_shipment_source_id IS NULL) OR (consumer_kind='ship' AND shipment_source_kind IS NOT NULL AND source_account_kind IS NOT NULL AND ((shipment_source_kind='stock' AND source_account_kind='stock' AND custody_shipment_source_id IS NULL AND inventory_txn_id IS NOT NULL) OR (shipment_source_kind='custody' AND source_account_kind='custody' AND custody_shipment_source_id IS NOT NULL AND source_custody_event_id IS NOT NULL AND inventory_txn_id IS NULL AND source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL)))",
+          "meaning": "现代physical source与真实custody发运绑定，厂外不造库存；旧组保原CHECK及FK，不得现代工具绕空值"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "movement_id"
+          ],
+          "target": "quality_scope_movement",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_txn_id"
+          ],
+          "target": "inventory_txn",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_allocation_id"
+          ],
+          "target": "inventory_dimension_txn_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_allocation_id"
+          ],
+          "target": "inventory_dimension_txn_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "issue_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_event_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id"
+          ],
+          "target": "material_native_use_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "report_id"
+          ],
+          "target": "production_report",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "work_operation_id"
+          ],
+          "target": "work_operation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_line_id"
+          ],
+          "target": "delivery_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "sales_return_line_id"
+          ],
+          "target": "sales_return_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "material_return_source_id"
+          ],
+          "target": "material_return_source",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_reversal_id"
+          ],
+          "target": "quality_release_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "physical_confirmation_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "dimension_group_id"
+          ],
+          "target": "material_dimension_group",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_id"
+          ],
+          "target": "delivery",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "customer_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "other_quality_source_set_id"
+          ],
+          "target": "draft_validation_dependency_set",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_custody_event_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "ship_delivery_line_id"
+          ],
+          "target": "delivery_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_parent_balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_dimension_balance_id"
+          ],
+          "target": "inventory_dimension_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_parent_balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_dimension_balance_id"
+          ],
+          "target": "inventory_dimension_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "movement_id",
+            "id",
+            "origin_id",
+            "consumer_kind",
+            "target_account_id",
+            "target_account_kind",
+            "uom_id",
+            "receipt_id"
+          ],
+          "target": "quality_scope_movement",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "consumer_link_id",
+            "origin_id",
+            "movement_kind",
+            "target_account_id",
+            "target_account_kind",
+            "uom_id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "movement_id",
+            "origin_id",
+            "source_account_id",
+            "source_account_kind",
+            "uom_id",
+            "receipt_id"
+          ],
+          "target": "quality_scope_movement",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_id",
+            "source_account_id",
+            "source_account_kind",
+            "uom_id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id",
+            "lot_id",
+            "dimension_group_id",
+            "uom_id",
+            "legal_entity_id",
+            "scope_key"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "dimension_group_id",
+            "uom_id",
+            "legal_entity_id",
+            "scope_key"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_allocation_id",
+            "source_parent_balance_id",
+            "source_dimension_balance_id",
+            "dimension_group_id",
+            "source_line_id",
+            "source_line_created_at"
+          ],
+          "target": "inventory_dimension_txn_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "dimension_group_id",
+            "inventory_txn_line_id",
+            "inventory_txn_line_created_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_line_id",
+            "source_line_created_at",
+            "inventory_txn_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "txn_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "source_parent_balance_id",
+            "source_dimension_balance_id",
+            "origin_id",
+            "uom_id",
+            "lot_id",
+            "dimension_group_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "origin_id",
+            "uom_id",
+            "lot_id",
+            "dimension_group_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_allocation_id",
+            "target_parent_balance_id",
+            "target_dimension_balance_id",
+            "dimension_group_id",
+            "target_line_id",
+            "target_line_created_at"
+          ],
+          "target": "inventory_dimension_txn_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "dimension_group_id",
+            "inventory_txn_line_id",
+            "inventory_txn_line_created_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_line_id",
+            "target_line_created_at",
+            "inventory_txn_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "txn_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "target_parent_balance_id",
+            "target_dimension_balance_id",
+            "origin_id",
+            "uom_id",
+            "lot_id",
+            "dimension_group_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "origin_id",
+            "uom_id",
+            "lot_id",
+            "dimension_group_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "source_custody_event_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "custody_event_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "ship_delivery_line_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "delivery_line_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "ship_delivery_line_id",
+            "delivery_id",
+            "lot_id",
+            "uom_id",
+            "consumer_total_native_qty"
+          ],
+          "target": "delivery_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "delivery_id",
+            "lot_id",
+            "uom_id",
+            "quantity"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_line_id",
+            "delivery_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "delivery_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "delivery_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "delivery_id",
+            "customer_id",
+            "legal_entity_id"
+          ],
+          "target": "delivery",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "customer_id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id",
+            "report_id",
+            "work_operation_id",
+            "issue_line_id",
+            "issue_line_created_at",
+            "custody_event_id",
+            "lot_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "receipt_id"
+          ],
+          "target": "material_native_use_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "report_id",
+            "work_operation_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "custody_event_id",
+            "input_lot_id",
+            "uom_id",
+            "native_quantity",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_event_id",
+            "issue_line_id",
+            "issue_line_created_at",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "issue_line_id",
+            "issue_line_created_at",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "inventory_txn_line_data",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "sales_return_line_id",
+            "delivery_line_id",
+            "lot_id",
+            "uom_id",
+            "consumer_total_native_qty"
+          ],
+          "target": "sales_return_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "delivery_line_id",
+            "lot_id",
+            "uom_id",
+            "quantity"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "material_return_source_id",
+            "issue_line_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "receipt_id"
+          ],
+          "target": "material_return_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "original_issue_line_id",
+            "uom_id",
+            "quantity",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_reversal_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "receipt_id"
+          ],
+          "target": "quality_release_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "uom_id",
+            "quantity",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_id"
+          ],
+          "target": "quality_release",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_custody_event_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_origin_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id",
+            "release_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_reversal_id",
+            "release_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "receipt_id"
+          ],
+          "target": "quality_release_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_id",
+            "uom_id",
+            "quantity",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "release_reversal_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_reversal_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "native_use_event_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "native_use_event_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "delivery_line_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "delivery_line_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "target_custody_event_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "custody_event_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_origin_id",
+            "target_allocation_id",
+            "source_parent_balance_id",
+            "receipt_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "root_target_allocation_id",
+            "source_parent_balance_id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_custody_event_id",
+            "issue_line_id",
+            "issue_line_created_at",
+            "lot_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "receipt_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id",
+            "native_quantity",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "material_return_source_id",
+            "source_custody_event_id",
+            "target_allocation_id"
+          ],
+          "target": "material_return_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "custody_event_id",
+            "return_dimension_allocation_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "purchase_return_line_id",
+            "purchase_return_id",
+            "lot_id",
+            "uom_id",
+            "consumer_total_native_qty"
+          ],
+          "target": "purchase_return_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "return_id",
+            "lot_id",
+            "uom_id",
+            "quantity"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "purchase_return_id",
+            "supplier_id",
+            "inventory_txn_id"
+          ],
+          "target": "purchase_return",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "supplier_id",
+            "inventory_txn_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "purchase_return_line_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "purchase_return_line_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_supply_id",
+            "subcontract_order_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "subcontract_aux_material",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "subcontract_order_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_supply_post_id",
+            "source_line_id",
+            "consumer_total_native_qty"
+          ],
+          "target": "subcontract_aux_material",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "txn_line_id",
+            "quantity"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_consumption_id",
+            "aux_supply_id",
+            "subcontract_order_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "aux_consumption_kind"
+          ],
+          "target": "auxiliary_consumption_fact",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_supply_id",
+            "subcontract_order_id",
+            "uom_id",
+            "quantity",
+            "kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_consumption_id",
+            "original_aux_consumption_id"
+          ],
+          "target": "auxiliary_consumption_fact",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "original_consumption_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_return_id",
+            "aux_supply_id",
+            "subcontract_order_id",
+            "target_line_id",
+            "uom_id",
+            "consumer_total_native_qty"
+          ],
+          "target": "auxiliary_return_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_supply_id",
+            "subcontract_order_id",
+            "return_txn_line_id",
+            "uom_id",
+            "quantity"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "subcontract_order_id",
+            "supplier_id"
+          ],
+          "target": "subcontract_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "supplier_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "source_aux_supply_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "aux_supply_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "target_aux_supply_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "aux_supply_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "original_aux_consumption_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "aux_consumption_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "target_aux_consumption_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "aux_consumption_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_component_id",
+            "component_reversal_id",
+            "origin_id",
+            "source_account_id",
+            "source_account_kind",
+            "target_account_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "reversal_effect_kind",
+            "receipt_id"
+          ],
+          "target": "quality_release_reversal_component",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "reversal_id",
+            "origin_id",
+            "source_account_id",
+            "source_account_kind",
+            "target_unlicensed_account_id",
+            "uom_id",
+            "quantity",
+            "effect_kind",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_account_id",
+            "component_reversal_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_reversal_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_component_id",
+            "source_allocation_id",
+            "source_parent_balance_id",
+            "source_dimension_balance_id",
+            "source_line_id",
+            "source_line_created_at",
+            "inventory_txn_id"
+          ],
+          "target": "quality_release_reversal_component",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_allocation_id",
+            "source_parent_balance_id",
+            "source_dimension_balance_id",
+            "source_line_id",
+            "source_line_created_at",
+            "inventory_txn_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_shipment_source_id",
+            "ship_delivery_line_id",
+            "source_custody_event_id",
+            "lot_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "receipt_id"
+          ],
+          "target": "delivery_custody_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "delivery_line_id",
+            "custody_event_id",
+            "lot_id",
+            "uom_id",
+            "quantity",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "table": "quality_release_reversal_component",
+      "tableBodySha256": "4a2f6179f8af01d4d98d20be08d5573f8ccf4eafa5b3875e67e0c5d2a5896c4c",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "reversal_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "release_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "source_account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "source_account_kind",
+          "type": "varchar(24)",
+          "nullable": false
+        },
+        {
+          "name": "source_observed_version",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "effect_kind",
+          "type": "varchar(24)",
+          "nullable": false
+        },
+        {
+          "name": "inventory_txn_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_allocation_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_parent_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_dimension_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "source_line_created_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "target_allocation_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_parent_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_dimension_balance_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_line_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_line_created_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "source_custody_event_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "aux_supply_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "subcontract_order_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "target_unlicensed_account_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "movement_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "consumer_link_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "evidence_document_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "selection_schema_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "selection_document_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "selection_digest",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "client_component_key",
+          "type": "varchar(128)",
+          "nullable": false
+        }
+      ],
+      "primaryKey": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "reversal_id",
+          "client_component_key"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "reversal_id",
+          "origin_id",
+          "source_account_id",
+          "source_account_kind",
+          "target_unlicensed_account_id",
+          "uom_id",
+          "quantity",
+          "effect_kind",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "source_allocation_id",
+          "source_parent_balance_id",
+          "source_dimension_balance_id",
+          "source_line_id",
+          "source_line_created_at",
+          "inventory_txn_id"
+        ]
+      ],
+      "checkConstraints": [
+        {
+          "expression": "quantity>0 AND quantity<>'NaN'::numeric AND source_observed_version>0 AND char_length(client_component_key)>0 AND selection_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "356真实正原量、当前源CAS及非空稳定分量键/摘要"
+        },
+        {
+          "expression": "(effect_kind='stock_reclassification' AND source_account_kind='stock' AND inventory_txn_id IS NOT NULL AND source_allocation_id IS NOT NULL AND source_parent_balance_id IS NOT NULL AND source_dimension_balance_id IS NOT NULL AND source_line_id IS NOT NULL AND source_line_created_at IS NOT NULL AND target_allocation_id IS NOT NULL AND target_parent_balance_id IS NOT NULL AND target_dimension_balance_id IS NOT NULL AND target_line_id IS NOT NULL AND target_line_created_at IS NOT NULL) OR (effect_kind='stock_rights_only' AND source_account_kind='stock' AND inventory_txn_id IS NULL AND source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL) OR (effect_kind='custody_rights_only' AND source_account_kind='custody' AND inventory_txn_id IS NULL AND source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL) OR (effect_kind='supplier_rights_only' AND source_account_kind='supplier_aux_custody' AND inventory_txn_id IS NULL AND source_allocation_id IS NULL AND source_parent_balance_id IS NULL AND source_dimension_balance_id IS NULL AND source_line_id IS NULL AND source_line_created_at IS NULL AND target_allocation_id IS NULL AND target_parent_balance_id IS NULL AND target_dimension_balance_id IS NULL AND target_line_id IS NULL AND target_line_created_at IS NULL)",
+          "meaning": "356只有真实厂内重分类有库存两侧；已隔离stock/员工或供应商在外只撤权"
+        },
+        {
+          "expression": "(source_account_kind='stock' AND source_custody_event_id IS NULL AND aux_supply_id IS NULL AND subcontract_order_id IS NULL AND supplier_id IS NULL) OR (source_account_kind='custody' AND source_custody_event_id IS NOT NULL AND aux_supply_id IS NULL AND subcontract_order_id IS NULL AND supplier_id IS NULL) OR (source_account_kind='supplier_aux_custody' AND source_custody_event_id IS NULL AND aux_supply_id IS NOT NULL AND subcontract_order_id IS NOT NULL AND supplier_id IS NOT NULL)",
+          "meaning": "356typed source原位置恰一，不以供应商冒员工或source物理空指针"
+        },
+        {
+          "expression": "source_account_id<>target_unlicensed_account_id",
+          "meaning": "356不得原账户自转成假撤权"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "release_id"
+          ],
+          "target": "quality_release",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_unlicensed_account_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "dimension_group_id"
+          ],
+          "target": "material_dimension_group",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "selection_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "selection_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_id",
+            "release_id",
+            "uom_id",
+            "receipt_id",
+            "approval_id"
+          ],
+          "target": "quality_release_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_id",
+            "uom_id",
+            "receipt_id",
+            "approval_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_id",
+            "inventory_txn_id"
+          ],
+          "target": "quality_release_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "inventory_txn_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_id",
+            "release_id",
+            "lot_id",
+            "dimension_group_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "target": "quality_scope_origin",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_id",
+            "lot_id",
+            "dimension_group_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "origin_id",
+            "uom_id",
+            "source_account_kind"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_id",
+            "uom_id",
+            "account_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "source_custody_event_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "custody_event_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "aux_supply_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "aux_supply_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "aux_supply_id",
+            "subcontract_order_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "target": "subcontract_aux_material",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "subcontract_order_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "subcontract_order_id",
+            "supplier_id"
+          ],
+          "target": "subcontract_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "supplier_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_unlicensed_account_id",
+            "reversal_id"
+          ],
+          "target": "quality_scope_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "release_reversal_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_allocation_id",
+            "source_parent_balance_id",
+            "source_dimension_balance_id",
+            "dimension_group_id",
+            "source_line_id",
+            "source_line_created_at"
+          ],
+          "target": "inventory_dimension_txn_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "dimension_group_id",
+            "inventory_txn_line_id",
+            "inventory_txn_line_created_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_parent_balance_id",
+            "lot_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_allocation_id",
+            "target_parent_balance_id",
+            "target_dimension_balance_id",
+            "dimension_group_id",
+            "target_line_id",
+            "target_line_created_at"
+          ],
+          "target": "inventory_dimension_txn_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "parent_balance_id",
+            "dimension_balance_id",
+            "dimension_group_id",
+            "inventory_txn_line_id",
+            "inventory_txn_line_created_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_parent_balance_id",
+            "lot_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "lot_id",
+            "uom_id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "consumer_link_id",
+            "id"
+          ],
+          "target": "quality_scope_consumer_link",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "reversal_component_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "movement_id",
+            "consumer_link_id",
+            "origin_id",
+            "source_account_id",
+            "source_account_kind",
+            "source_observed_version",
+            "target_unlicensed_account_id",
+            "quantity",
+            "uom_id",
+            "receipt_id"
+          ],
+          "target": "quality_scope_movement",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "consumer_link_id",
+            "origin_id",
+            "source_account_id",
+            "source_account_kind",
+            "source_observed_version",
+            "target_account_id",
+            "native_qty",
+            "uom_id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ]
+    }
+  ],
+  "meaning": "七表实际模型内容摘录；不是已修改后的144模型"
+}

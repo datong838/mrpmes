@@ -1,0 +1,722 @@
+{
+  "revision": "MEM-0406",
+  "status": "INDEPENDENT_DIFFERENCE_PROPOSAL_NOT_INTEGRATED",
+  "baseModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/事务结果正文139提案474/model-proposal.json",
+    "sha256": "265652c0f6346d32153991816ba247be8bb5c4f8e9230bc28946ec96c5947651"
+  },
+  "newTables": [
+    {
+      "name": "labor_correction_payroll_handling_event",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "不可变处理事件身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/受准服务账号",
+          "ref": ""
+        },
+        {
+          "name": "impact_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本类真实影响",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同影响从1连续的事件号",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同影响真实前驱；仅首行NULL",
+          "ref": ""
+        },
+        {
+          "name": "event_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "progress/verified/reopened",
+          "ref": ""
+        },
+        {
+          "name": "stage_code",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "封闭领域阶段",
+          "ref": ""
+        },
+        {
+          "name": "idempotency_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同影响稳定登记键",
+          "ref": ""
+        },
+        {
+          "name": "intent_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整登记意图规范摘要",
+          "ref": ""
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "证据核验截点，不自证完整",
+          "ref": ""
+        },
+        {
+          "name": "target_receipt_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际目标业务回执，reopened/no_change分支NULL",
+          "ref": ""
+        },
+        {
+          "name": "target_result_document_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同实际目标回执的封存结果",
+          "ref": ""
+        },
+        {
+          "name": "evidence_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定核验证据角色",
+          "ref": ""
+        },
+        {
+          "name": "evidence_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际完整核验证据修订",
+          "ref": ""
+        },
+        {
+          "name": "evidence_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "核验证据规范内容摘要",
+          "ref": ""
+        },
+        {
+          "name": "target_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "工资实际目标批次",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "impact_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "impact_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "impact_id",
+          "idempotency_key"
+        ]
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id"
+          ],
+          "where": "previous_event_id IS NULL"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id",
+            "previous_event_id"
+          ],
+          "where": "previous_event_id IS NOT NULL"
+        }
+      ],
+      "check_constraints": [
+        "event_no >= 1",
+        "((event_no = 1 AND previous_event_id IS NULL) OR (event_no > 1 AND previous_event_id IS NOT NULL))",
+        "event_kind IN ('progress','verified','reopened')",
+        "stage_code IN ('payroll_recomputed','payroll_adjustment_drafted','payroll_published','reopened')",
+        "((event_kind = 'reopened' AND stage_code = 'reopened') OR (event_kind IN ('progress','verified') AND stage_code <> 'reopened'))",
+        "(((event_kind = 'reopened') AND target_receipt_id IS NULL AND target_result_document_id IS NULL AND target_run_id IS NULL) OR (NOT (event_kind = 'reopened') AND target_receipt_id IS NOT NULL AND target_result_document_id IS NOT NULL AND target_run_id IS NOT NULL))",
+        "intent_digest ~ '^[0-9a-f]{64}$'",
+        "evidence_digest ~ '^[0-9a-f]{64}$'",
+        "length(idempotency_key) > 0",
+        "NOT (event_kind = 'verified' AND stage_code = 'payroll_adjustment_drafted')",
+        "event_kind <> 'reopened' OR previous_event_id IS NOT NULL"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id",
+            "event_no"
+          ]
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_receipt_id"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id"
+          ],
+          "target": "labor_correction_payroll_impact",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id",
+            "previous_event_id"
+          ],
+          "target": "labor_correction_payroll_handling_event",
+          "target_columns": [
+            "tenant_id",
+            "impact_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_result_document_id",
+            "target_receipt_id"
+          ],
+          "target": "command_result_document",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_run_id"
+          ],
+          "target": "payroll_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "mutation_policy": "append_only",
+      "partition": "ordinary_full_time",
+      "storage_owner": "business_node",
+      "routing_unit": "tenant"
+    },
+    {
+      "name": "labor_correction_cost_handling_event",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "不可变处理事件身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/受准服务账号",
+          "ref": ""
+        },
+        {
+          "name": "impact_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本类真实影响",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同影响从1连续的事件号",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同影响真实前驱；仅首行NULL",
+          "ref": ""
+        },
+        {
+          "name": "event_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "progress/verified/reopened",
+          "ref": ""
+        },
+        {
+          "name": "stage_code",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "封闭领域阶段",
+          "ref": ""
+        },
+        {
+          "name": "idempotency_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同影响稳定登记键",
+          "ref": ""
+        },
+        {
+          "name": "intent_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整登记意图规范摘要",
+          "ref": ""
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "证据核验截点，不自证完整",
+          "ref": ""
+        },
+        {
+          "name": "target_receipt_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际目标业务回执，reopened/no_change分支NULL",
+          "ref": ""
+        },
+        {
+          "name": "target_result_document_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同实际目标回执的封存结果",
+          "ref": ""
+        },
+        {
+          "name": "evidence_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定核验证据角色",
+          "ref": ""
+        },
+        {
+          "name": "evidence_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际完整核验证据修订",
+          "ref": ""
+        },
+        {
+          "name": "evidence_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "核验证据规范内容摘要",
+          "ref": ""
+        },
+        {
+          "name": "target_calculation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际目标成本计算",
+          "ref": ""
+        },
+        {
+          "name": "target_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同目标计算的不可变context",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "impact_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "impact_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "impact_id",
+          "idempotency_key"
+        ]
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id"
+          ],
+          "where": "previous_event_id IS NULL"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id",
+            "previous_event_id"
+          ],
+          "where": "previous_event_id IS NOT NULL"
+        }
+      ],
+      "check_constraints": [
+        "event_no >= 1",
+        "((event_no = 1 AND previous_event_id IS NULL) OR (event_no > 1 AND previous_event_id IS NOT NULL))",
+        "event_kind IN ('progress','verified','reopened')",
+        "stage_code IN ('cost_calculated','cost_published','cost_no_change_verified','reopened')",
+        "((event_kind = 'reopened' AND stage_code = 'reopened') OR (event_kind IN ('progress','verified') AND stage_code <> 'reopened'))",
+        "((((event_kind = 'reopened' OR stage_code = 'cost_no_change_verified')) AND target_receipt_id IS NULL AND target_result_document_id IS NULL AND target_calculation_id IS NULL AND target_context_id IS NULL) OR (NOT ((event_kind = 'reopened' OR stage_code = 'cost_no_change_verified')) AND target_receipt_id IS NOT NULL AND target_result_document_id IS NOT NULL AND target_calculation_id IS NOT NULL AND target_context_id IS NOT NULL))",
+        "intent_digest ~ '^[0-9a-f]{64}$'",
+        "evidence_digest ~ '^[0-9a-f]{64}$'",
+        "length(idempotency_key) > 0",
+        "(stage_code <> 'cost_no_change_verified' OR event_kind = 'verified')",
+        "event_kind <> 'reopened' OR previous_event_id IS NOT NULL"
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id",
+            "event_no"
+          ]
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_receipt_id"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id"
+          ],
+          "target": "labor_correction_cost_impact",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_id",
+            "previous_event_id"
+          ],
+          "target": "labor_correction_cost_handling_event",
+          "target_columns": [
+            "tenant_id",
+            "impact_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_result_document_id",
+            "target_receipt_id"
+          ],
+          "target": "command_result_document",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_calculation_id"
+          ],
+          "target": "cost_calculation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_context_id",
+            "target_calculation_id"
+          ],
+          "target": "cost_calculation_context",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "cost_calculation_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "mutation_policy": "append_only",
+      "partition": "ordinary_full_time",
+      "storage_owner": "business_node",
+      "routing_unit": "tenant"
+    }
+  ],
+  "uniqueAdditions": [
+    {
+      "table": "command_result_document",
+      "columns": [
+        "tenant_id",
+        "id",
+        "receipt_id"
+      ],
+      "reason": "目标结果必须同实际回执"
+    },
+    {
+      "table": "cost_calculation_context",
+      "columns": [
+        "tenant_id",
+        "id",
+        "cost_calculation_id"
+      ],
+      "reason": "目标context必须同成本计算"
+    }
+  ],
+  "counts": {
+    "new_tables": 2,
+    "new_columns": 37,
+    "new_foreign_keys": 15,
+    "existing_unique_additions": 2
+  },
+  "applicationPredicates": [
+    "event_no=previous.event_no+1；锁同真实impact并保护完整链",
+    "实际目标回执完成与固定profile/result schema匹配，含正确impact/correction/resolution来源",
+    "evidence_schema/revision/digest三元组须按实际完整原件同角色核验",
+    "verified阶段满足原required_action与原审批/期间/有效性，草稿不冒发布",
+    "目标结果身份FK不替内容和范围证明；金额相同不证明无影响",
+    "首次progress/verified；progress→progress/verified/reopened；verified→reopened；reopened→progress/verified",
+    "同稳定键按impact-handling-intent.406.1精确规范意图判重，原事件重放不追加迁移"
+  ],
+  "runtime": false
+}

@@ -1,0 +1,410 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "mes.handling-selector-params.design.462.1"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "impactId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "operationKind": {
+      "enum": [
+        "record_payroll_handling",
+        "record_cost_handling"
+      ]
+    },
+    "invocationMode": {
+      "enum": [
+        "async_record_only",
+        "transaction_hook_record_only"
+      ]
+    },
+    "sourceReceiptId": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "eventKind": {
+      "enum": [
+        "progress",
+        "verified",
+        "reopened"
+      ]
+    },
+    "stageCode": {
+      "enum": [
+        "payroll_recomputed",
+        "payroll_adjustment_drafted",
+        "payroll_published",
+        "cost_calculated",
+        "cost_published",
+        "cost_no_change_verified",
+        "reopened"
+      ]
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "targetSelection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "existing_payroll_result"
+            },
+            "receiptId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "resultDocumentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "runId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "receiptId",
+            "resultDocumentId",
+            "runId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "existing_cost_result"
+            },
+            "receiptId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "resultDocumentId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "calculationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contextId": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "receiptId",
+            "resultDocumentId",
+            "calculationId",
+            "contextId"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "current_transaction_result"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "no_target"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "tenantId",
+    "impactId",
+    "operationKind",
+    "invocationMode",
+    "sourceReceiptId",
+    "eventKind",
+    "stageCode",
+    "idempotencyKey",
+    "targetSelection"
+  ],
+  "$id": "urn:mrpmes:scope462:handling.selector.params",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operationKind": {
+            "const": "record_payroll_handling"
+          }
+        },
+        "required": [
+          "operationKind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "stageCode": {
+            "enum": [
+              "payroll_recomputed",
+              "payroll_adjustment_drafted",
+              "payroll_published",
+              "reopened"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "stageCode": {
+            "enum": [
+              "cost_calculated",
+              "cost_published",
+              "cost_no_change_verified",
+              "reopened"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "eventKind": {
+            "const": "reopened"
+          }
+        },
+        "required": [
+          "eventKind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "stageCode": {
+            "const": "reopened"
+          },
+          "targetSelection": {
+            "properties": {
+              "kind": {
+                "const": "no_target"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "stageCode": {
+            "not": {
+              "const": "reopened"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stageCode": {
+            "const": "cost_no_change_verified"
+          }
+        },
+        "required": [
+          "stageCode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "eventKind": {
+            "const": "verified"
+          },
+          "targetSelection": {
+            "properties": {
+              "kind": {
+                "const": "no_target"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stageCode": {
+            "const": "payroll_adjustment_drafted"
+          }
+        },
+        "required": [
+          "stageCode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "eventKind": {
+            "const": "progress"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "invocationMode": {
+            "const": "async_record_only"
+          }
+        },
+        "required": [
+          "invocationMode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sourceReceiptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetSelection": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "existing_payroll_result",
+                  "existing_cost_result",
+                  "no_target"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "sourceReceiptId": {
+            "type": "null"
+          },
+          "targetSelection": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "current_transaction_result",
+                  "no_target"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stageCode": {
+            "not": {
+              "enum": [
+                "reopened",
+                "cost_no_change_verified"
+              ]
+            }
+          }
+        },
+        "required": [
+          "stageCode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "targetSelection": {
+            "properties": {
+              "kind": {
+                "not": {
+                  "const": "no_target"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operationKind": {
+            "const": "record_payroll_handling"
+          }
+        },
+        "required": [
+          "operationKind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "targetSelection": {
+            "properties": {
+              "kind": {
+                "not": {
+                  "const": "existing_cost_result"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operationKind": {
+            "const": "record_cost_handling"
+          }
+        },
+        "required": [
+          "operationKind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "targetSelection": {
+            "properties": {
+              "kind": {
+                "not": {
+                  "const": "existing_payroll_result"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

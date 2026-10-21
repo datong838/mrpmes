@@ -1,0 +1,637 @@
+{
+  "designVersion": "U21-working.116-proposal.ai380",
+  "baseModel": "U21-working.115",
+  "baseSha256": "b3b29db4dc6fc6acc01e7409e956acebe28d5a3495dd75dd63111cca61364cd5",
+  "status": "DIFF_PROPOSAL_NOT_APPLIED",
+  "objects": {
+    "ai_invoice_official_line": {
+      "title": "官方账单行根",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "服务端稳定身份"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "登记时刻"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "具名实际服务账号"
+        },
+        {
+          "name": "provider_account_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "meaning": "稳定非密钥账号别名"
+        },
+        {
+          "name": "invoice_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "meaning": "官方账单身份"
+        },
+        {
+          "name": "line_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "meaning": "官方行身份"
+        },
+        {
+          "name": "financial_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "standard/adjustment冻结性质"
+        },
+        {
+          "name": "correction_of_root_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "金融调整指真实目标官方行根"
+        },
+        {
+          "name": "correction_of_original_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "目标真实首版来源行"
+        },
+        {
+          "name": "current_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "唯一当前真实全量版"
+        },
+        {
+          "name": "current_revision_no",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "当前行修订号"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "CAS根版本"
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "provider_account_key",
+          "invoice_key",
+          "line_key"
+        ],
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "provider_account_key",
+          "id"
+        ]
+      ],
+      "guards": [
+        "adjustment两correction非空，standard两者空",
+        "current_line同tenant/root/revision，双方延迟复合FK",
+        "调整来源同account且真实目标首版；无环",
+        "根性质/原目标及自然身份冻结；未知源不推进当前"
+      ],
+      "status": "PROPOSED_NOT_APPLIED"
+    },
+    "ai_invoice_coverage_control": {
+      "title": "账单覆盖选择当前头",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "服务端稳定身份"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "登记时刻"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "具名实际服务账号"
+        },
+        {
+          "name": "provider_account_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "meaning": "稳定账号"
+        },
+        {
+          "name": "coverage_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "meaning": "真实覆盖组件组键"
+        },
+        {
+          "name": "view_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "meaning": "account_invoice_total/request_detail"
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "request_detail必须真实request"
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "meaning": "单一原币"
+        },
+        {
+          "name": "current_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "当前覆盖基准"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "CAS选择水位"
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "guards": [
+        "account视图request为NULL，request_detail视图真实request非空；完整业务唯一包含request列并使用NULLS NOT DISTINCT",
+        "root固定provider/account/view/request/currency；重归属失效所有受影响control",
+        "当前revision同control及同全scope；双方延迟FK"
+      ],
+      "status": "PROPOSED_NOT_APPLIED",
+      "nullsNotDistinctUniques": [
+        [
+          "tenant_id",
+          "provider_account_key",
+          "coverage_key",
+          "view_kind",
+          "request_id",
+          "currency_code"
+        ]
+      ]
+    },
+    "ai_invoice_coverage_revision": {
+      "title": "覆盖选择不可变基准",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "服务端稳定身份"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "登记时刻"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "具名实际服务账号"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实control"
+        },
+        {
+          "name": "revision_no",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "正序修订"
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "同control前序"
+        },
+        {
+          "name": "period_from",
+          "type": "date",
+          "nullable": false,
+          "meaning": "真实账单周期起"
+        },
+        {
+          "name": "period_to_exclusive",
+          "type": "date",
+          "nullable": false,
+          "meaning": "真实截止"
+        },
+        {
+          "name": "source_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "固定coverage basis角色"
+        },
+        {
+          "name": "source_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "含完整manifest/coverageProof原档"
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "原档字节摘要"
+        },
+        {
+          "name": "completeness",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "complete/incomplete"
+        },
+        {
+          "name": "selected_signed_total",
+          "type": "numeric(20,8)",
+          "nullable": true,
+          "meaning": "仅本control具名视图，未知NULL，有限有符号"
+        },
+        {
+          "name": "captured_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "真实来源截点"
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "revision_no"
+        ]
+      ],
+      "guards": [
+        "周期正向；原币继承control",
+        "current/previous同control，连续单头无分叉",
+        "source固定Schema/issuer/codec及原字节，count自洽不等源齐",
+        "selected_total与完整成员求和一致；未知覆盖不可标complete"
+      ],
+      "status": "PROPOSED_NOT_APPLIED"
+    },
+    "ai_invoice_coverage_member": {
+      "title": "覆盖基准真实成员",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "服务端稳定身份"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "登记时刻"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "具名实际服务账号"
+        },
+        {
+          "name": "coverage_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实基准父"
+        },
+        {
+          "name": "official_line_root_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实官方行根"
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "固定行版而非latest"
+        },
+        {
+          "name": "line_revision_no",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "真实行版"
+        },
+        {
+          "name": "component_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "meaning": "提供者受准覆盖组件"
+        },
+        {
+          "name": "role",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "selected/covered/informational/unresolved"
+        },
+        {
+          "name": "covered_by_member_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "同基准真正选中父"
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "coverage_revision_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "coverage_revision_id",
+          "official_line_root_id"
+        ]
+      ],
+      "guards": [
+        "line同root/revision，coverage同account/currency及具名scope",
+        "covered唯一带parent，父同基准selected且真实覆盖，其他role不带parent",
+        "不能自指或跨基准/历史版，覆盖范围不交叠另守卫",
+        "当前coverage只一个root版；complete时无unresolved"
+      ],
+      "status": "PROPOSED_NOT_APPLIED"
+    },
+    "ai_usage_projection_head": {
+      "title": "请求当前归一头",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "服务端稳定身份"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "登记时刻"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "具名实际服务账号"
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实请求"
+        },
+        {
+          "name": "current_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "当前不可变投影"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "CAS版本"
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "request_id"
+        ],
+        [
+          "tenant_id",
+          "request_id",
+          "id"
+        ]
+      ],
+      "guards": [
+        "currentrevision同head/request，双向延迟完整FK",
+        "request版及coverage水位不匹配返回stale，禁止当当前完整"
+      ],
+      "status": "PROPOSED_NOT_APPLIED"
+    },
+    "ai_usage_projection_revision": {
+      "title": "请求不可变归一基准",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "服务端稳定身份"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "可信租户"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "登记时刻"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "具名实际服务账号"
+        },
+        {
+          "name": "head_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "真实归一头"
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "与head同request"
+        },
+        {
+          "name": "revision_no",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "正序版本"
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "同head前序"
+        },
+        {
+          "name": "source_request_version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "捕获真实request版"
+        },
+        {
+          "name": "basis_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "固定projection basis角色"
+        },
+        {
+          "name": "basis_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "完整来源树及价/账单原档"
+        },
+        {
+          "name": "basis_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "原basis字节摘要"
+        },
+        {
+          "name": "usage_completeness",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "完整/欠缺/不适用"
+        },
+        {
+          "name": "estimate_completeness",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "独立价估算完备性"
+        },
+        {
+          "name": "invoice_completeness",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "独立请求实际账单完备性"
+        },
+        {
+          "name": "summary_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "能合法适配旧摘要才有"
+        },
+        {
+          "name": "summary_created_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "meaning": "真实分区路由，与summary成组空/非空"
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "head_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "head_id",
+          "revision_no"
+        ]
+      ],
+      "guards": [
+        "head/request复合FK，前序同head无分叉且连续",
+        "三个轴固定枚举；not_applicable必须原证据",
+        "summary_id/time同空，完整复合FK指同request真实分区载荷",
+        "不能覆盖旧摘要，当前/历史来源均保留"
+      ],
+      "status": "PROPOSED_NOT_APPLIED"
+    }
+  },
+  "inheritProposal": "309 接收回执/观察修订/同会话/账单两轴",
+  "existingExtensions": [
+    {
+      "table": "ai_invoice_line",
+      "columns": [
+        "official_line_root_id uuid NOT NULL",
+        "line_revision_no bigint NOT NULL",
+        "entry_mode varchar(24) NOT NULL",
+        "financial_kind varchar(24) NOT NULL",
+        "supersedes_line_id uuid NULL"
+      ],
+      "constraints": "同根/完整自然身份/financial_kind复合FK；原官方行UQ扩修订；前序无分叉；原correction保目标首版"
+    },
+    {
+      "table": "ai_usage_record_data",
+      "columns": [],
+      "constraints": "新增UQ(tenant_id,request_id,id,created_at)供同request/分区路由引用"
+    }
+  ],
+  "meaning": "完整候选列与键方向；FK精确DDL及模型集合整合待下一波，不声称已执行"
+}

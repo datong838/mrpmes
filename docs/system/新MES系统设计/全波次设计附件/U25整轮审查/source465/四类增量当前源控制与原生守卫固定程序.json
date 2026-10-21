@@ -1,0 +1,1855 @@
+{
+  "revision": "MEM-0351",
+  "families": {
+    "bill": {
+      "rootTable": "commercial_bill",
+      "tables": [
+        "commercial_bill",
+        "commercial_bill_control",
+        "commercial_bill_transition",
+        "commercial_bill_evidence",
+        "commercial_bill_split_batch",
+        "commercial_bill_split",
+        "commercial_bill_maturity_record",
+        "commercial_bill_maturity_admission",
+        "commercial_bill_maturity_allocation",
+        "bill_event",
+        "payment_use_event"
+      ],
+      "nativeSource": "439/440/449 actual bill/instrument dependence",
+      "steps": [
+        {
+          "code": "B01",
+          "operation": "select_root",
+          "definition": "bill id or prospective tenant+bill_no; legal_entity/currency actual input; issuer is not own legal entity"
+        },
+        {
+          "code": "B02",
+          "operation": "current_head",
+          "definition": "control.bill_id/legal_entity/currency match root; version=current transition.sequence_no; status,holder_kind,remaining_face_amount equal that same head; holder partner nullable only own-holder branch"
+        },
+        {
+          "code": "B03",
+          "operation": "causal_chain",
+          "definition": "first sequence1 no previous; other transitions exact same bill/control predecessor, continuous sequence, single actual successor; no latest(timestamp) reconstruction"
+        },
+        {
+          "code": "B04",
+          "operation": "all_known_observations",
+          "definition": "complete maturity records/corrections and corresponding admissions for this bill; unapplied/uncertain known bank observations block conflicting disposal even if control did not advance"
+        },
+        {
+          "code": "B05",
+          "operation": "record_not_admit",
+          "definition": "record creation locks actual bill row_version; no future transition/admission/payment dependency; no guessed outcome or received amount"
+        },
+        {
+          "code": "B06",
+          "operation": "maturity_admission",
+          "definition": "admission matches exact record bill/legal_entity/currency/outcome/actual amount and transition kind; received only may have positive allocations; dishonoured has none; missing amount unknown !=0"
+        },
+        {
+          "code": "B07",
+          "operation": "split_conservation",
+          "definition": "actual batch complete membership>=2; positive child amounts sum to parent amount, same actual currency/legal entity; no cycles or duplicate child birth; parent and children not simultaneously usable; nullable old event_id not fabricated"
+        },
+        {
+          "code": "B08",
+          "operation": "financial_dependency",
+          "definition": "only actual selected financial successor gets original payment/use/valuation/currency/recipient complete checks; native payment lock order and direct/mirror single counting retained; no universal bank precondition"
+        },
+        {
+          "code": "B09",
+          "operation": "approval",
+          "definition": "same actual command_revision and payload scope; approval_id and approval_binding_id paired when needed; record-only input does not require future admission approval"
+        },
+        {
+          "code": "B10",
+          "operation": "result_stage",
+          "definition": "result/source-used carries actually committed identities and CAS only; unknown outcome reconciles original key; no auto admit or external bank resend"
+        }
+      ],
+      "programCode": "native137.bill.465.1",
+      "sourceRootLocatorColumns": [
+        "tenant_id",
+        "id"
+      ],
+      "noBroadAllowedTablesTrigger": true,
+      "runtimeExecuted": false,
+      "actualFkJoins": [
+        {
+          "owner": "commercial_bill_control",
+          "columns": [
+            "tenant_id",
+            "bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_control",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_control",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "id",
+            "current_transition_id",
+            "version",
+            "status",
+            "holder_kind",
+            "remaining_face_amount"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "id",
+            "sequence_no",
+            "result_status",
+            "to_holder_kind",
+            "result_remaining_face_amount"
+          ],
+          "onDelete": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "owner": "commercial_bill_control",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "id",
+            "current_transition_id",
+            "holder_kind",
+            "current_holder_partner_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "id",
+            "to_holder_kind",
+            "to_partner_id"
+          ],
+          "onDelete": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "owner": "commercial_bill_control",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "id",
+            "current_maturity_admission_id"
+          ],
+          "target": "commercial_bill_maturity_admission",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "id"
+          ],
+          "onDelete": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "owner": "commercial_bill_transition",
+          "columns": [
+            "tenant_id",
+            "bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_transition",
+          "columns": [
+            "tenant_id",
+            "legacy_economic_event_id"
+          ],
+          "target": "bill_event",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_transition",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "control_id"
+          ],
+          "target": "commercial_bill_control",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_transition",
+          "columns": [
+            "tenant_id",
+            "control_id",
+            "previous_transition_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "control_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_transition",
+          "columns": [
+            "tenant_id",
+            "control_id",
+            "original_endorsement_transition_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "control_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_transition",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_evidence",
+          "columns": [
+            "tenant_id",
+            "transition_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_evidence",
+          "columns": [
+            "tenant_id",
+            "maturity_record_id"
+          ],
+          "target": "commercial_bill_maturity_record",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split_batch",
+          "columns": [
+            "tenant_id",
+            "parent_bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split_batch",
+          "columns": [
+            "tenant_id",
+            "transition_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split_batch",
+          "columns": [
+            "tenant_id",
+            "parent_bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split_batch",
+          "columns": [
+            "tenant_id",
+            "parent_bill_id",
+            "control_id",
+            "transition_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split",
+          "columns": [
+            "tenant_id",
+            "parent_bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split",
+          "columns": [
+            "tenant_id",
+            "child_bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split",
+          "columns": [
+            "tenant_id",
+            "event_id"
+          ],
+          "target": "bill_event",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split",
+          "columns": [
+            "tenant_id",
+            "parent_bill_id",
+            "batch_id"
+          ],
+          "target": "commercial_bill_split_batch",
+          "targetColumns": [
+            "tenant_id",
+            "parent_bill_id",
+            "id"
+          ],
+          "onDelete": null,
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split",
+          "columns": [
+            "tenant_id",
+            "parent_bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_split",
+          "columns": [
+            "tenant_id",
+            "child_bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_record",
+          "columns": [
+            "tenant_id",
+            "bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_record",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_record",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "corrects_record_id"
+          ],
+          "target": "commercial_bill_maturity_record",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_admission",
+          "columns": [
+            "tenant_id",
+            "record_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code",
+            "outcome",
+            "admitted_amount"
+          ],
+          "target": "commercial_bill_maturity_record",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code",
+            "outcome",
+            "actual_received_amount"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_admission",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "transition_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_admission",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "transition_id",
+            "transition_kind",
+            "receipt_id"
+          ],
+          "target": "commercial_bill_transition",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "control_id",
+            "id",
+            "kind",
+            "receipt_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "maturity_record_id"
+          ],
+          "target": "commercial_bill_maturity_record",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "payment_use_event_id"
+          ],
+          "target": "payment_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "maturity_record_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill_maturity_record",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "payment_use_scope_id",
+            "payment_use_event_id"
+          ],
+          "target": "payment_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "scope_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "bill_event_id"
+          ],
+          "target": "bill_event",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "admission_id",
+            "maturity_record_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill_maturity_admission",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "record_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "commercial_bill_maturity_allocation",
+          "columns": [
+            "tenant_id",
+            "admission_id",
+            "admission_outcome"
+          ],
+          "target": "commercial_bill_maturity_admission",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "outcome"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "bill_event",
+          "columns": [
+            "tenant_id",
+            "bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "bill_event",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "payment_use_event",
+          "columns": [
+            "tenant_id",
+            "scope_id",
+            "previous_event_id"
+          ],
+          "target": "payment_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "scope_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "payment_use_event",
+          "columns": [
+            "tenant_id",
+            "bill_event_id",
+            "bill_id",
+            "payment_id"
+          ],
+          "target": "bill_event",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "bill_id",
+            "payment_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "payment_use_event",
+          "columns": [
+            "tenant_id",
+            "bill_id"
+          ],
+          "target": "commercial_bill",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "payment_use_event",
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "bill_event_id",
+            "legal_entity_id"
+          ],
+          "target": "bill_event",
+          "targetColumns": [
+            "tenant_id",
+            "bill_id",
+            "id",
+            "legal_entity_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    "employment": {
+      "rootTable": "employee",
+      "tables": [
+        "employee",
+        "employment_assignment",
+        "employment_assignment_scope",
+        "employment_contract",
+        "employment_assignment_control",
+        "employment_assignment_event",
+        "employment_contract_renewal",
+        "employment_assignment_effective_segment",
+        "employment_assignment_frame_snapshot",
+        "employment_assignment_segment_snapshot",
+        "schedule_input_source",
+        "schedule_input_predicate"
+      ],
+      "nativeSource": "439/440 native employee assignment and schedule qualification dependence",
+      "steps": [
+        {
+          "code": "E01",
+          "operation": "trusted_employee",
+          "definition": "root employee actual identity, not current login name or department default; own legal entity from original employment contract/assignment/scope"
+        },
+        {
+          "code": "E02",
+          "operation": "current_head",
+          "definition": "control employee/version/constraints_epoch/current_event exact causal event employee/control/sequence/result epoch; root version and constraints epoch are distinct values"
+        },
+        {
+          "code": "E03",
+          "operation": "reduce_complete_history",
+          "definition": "complete relevant events including suspension/close/resolve and original registered rows; do not mutate permanent assignment or infer midnight from old dates"
+        },
+        {
+          "code": "E04",
+          "operation": "current_segments",
+          "definition": "all effective segments belong to same current employee/control/version/epoch/event frame; actual assignment/scope/legal_entity/kind strong parent equality; no cherry-picked favorable subset"
+        },
+        {
+          "code": "E05",
+          "operation": "window",
+          "definition": "use half-open actual timestamp [from,to); same employee+same legal entity main-role intervals cannot overlap; secondary/temporary scopes follow actual policy; no tenant-global employer exclusion"
+        },
+        {
+          "code": "E06",
+          "operation": "historical_snapshot",
+          "definition": "captured frame and all segment snapshot rows exactly match recorded input_snapshot, observed control/version/epoch/event and cut; current reducer never overwrites historical payroll or captured schedule input"
+        },
+        {
+          "code": "E07",
+          "operation": "qualification",
+          "definition": "historical occurred-work eligibility, future schedule window and current execution admission evaluated separately; HR position does not grant IAM role"
+        },
+        {
+          "code": "E08",
+          "operation": "renewal",
+          "definition": "signed exact document/schema/digest and previous/new same actual employee/legal entity; approval bound to original command and content, no automatic payroll recomputation"
+        },
+        {
+          "code": "E09",
+          "operation": "new_registration",
+          "definition": "prospective assignment/event/control identities born only on commit; preparing first control cannot require its future current_event_id; new-assignment and resolve-existing stages remain exact"
+        },
+        {
+          "code": "E10",
+          "operation": "downstream",
+          "definition": "original released payroll liability basis and actual historical payments retained; normal payroll and appeal414 separate; HR change never silently clears equipment hold or grants access"
+        }
+      ],
+      "programCode": "native137.employment.465.1",
+      "sourceRootLocatorColumns": [
+        "tenant_id",
+        "id"
+      ],
+      "noBroadAllowedTablesTrigger": true,
+      "runtimeExecuted": false,
+      "actualFkJoins": [
+        {
+          "owner": "employment_assignment",
+          "columns": [
+            "tenant_id",
+            "employee_id"
+          ],
+          "target": "employee",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_scope",
+          "columns": [
+            "tenant_id",
+            "assignment_id"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_scope",
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "legal_entity_id",
+            "position_id"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "position_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_contract",
+          "columns": [
+            "tenant_id",
+            "employee_id"
+          ],
+          "target": "employee",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_control",
+          "columns": [
+            "tenant_id",
+            "employee_id"
+          ],
+          "target": "employee",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_control",
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_event_id",
+            "version",
+            "constraints_epoch"
+          ],
+          "target": "employment_assignment_event",
+          "targetColumns": [
+            "tenant_id",
+            "control_id",
+            "id",
+            "sequence_no",
+            "result_constraints_epoch"
+          ],
+          "onDelete": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "employee_id"
+          ],
+          "target": "employee",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "assignment_id"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "scope_id"
+          ],
+          "target": "employment_assignment_scope",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "original_assignment_id"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "employee_id",
+            "control_id"
+          ],
+          "target": "employment_assignment_control",
+          "targetColumns": [
+            "tenant_id",
+            "employee_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "control_id",
+            "previous_event_id"
+          ],
+          "target": "employment_assignment_event",
+          "targetColumns": [
+            "tenant_id",
+            "control_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "employee_id"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "scope_id"
+          ],
+          "target": "employment_assignment_scope",
+          "targetColumns": [
+            "tenant_id",
+            "assignment_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_event",
+          "columns": [
+            "tenant_id",
+            "original_assignment_id",
+            "employee_id"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_contract_renewal",
+          "columns": [
+            "tenant_id",
+            "employee_id"
+          ],
+          "target": "employee",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_contract_renewal",
+          "columns": [
+            "tenant_id",
+            "previous_contract_id"
+          ],
+          "target": "employment_contract",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_contract_renewal",
+          "columns": [
+            "tenant_id",
+            "new_contract_id"
+          ],
+          "target": "employment_contract",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_contract_renewal",
+          "columns": [
+            "tenant_id",
+            "previous_contract_id",
+            "employee_id",
+            "legal_entity_id"
+          ],
+          "target": "employment_contract",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "employee_id",
+            "legal_entity_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_contract_renewal",
+          "columns": [
+            "tenant_id",
+            "new_contract_id",
+            "employee_id",
+            "legal_entity_id"
+          ],
+          "target": "employment_contract",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "employee_id",
+            "legal_entity_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_effective_segment",
+          "columns": [
+            "tenant_id",
+            "employee_id",
+            "control_id",
+            "control_version",
+            "constraints_epoch",
+            "current_event_id"
+          ],
+          "target": "employment_assignment_control",
+          "targetColumns": [
+            "tenant_id",
+            "employee_id",
+            "id",
+            "version",
+            "constraints_epoch",
+            "current_event_id"
+          ],
+          "onDelete": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "owner": "employment_assignment_effective_segment",
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "employee_id",
+            "legal_entity_id",
+            "assignment_kind"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "employee_id",
+            "legal_entity_id",
+            "assignment_kind"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_effective_segment",
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "scope_id"
+          ],
+          "target": "employment_assignment_scope",
+          "targetColumns": [
+            "tenant_id",
+            "assignment_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_frame_snapshot",
+          "columns": [
+            "tenant_id",
+            "employee_id",
+            "control_id"
+          ],
+          "target": "employment_assignment_control",
+          "targetColumns": [
+            "tenant_id",
+            "employee_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_frame_snapshot",
+          "columns": [
+            "tenant_id",
+            "employee_id",
+            "control_id",
+            "observed_current_event_id"
+          ],
+          "target": "employment_assignment_event",
+          "targetColumns": [
+            "tenant_id",
+            "employee_id",
+            "control_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_segment_snapshot",
+          "columns": [
+            "tenant_id",
+            "input_snapshot_id",
+            "frame_snapshot_id",
+            "employee_id",
+            "control_id",
+            "observed_control_version",
+            "observed_constraints_epoch",
+            "observed_current_event_id"
+          ],
+          "target": "employment_assignment_frame_snapshot",
+          "targetColumns": [
+            "tenant_id",
+            "input_snapshot_id",
+            "id",
+            "employee_id",
+            "control_id",
+            "observed_control_version",
+            "observed_constraints_epoch",
+            "observed_current_event_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_segment_snapshot",
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "employee_id",
+            "legal_entity_id",
+            "assignment_kind"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "employee_id",
+            "legal_entity_id",
+            "assignment_kind"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "employment_assignment_segment_snapshot",
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "scope_id"
+          ],
+          "target": "employment_assignment_scope",
+          "targetColumns": [
+            "tenant_id",
+            "assignment_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "schedule_input_source",
+          "columns": [
+            "tenant_id",
+            "employee_id"
+          ],
+          "target": "employee",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "schedule_input_source",
+          "columns": [
+            "tenant_id",
+            "employment_assignment_id"
+          ],
+          "target": "employment_assignment",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "schedule_input_source",
+          "columns": [
+            "tenant_id",
+            "employment_assignment_scope_id"
+          ],
+          "target": "employment_assignment_scope",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "schedule_input_source",
+          "columns": [
+            "tenant_id",
+            "employment_assignment_control_id"
+          ],
+          "target": "employment_assignment_control",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "schedule_input_source",
+          "columns": [
+            "tenant_id",
+            "employment_assignment_event_id"
+          ],
+          "target": "employment_assignment_event",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "schedule_input_source",
+          "columns": [
+            "tenant_id",
+            "snapshot_id",
+            "employment_assignment_frame_snapshot_id"
+          ],
+          "target": "employment_assignment_frame_snapshot",
+          "targetColumns": [
+            "tenant_id",
+            "input_snapshot_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "schedule_input_source",
+          "columns": [
+            "tenant_id",
+            "snapshot_id",
+            "employment_assignment_segment_snapshot_id"
+          ],
+          "target": "employment_assignment_segment_snapshot",
+          "targetColumns": [
+            "tenant_id",
+            "input_snapshot_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    "equivalence": {
+      "rootTable": "spec_equivalence_rule",
+      "tables": [
+        "spec_equivalence_rule",
+        "spec_equivalence_scope_binding",
+        "spec_equivalence_scope_member"
+      ],
+      "nativeSource": "447 V2 source/target fixed spec revisions, actual purpose and scope context",
+      "steps": [
+        {
+          "code": "Q01",
+          "operation": "fixed_body",
+          "definition": "root source/target fixed revision parent identity, purpose,direction,ratio,UOM and exact effective timestamps equal original rule_body; status/row_version separately current"
+        },
+        {
+          "code": "Q02",
+          "operation": "binding_parent",
+          "definition": "binding same actual rule/purpose/effective_from; nullable end equals original exact end via explicit NULL-safe semantic comparison; legacy date never converted to guessed timestamp"
+        },
+        {
+          "code": "Q03",
+          "operation": "complete_members",
+          "definition": "full 1..2500 typed members equal frozen scope per dimension and member_count; one namespace slot per dimension; role IAM and position HR never conflated"
+        },
+        {
+          "code": "Q04",
+          "operation": "scope_match",
+          "definition": "fixed policy all_dimensions_any_within vs any_dimension_any_member; absent dimension unrestricted, proven-empty listed dimension false, missing source unknown; exact consumer business context"
+        },
+        {
+          "code": "Q05",
+          "operation": "purpose",
+          "definition": "statistics mapping to progress/inventory_report only via adopted policy; manufacturing_substitution remains manufacturing and requires actual quality approval + customer evidence set"
+        },
+        {
+          "code": "Q06",
+          "operation": "time",
+          "definition": "half-open exact instants normalized on same timeline; old V1 validTo still required; V2 open-end only actual adopted policy, no new universal default"
+        },
+        {
+          "code": "Q07",
+          "operation": "exact_ratio",
+          "definition": "native20,10 positive finite decimal -> reduced rational; reverse reciprocal; multi-hop products exact; inconsistent path/cycle conflicts; representability/rounding fixed by actual consumer capability"
+        },
+        {
+          "code": "Q08",
+          "operation": "current_availability",
+          "definition": "current source status, permission, customer/material/quality/period admission rechecked; released fixed body cannot substitute withdrawn availability or current trusted role/position context"
+        },
+        {
+          "code": "Q09",
+          "operation": "publication",
+          "definition": "prospective root/binding/member/receipt not needed in preflight; actual existing source revisions/scope/policy/evidence and overlap predicate complete; publication insert conflicts protected by original native root/predicate lock plan"
+        },
+        {
+          "code": "Q10",
+          "operation": "graph_budget",
+          "definition": "actual visited/depth/edge/rational-digit budgets; exceed => incomplete/reject, never truncated success; eligible is not a physical inventory/production/price/wage write"
+        }
+      ],
+      "programCode": "native137.equivalence.465.1",
+      "sourceRootLocatorColumns": [
+        "tenant_id",
+        "id"
+      ],
+      "noBroadAllowedTablesTrigger": true,
+      "runtimeExecuted": false,
+      "actualFkJoins": [
+        {
+          "owner": "spec_equivalence_scope_binding",
+          "columns": [
+            "tenant_id",
+            "equivalence_rule_id",
+            "business_purpose_code",
+            "effective_from_at"
+          ],
+          "target": "spec_equivalence_rule",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "purpose",
+            "effective_from_at"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "spec_equivalence_scope_binding",
+          "columns": [
+            "tenant_id",
+            "legacy_rule_id"
+          ],
+          "target": "spec_equivalence_rule",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "spec_equivalence_scope_member",
+          "columns": [
+            "tenant_id",
+            "binding_id"
+          ],
+          "target": "spec_equivalence_scope_binding",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    "correction": {
+      "rootTable": "business_correction_plan",
+      "tables": [
+        "business_correction_plan",
+        "correction_scope",
+        "correction_application",
+        "correction_domain_execution_binding",
+        "contract_command_revision",
+        "approval_command_binding"
+      ],
+      "nativeSource": "440 exact fixed handler plan/target/payload and actual domain result binding",
+      "steps": [
+        {
+          "code": "C01",
+          "operation": "prepared_parent",
+          "definition": "actual plan command_revision/request schema/payload revision+digest, scope target and actual underlying native handler code all equal"
+        },
+        {
+          "code": "C02",
+          "operation": "no_future",
+          "definition": "preparation reads existing plan/scope/approval/source only; never requires this invocation future domain receipt, response schema result or its own execution binding"
+        },
+        {
+          "code": "C03",
+          "operation": "single_transaction",
+          "definition": "existing fixed native handler preserves full native guards and one actual local transaction; do not recursively send a second network command"
+        },
+        {
+          "code": "C04",
+          "operation": "committed_binding",
+          "definition": "after actual domain effect bind same plan/application/scope/target, exact command code/revision/request schema, actual response schema and actual result document/digest + receipt"
+        },
+        {
+          "code": "C05",
+          "operation": "actual_effect",
+          "definition": "draft-only result stays draft-only; no phantom principal/physical/payroll/cash effect; previously existing binding may be read for reconciliation, not reused as approval for a different invocation"
+        },
+        {
+          "code": "C06",
+          "operation": "idempotent",
+          "definition": "same outer/native immutable command payload tuple original receipt; unknown reconciles, does not execute twice; caller may not alter approved target/schema after preflight"
+        }
+      ],
+      "programCode": "native137.correction.465.1",
+      "sourceRootLocatorColumns": [
+        "tenant_id",
+        "id"
+      ],
+      "noBroadAllowedTablesTrigger": true,
+      "runtimeExecuted": false,
+      "actualFkJoins": [
+        {
+          "owner": "business_correction_plan",
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_scope",
+          "columns": [
+            "tenant_id",
+            "plan_id"
+          ],
+          "target": "business_correction_plan",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_application",
+          "columns": [
+            "tenant_id",
+            "plan_id"
+          ],
+          "target": "business_correction_plan",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_application",
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "application_kind",
+            "scope_id"
+          ],
+          "target": "correction_scope",
+          "targetColumns": [
+            "tenant_id",
+            "plan_id",
+            "allowed_action",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "plan_id"
+          ],
+          "target": "business_correction_plan",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "scope_id"
+          ],
+          "target": "correction_scope",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "application_id"
+          ],
+          "target": "correction_application",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "scope_id"
+          ],
+          "target": "correction_scope",
+          "targetColumns": [
+            "tenant_id",
+            "plan_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "scope_id",
+            "application_id"
+          ],
+          "target": "correction_application",
+          "targetColumns": [
+            "tenant_id",
+            "plan_id",
+            "scope_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "command_revision_id",
+            "request_schema_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "request_schema_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "command_revision_id",
+            "payload_revision_id"
+          ],
+          "target": "business_correction_plan",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "command_revision_id",
+            "payload_revision_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "scope_id",
+            "target_subject_id"
+          ],
+          "target": "correction_scope",
+          "targetColumns": [
+            "tenant_id",
+            "plan_id",
+            "id",
+            "subject_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "correction_domain_execution_binding",
+          "columns": [
+            "tenant_id",
+            "command_revision_id",
+            "command_code",
+            "request_schema_revision_id",
+            "domain_response_schema_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "command_code",
+            "request_schema_id",
+            "response_schema_id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "owner": "approval_command_binding",
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    }
+  },
+  "programSemanticsAreCandidateDesign": true,
+  "all597DocRefContentRoleAdoptionComplete": false,
+  "callerCannotUploadSqlOrChangeSelectionProgram": true,
+  "authorityPredicateAndOriginalDomainGuardsRetained": true
+}

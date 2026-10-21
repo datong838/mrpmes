@@ -1,0 +1,5700 @@
+{
+  "baseModelSha256": "9cb3bda248bb91372486c519b0d9f9bed8fda0ac14b3e40f0790c730b6439613",
+  "newTables": [
+    {
+      "name": "energy_measurement_channel",
+      "title": "一个实际计量边界/回路的稳定逻辑身份，不冒单个物理表计",
+      "grain": "一个实际计量边界/回路的稳定逻辑身份，不冒单个物理表计",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实场所",
+          "ref": ""
+        },
+        {
+          "name": "code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "场所内计量边界编码",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "统一标准物理单位",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前配置事件版本",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unknown/active/restricted/retired",
+          "ref": ""
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实非空当前配置头",
+          "ref": ""
+        },
+        {
+          "name": "boundary_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "不可变物理边界/产权/计量范围原件",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "code"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "boundary_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "site_id"
+          ],
+          "target": "site",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "energy_channel_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "channel_id",
+            "event_no",
+            "to_state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND state IN ('unknown','active','restricted','retired')",
+          "meaning": "未确认边界unknown不能正式分摊"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_channel_event",
+      "title": "计量边界一次配置/绑定/总分谱系发布、限制或退役事件",
+      "grain": "计量边界一次配置/绑定/总分谱系发布、限制或退役事件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "channel_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同逻辑计量边界",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根版本",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实前事件",
+          "ref": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "initialize/publish/restrict/retire",
+          "ref": ""
+        },
+        {
+          "name": "to_state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实后态",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "决定有效时刻，不代测量区间",
+          "ref": ""
+        },
+        {
+          "name": "configuration_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整segment集合/typed绑定/总分谱系角色/有限有效窗",
+          "ref": ""
+        },
+        {
+          "name": "draft_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "发布使用真实已有冻结草稿，限制可空",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "发布同草稿真实独立批准binding",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "发布真实批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "channel_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "channel_id",
+          "event_no",
+          "to_state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "channel_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "configuration_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "channel_id"
+          ],
+          "target": "energy_measurement_channel",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id",
+            "channel_id"
+          ],
+          "target": "energy_channel_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "channel_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND ((event_no=1 AND previous_event_id IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL))",
+          "meaning": "精确前链，完整配置集不能只传新增一行"
+        },
+        {
+          "expression": "(operation='initialize' AND to_state='unknown') OR (operation='publish' AND to_state='active' AND draft_revision_id IS NOT NULL AND approval_binding_id IS NOT NULL AND approval_id IS NOT NULL) OR (operation='restrict' AND to_state='restricted') OR (operation='retire' AND to_state='retired')",
+          "meaning": "非发布不授新配置；批准当前与scope另核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_counter_epoch",
+      "title": "物理表计一次连续累计计数纪元；换表或reset新纪元，回卷不假换表",
+      "grain": "物理表计一次连续累计计数纪元；换表或reset新纪元，回卷不假换表",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "meter_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实物理表计",
+          "ref": ""
+        },
+        {
+          "name": "epoch_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "物理表计内纪元序号",
+          "ref": ""
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实计数起点",
+          "ref": ""
+        },
+        {
+          "name": "initial_value",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际初始累计值",
+          "ref": ""
+        },
+        {
+          "name": "initial_evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有据初始/重置来源",
+          "ref": ""
+        },
+        {
+          "name": "initial_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准确认规则",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "纪元登记回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "meter_id",
+          "epoch_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "meter_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "initial_policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "meter_id"
+          ],
+          "target": "energy_meter",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "epoch_no>0 AND initial_value>=0 AND initial_value<>'NaN'::numeric",
+          "meaning": "旧纪元终点按真实transition；不可仅换sourceKey另造重叠纪元"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_channel_segment",
+      "title": "一个已发布配置事件中的真实物理纪元/倍率/单位有效段",
+      "grain": "一个已发布配置事件中的真实物理纪元/倍率/单位有效段",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "channel_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "逻辑边界",
+          "ref": ""
+        },
+        {
+          "name": "channel_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "配置事件完整集合",
+          "ref": ""
+        },
+        {
+          "name": "epoch_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实物理计数纪元",
+          "ref": ""
+        },
+        {
+          "name": "meter_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同纪元物理表",
+          "ref": ""
+        },
+        {
+          "name": "meter_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同物理表的原计量修订",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结计量单位",
+          "ref": ""
+        },
+        {
+          "name": "multiplier",
+          "type": "numeric(20,8)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该有效段真实固定倍率",
+          "ref": ""
+        },
+        {
+          "name": "rollover_modulus",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "明确回卷模数，不等回卷次数",
+          "ref": ""
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "测量有效段含起点",
+          "ref": ""
+        },
+        {
+          "name": "valid_until",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "半开不含终点；NULL须明确until_revoked策略",
+          "ref": ""
+        },
+        {
+          "name": "configuration_evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原修订完整字段/实物校验/发布来源快照",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "configuration_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "channel_event_id",
+            "channel_id"
+          ],
+          "target": "energy_channel_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "channel_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "epoch_id",
+            "meter_id"
+          ],
+          "target": "energy_counter_epoch",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "meter_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "meter_revision_id",
+            "meter_id",
+            "uom_id"
+          ],
+          "target": "energy_meter_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "meter_id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "multiplier>0 AND multiplier<>'NaN'::numeric AND (rollover_modulus IS NULL OR (rollover_modulus>0 AND rollover_modulus<>'NaN'::numeric)) AND (valid_until IS NULL OR valid_until>valid_from)",
+          "meaning": "时序与overlap/旧表修订冻结同值需完整配置守卫"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_reading_control",
+      "title": "一条真实原读数锚的确认/撤回当前控制",
+      "grain": "一条真实原读数锚的确认/撤回当前控制",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "reading_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原稳定读数ID",
+          "ref": ""
+        },
+        {
+          "name": "reading_created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原载荷路由created_at",
+          "ref": ""
+        },
+        {
+          "name": "meter_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同实际物理表",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前确认事件版",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unconfirmed/confirmed/withdrawn",
+          "ref": ""
+        },
+        {
+          "name": "current_resolution_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际当前解析/确认事件",
+          "ref": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "confirmed才有真实确认版本",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "reading_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "reading_id",
+          "reading_created_at",
+          "meter_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reading_id",
+            "reading_created_at",
+            "meter_id"
+          ],
+          "target": "energy_reading",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "meter_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_resolution_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "energy_reading_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "event_no",
+            "to_state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_revision_id",
+            "id"
+          ],
+          "target": "energy_reading_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_resolution_id",
+            "id",
+            "current_revision_id"
+          ],
+          "target": "energy_reading_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND ((state='confirmed' AND current_revision_id IS NOT NULL) OR (state IN ('unconfirmed','withdrawn') AND current_revision_id IS NULL))",
+          "meaning": "未知/撤回不假0或旧confirmed"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_reading_revision",
+      "title": "读数不可变确认/有据更正版本，保原观察",
+      "grain": "读数不可变确认/有据更正版本，保原观察",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实读数控制根",
+          "ref": ""
+        },
+        {
+          "name": "reading_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原读数锚",
+          "ref": ""
+        },
+        {
+          "name": "reading_created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原真实路由",
+          "ref": ""
+        },
+        {
+          "name": "meter_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同物理表",
+          "ref": ""
+        },
+        {
+          "name": "epoch_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同物理纪元",
+          "ref": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内修订号",
+          "ref": ""
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有据前次确认版本",
+          "ref": ""
+        },
+        {
+          "name": "read_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实测量时刻",
+          "ref": ""
+        },
+        {
+          "name": "cumulative_value",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已确认实际或有据估算累计值",
+          "ref": ""
+        },
+        {
+          "name": "measurement_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "measured/estimated，不允许unknown冒确认",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原始计数单位",
+          "ref": ""
+        },
+        {
+          "name": "rule_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实确认规则",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原观察/仪器或估算依据、改动理由",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "政策要求时真实批准；实测自动确认可有具名服务政策",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际确认回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "epoch_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "rule_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id",
+            "reading_id",
+            "reading_created_at",
+            "meter_id"
+          ],
+          "target": "energy_reading_control",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "reading_id",
+            "reading_created_at",
+            "meter_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "epoch_id",
+            "meter_id"
+          ],
+          "target": "energy_counter_epoch",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "meter_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id",
+            "control_id"
+          ],
+          "target": "energy_reading_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "revision_no>0 AND cumulative_value>=0 AND cumulative_value<>'NaN'::numeric AND measurement_kind IN ('measured','estimated') AND (previous_revision_id IS NULL OR previous_revision_id<>id)",
+          "meaning": "估算必须有受准方法/证据/批准，不能缺读数补零"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_reading_resolution",
+      "title": "读数当前确认/撤回/更正事件精确头",
+      "grain": "读数当前确认/撤回/更正事件精确头",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "版本",
+          "ref": ""
+        },
+        {
+          "name": "previous_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "精确前事件",
+          "ref": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "observe/confirm/correct/withdraw",
+          "ref": ""
+        },
+        {
+          "name": "to_state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unconfirmed/confirmed/withdrawn",
+          "ref": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "confirmed指真实不可变版",
+          "ref": ""
+        },
+        {
+          "name": "impact_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全部标准用量/分摊/期间/输出影响清单",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "一次回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "event_no",
+          "to_state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "revision_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "energy_reading_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "revision_id",
+            "control_id"
+          ],
+          "target": "energy_reading_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_resolution_id",
+            "control_id"
+          ],
+          "target": "energy_reading_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND ((event_no=1 AND previous_resolution_id IS NULL) OR (event_no>1 AND previous_resolution_id IS NOT NULL)) AND ((operation='observe' AND to_state='unconfirmed' AND revision_id IS NULL) OR (operation IN ('confirm','correct') AND to_state='confirmed' AND revision_id IS NOT NULL) OR (operation='withdraw' AND to_state='withdrawn' AND revision_id IS NULL))",
+          "meaning": "撤回旧确认后不是今日0；已分摊影响先限制再补有据处理"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_measurement_transition",
+      "title": "同计量边界的真实reset/replacement/rollover及旧终新初原件",
+      "grain": "同计量边界的真实reset/replacement/rollover及旧终新初原件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "channel_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际边界",
+          "ref": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "reset/replacement/rollover",
+          "ref": ""
+        },
+        {
+          "name": "from_epoch_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原物理纪元",
+          "ref": ""
+        },
+        {
+          "name": "to_epoch_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "新纪元；rollover同原纪元",
+          "ref": ""
+        },
+        {
+          "name": "from_reading_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "旧末真实确认",
+          "ref": ""
+        },
+        {
+          "name": "to_reading_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "新初真实确认",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实变化时刻",
+          "ref": ""
+        },
+        {
+          "name": "wrap_count",
+          "type": "integer",
+          "nullable": true,
+          "default_sql": null,
+          "description": "rollover真实次数；其他NULL",
+          "ref": ""
+        },
+        {
+          "name": "modulus",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "rollover有证模数",
+          "ref": ""
+        },
+        {
+          "name": "source_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "已有真实meter_event可选，不伪旧事件",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "独立原件与现场时序",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受控真实批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "channel_id"
+          ],
+          "target": "energy_measurement_channel",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "from_reading_revision_id",
+            "from_epoch_id"
+          ],
+          "target": "energy_reading_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "epoch_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "to_reading_revision_id",
+            "to_epoch_id"
+          ],
+          "target": "energy_reading_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "epoch_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_event_id"
+          ],
+          "target": "energy_meter_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "(kind='rollover' AND from_epoch_id=to_epoch_id AND wrap_count IS NOT NULL AND wrap_count>0 AND modulus IS NOT NULL AND modulus>0 AND modulus<>'NaN'::numeric) OR (kind IN ('reset','replacement') AND from_epoch_id<>to_epoch_id AND wrap_count IS NULL AND modulus IS NULL)",
+          "meaning": "reset同物理表新纪元，replacement换真实物理表；两端同channel关系另核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_usage_interval",
+      "title": "一个物理纪元内不可重叠的原始计量覆盖根及共同预算协调根",
+      "grain": "一个物理纪元内不可重叠的原始计量覆盖根及共同预算协调根",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "epoch_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真正物理来源根，不按run/channel/profile另造",
+          "ref": ""
+        },
+        {
+          "name": "meter_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同物理表",
+          "ref": ""
+        },
+        {
+          "name": "coverage_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际来源覆盖含起点",
+          "ref": ""
+        },
+        {
+          "name": "coverage_until",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "覆盖不含终点",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "标准物理用量单位",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前用量版本CAS",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "incomplete/confirmed/restricted/withdrawn",
+          "ref": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际不可变当前版",
+          "ref": ""
+        },
+        {
+          "name": "source_identity_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务规范物理纪元/边界身份，不能客户端自定",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "epoch_id",
+          "coverage_from",
+          "coverage_until"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "epoch_id",
+            "meter_id"
+          ],
+          "target": "energy_counter_epoch",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "meter_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_revision_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "energy_usage_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id",
+            "version",
+            "state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "coverage_from<coverage_until AND version>0 AND state IN ('incomplete','confirmed','restricted','withdrawn') AND source_identity_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "同epoch所有根全时间排斥重叠；SQL排斥提案+事务absence，不依摘要唯一替代覆盖"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "proposed_exclusion": {
+        "method": "gist",
+        "keys": [
+          "tenant_id WITH =",
+          "epoch_id WITH =",
+          "tstzrange(coverage_from,coverage_until,'[)') WITH &&"
+        ],
+        "predicate": "all historical and current roots",
+        "note": "btree_gist等扩展/可执行DDL和分片范围424及全表终审；不得称已执行"
+      },
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_usage_revision",
+      "title": "标准物理用量一次确认/修订/撤回的不可变完整段算式",
+      "grain": "标准物理用量一次确认/修订/撤回的不可变完整段算式",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "interval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原覆盖根；迟到读数不另开重叠quota",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内版本",
+          "ref": ""
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实前版",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "incomplete/confirmed/restricted/withdrawn",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "confirmed真实标准量；unknown NULL；真实0可确认但不正量分摊",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根标准单位",
+          "ref": ""
+        },
+        {
+          "name": "measurement_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "measured/estimated/mixed/unknown",
+          "ref": ""
+        },
+        {
+          "name": "segments_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "每子段边界真实reading版本/固定倍率/单位/换表回卷与算式",
+          "ref": ""
+        },
+        {
+          "name": "source_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整当前channel/原观察/转换/时间线与谱系闭包",
+          "ref": ""
+        },
+        {
+          "name": "impact_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "影响的全部use/反向/期间/输出",
+          "ref": ""
+        },
+        {
+          "name": "rule_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准计算/估算政策",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "估算/有影响纠正等政策要求批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际确认/修订回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "interval_id",
+          "version"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "interval_id",
+          "version",
+          "state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "interval_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "interval_id",
+          "uom_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "segments_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "rule_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "interval_id",
+            "uom_id"
+          ],
+          "target": "energy_usage_interval",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id",
+            "interval_id"
+          ],
+          "target": "energy_usage_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND state IN ('incomplete','confirmed','restricted','withdrawn') AND measurement_kind IN ('measured','estimated','mixed','unknown') AND ((state='confirmed' AND quantity IS NOT NULL AND quantity>=0 AND quantity<>'NaN'::numeric AND measurement_kind<>'unknown') OR (state<>'confirmed' AND quantity IS NULL))",
+          "meaning": "确认量可真实0；缺量不补0；已用量大于新版量时不能直接正常发布"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_usage_valuation",
+      "title": "一段真实标准量的独立原价格/费用估值版本，不重耗物理量",
+      "grain": "一段真实标准量的独立原价格/费用估值版本，不重耗物理量",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "interval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原物理根",
+          "ref": ""
+        },
+        {
+          "name": "usage_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同实际量版本",
+          "ref": ""
+        },
+        {
+          "name": "valuation_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内估值序号",
+          "ref": ""
+        },
+        {
+          "name": "valued_quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有价覆盖量",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同标准单位",
+          "ref": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实费用0合法；未知不创建priced估值",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原币",
+          "ref": ""
+        },
+        {
+          "name": "price_evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "费率/账单/费用根及独立共同金额预算，真实转换和税口径",
+          "ref": ""
+        },
+        {
+          "name": "rule_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "估值/尾差政策",
+          "ref": ""
+        },
+        {
+          "name": "previous_valuation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "重估前版本不覆盖",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际受控批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "估值回执",
+          "ref": ""
+        },
+        {
+          "name": "charge_source_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实唯一原费用根；不把估算价格冒实际费用",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "interval_id",
+          "valuation_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "interval_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "usage_revision_id",
+          "interval_id",
+          "uom_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "interval_id",
+          "uom_id",
+          "currency_code"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "price_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "rule_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "usage_revision_id",
+            "interval_id",
+            "uom_id"
+          ],
+          "target": "energy_usage_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_valuation_id",
+            "interval_id"
+          ],
+          "target": "energy_usage_valuation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "charge_source_id",
+            "currency_code"
+          ],
+          "target": "energy_charge_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "currency_code"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "valuation_no>0 AND valued_quantity>0 AND valued_quantity<>'NaN'::numeric AND amount>=0 AND amount<>'NaN'::numeric AND currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "quantity_only无此对象；同外部账单不能另valueKey重复分摊金额"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_allocation_basis",
+      "title": "真实run的一行typed目标/当时context和归一基数原件",
+      "grain": "真实run的一行typed目标/当时context和归一基数原件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际原energy_allocation_run",
+          "ref": ""
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同run实际原明细",
+          "ref": ""
+        },
+        {
+          "name": "target_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "equipment/department主受益对象恰一",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "equipment分支真实设备",
+          "ref": ""
+        },
+        {
+          "name": "department_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "department主目标或设备当时部门context，不是第二受益人",
+          "ref": ""
+        },
+        {
+          "name": "raw_basis_value",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原基数",
+          "ref": ""
+        },
+        {
+          "name": "raw_basis_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原基数单位",
+          "ref": ""
+        },
+        {
+          "name": "normalized_weight",
+          "type": "numeric(28,12)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定profile归一同维权重，不直接吨+小时",
+          "ref": ""
+        },
+        {
+          "name": "profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定目标集合/转换/尾差政策",
+          "ref": ""
+        },
+        {
+          "name": "source_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全部目标和真实基数来源闭包",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "line_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "line_id",
+          "run_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "profile_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "raw_basis_uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "department_id"
+          ],
+          "target": "department",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "line_id",
+            "run_id"
+          ],
+          "target": "energy_allocation_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "run_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "((target_kind='equipment' AND equipment_id IS NOT NULL) OR (target_kind='department' AND equipment_id IS NULL AND department_id IS NOT NULL)) AND raw_basis_value>=0 AND raw_basis_value<>'NaN'::numeric AND normalized_weight>=0 AND normalized_weight<>'NaN'::numeric",
+          "meaning": "设备部门仅归属context；全基数为0不猜平均"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_allocation_source_use",
+      "title": "真实run对一个原物理覆盖根的实际占用，不因更换版本重获额度",
+      "grain": "真实run对一个原物理覆盖根的实际占用，不因更换版本重获额度",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际原run",
+          "ref": ""
+        },
+        {
+          "name": "interval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全run共同锁的原物理覆盖根",
+          "ref": ""
+        },
+        {
+          "name": "usage_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际用量版",
+          "ref": ""
+        },
+        {
+          "name": "valuation_mode",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "quantity_only/priced",
+          "ref": ""
+        },
+        {
+          "name": "valuation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "priced真实同根估值；未计价NULL",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次正量占用",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同物理根标准单位",
+          "ref": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "priced真实分量；0合法，unknown NULL",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原币",
+          "ref": ""
+        },
+        {
+          "name": "source_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前完整预算/全部use与reverse/估值费用根",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正式分摊回执",
+          "ref": ""
+        },
+        {
+          "name": "boundary_control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实总分边界协调根",
+          "ref": ""
+        },
+        {
+          "name": "boundary_component_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本源实际互斥分量",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "run_id",
+          "interval_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "run_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "interval_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "interval_id",
+          "uom_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "run_id"
+          ],
+          "target": "energy_allocation_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "usage_revision_id",
+            "interval_id",
+            "uom_id"
+          ],
+          "target": "energy_usage_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "valuation_id",
+            "usage_revision_id",
+            "interval_id",
+            "uom_id",
+            "currency_code"
+          ],
+          "target": "energy_usage_valuation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "usage_revision_id",
+            "interval_id",
+            "uom_id",
+            "currency_code"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "boundary_component_id",
+            "boundary_control_id",
+            "interval_id",
+            "uom_id"
+          ],
+          "target": "energy_boundary_component",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "interval_id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "quantity>0 AND quantity<>'NaN'::numeric AND ((valuation_mode='quantity_only' AND valuation_id IS NULL AND amount IS NULL AND currency_code IS NULL) OR (valuation_mode='priced' AND valuation_id IS NOT NULL AND amount IS NOT NULL AND amount>=0 AND amount<>'NaN'::numeric AND currency_code IS NOT NULL))",
+          "meaning": "同根跨版本累计；金额真实归属和价源预算另核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_allocation_line_source",
+      "title": "一条真实run明细承接的一份source_use量金额及独立尾差来源",
+      "grain": "一条真实run明细承接的一份source_use量金额及独立尾差来源",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实run",
+          "ref": ""
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同run真实line",
+          "ref": ""
+        },
+        {
+          "name": "source_use_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同run真实source use",
+          "ref": ""
+        },
+        {
+          "name": "basis_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同run同line真实目标与基数",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该源给此明细的量，真实舍入0允许",
+          "ref": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "该源真实金额，quantity_only NULL",
+          "ref": ""
+        },
+        {
+          "name": "rounding_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定稳定目标键尾差原件，量/钱分开",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同正式分摊回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "line_id",
+          "source_use_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "source_use_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "rounding_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "line_id",
+            "run_id"
+          ],
+          "target": "energy_allocation_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "run_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_use_id",
+            "run_id"
+          ],
+          "target": "energy_allocation_source_use",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "run_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "basis_id",
+            "line_id",
+            "run_id"
+          ],
+          "target": "energy_allocation_basis",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "line_id",
+            "run_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "quantity>=0 AND quantity<>'NaN'::numeric AND (amount IS NULL OR (amount>=0 AND amount<>'NaN'::numeric))",
+          "meaning": "0量真尾差金额可以存在；与实际mode及原sourceuse守卫同事务"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_allocation_reversal",
+      "title": "原line-source分量的一次真实部分或全部反向；不按今日价格退款",
+      "grain": "原line-source分量的一次真实部分或全部反向；不按今日价格退款",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "original_line_source_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "line_source分支精确原明细；unallocated分支NULL",
+          "ref": ""
+        },
+        {
+          "name": "component_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "line_source/unallocated真实份额恰一",
+          "ref": ""
+        },
+        {
+          "name": "source_use_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原use真实根",
+          "ref": ""
+        },
+        {
+          "name": "interval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原物理覆盖协调根",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "反向原用量；金额重估可0但不恢复量额度",
+          "ref": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原币原经济分量，未计价NULL",
+          "ref": ""
+        },
+        {
+          "name": "reason",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "allocation_error/reading_correction/valuation_adjustment",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原因、原量/原金额剩余及完整影响",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前期间/有界重开与独立批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "反向实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_line_source_id",
+            "source_use_id"
+          ],
+          "target": "energy_allocation_line_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_use_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_use_id",
+            "interval_id"
+          ],
+          "target": "energy_allocation_source_use",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "quantity>=0 AND quantity<>'NaN'::numeric AND (amount IS NULL OR (amount>=0 AND amount<>'NaN'::numeric)) AND (quantity>0 OR (amount IS NOT NULL AND amount>0)) AND reason IN ('allocation_error','reading_correction','valuation_adjustment')",
+          "meaning": "至少一个真实非零分量；仅金额反向不增加物理可用量，不自动负库存/付款"
+        },
+        {
+          "expression": "(component_kind='line_source' AND original_line_source_id IS NOT NULL) OR (component_kind='unallocated' AND original_line_source_id IS NULL)",
+          "meaning": "未分摊量已占源预算；真实释放需指原use未分摊剩余，不造假line"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_allocation_valuation_adjustment",
+      "title": "原line-source份额的真实首次计价或价差修订，物理量变化固定0",
+      "grain": "原line-source份额的真实首次计价或价差修订，物理量变化固定0",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "original_line_source_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原实际分摊份额",
+          "ref": ""
+        },
+        {
+          "name": "source_use_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原use，不另new use耗量",
+          "ref": ""
+        },
+        {
+          "name": "interval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原物理覆盖根",
+          "ref": ""
+        },
+        {
+          "name": "new_valuation_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原根真实新估值版",
+          "ref": ""
+        },
+        {
+          "name": "previous_adjustment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同一原份额前修订",
+          "ref": ""
+        },
+        {
+          "name": "adjustment_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原份额内修订号",
+          "ref": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "first_price/reprice",
+          "ref": ""
+        },
+        {
+          "name": "amount_delta",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原币有符号价差，真实0调价可有据登记",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原币；换币另受控估值",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原真实标准单位",
+          "ref": ""
+        },
+        {
+          "name": "quantity_delta",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "不可写STORED 0，调价不重耗/释放量",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "0::numeric(20,6)",
+          "input_writable": false
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "新旧原价/金额剩余/费用根预算与完整期间影响",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "调价回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "original_line_source_id",
+          "adjustment_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "original_line_source_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_line_source_id",
+            "source_use_id"
+          ],
+          "target": "energy_allocation_line_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_use_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_use_id",
+            "interval_id",
+            "uom_id"
+          ],
+          "target": "energy_allocation_source_use",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "new_valuation_id",
+            "interval_id",
+            "uom_id",
+            "currency_code"
+          ],
+          "target": "energy_usage_valuation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "interval_id",
+            "uom_id",
+            "currency_code"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_adjustment_id",
+            "original_line_source_id"
+          ],
+          "target": "energy_allocation_valuation_adjustment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "original_line_source_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "adjustment_no>0 AND kind IN ('first_price','reprice') AND amount_delta<>'NaN'::numeric AND quantity_delta=0 AND currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "每份量只首次计价一次，后续按前真实净金额求差，累计不负及原费源预算另核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "mutation_policy": "事件/修订不可变；明确control/root仅按当前事件CAS更新",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_boundary_control",
+      "title": "同实际计量边界同覆盖窗口的总分互斥共同预算当前根",
+      "grain": "同实际计量边界同覆盖窗口的总分互斥共同预算当前根",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "channel_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际独立计量边界；注册核全拓扑禁止同物理边界另起别名根",
+          "ref": ""
+        },
+        {
+          "name": "coverage_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "覆盖起点",
+          "ref": ""
+        },
+        {
+          "name": "coverage_until",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "覆盖终点不含",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同所有分量标准单位",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前配置CAS",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unknown/confirmed/restricted",
+          "ref": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际非空当前版",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "channel_id",
+          "coverage_from",
+          "coverage_until"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "channel_id"
+          ],
+          "target": "energy_measurement_channel",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_revision_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "energy_boundary_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "version",
+            "state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "coverage_from<coverage_until AND version>0 AND state IN ('unknown','confirmed','restricted')",
+          "meaning": "同边界历史窗口全时不重叠；全site拓扑别名/上下边界重复formal源由共同发布锁核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "proposed_exclusion": {
+        "method": "gist",
+        "keys": [
+          "tenant_id WITH =",
+          "channel_id WITH =",
+          "tstzrange(coverage_from,coverage_until,'[)') WITH &&"
+        ],
+        "predicate": "all roots",
+        "note": "可执行DDL/依赖与分片终审；未执行"
+      },
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_boundary_revision",
+      "title": "边界窗口一次完整互斥源集合与残差分解受准版本",
+      "grain": "边界窗口一次完整互斥源集合与残差分解受准版本",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同边界根",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内版本",
+          "ref": ""
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同根真实前版",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unknown/confirmed/restricted",
+          "ref": ""
+        },
+        {
+          "name": "mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "parent_direct/children_direct/disjoint_components",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "confirmed时总边界实际量；未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根单位",
+          "ref": ""
+        },
+        {
+          "name": "decomposition_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整parent/children/residual来源与固定分量键、谱系、排斥和完整性",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "确认/换mode真实批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "version"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "version",
+          "state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "uom_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "decomposition_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id",
+            "uom_id"
+          ],
+          "target": "energy_boundary_control",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id",
+            "control_id"
+          ],
+          "target": "energy_boundary_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND mode IN ('parent_direct','children_direct','disjoint_components') AND ((state='confirmed' AND quantity IS NOT NULL AND quantity>=0 AND quantity<>'NaN'::numeric AND approval_binding_id IS NOT NULL) OR (state IN ('unknown','restricted') AND quantity IS NULL))",
+          "meaning": "有净占用禁止换模式/含义；同键额度跨版累计不重置"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_boundary_component",
+      "title": "一边界版本一个稳定物理分量或残差份额；不是新物理quota",
+      "grain": "一边界版本一个稳定物理分量或残差份额；不是新物理quota",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "共同边界根",
+          "ref": ""
+        },
+        {
+          "name": "boundary_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根完整配置版",
+          "ref": ""
+        },
+        {
+          "name": "component_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定服务物理谱系分量身份；不能UI自改",
+          "ref": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "physical/residual",
+          "ref": ""
+        },
+        {
+          "name": "interval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际physical根；residual指真实父表区间根",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本分量正或真实0额度",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "边界/物理统一单位",
+          "ref": ""
+        },
+        {
+          "name": "source_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "残差完整父子/时窗/转换/已占排斥证据",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "boundary_revision_id",
+          "component_key"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "interval_id",
+          "uom_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "boundary_revision_id",
+            "control_id",
+            "uom_id"
+          ],
+          "target": "energy_boundary_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "interval_id",
+            "uom_id"
+          ],
+          "target": "energy_usage_interval",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "kind IN ('physical','residual') AND length(component_key)>0 AND quantity>=0 AND quantity<>'NaN'::numeric",
+          "meaning": "同control/component_key跨版累计；负残差不合法，不以abs伪用量"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_charge_source",
+      "title": "一个真实费用单的能源归属经济根；全部估值和直接成本共用",
+      "grain": "一个真实费用单的能源归属经济根；全部估值和直接成本共用",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "expense_document_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "唯一真实原费用单，不按valuation另起额",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "费用原币",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前费用原源确认CAS",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unknown/confirmed/restricted",
+          "ref": ""
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实非空当前确认事件",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "expense_document_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "expense_document_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "currency_code"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "expense_document_id",
+            "currency_code"
+          ],
+          "target": "expense_document",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "currency_code"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "energy_charge_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_id",
+            "event_no",
+            "state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND state IN ('unknown','confirmed','restricted') AND currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "未有真实费用单只quantity_only；企业报价/预测不冒实际priced"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    },
+    {
+      "name": "energy_charge_event",
+      "title": "费用能源归属根一次真实原版本/金额确认或限制事件",
+      "grain": "费用能源归属根一次真实原版本/金额确认或限制事件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际账号/具名服务",
+          "ref": ""
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实费用根",
+          "ref": ""
+        },
+        {
+          "name": "expense_document_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原费用单",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原币",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际版本",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实前版",
+          "ref": ""
+        },
+        {
+          "name": "expense_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原费用单已观察实际版",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unknown/confirmed/restricted",
+          "ref": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实确认能源份额金额0合法，未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "source_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原费用单/合法主体/全部直入与派生份额及金额预算/税价口径",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "确认/改额真实批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "source_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "source_id",
+          "event_no",
+          "state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "source_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_id",
+            "expense_document_id",
+            "currency_code"
+          ],
+          "target": "energy_charge_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "expense_document_id",
+            "currency_code"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id",
+            "source_id"
+          ],
+          "target": "energy_charge_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND expense_version>0 AND ((event_no=1 AND previous_event_id IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL)) AND ((state='confirmed' AND amount IS NOT NULL AND amount>=0 AND amount<>'NaN'::numeric AND approval_binding_id IS NOT NULL) OR (state IN ('unknown','restricted') AND amount IS NULL))",
+          "meaning": "改额不回写原确认；新额低于净归属先限制并列影响"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.133 / MEM-0310",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通控制/身份/预算根；真实created_at与覆盖/测量/有效时刻分开，全表分区后审",
+      "deletion_policy": "不可变原件/分摊/估值/反向保历史，禁止级联删除",
+      "indexes": [],
+      "nulls_not_distinct_uniques": []
+    }
+  ],
+  "existingUniqueAdditions": {
+    "energy_reading": [
+      [
+        "tenant_id",
+        "id",
+        "created_at",
+        "meter_id"
+      ]
+    ],
+    "energy_allocation_line": [
+      [
+        "tenant_id",
+        "id",
+        "run_id"
+      ]
+    ],
+    "energy_meter_revision": [
+      [
+        "tenant_id",
+        "id",
+        "meter_id",
+        "uom_id"
+      ]
+    ],
+    "approval_command_binding": [
+      [
+        "tenant_id",
+        "id",
+        "approval_id",
+        "draft_revision_id"
+      ]
+    ]
+  },
+  "oldColumnsChecksFksPreserved": true,
+  "designOnly": true
+}

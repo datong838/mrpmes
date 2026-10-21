@@ -1,0 +1,450 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "mes.material-business-input.design.478.1"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "commandCode": {
+      "const": "delivery.postShipment"
+    },
+    "wireVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "scope": {
+      "enum": [
+        "existing_issue_effect",
+        "warehouse_only",
+        "mixed"
+      ]
+    },
+    "legs": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "existing_issue"
+              },
+              "issueLineId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "issueCreatedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "custodyIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "minItems": 0,
+                "maxItems": 500
+              },
+              "quantityDelta": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+              },
+              "uomId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "selectionBusinessDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "kind",
+              "issueLineId",
+              "issueCreatedAt",
+              "custodyIds",
+              "quantityDelta",
+              "uomId",
+              "selectionBusinessDigest"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "warehouse_only"
+              },
+              "sourceBalance": {
+                "$ref": "urn:mrpmes:layout462:committed.objects#/$defs/inventory_balance"
+              },
+              "targetLocationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "quantity": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,13})(\\.[0-9]{1,6})?$"
+              },
+              "uomId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "selectionBusinessDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "kind",
+              "sourceBalance",
+              "targetLocationId",
+              "quantity",
+              "uomId",
+              "selectionBusinessDigest"
+            ]
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 10000
+    },
+    "captureDependentProofsAllowed": {
+      "const": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "tenantId",
+    "actorId",
+    "commandCode",
+    "wireVersion",
+    "scope",
+    "legs",
+    "captureDependentProofsAllowed"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "no_material_effect"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "legs": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "legs": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "existing_issue_effect"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "legs": {
+            "items": {
+              "properties": {
+                "kind": {
+                  "const": "existing_issue"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "origin_creation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "legs": {
+            "items": {
+              "properties": {
+                "kind": {
+                  "const": "origin_creation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "warehouse_only"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "legs": {
+            "items": {
+              "properties": {
+                "kind": {
+                  "const": "warehouse_only"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "reservation_only"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "legs": {
+            "items": {
+              "properties": {
+                "kind": {
+                  "const": "reservation_only"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "mixed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "legs": {
+            "minItems": 2,
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "existing_issue"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "origin_creation"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "existing_issue"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "warehouse_only"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "existing_issue"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "reservation_only"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "origin_creation"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "warehouse_only"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "origin_creation"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "reservation_only"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "warehouse_only"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "kind": {
+                          "const": "reservation_only"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ]
+                    },
+                    "minContains": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$id": "urn:mrpmes:warehouse463:shipment445.body-9f3f2aa2029cace941322dbb",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

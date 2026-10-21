@@ -1,0 +1,4388 @@
+{
+  "revision": "MEM-0308",
+  "baseModelSha256": "5ffbcef769936a6651978923d7c29ca63dcfca8fe5db31ab11b52c076e2c6bb5",
+  "newTables": [
+    {
+      "name": "equipment_maintenance_control",
+      "title": "设备维修工单当前效力控制",
+      "grain": "一个真实maintenance_order的当前责任/过程/完成投影，不是设备复机许可",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实旧维修单",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同设备",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际事件CAS",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "reported/assigned/in_progress/awaiting_acceptance/accepted/closed/cancelled/stopped",
+          "ref": ""
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "非空真实当前头",
+          "ref": ""
+        },
+        {
+          "name": "current_assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "已接收真实责任",
+          "ref": ""
+        },
+        {
+          "name": "current_completion_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "本轮真实完成提交，不能用旧完成默认当前",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "order_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "order_id",
+          "equipment_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "maintenance_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "equipment_maintenance_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "event_no",
+            "to_state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_assignment_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_completion_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_completion",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND state IN ('reported','assigned','in_progress','awaiting_acceptance','accepted','closed','cancelled','stopped') AND (state NOT IN ('in_progress','awaiting_acceptance','accepted','closed') OR current_assignment_id IS NOT NULL) AND (state NOT IN ('awaiting_acceptance','accepted','closed') OR current_completion_id IS NOT NULL)",
+          "meaning": "首生pending责任不造人，完成/验收保真实来源"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_maintenance_event",
+      "title": "设备维修责任过程事件",
+      "grain": "某真实维修控制的不可变报障/接责/开工/完成/退回/终止/纠正事件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实工单控制",
+          "ref": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原维修单",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实设备",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内顺序",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "精确前事件同根",
+          "ref": ""
+        },
+        {
+          "name": "from_state",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "首生NULL",
+          "ref": ""
+        },
+        {
+          "name": "to_state",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际后态",
+          "ref": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "report/offer/accept/start/submit_completion/reject_completion/accept_work/close/cancel/stop/correct",
+          "ref": ""
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "相关真实责任",
+          "ref": ""
+        },
+        {
+          "name": "completion_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "相关真实完成",
+          "ref": ""
+        },
+        {
+          "name": "actual_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原实际有效时刻",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定现场/人员/来源/影响原件",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本操作实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "event_no",
+          "to_state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "maintenance_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "completion_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_completion",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_control",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id",
+            "control_id"
+          ],
+          "target": "equipment_maintenance_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND ((event_no=1 AND previous_event_id IS NULL AND from_state IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL AND from_state IS NOT NULL))",
+          "meaning": "事件不覆盖原记录；更正不抹物理事实"
+        },
+        {
+          "expression": "(operation='report' AND to_state='reported') OR (operation='offer' AND to_state IN ('assigned','in_progress')) OR (operation='accept' AND to_state IN ('assigned','in_progress')) OR (operation IN ('start','reject_completion') AND to_state='in_progress') OR (operation='submit_completion' AND to_state='awaiting_acceptance') OR (operation='accept_work' AND to_state='accepted') OR (operation='close' AND to_state='closed') OR (operation='cancel' AND to_state='cancelled') OR (operation='stop' AND to_state='stopped') OR (operation='correct' AND to_state IN ('reported','assigned','in_progress','awaiting_acceptance','accepted','closed','cancelled','stopped')) OR (operation IN ('decline','part_use') AND from_state IS NOT NULL AND to_state=from_state)",
+          "meaning": "固定效力到状态；取消无已发生作业、接受本人及更正不抹物理的跨行守卫另核；拒邀/备件事件保前态不冒作业进度"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id"
+          ],
+          "predicate": "previous_event_id IS NOT NULL"
+        }
+      ],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_maintenance_assignment",
+      "title": "设备维修真实责任邀约",
+      "grain": "某工单一次具名负责人/协作组/计划窗口，不是实际开工",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际维修单",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同设备",
+          "ref": ""
+        },
+        {
+          "name": "assignee_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实负责人账号",
+          "ref": ""
+        },
+        {
+          "name": "assignee_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实自然人",
+          "ref": ""
+        },
+        {
+          "name": "assignment_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "工单内序号",
+          "ref": ""
+        },
+        {
+          "name": "previous_assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "前责任，不以通知充接收",
+          "ref": ""
+        },
+        {
+          "name": "planned_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计划起点",
+          "ref": ""
+        },
+        {
+          "name": "planned_until",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计划终点",
+          "ref": ""
+        },
+        {
+          "name": "crew_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整真实参与者/外部人/资格及工作范围",
+          "ref": ""
+        },
+        {
+          "name": "scope_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有限任务范围",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "邀约真实回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "order_id",
+          "assignment_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "order_id",
+          "equipment_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "order_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "maintenance_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "crew_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scope_revision_id"
+          ],
+          "target": "access_scope_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignee_user_id",
+            "assignee_employee_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_assignment_id",
+            "order_id"
+          ],
+          "target": "equipment_maintenance_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "assignment_no>0 AND planned_until>planned_from AND (previous_assignment_id IS NULL OR previous_assignment_id<>id)",
+          "meaning": "接收由本人实际事件，计划时间不回填实际"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_maintenance_completion",
+      "title": "设备维修不可变完成提交",
+      "grain": "一个工单已接收责任下的一次真实完成/失败/未齐提交",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际维修单",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同设备",
+          "ref": ""
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当时实际责任",
+          "ref": ""
+        },
+        {
+          "name": "completion_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "工单内完成序号",
+          "ref": ""
+        },
+        {
+          "name": "previous_completion_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "精确前提交",
+          "ref": ""
+        },
+        {
+          "name": "actual_finished_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实本段完工时刻，不自动end downtime",
+          "ref": ""
+        },
+        {
+          "name": "result",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "repaired/failed/incomplete",
+          "ref": ""
+        },
+        {
+          "name": "submitter_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名提交账号",
+          "ref": ""
+        },
+        {
+          "name": "submitter_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实人",
+          "ref": ""
+        },
+        {
+          "name": "execution_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整措施/实际内外部人员/未知项",
+          "ref": ""
+        },
+        {
+          "name": "material_manifest_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全部真实备件领用/安装/损耗/退回/未决",
+          "ref": ""
+        },
+        {
+          "name": "trial_evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际试机证据/缺项，不伪成合格",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完成登记回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "order_id",
+          "completion_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "order_id",
+          "equipment_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "order_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "maintenance_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "execution_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "material_manifest_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "trial_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "submitter_user_id",
+            "submitter_employee_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_completion_id",
+            "order_id"
+          ],
+          "target": "equipment_maintenance_completion",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "completion_no>0 AND result IN ('repaired','failed','incomplete') AND (previous_completion_id IS NULL OR previous_completion_id<>id)",
+          "meaning": "完工不复机，不再扣一次备件"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "previous_completion_id"
+          ],
+          "predicate": "previous_completion_id IS NOT NULL"
+        }
+      ],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_acceptance",
+      "title": "设备独立验收事实",
+      "grain": "真实completion/设备的一次安全/功能/试产验收，不假造物料inspection",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "maintenance实际必填；commissioning NULL，不能伪造维修单",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同设备",
+          "ref": ""
+        },
+        {
+          "name": "completion_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "maintenance实际必填；commissioning NULL，不能伪造维修单",
+          "ref": ""
+        },
+        {
+          "name": "acceptance_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "safety/function/product_trial",
+          "ref": ""
+        },
+        {
+          "name": "acceptance_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "completion/kind内序号",
+          "ref": ""
+        },
+        {
+          "name": "verifier_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实验收人账号",
+          "ref": ""
+        },
+        {
+          "name": "verifier_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同独立自然人",
+          "ref": ""
+        },
+        {
+          "name": "checked_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际验收时间",
+          "ref": ""
+        },
+        {
+          "name": "verdict",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "pass/fail/inconclusive",
+          "ref": ""
+        },
+        {
+          "name": "test_profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定检查表/方法/阈值/单位/独立性",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实完整验收输入/输出和限制",
+          "ref": ""
+        },
+        {
+          "name": "product_inspection_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "只有真实试产批次检验才引用原inspection",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "验收真实回执",
+          "ref": ""
+        },
+        {
+          "name": "basis_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "maintenance/commissioning真实依据恰一",
+          "ref": ""
+        },
+        {
+          "name": "commissioning_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实非维修投用核验",
+          "ref": ""
+        },
+        {
+          "name": "basis_key",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "STORED真实依据类型+实际ID，保证可空分支之外仍同真实依据",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "CASE WHEN basis_kind='maintenance' THEN 'maintenance:' || completion_id::text ELSE 'commissioning:' || commissioning_id::text END",
+          "input_writable": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "completion_id",
+          "acceptance_kind",
+          "acceptance_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "completion_id",
+          "order_id",
+          "equipment_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "completion_id",
+          "order_id",
+          "equipment_id",
+          "acceptance_kind"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "equipment_id",
+          "basis_key",
+          "acceptance_kind"
+        ],
+        [
+          "tenant_id",
+          "equipment_id",
+          "basis_key",
+          "acceptance_kind",
+          "acceptance_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "maintenance_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "completion_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_completion",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "test_profile_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "product_inspection_id"
+          ],
+          "target": "inspection",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verifier_user_id",
+            "verifier_employee_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "commissioning_id",
+            "equipment_id"
+          ],
+          "target": "equipment_commissioning",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "acceptance_no>0 AND acceptance_kind IN ('safety','function','product_trial') AND verdict IN ('pass','fail','inconclusive') AND (acceptance_kind='product_trial' OR product_inspection_id IS NULL)",
+          "meaning": "设备安全/功能不造假lot；试产强制是否需inspection由受准策略核"
+        },
+        {
+          "expression": "(basis_kind='maintenance' AND order_id IS NOT NULL AND completion_id IS NOT NULL AND commissioning_id IS NULL) OR (basis_kind='commissioning' AND order_id IS NULL AND completion_id IS NULL AND commissioning_id IS NOT NULL)",
+          "meaning": "两真实分支恰一；NOT NULL basis_key不可空逃同父"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_acceptance_test",
+      "title": "设备验收固定项目结果",
+      "grain": "某验收中的一项实际数值/文本/布尔结果及真实方法单位",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "acceptance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实验收",
+          "ref": ""
+        },
+        {
+          "name": "line_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "验收内固定行号",
+          "ref": ""
+        },
+        {
+          "name": "test_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准项目身份",
+          "ref": ""
+        },
+        {
+          "name": "result_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "numeric/text/boolean/unknown",
+          "ref": ""
+        },
+        {
+          "name": "numeric_value",
+          "type": "numeric(30,12)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际数值，不凭AI补0",
+          "ref": ""
+        },
+        {
+          "name": "text_value",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际文本结果",
+          "ref": ""
+        },
+        {
+          "name": "boolean_value",
+          "type": "boolean",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实布尔，false不NULL",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "numeric需要的单位由固定profile核",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原仪器/人工证据及项目来源",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "acceptance_id",
+          "line_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_id"
+          ],
+          "target": "equipment_acceptance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "line_no>0 AND ((result_kind='numeric' AND numeric_value IS NOT NULL AND text_value IS NULL AND boolean_value IS NULL) OR (result_kind='text' AND numeric_value IS NULL AND text_value IS NOT NULL AND boolean_value IS NULL) OR (result_kind='boolean' AND numeric_value IS NULL AND text_value IS NULL AND boolean_value IS NOT NULL) OR (result_kind='unknown' AND num_nonnulls(numeric_value,text_value,boolean_value,uom_id)=0))",
+          "meaning": "结果类型恰一，unknown不得pass；完整方法/必检项另核"
+        },
+        {
+          "expression": "numeric_value IS NULL OR numeric_value <> 'NaN'::numeric",
+          "meaning": "固定numeric仍须显式拒NaN，不能用正数比较误当合格"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_restoration",
+      "title": "设备实际有限恢复决定",
+      "grain": "真实设备/维修完成/安全与功能验收的一次有限资格恢复，不是远程开机命令",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实设备",
+          "ref": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "maintenance实际必填；commissioning NULL，不能伪造维修单",
+          "ref": ""
+        },
+        {
+          "name": "completion_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "maintenance实际必填；commissioning NULL，不能伪造维修单",
+          "ref": ""
+        },
+        {
+          "name": "safety_acceptance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实同完成安全验收",
+          "ref": ""
+        },
+        {
+          "name": "function_acceptance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实同完成功能验收",
+          "ref": ""
+        },
+        {
+          "name": "resource_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "强同equipment的production_resource，不当id相等",
+          "ref": ""
+        },
+        {
+          "name": "scope_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有限工序/产品/负载/时窗范围",
+          "ref": ""
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际恢复决定生效",
+          "ref": ""
+        },
+        {
+          "name": "valid_until",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有限窗或明确until_revoked",
+          "ref": ""
+        },
+        {
+          "name": "validity_mode",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "finite/until_revoked",
+          "ref": ""
+        },
+        {
+          "name": "source_evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全部未决故障/hold/日历/人员/质量/停机/源完整证据",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际独立恢复批准",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实批准同binding",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际恢复回执，填老response restorationId",
+          "ref": ""
+        },
+        {
+          "name": "safety_acceptance_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "STORED固定验收类型，不由caller填写",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "'safety'::varchar(24)",
+          "input_writable": false
+        },
+        {
+          "name": "function_acceptance_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "STORED固定验收类型，不由caller填写",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "'function'::varchar(24)",
+          "input_writable": false
+        },
+        {
+          "name": "basis_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "maintenance/commissioning真实依据恰一",
+          "ref": ""
+        },
+        {
+          "name": "commissioning_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实非维修投用核验",
+          "ref": ""
+        },
+        {
+          "name": "basis_key",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "STORED真实依据类型+实际ID，保证可空分支之外仍同真实依据",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "CASE WHEN basis_kind='maintenance' THEN 'maintenance:' || completion_id::text ELSE 'commissioning:' || commissioning_id::text END",
+          "input_writable": false
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "equipment_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "maintenance_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "completion_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_completion",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scope_revision_id"
+          ],
+          "target": "access_scope_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "resource_id",
+            "equipment_id"
+          ],
+          "target": "production_resource",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "safety_acceptance_id",
+            "completion_id",
+            "order_id",
+            "equipment_id",
+            "safety_acceptance_kind"
+          ],
+          "target": "equipment_acceptance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "completion_id",
+            "order_id",
+            "equipment_id",
+            "acceptance_kind"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "function_acceptance_id",
+            "completion_id",
+            "order_id",
+            "equipment_id",
+            "function_acceptance_kind"
+          ],
+          "target": "equipment_acceptance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "completion_id",
+            "order_id",
+            "equipment_id",
+            "acceptance_kind"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "commissioning_id",
+            "equipment_id"
+          ],
+          "target": "equipment_commissioning",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "safety_acceptance_id",
+            "equipment_id",
+            "basis_key",
+            "safety_acceptance_kind"
+          ],
+          "target": "equipment_acceptance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id",
+            "basis_key",
+            "acceptance_kind"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "function_acceptance_id",
+            "equipment_id",
+            "basis_key",
+            "function_acceptance_kind"
+          ],
+          "target": "equipment_acceptance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id",
+            "basis_key",
+            "acceptance_kind"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "((validity_mode='finite' AND valid_until IS NOT NULL AND valid_until>valid_from) OR (validity_mode='until_revoked' AND valid_until IS NULL)) AND safety_acceptance_id<>function_acceptance_id",
+          "meaning": "验收两类实际不同记录；当前pass/独立性/无阻断还须全源核"
+        },
+        {
+          "expression": "(basis_kind='maintenance' AND order_id IS NOT NULL AND completion_id IS NOT NULL AND commissioning_id IS NULL) OR (basis_kind='commissioning' AND order_id IS NULL AND completion_id IS NULL AND commissioning_id IS NOT NULL)",
+          "meaning": "两真实分支恰一；NOT NULL basis_key不可空逃同父"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_qualification_control",
+      "title": "设备当前技术资格头",
+      "grain": "真实设备一份当前restricted/limited_ready/ready/retired资格，不代实际资源占用",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实设备",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前资格代次",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "unknown/restricted/limited_ready/ready/retired",
+          "ref": ""
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实当前事件",
+          "ref": ""
+        },
+        {
+          "name": "current_restoration_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "ready/limited_ready必须真实有限恢复",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "equipment_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "equipment_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "version",
+            "state"
+          ],
+          "target": "equipment_qualification_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id",
+            "event_no",
+            "to_state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_restoration_id",
+            "equipment_id"
+          ],
+          "target": "equipment_restoration",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "current_restoration_id"
+          ],
+          "target": "equipment_qualification_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "restoration_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND state IN ('unknown','restricted','limited_ready','ready','retired') AND ((state IN ('ready','limited_ready') AND current_restoration_id IS NOT NULL) OR (state NOT IN ('ready','limited_ready') AND current_restoration_id IS NULL))",
+          "meaning": "台账active不等现代资格ready；无头unknown不自动初始化合格"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_qualification_event",
+      "title": "设备资格限制与恢复事件",
+      "grain": "某设备资格根的一次不可变真实限制/恢复/退役决定",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实资格根",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同设备",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内version",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "精确前版",
+          "ref": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "initialize/restrict/restore/retire",
+          "ref": ""
+        },
+        {
+          "name": "to_state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实后态",
+          "ref": ""
+        },
+        {
+          "name": "restoration_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "恢复实际事实，其它NULL",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际决定有效时刻",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "限制或恢复全部来源/当前影响",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "control_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id",
+          "event_no",
+          "to_state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "restoration_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "control_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id",
+            "equipment_id"
+          ],
+          "target": "equipment_qualification_control",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id",
+            "control_id"
+          ],
+          "target": "equipment_qualification_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "control_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "restoration_id",
+            "equipment_id"
+          ],
+          "target": "equipment_restoration",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND ((event_no=1 AND previous_event_id IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL)) AND ((operation='initialize' AND to_state='unknown' AND restoration_id IS NULL) OR (operation='restrict' AND to_state='restricted' AND restoration_id IS NULL) OR (operation='restore' AND to_state IN ('ready','limited_ready') AND restoration_id IS NOT NULL) OR (operation='retire' AND to_state='retired' AND restoration_id IS NULL))",
+          "meaning": "initialize不偷授ready；新故障立即限制原恢复路径"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id"
+          ],
+          "predicate": "previous_event_id IS NOT NULL"
+        }
+      ],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_maintenance_part_use",
+      "title": "维修备件实际使用及移出事实",
+      "grain": "真实维修单/员工保管源的一次安装/损耗/真实移出/有据登记反向，不再扣库存",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器登记时间，不代实际时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号/服务",
+          "ref": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实维修单",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同设备",
+          "ref": ""
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已接收责任",
+          "ref": ""
+        },
+        {
+          "name": "origin_issue_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原领用稳定锚",
+          "ref": ""
+        },
+        {
+          "name": "origin_issue_line_created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原分区载荷created_at，不拿当前月替",
+          "ref": ""
+        },
+        {
+          "name": "custody_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实有据员工保管节点，移出时是新真实受领节点",
+          "ref": ""
+        },
+        {
+          "name": "effect_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "installed/consumed_loss/removed_to_custody/correction_reverse",
+          "ref": ""
+        },
+        {
+          "name": "original_use_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "移出/反向精确原用，不凭同item猜",
+          "ref": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际原量，可0但群组件数正",
+          "ref": ""
+        },
+        {
+          "name": "piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "群组真实件数，不能由重量反推",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原源量纲",
+          "ref": ""
+        },
+        {
+          "name": "selection_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原生/群组实物选择/件数区间受准正文",
+          "ref": ""
+        },
+        {
+          "name": "actual_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际安装/移出/登记更正时刻",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实现场/收发/错误纠正原件",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本维修事实登记回执，非重复领用回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "order_id",
+          "equipment_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "order_id",
+          "equipment_id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "custody_event_id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "uom_id",
+          "effect_kind",
+          "quantity"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "piece_count"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "maintenance_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "order_id",
+            "equipment_id"
+          ],
+          "target": "equipment_maintenance_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "selection_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_event_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "uom_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_use_id",
+            "order_id",
+            "equipment_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "uom_id"
+          ],
+          "target": "equipment_maintenance_part_use",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "order_id",
+            "equipment_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "uom_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "quantity>=0 AND (quantity>0 OR (piece_count IS NOT NULL AND piece_count>0)) AND (piece_count IS NULL OR piece_count>0) AND ((effect_kind IN ('installed','consumed_loss') AND original_use_id IS NULL) OR (effect_kind IN ('removed_to_custody','correction_reverse') AND original_use_id IS NOT NULL))",
+          "meaning": "移出要真实新受领，不将纯反向当物理返库；全部源预算共同核"
+        },
+        {
+          "expression": "original_use_id IS NULL OR original_use_id<>id",
+          "meaning": "原维修use不能自反；完整无环/原量/实际移出和错误证据另核"
+        },
+        {
+          "expression": "quantity IS NULL OR quantity <> 'NaN'::numeric",
+          "meaning": "固定numeric仍须显式拒NaN，不能用正数比较误当合格"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    },
+    {
+      "name": "equipment_commissioning",
+      "title": "设备投用或重验实际依据",
+      "grain": "真实设备一次初装/搬迁/重新资格或有据历史投用核验，不直接授ready",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际真实ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名人/服务",
+          "ref": ""
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实已有设备",
+          "ref": ""
+        },
+        {
+          "name": "commissioning_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "设备内序号",
+          "ref": ""
+        },
+        {
+          "name": "kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "new_install/relocation/requalification/legacy_verified",
+          "ref": ""
+        },
+        {
+          "name": "actual_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实核验时刻",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整现场/来源/人员/试产/限制",
+          "ref": ""
+        },
+        {
+          "name": "scope_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实有限适用scope",
+          "ref": ""
+        },
+        {
+          "name": "draft_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "既有冻结草稿",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "设备主体的真实批准binding",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实独立批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记真实回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "equipment_id",
+          "commissioning_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "equipment_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_id"
+          ],
+          "target": "equipment",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scope_revision_id"
+          ],
+          "target": "access_scope_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "commissioning_no>0 AND kind IN ('new_install','relocation','requalification','legacy_verified')",
+          "meaning": "有据登记不自动ready，不造过去批准"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "U21-working.132 / MEM-0308",
+      "record_kind": "设备工作/独立验收/有限恢复或真实备件使用依据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "partition_status": "普通表；当前根不按事件日拆，实际/登记/计划/有效窗分开，全表分区后审",
+      "deletion_policy": "真实事件/验收/批准/来源保留，禁止级联删历史",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "rules": "421/422；全部未决故障/质量/资源/当前资格共同准入；真实共享issue预算不双耗",
+      "mutation_policy": "仅当前control按事件/CAS推进；其余版本/现场/验收/恢复/使用不可变，纠正另实际事实"
+    }
+  ],
+  "existingChanges": {
+    "maintenance_order": {
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "order_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "equipment_id"
+        ]
+      ]
+    },
+    "production_resource": {
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "code"
+        ],
+        [
+          "tenant_id",
+          "equipment_id"
+        ],
+        [
+          "tenant_id",
+          "mold_id"
+        ],
+        [
+          "tenant_id",
+          "employee_id"
+        ],
+        [
+          "tenant_id",
+          "team_id"
+        ],
+        [
+          "tenant_id",
+          "pool_id"
+        ],
+        [
+          "tenant_id",
+          "employee_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "equipment_id"
+        ]
+      ]
+    },
+    "material_custody_event": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定责任接收事实",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记人",
+          "ref": "user_account"
+        },
+        {
+          "name": "origin_issue_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原发料身份",
+          "ref": "inventory_txn_line"
+        },
+        {
+          "name": "origin_issue_line_created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "分区全时间身份",
+          "ref": ""
+        },
+        {
+          "name": "input_lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原材料批",
+          "ref": "material_lot"
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计量单位",
+          "ref": "uom"
+        },
+        {
+          "name": "event_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "receive_at_issue/transfer/reverse_transfer",
+          "ref": ""
+        },
+        {
+          "name": "from_custody_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实被划出责任份额",
+          "ref": "material_custody_event"
+        },
+        {
+          "name": "original_transfer_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "反向原交接",
+          "ref": "material_custody_event"
+        },
+        {
+          "name": "from_employee_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原保管责任人",
+          "ref": "employee"
+        },
+        {
+          "name": "to_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际接收责任人",
+          "ref": "employee"
+        },
+        {
+          "name": "from_work_operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原负责工序",
+          "ref": "work_operation"
+        },
+        {
+          "name": "to_work_operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "production目标真实工序，holding为空",
+          "ref": "work_operation"
+        },
+        {
+          "name": "responsibility_target_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "production/holding强类型责任目标",
+          "ref": ""
+        },
+        {
+          "name": "holding_location_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "holding真实保管地点，production为空",
+          "ref": "location"
+        },
+        {
+          "name": "native_quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "交接实际正量",
+          "ref": ""
+        },
+        {
+          "name": "classification_flow_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "分类材料对应原issue root",
+          "ref": "inventory_dimension_classified_flow"
+        },
+        {
+          "name": "physical_selection_body",
+          "type": "jsonb",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际子集及未知说明",
+          "ref": ""
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际接收时间",
+          "ref": ""
+        },
+        {
+          "name": "accepted_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实接收操作身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "受控保管截止期限",
+          "ref": ""
+        },
+        {
+          "name": "source_body",
+          "type": "jsonb",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整交接原依据",
+          "ref": ""
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定正文摘要",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "交接政策",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "按政策批准",
+          "ref": "approval_instance"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正式签收",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "equipment_part_use_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "recover_from_equipment真实维修拆出use；旧分支NULL",
+          "ref": ""
+        },
+        {
+          "name": "recovered_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实群组拆出件数；不由重量猜",
+          "ref": ""
+        },
+        {
+          "name": "recovery_use_kind",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "STORED固定拆出类型，不由caller填",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "CASE WHEN equipment_part_use_id IS NOT NULL THEN 'removed_to_custody'::varchar(24) ELSE NULL END",
+          "input_writable": false
+        }
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "input_lot_id",
+          "uom_id",
+          "to_work_operation_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "input_lot_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "to_employee_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_issue_line_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "input_lot_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "input_lot_id",
+          "uom_id",
+          "native_quantity",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "uom_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "native_quantity"
+          ],
+          "expression": "native_quantity<>'NaN'::numeric",
+          "meaning": "拒非实际NaN"
+        },
+        {
+          "columns": [
+            "physical_selection_body"
+          ],
+          "expression": "jsonb_typeof(physical_selection_body)='object'",
+          "meaning": "正文顶层；二次内容另核"
+        },
+        {
+          "columns": [
+            "source_body"
+          ],
+          "expression": "jsonb_typeof(source_body)='object'",
+          "meaning": "正文顶层；二次内容另核"
+        },
+        {
+          "columns": [
+            "source_digest"
+          ],
+          "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定摘要形状"
+        },
+        {
+          "columns": [
+            "native_quantity"
+          ],
+          "expression": "native_quantity>0 OR (event_kind='recover_from_equipment' AND native_quantity=0 AND recovered_piece_count IS NOT NULL AND recovered_piece_count>0 AND classification_flow_id IS NOT NULL)",
+          "meaning": "旧三分支仍真实正量；仅新实际群组拆出允许0主量+正件数"
+        },
+        {
+          "columns": [
+            "responsibility_target_kind",
+            "to_work_operation_id",
+            "holding_location_id"
+          ],
+          "expression": "(responsibility_target_kind='production' AND to_work_operation_id IS NOT NULL AND holding_location_id IS NULL) OR (responsibility_target_kind='holding' AND to_work_operation_id IS NULL AND holding_location_id IS NOT NULL)",
+          "meaning": "强类型责任目标恰一"
+        },
+        {
+          "columns": [
+            "due_at",
+            "accepted_at"
+          ],
+          "expression": "due_at IS NULL OR due_at>accepted_at",
+          "meaning": "真实未来截止"
+        },
+        {
+          "columns": [
+            "event_kind",
+            "from_custody_event_id",
+            "original_transfer_event_id",
+            "from_employee_id",
+            "from_work_operation_id",
+            "id"
+          ],
+          "expression": "((event_kind='receive_at_issue' AND from_custody_event_id IS NULL AND original_transfer_event_id IS NULL AND from_employee_id IS NULL AND from_work_operation_id IS NULL) OR (event_kind='transfer' AND from_custody_event_id IS NOT NULL AND from_custody_event_id<>id AND original_transfer_event_id IS NULL AND from_employee_id IS NOT NULL) OR (event_kind='reverse_transfer' AND from_custody_event_id IS NOT NULL AND from_custody_event_id<>id AND original_transfer_event_id IS NOT NULL AND original_transfer_event_id<>id AND from_employee_id IS NOT NULL)) OR (event_kind='recover_from_equipment' AND equipment_part_use_id IS NOT NULL AND from_custody_event_id IS NULL AND original_transfer_event_id IS NULL AND from_employee_id IS NULL AND from_work_operation_id IS NULL)",
+          "meaning": "保原三分支并显式真实设备拆出受领，不造receive_at_issue或转交来源"
+        },
+        {
+          "expression": "(event_kind='recover_from_equipment' AND equipment_part_use_id IS NOT NULL AND recovery_use_kind='removed_to_custody' AND (recovered_piece_count IS NULL OR recovered_piece_count>0)) OR (event_kind<>'recover_from_equipment' AND num_nonnulls(equipment_part_use_id,recovered_piece_count,recovery_use_kind)=0)",
+          "meaning": "旧分支新三字段全NULL，新分支实际拆出恰一"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_issue_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "input_lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "from_custody_event_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_transfer_event_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "from_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "to_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "from_work_operation_id"
+          ],
+          "target": "work_operation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "to_work_operation_id"
+          ],
+          "target": "work_operation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "holding_location_id"
+          ],
+          "target": "location",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "classification_flow_id"
+          ],
+          "target": "inventory_dimension_classified_flow",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "accepted_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "target": "inventory_txn_line_data",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "from_custody_event_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "from_custody_event_id",
+            "from_employee_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "to_employee_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_transfer_event_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "target": "material_custody_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_part_use_id",
+            "id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "uom_id",
+            "recovery_use_kind",
+            "native_quantity"
+          ],
+          "target": "equipment_maintenance_part_use",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "custody_event_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "uom_id",
+            "effect_kind",
+            "quantity"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "equipment_part_use_id",
+            "recovered_piece_count"
+          ],
+          "target": "equipment_maintenance_part_use",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "piece_count"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ]
+    }
+  },
+  "proposalAmendments": [
+    "独立commissioning依据，不造维修单；设备验收和恢复basis_key强同父",
+    "真实recover_from_equipment分支及正件0主量，原custody不双退",
+    "全部旧writer须采用共同issue预算，新kind未知不得回退"
+  ],
+  "runtime": false
+}

@@ -1,0 +1,2596 @@
+{
+  "revision": "MEM-0256",
+  "model_version": "U21-working.111",
+  "model_sha256": "178e49a1e4a583818343f4f8974328c75e873ebdacd4e2394fd6f8dfc997fcbe",
+  "reading_scope": "上述正文及旧流程全文；当前模型下列对象字段/唯一/外键/CHECK；不声称重读全部旧客户端源码",
+  "documents": [
+    {
+      "path": "docs/system/新MES系统设计/106-U21票据流转与套保逐腿查询详细设计.md",
+      "sha256": "8dbf2a6802f73e7360975a4fc384d98e60bfab22133bb03ef77adcbb3c29a90f"
+    },
+    {
+      "path": "docs/system/新MES系统设计/343-U24D2资金薪资经营AI计量字段关系与预算设计.md",
+      "sha256": "0846a08f26de8bfac12af1ac6c6db052d9fa5c8214cb860177b285149ada95a3"
+    },
+    {
+      "path": "docs/system/新MES系统设计/368-U24D2成本模型111规则来源绑定与双操作候选闭合.md",
+      "sha256": "fa6903246bcae6c0bff7b7e8791b99ac7aef7f7b3cc52a4e89e7646638771486"
+    },
+    {
+      "path": "docs/system/旭德MES客户端解析/MES业务流程串联/文档/REAL-16_铝价_期货_现货敞口.md",
+      "sha256": "efa274d13a793c4b2409251dfa0190ef97c3e3822800cb5ef7499c9307d9112c"
+    },
+    {
+      "path": "docs/system/旭德MES客户端解析/MES业务流程串联/文档/P12_期货套保与铝价.md",
+      "sha256": "41935a2eb8ae5f5d94b170f85823994f4fee42d825e014f87c797f5a641845bf"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/schemas/exposure.publishSnapshot.request.schema.json",
+      "sha256": "ba397357e01714f83883b9315e96bbcccc785b08f851d5eb45258d88bad936e6"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/schemas/exposure.publishSnapshot.response.schema.json",
+      "sha256": "0512f296c35c537d4dc73bf0acbf979ae07ed8d294d82ac4929b74c76ae147e2"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/schemas/exposure.publishSnapshot.event.schema.json",
+      "sha256": "322da1686d6c565b77fb29e915bd181b58beddf7b310f0b6d0d4dcca2e89893c"
+    }
+  ],
+  "tables": [
+    {
+      "name": "exposure_economic_source",
+      "column_count": 17,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "effective_at",
+        "command_revision_id",
+        "receipt_id",
+        "policy_revision_id",
+        "approval_id",
+        "evidence_revision_id",
+        "legal_entity_id",
+        "origin_kind",
+        "order_line_id",
+        "purchase_order_line_id",
+        "lot_id",
+        "inventory_balance_id",
+        "native_uom_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "expression": "(origin_kind='order' AND order_line_id IS NOT NULL AND purchase_order_line_id IS NULL AND lot_id IS NULL AND inventory_balance_id IS NULL) OR (origin_kind='purchase' AND purchase_order_line_id IS NOT NULL AND order_line_id IS NULL AND lot_id IS NULL AND inventory_balance_id IS NULL) OR (origin_kind='stock' AND inventory_balance_id IS NOT NULL AND lot_id IS NOT NULL AND order_line_id IS NULL AND purchase_order_line_id IS NULL)",
+          "meaning": "根类型有真实专用父，不从相同数量猜同一经济风险"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "target": "command_receipt_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_line_id"
+          ],
+          "target": "sales_order_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "purchase_order_line_id"
+          ],
+          "target": "purchase_order_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "inventory_balance_id",
+            "legal_entity_id",
+            "lot_id",
+            "native_uom_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "lot_id",
+            "uom_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "exposure_snapshot",
+      "column_count": 11,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "version",
+        "status",
+        "legal_entity_id",
+        "as_of",
+        "rule_revision_id",
+        "quantity_tonnes",
+        "personal_scope"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "version"
+          ],
+          "expression": "version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "quantity_tonnes"
+          ],
+          "expression": "quantity_tonnes <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "rule_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "exposure_source",
+      "column_count": 13,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "version",
+        "status",
+        "snapshot_id",
+        "external_reference_id",
+        "source_kind",
+        "quantity_tonnes",
+        "conversion_id",
+        "economic_source_id",
+        "root_snapshot_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "version"
+          ],
+          "expression": "version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "quantity_tonnes"
+          ],
+          "expression": "quantity_tonnes <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id"
+          ],
+          "target": "exposure_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "external_reference_id"
+          ],
+          "target": "external_reference",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "conversion_id"
+          ],
+          "target": "quantity_conversion_result",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "economic_source_id"
+          ],
+          "target": "exposure_economic_source",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id",
+            "economic_source_id",
+            "root_snapshot_id"
+          ],
+          "target": "exposure_snapshot_root",
+          "target_columns": [
+            "tenant_id",
+            "snapshot_id",
+            "economic_source_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "exposure_snapshot_root",
+      "column_count": 19,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "effective_at",
+        "command_revision_id",
+        "receipt_id",
+        "policy_revision_id",
+        "approval_id",
+        "evidence_revision_id",
+        "snapshot_id",
+        "economic_source_id",
+        "legal_entity_id",
+        "direction",
+        "quantity_tonnes",
+        "source_schema_revision_id",
+        "source_document_revision_id",
+        "source_digest",
+        "completeness"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "snapshot_id",
+          "economic_source_id"
+        ],
+        [
+          "tenant_id",
+          "snapshot_id",
+          "economic_source_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "snapshot_id",
+          "economic_source_id",
+          "legal_entity_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "expression": "direction IN ('long','short','flat') AND quantity_tonnes>=0 AND completeness IN ('complete','incomplete') AND (direction<>'flat' OR quantity_tonnes=0)",
+          "meaning": "方向由固定风险政策归一；flat零不是未知"
+        },
+        {
+          "expression": "source_digest IS NULL OR source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定规范摘要"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "target": "command_receipt_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id"
+          ],
+          "target": "exposure_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id",
+            "legal_entity_id"
+          ],
+          "target": "exposure_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "economic_source_id",
+            "legal_entity_id"
+          ],
+          "target": "exposure_economic_source",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "exposure_match_allocation",
+      "column_count": 18,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "effective_at",
+        "command_revision_id",
+        "receipt_id",
+        "policy_revision_id",
+        "approval_id",
+        "evidence_revision_id",
+        "snapshot_id",
+        "root_snapshot_id",
+        "economic_source_id",
+        "legal_entity_id",
+        "trade_id",
+        "quantity_tonnes",
+        "match_kind",
+        "original_match_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "root_snapshot_id",
+          "trade_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "expression": "quantity_tonnes>0 AND ((match_kind='match' AND original_match_id IS NULL) OR (match_kind='reverse' AND original_match_id IS NOT NULL))",
+          "meaning": "同快照内正覆盖/反向，不自动真实交易"
+        },
+        {
+          "expression": "original_match_id IS NULL OR original_match_id<>id",
+          "meaning": "原前版/反向不可自指；多步环另守卫"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "target": "command_receipt_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id"
+          ],
+          "target": "exposure_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "trade_id"
+          ],
+          "target": "commodity_trade",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id",
+            "economic_source_id",
+            "legal_entity_id",
+            "root_snapshot_id"
+          ],
+          "target": "exposure_snapshot_root",
+          "target_columns": [
+            "tenant_id",
+            "snapshot_id",
+            "economic_source_id",
+            "legal_entity_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "trade_id"
+          ],
+          "target": "commodity_trade",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "root_snapshot_id",
+            "trade_id",
+            "original_match_id"
+          ],
+          "target": "exposure_match_allocation",
+          "target_columns": [
+            "tenant_id",
+            "root_snapshot_id",
+            "trade_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "commodity_trade",
+      "column_count": 18,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "updated_at",
+        "row_version",
+        "trade_no",
+        "contract_no",
+        "trade_date",
+        "direction",
+        "operation_kind",
+        "lots",
+        "quantity_per_lot",
+        "uom_id",
+        "trade_price",
+        "currency_code",
+        "fee_amount",
+        "status",
+        "legal_entity_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "trade_no"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "direction"
+          ],
+          "expression": "direction IN ('buy', 'sell')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "operation_kind"
+          ],
+          "expression": "operation_kind IN ('open', 'close', 'other')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "quantity_per_lot"
+          ],
+          "expression": "quantity_per_lot <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "trade_price"
+          ],
+          "expression": "trade_price <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "fee_amount"
+          ],
+          "expression": "fee_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('draft', 'confirmed', 'settled', 'cancelled')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "commodity_close_allocation",
+      "column_count": 12,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "version",
+        "status",
+        "close_trade_id",
+        "open_trade_id",
+        "lots",
+        "close_kind",
+        "realized_profit",
+        "fee"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "version"
+          ],
+          "expression": "version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "lots"
+          ],
+          "expression": "lots <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "realized_profit"
+          ],
+          "expression": "realized_profit <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "fee"
+          ],
+          "expression": "fee <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "close_trade_id"
+          ],
+          "target": "commodity_trade",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "open_trade_id"
+          ],
+          "target": "commodity_trade",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "sales_order",
+      "column_count": 14,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "updated_at",
+        "row_version",
+        "site_id",
+        "order_no",
+        "customer_id",
+        "customer_order_no",
+        "ordered_on",
+        "due_on",
+        "currency_code",
+        "status",
+        "legal_entity_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "order_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "customer_id",
+          "legal_entity_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('draft', 'confirmed', 'released', 'closed', 'cancelled')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "site_id"
+          ],
+          "target": "site",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "customer_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "sales_order_line",
+      "column_count": 20,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "updated_at",
+        "row_version",
+        "order_id",
+        "line_no",
+        "item_id",
+        "spec_revision_id",
+        "ordered_qty",
+        "uom_id",
+        "ordered_pieces",
+        "ordered_weight_kg",
+        "due_on",
+        "unit_price",
+        "price_basis",
+        "tax_rate",
+        "status",
+        "price_policy_revision_id",
+        "current_commercial_terms_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "order_id",
+          "line_no"
+        ],
+        [
+          "tenant_id",
+          "order_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "line_no"
+          ],
+          "expression": "line_no > 0",
+          "meaning": "序号正数"
+        },
+        {
+          "columns": [
+            "ordered_qty"
+          ],
+          "expression": "ordered_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "ordered_weight_kg"
+          ],
+          "expression": "ordered_weight_kg <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "unit_price"
+          ],
+          "expression": "unit_price <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "price_basis"
+          ],
+          "expression": "price_basis IN ('piece', 'kg', 'meter', 'other')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "tax_rate"
+          ],
+          "expression": "tax_rate <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('open', 'closed', 'cancelled')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "order_id"
+          ],
+          "target": "sales_order",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "item_id"
+          ],
+          "target": "item",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "spec_revision_id"
+          ],
+          "target": "product_spec_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "price_policy_revision_id"
+          ],
+          "target": "price_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_commercial_terms_id"
+          ],
+          "target": "order_commercial_terms_revision",
+          "target_columns": [
+            "tenant_id",
+            "order_line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ]
+    },
+    {
+      "name": "purchase_order",
+      "column_count": 12,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "updated_at",
+        "row_version",
+        "site_id",
+        "order_no",
+        "supplier_id",
+        "ordered_on",
+        "currency_code",
+        "status",
+        "legal_entity_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "order_no"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('draft', 'approved', 'sent', 'part_received', 'received', 'closed', 'cancelled')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "site_id"
+          ],
+          "target": "site",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "supplier_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "purchase_order_line",
+      "column_count": 17,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "updated_at",
+        "row_version",
+        "purchase_order_id",
+        "line_no",
+        "request_line_id",
+        "item_id",
+        "quantity",
+        "uom_id",
+        "unit_price",
+        "tax_rate",
+        "due_on",
+        "price_state",
+        "current_commercial_revision_id",
+        "current_quantity_revision_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "purchase_order_id",
+          "line_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "line_no"
+          ],
+          "expression": "line_no > 0",
+          "meaning": "序号正数"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "unit_price"
+          ],
+          "expression": "unit_price <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "tax_rate"
+          ],
+          "expression": "tax_rate <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "price_state",
+            "unit_price",
+            "tax_rate"
+          ],
+          "expression": "(price_state='pending' AND unit_price IS NULL AND tax_rate IS NULL) OR (price_state='confirmed' AND unit_price IS NOT NULL AND unit_price>=0 AND unit_price<>'NaN'::numeric AND tax_rate IS NOT NULL AND tax_rate BETWEEN 0 AND 1 AND tax_rate<>'NaN'::numeric)",
+          "meaning": "缺价不伪零价"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "purchase_order_id"
+          ],
+          "target": "purchase_order",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "request_line_id"
+          ],
+          "target": "purchase_request_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "item_id"
+          ],
+          "target": "item",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_commercial_revision_id"
+          ],
+          "target": "purchase_commercial_revision",
+          "target_columns": [
+            "tenant_id",
+            "purchase_order_line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_quantity_revision_id"
+          ],
+          "target": "purchase_order_line_quantity_revision",
+          "target_columns": [
+            "tenant_id",
+            "purchase_order_line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ]
+    },
+    {
+      "name": "inventory_balance",
+      "column_count": 16,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "updated_at",
+        "row_version",
+        "location_id",
+        "lot_id",
+        "owner_partner_id",
+        "operation_type_id",
+        "stock_status",
+        "uom_id",
+        "quantity",
+        "piece_count",
+        "weight_kg",
+        "last_txn_line_id",
+        "legal_entity_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "location_id",
+          "lot_id",
+          "owner_partner_id",
+          "operation_type_id",
+          "stock_status",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "lot_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "lot_id",
+          "uom_id",
+          "legal_entity_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "lot_id",
+          "uom_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "stock_status"
+          ],
+          "expression": "stock_status IN ('available', 'hold', 'rejected', 'scrap')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "weight_kg"
+          ],
+          "expression": "weight_kg <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity>=0",
+          "meaning": "实物余额不允许负库存开关"
+        },
+        {
+          "columns": [
+            "piece_count",
+            "weight_kg"
+          ],
+          "expression": "(piece_count IS NULL OR piece_count>=0) AND (weight_kg IS NULL OR weight_kg>=0)",
+          "meaning": "可选件数/重量也非负"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "location_id"
+          ],
+          "target": "location",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "owner_partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "operation_type_id"
+          ],
+          "target": "operation_type",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "last_txn_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "rule_capability_profile_revision",
+      "column_count": 27,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "created_by",
+        "profile_code",
+        "revision_no",
+        "parameter_family",
+        "allowed_rule_kinds",
+        "purpose",
+        "parameter_schema_id",
+        "case_input_schema_id",
+        "case_result_schema_id",
+        "validator_algorithm_revision_id",
+        "publisher_key_revision_id",
+        "source_document_revision_id",
+        "source_byte_digest",
+        "content_digest",
+        "signed_payload_digest",
+        "signature_bytes",
+        "profile_body",
+        "required_case_count",
+        "required_template_set_digest",
+        "published_at",
+        "previous_profile_revision_id",
+        "governance_execution_id",
+        "approval_id",
+        "receipt_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "profile_code",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "profile_code",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "parameter_family",
+          "parameter_schema_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "revision_no"
+          ],
+          "expression": "revision_no>0",
+          "meaning": "正数真实:revision_no"
+        },
+        {
+          "columns": [
+            "allowed_rule_kinds"
+          ],
+          "expression": "jsonb_typeof(allowed_rule_kinds)='array'",
+          "meaning": "封闭结构类型:allowed_rule_kinds"
+        },
+        {
+          "columns": [
+            "source_byte_digest"
+          ],
+          "expression": "source_byte_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "精确sha256格式；真实性服务核:source_byte_digest"
+        },
+        {
+          "columns": [
+            "content_digest"
+          ],
+          "expression": "content_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "精确sha256格式；真实性服务核:content_digest"
+        },
+        {
+          "columns": [
+            "signed_payload_digest"
+          ],
+          "expression": "signed_payload_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "精确sha256格式；真实性服务核:signed_payload_digest"
+        },
+        {
+          "columns": [
+            "signature_bytes"
+          ],
+          "expression": "octet_length(signature_bytes)>0",
+          "meaning": "原字节非空:signature_bytes"
+        },
+        {
+          "columns": [
+            "profile_body"
+          ],
+          "expression": "jsonb_typeof(profile_body)='object'",
+          "meaning": "封闭结构类型:profile_body"
+        },
+        {
+          "columns": [
+            "required_case_count"
+          ],
+          "expression": "required_case_count>0",
+          "meaning": "正数真实:required_case_count"
+        },
+        {
+          "columns": [
+            "required_template_set_digest"
+          ],
+          "expression": "required_template_set_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "精确sha256格式；真实性服务核:required_template_set_digest"
+        },
+        {
+          "columns": [
+            "purpose"
+          ],
+          "expression": "purpose='validation'",
+          "meaning": "仅参数结构验证配置"
+        },
+        {
+          "columns": [
+            "parameter_family"
+          ],
+          "expression": "parameter_family IN ('approvalDelegation','costAllocation','countVariance','credit','cutting','demand','energyMeter','engineeringSpec','equivalence','interestCommission','knowledgeAI','moldLife','partitionCapacity','priceTax','productionTolerance','qualityConcession','sharedAllocation','subcontractLoss','wageSharing','route_required','quality_applicability','quality_resolver','sampling_sharing','quality_obligation','quality_exemption_scope')",
+          "meaning": "原十九族及六具名工程质量专用族；允许写入不代表已签发采纳"
+        },
+        {
+          "columns": [
+            "allowed_rule_kinds"
+          ],
+          "expression": "jsonb_array_length(allowed_rule_kinds)>0",
+          "meaning": "允许业务分类非空"
+        },
+        {
+          "columns": [
+            "governance_execution_id",
+            "approval_id",
+            "receipt_id"
+          ],
+          "expression": "governance_execution_id IS NULL OR (approval_id IS NOT NULL AND receipt_id IS NOT NULL)",
+          "meaning": "新治理执行来源齐，旧未知NULL不补"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "parameter_schema_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "case_input_schema_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "case_result_schema_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "validator_algorithm_revision_id"
+          ],
+          "target": "product_algorithm_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "publisher_key_revision_id"
+          ],
+          "target": "rule_publisher_key_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_profile_revision_id"
+          ],
+          "target": "rule_capability_profile_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "profile_code",
+            "previous_profile_revision_id"
+          ],
+          "target": "rule_capability_profile_revision",
+          "target_columns": [
+            "tenant_id",
+            "profile_code",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "case_input_schema_id",
+            "case_result_schema_id",
+            "validator_algorithm_revision_id"
+          ],
+          "target": "product_algorithm_revision",
+          "target_columns": [
+            "tenant_id",
+            "input_schema_id",
+            "output_schema_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "governance_execution_id"
+          ],
+          "target": "rule_trust_governance_execution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id",
+            "receipt_id",
+            "id",
+            "governance_execution_id"
+          ],
+          "target": "rule_trust_governance_execution",
+          "target_columns": [
+            "tenant_id",
+            "approval_id",
+            "receipt_id",
+            "target_profile_revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "business_rule_definition",
+      "column_count": 16,
+      "columns": [
+        "id",
+        "tenant_id",
+        "created_at",
+        "updated_at",
+        "row_version",
+        "code",
+        "name",
+        "rule_kind",
+        "engine_version",
+        "input_schema",
+        "output_schema",
+        "parameter_schema",
+        "matching_date_basis",
+        "required_review_kinds",
+        "status",
+        "current_profile_adoption_id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "code"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "rule_kind"
+          ],
+          "expression": "rule_kind IN ('cutting', 'wage', 'price', 'receivable_interest', 'commission', 'progress_allocation', 'approval', 'inventory', 'procurement', 'quality', 'cost', 'energy_allocation', 'engineering_spec', 'quality_obligation', 'quality_exemption_scope')",
+          "meaning": "原十三kind及两个具名质量政策；允许存储不等已签发/采纳"
+        },
+        {
+          "columns": [
+            "matching_date_basis"
+          ],
+          "expression": "matching_date_basis IN ('order_confirmed', 'order_released', 'event_date', 'payroll_period', 'engineering_effective_at')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('active', 'inactive')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_profile_adoption_id"
+          ],
+          "target": "rule_definition_profile_adoption",
+          "target_columns": [
+            "tenant_id",
+            "definition_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    }
+  ]
+}

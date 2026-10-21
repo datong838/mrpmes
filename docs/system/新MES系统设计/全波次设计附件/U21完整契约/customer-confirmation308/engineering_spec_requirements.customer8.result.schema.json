@@ -1,0 +1,388 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "checkerCode": {
+      "const": "engineering_spec_requirements"
+    },
+    "comparisonDigest": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "passed",
+        "failed",
+        "incomplete"
+      ]
+    },
+    "issues": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ruleCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "reasonCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "severity": {
+            "enum": [
+              "blocking",
+              "warning",
+              "info"
+            ]
+          },
+          "fieldPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "sourceLineKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "ruleCode",
+          "reasonCode",
+          "severity"
+        ]
+      }
+    },
+    "incompleteReasonCodes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "source_incomplete",
+          "authorization_incomplete",
+          "source_schema_unavailable",
+          "source_version_unknown",
+          "algorithm_unavailable",
+          "policy_resolution_unavailable",
+          "source_capture_truncated",
+          "domain_contract_coverage_pending",
+          "formula_grammar_unavailable",
+          "customer_confirmation_unproven",
+          "comparison_profile_unavailable"
+        ]
+      }
+    },
+    "schemaVersion": {
+      "const": "engineering_spec_requirements.customer.8"
+    },
+    "customerDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stage": {
+          "enum": [
+            "draft",
+            "final"
+          ]
+        },
+        "state": {
+          "enum": [
+            "stage_ready",
+            "eligible",
+            "ineligible",
+            "incomplete"
+          ]
+        },
+        "sourceComplete": {
+          "type": "boolean"
+        },
+        "planDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "deferred": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "conditionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "factId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "evaluationAlgorithmRevisionId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "inputDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "targetRole": {
+                "const": "actual_spec_revision_in_caller_transaction"
+              },
+              "executionOwner": {
+                "const": "caller_final_guard"
+              },
+              "requiresExternalWait": {
+                "const": false
+              }
+            },
+            "required": [
+              "conditionId",
+              "factId",
+              "evaluationAlgorithmRevisionId",
+              "inputDigest",
+              "targetRole",
+              "executionOwner",
+              "requiresExternalWait"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        },
+        "applicableHoldIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        },
+        "unsatisfiedConditionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        }
+      },
+      "required": [
+        "stage",
+        "state",
+        "sourceComplete",
+        "planDigest",
+        "deferred",
+        "applicableHoldIds",
+        "unsatisfiedConditionIds"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "draft"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "not": {
+                  "const": "eligible"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "final"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "not": {
+                  "const": "stage_ready"
+                }
+              },
+              "deferred": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "stage_ready",
+                  "eligible"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sourceComplete": {
+                "const": true
+              },
+              "applicableHoldIds": {
+                "maxItems": 0
+              },
+              "unsatisfiedConditionIds": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "checkerCode",
+    "comparisonDigest",
+    "outcome",
+    "issues",
+    "schemaVersion",
+    "customerDecision"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "passed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "comparisonDigest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "issues": {
+            "items": {
+              "properties": {
+                "severity": {
+                  "not": {
+                    "const": "blocking"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "minItems": 1,
+            "contains": {
+              "properties": {
+                "severity": {
+                  "const": "blocking"
+                }
+              },
+              "required": [
+                "severity"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "incomplete"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "incompleteReasonCodes"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "incompleteReasonCodes"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "passed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "customerDecision": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "stage_ready",
+                  "eligible"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "customerDecision": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "ineligible",
+                  "incomplete"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:customer-confirmation308:engineering_spec_requirements.customer8.result",
+  "x-server-derived-only": true,
+  "description": "307/308客户义务新候选；保原formula7工程职责，仅结构与设计，不授运行或公开发布兼容"
+}

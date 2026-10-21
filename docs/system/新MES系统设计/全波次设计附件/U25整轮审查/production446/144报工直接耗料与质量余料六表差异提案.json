@@ -1,0 +1,366 @@
+{
+  "revision": "MEM-0446",
+  "status": "DIFFERENCE_PROPOSAL_NOT_INTEGRATED",
+  "targetCandidateModel": "144",
+  "currentModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/共享物量预约143整合候选439/model-proposal.json",
+    "sha256": "353859eef43c2995b74e6265ba8eaf05a4d32f9575515272ce599931a5d98446"
+  },
+  "currentModelUnchanged": true,
+  "newTables": 0,
+  "changedTableCount": 6,
+  "changes": [
+    {
+      "table": "material_native_use_event",
+      "addColumns": [
+        {
+          "name": "accounting_route",
+          "type": "varchar(24)",
+          "nullable": false,
+          "values": [
+            "direct_issue",
+            "direct_remainder",
+            "staged_use"
+          ],
+          "default": null
+        },
+        {
+          "name": "direct_consumption_id",
+          "type": "uuid",
+          "nullable": true,
+          "default": null
+        }
+      ],
+      "alterColumns": [
+        {
+          "name": "custody_event_id",
+          "fromNullable": false,
+          "toNullable": true
+        }
+      ],
+      "checks": [
+        "(accounting_route='staged_use' AND custody_event_id IS NOT NULL AND direct_consumption_id IS NULL) OR (accounting_route IN ('direct_issue','direct_remainder') AND custody_event_id IS NULL AND direct_consumption_id IS NOT NULL)",
+        "原native_quantity>0、use正/reverse负、禁止自反向、分类及测量证据约束保持"
+      ],
+      "uniqueAdd": [
+        [
+          "tenant_id",
+          "id",
+          "direct_consumption_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "report_id",
+          "work_operation_id",
+          "origin_issue_line_id",
+          "origin_issue_line_created_at",
+          "input_lot_id",
+          "uom_id",
+          "native_quantity",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "event_kind"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "original_use_event_id"
+        ]
+      ],
+      "foreignKeysAdd": [
+        {
+          "columns": [
+            "tenant_id",
+            "direct_consumption_id",
+            "origin_issue_line_id"
+          ],
+          "target": "material_consumption",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "inventory_txn_line_id"
+          ]
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_use_event_id",
+            "direct_consumption_id"
+          ],
+          "target": "material_native_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "direct_consumption_id"
+          ]
+        }
+      ],
+      "partialUniqueAdd": [
+        {
+          "columns": [
+            "tenant_id",
+            "direct_consumption_id"
+          ],
+          "predicate": "event_kind='use' AND accounting_route='direct_issue'",
+          "meaning": "每个真实直接出库耗料只有一个正向主事实；later remainder与reverse不受此单条限制"
+        }
+      ],
+      "crossRowGuards": [
+        "reverse引用真实正use，保持原route/直接锚/保管锚、原工序/报告/单位与真实来源；累计反向不得超过原正耗用扣已反向",
+        "direct_issue主事实和别名载荷量/lot/uom/workOp/issue全时间身份逐值相同；固定同事务",
+        "direct_remainder只消费已经真实确认且仍有权的现场余料；不重扣库存，不新增direct alias"
+      ]
+    },
+    {
+      "table": "material_consumption",
+      "uniqueAdd": [
+        [
+          "tenant_id",
+          "id",
+          "inventory_txn_line_id"
+        ]
+      ],
+      "rulesReplace": "直接出库整笔耗料的历史来源兼容锚；有显式native主事实桥时仅为同事实别名，不再作为另一份净耗用累计。原锚/分区data等量和同事务完整性保持。不得按时间/同报告猜桥。"
+    },
+    {
+      "table": "quality_scope_account",
+      "addColumns": [
+        {
+          "name": "direct_consumption_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "newAccountKind": "direct_residual",
+      "newLocator": "direct_residual:<direct_consumption_id>",
+      "newShape": "direct_residual恰有direct_consumption_id，其余stock/custody/nativeUse/delivery/releaseReversal/purchaseReturn/aux locator全NULL；所有旧kind新增列必须NULL；原origin/release/lot/group/uom/legal/scope与CAS不变",
+      "foreignKeysAdd": [
+        {
+          "columns": [
+            "tenant_id",
+            "direct_consumption_id"
+          ],
+          "target": "material_consumption",
+          "targetColumns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      ],
+      "uniqueAdd": [
+        [
+          "tenant_id",
+          "id",
+          "direct_consumption_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "native_use_event_id"
+        ]
+      ],
+      "rule": "该账户是原质量origin在已确认现场余料上的权利，不是仓库库存，也不是保管责任。无原scope质量权利不得凭更正增发。"
+    },
+    {
+      "table": "quality_scope_movement",
+      "newEdges": [
+        [
+          "direct_production_consume",
+          "stock",
+          "production_consumed"
+        ],
+        [
+          "direct_consume_reverse",
+          "production_consumed",
+          "direct_residual"
+        ],
+        [
+          "direct_remainder_consume",
+          "direct_residual",
+          "production_consumed"
+        ],
+        [
+          "direct_unused_return",
+          "direct_residual",
+          "stock"
+        ],
+        [
+          "production_consume_reverse",
+          "production_consumed",
+          "custody"
+        ],
+        [
+          "revoke_component",
+          "direct_residual",
+          "returned_unlicensed"
+        ]
+      ],
+      "preserveExistingEdges": true,
+      "rule": "每条保同origin/真实双侧账户、正native量、两CAS/事件及原receipt；部分反向引用原movement，累计核原量。恢复原权利不改旧出生，不重发release。"
+    },
+    {
+      "table": "quality_scope_consumer_link",
+      "addColumns": [
+        {
+          "name": "direct_consumption_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "native_use_kind",
+          "type": "varchar(24)",
+          "nullable": true,
+          "values": [
+            "use",
+            "reverse_use"
+          ]
+        },
+        {
+          "name": "original_native_use_event_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "newConsumerKinds": [
+        "direct_production_consume",
+        "direct_consume_reverse",
+        "direct_remainder_consume",
+        "direct_unused_return",
+        "production_consume_reverse"
+      ],
+      "foreignKeysAdd": [
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id",
+            "direct_consumption_id"
+          ],
+          "target": "material_native_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "direct_consumption_id"
+          ]
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id",
+            "report_id",
+            "work_operation_id",
+            "issue_line_id",
+            "issue_line_created_at",
+            "lot_id",
+            "uom_id",
+            "consumer_total_native_qty",
+            "receipt_id"
+          ],
+          "target": "material_native_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "report_id",
+            "work_operation_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at",
+            "input_lot_id",
+            "uom_id",
+            "native_quantity",
+            "receipt_id"
+          ]
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id",
+            "native_use_kind"
+          ],
+          "target": "material_native_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "event_kind"
+          ]
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "native_use_event_id",
+            "original_native_use_event_id"
+          ],
+          "target": "material_native_use_event",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "original_use_event_id"
+          ]
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "original_native_use_event_id"
+          ],
+          "target": "quality_scope_account",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "native_use_event_id"
+          ]
+        }
+      ],
+      "rule": "直接/反向分支强制完整非NULL issue/report/workOp/lot/uom/量/回执，去掉custody的复合FK也必须真实核归属，不能任NULL令MATCH SIMPLE跳过。另以kind复合FK绑定真实use或reverse_use；所需target唯一在整合时一并补齐。直接退料绑定真实material_return_source及同原issue/目标allocation，无native_use或report假值；原旧分支新列NULL或按显式修订的staged正反向统一kind。",
+      "newBranchConstraints": {
+        "direct_production_consume": "native_use_kind=use、native_use_event/直接锚/完整源非NULL；original_native_use_event_id=NULL；source stock/target该实际use的production_consumed，custody两槽NULL",
+        "direct_remainder_consume": "native_use_kind=use、native_use_event/直接锚/完整源非NULL；original_native_use_event_id=NULL；source同direct anchor的direct_residual/target该实际use的production_consumed，custody两槽NULL",
+        "direct_consume_reverse": "native_use_kind=reverse_use、native_use_event/原正use/直接锚/完整源非NULL；source账户绑定原正use，target direct_residual绑定同direct anchor；两custody槽NULL",
+        "production_consume_reverse": "native_use_kind=reverse_use、native_use_event/原正use/真实custody/完整源非NULL；source账户绑定原正use，target账户绑定真实原custody；direct槽NULL",
+        "direct_unused_return": "真实return源、同direct anchor/原issue及真实target allocation完整；source direct_residual/target stock；native_use/原use/report/workOp/custody槽NULL，不伪造报工",
+        "old_branches": "每个旧分支新增字段NULL约束与实际staged正use显式kind绑定逐项复核；新增值不靠放宽顶层enum后绕过旧互斥"
+      }
+    },
+    {
+      "table": "quality_release_reversal_component",
+      "addColumns": [
+        {
+          "name": "source_direct_consumption_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "newEffect": "direct_rights_only",
+      "newShape": "source_account_kind=direct_residual，source_direct_consumption_id非NULL并复合FK绑定同source_account；无仓库分录/保管/供应商伪locator，原证据/批准/quantity/sourceCAS完整。原分支新列NULL。",
+      "rule": "撤权只移权到returned_unlicensed，实际现场余料仍在原位置；普通准入失败不删除残余实物。quality_scope_consumer_link的revoke_component与movement联合增此实际来源分支。",
+      "foreignKeysAdd": [
+        {
+          "columns": [
+            "tenant_id",
+            "source_account_id",
+            "source_direct_consumption_id"
+          ],
+          "target": "quality_scope_account",
+          "targetColumns": [
+            "tenant_id",
+            "id",
+            "direct_consumption_id"
+          ]
+        }
+      ]
+    }
+  ],
+  "partitionAndShard": "不改13月载荷定义、created_at身份与租户整域分片；新跨表关系在同业务分片，原分区全时间FK不能省略。",
+  "unpublishedDraftPolicy": "新产品尚未发布，不为历史草稿制造NULL默认和永久六协议；未来真实历史解码独立保存原版，不重贴模型摘要。",
+  "activationDependencies": [
+    "完成144全模型类型/目标唯一/FK/CHECK/路由和全列来源整合",
+    "完成native-use evidence新版、report birth staged新版、physical correction新版及结果映射",
+    "完成普通质量direct_residual位置选择、scope正反向、撤权/退料/剩余耗用全部真实来源与ordinary准入",
+    "完成19事实别名归一化在全部writer/预算/成本输出的共同规则",
+    "完成8入口当前五角色、质量prepare准确目标、64重要根之外新增生产上下文/进度4真实根的逐对象与锁序核验（候选68根，未采用）",
+    "完成岗位/22输出/Wiki与14要求整轮审查"
+  ],
+  "productionEightAdopted": false
+}

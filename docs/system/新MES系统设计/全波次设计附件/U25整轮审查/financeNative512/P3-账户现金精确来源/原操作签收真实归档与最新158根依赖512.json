@@ -1,0 +1,87 @@
+{
+  "currentRootRegistry": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeNative512/主代理完整根与事务/159模型158协调根50类完整设计候选512.json",
+    "sha256": "2de7eab871c566d008ce5ed80d9311c501d6f9a89888a4079e7447ad5862dcfc"
+  },
+  "latestRootCount": 158,
+  "journalEntryRecipe": [
+    {
+      "tableCode": "journal_entry",
+      "rank": 2,
+      "resourceClassName": "011.financial-document",
+      "primaryKey": [
+        "id"
+      ],
+      "physicalScope": "tenant_shard",
+      "actualVersionColumn": null,
+      "actualVersionType": null,
+      "immutableAnchorWithoutFakeCas": true,
+      "tableDefinitionDigest": "0e456470ded00ac42cb56a742c276a53720c74556f7d00666cc4d422b6002ae5",
+      "observationMeaning": "159登记后业务载荷不可覆盖；row_version仅技术封存真实原值，不是可推进CAS。真实头状态/正文同序行锁观察；既有posted不改量或降级，真实新posting同事务一次创建正式头/行。",
+      "rawPhysicalScopeMetadata": "tenant_shard",
+      "scopeNormalization": "tenant_shard/租户业务分片为受控同义词，仍需实际本地route/fence核对",
+      "collectionChangeProvenByVersionAlone": false,
+      "profileAndWriterAdoption": "CANDIDATE_REGISTRY_DEFINED_NOT_ALL_CONSUMERS_ADOPTED",
+      "sealedObservedVersionColumn": "row_version"
+    }
+  ],
+  "originalLookupChain": [
+    {
+      "table": "secure_account_operation_receipt",
+      "fixedPredicate": "tenant=trusted tenant AND created_by=trusted original actor AND operation_family=fixed code AND operation_key=exact stable original-key codec",
+      "neededFields": [
+        "id",
+        "business_receipt_id",
+        "operation_family",
+        "operation_key",
+        "state",
+        "safe_result_code",
+        "completed_at"
+      ],
+      "secretExcluded": [
+        "comparison_cipher",
+        "comparison_key_ref"
+      ]
+    },
+    {
+      "table": "command_receipt",
+      "fixedPredicate": "id=actual_secure_receipt.business_receipt_id AND tenant=trusted tenant；NULL时真实NA不可预造",
+      "neededFields": [
+        "id",
+        "tenant_id",
+        "row_version",
+        "command_code",
+        "idempotency_key",
+        "payload_digest",
+        "actor_id",
+        "outcome",
+        "completed_at"
+      ]
+    },
+    {
+      "table": "command_receipt_snapshot",
+      "fixedPredicate": "receipt_id=actual_command_receipt.id AND tenant=trusted tenant，0或1与准确profile/原结果完整性匹配",
+      "neededFields": [
+        "id",
+        "tenant_id",
+        "receipt_id",
+        "command_revision_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest",
+        "actor_id",
+        "receipt_outcome",
+        "completed_at",
+        "request_schema_id",
+        "response_schema_id",
+        "canonicalization_code",
+        "response_digest"
+      ]
+    }
+  ],
+  "decodedResult": "专用历史decoder按实际snapshot.response_schema_id/command_revision_id/原canonicalization_code验证原response_json与response_digest，并按11准确原响应角色输出；不输出request_json/response_json整块给普通collector或AI",
+  "candidateWriterRequirement": "新20技术角色若采用本链，须准确内部command/schema/结果注册后，在资源metadata+secure operation receipt+command receipt+snapshot同PG事务写齐；business_receipt_id真实互链，所有新ID成功同事务才存在。raw part bytes不放snapshot，请求快照只准确头/摘要且私有内容比较沿安全受控组件，不能通用JSON透传。",
+  "missingAndUnknown": "实际无secure receipt/NULL business_receipt或缺原snapshot，不读今天task/账户头伪补原响应；明确not_found/unknown及真实可证的ID或NULL；不发新task/key、不发送字节",
+  "notFormalTechnicalRegistration": true,
+  "noNewPhysicalTables": true
+}

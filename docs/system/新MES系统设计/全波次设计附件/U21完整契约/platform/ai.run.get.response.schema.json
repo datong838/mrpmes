@@ -1,0 +1,163 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "runId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "运行"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "最新CAS版"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "queued",
+        "running",
+        "waiting_input",
+        "waiting_approval",
+        "waiting_execution",
+        "completed",
+        "failed",
+        "cancelled"
+      ],
+      "description": "AI运行九态，不等于业务状态"
+    },
+    "completionKind": {
+      "type": "string",
+      "enum": [
+        "answer",
+        "draft",
+        "simulation",
+        "posted"
+      ],
+      "description": "完成用途与正式回执分开"
+    },
+    "receiptRefs": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "description": "受权正式领域回执"
+      },
+      "description": "仅实际已提交事实有回执；run取消仍保留已提交事实"
+    },
+    "snapshotCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "对应快照游标"
+    },
+    "nextEventSequence": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "下一有效事件序号"
+    },
+    "errorCode": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "失败分类"
+    },
+    "pendingInteractionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "待输入/批准交互身份"
+    }
+  },
+  "required": [
+    "runId",
+    "revision",
+    "state",
+    "receiptRefs",
+    "snapshotCursor",
+    "nextEventSequence"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "completed"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "completionKind"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "completed"
+          },
+          "completionKind": {
+            "const": "posted"
+          }
+        },
+        "required": [
+          "state",
+          "completionKind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "receiptRefs": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "errorCode"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "waiting_input",
+              "waiting_approval"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "pendingInteractionId"
+        ]
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:platform:ai.run.get:response",
+  "title": "读取AI运行快照response"
+}

@@ -1,0 +1,3223 @@
+{
+  "version": "U21-working.93",
+  "tables": [
+    {
+      "name": "formula_governance_profile_revision",
+      "domain": "公式治理编制与发布",
+      "title": "公式治理受控profile镜像",
+      "grain": "一份经验证且可被企业明确采纳的治理profile修订",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "profile_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名治理profile",
+          "ref": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定修订",
+          "ref": ""
+        },
+        {
+          "name": "profile_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整封闭profile结构",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "profile_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整内容而非仅摘要",
+          "ref": "document_revision"
+        },
+        {
+          "name": "profile_document_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同实际文件sha",
+          "ref": ""
+        },
+        {
+          "name": "publisher_manifest_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实受控产品发布目录摘要",
+          "ref": ""
+        },
+        {
+          "name": "validation_status",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "validated/revoked",
+          "ref": ""
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前可用状态真实CAS",
+          "ref": ""
+        }
+      ],
+      "origin": "U21-working.93",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "profile_code",
+          "revision_no"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "revision_no",
+            "lifecycle_version"
+          ],
+          "expression": "revision_no>0 AND lifecycle_version>0",
+          "meaning": "正版本"
+        },
+        {
+          "columns": [
+            "validation_status"
+          ],
+          "expression": "validation_status IN ('validated','revoked')",
+          "meaning": "历史镜像撤销不删"
+        },
+        {
+          "columns": [
+            "profile_document_digest"
+          ],
+          "expression": "profile_document_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "publisher_manifest_digest"
+          ],
+          "expression": "publisher_manifest_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "profile_schema_revision_id"
+        ],
+        [
+          "tenant_id",
+          "profile_document_revision_id"
+        ],
+        [
+          "tenant_id",
+          "profile_document_revision_id",
+          "profile_document_digest"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "沿合同镜像同级可信发布与企业采纳，不是普通用户上传JSON即可生效；没有验证发行来源拒绝。内容不可变，可用状态受控进版。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "内容不可变，只有validation_status/lifecycle_version受控进版。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "profile_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "profile_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "profile_document_revision_id",
+            "profile_document_digest"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "sha256"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "formula_revision_control",
+      "domain": "公式治理编制与发布",
+      "title": "公式真实流程控制",
+      "grain": "一个新式公式修订的实际当前流程",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "formula_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际公式内容",
+          "ref": "formula_revision"
+        },
+        {
+          "name": "formula_subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同公式真实强桥",
+          "ref": "business_subject"
+        },
+        {
+          "name": "governance_profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原采纳治理profile",
+          "ref": "formula_governance_profile_revision"
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实流程CAS",
+          "ref": ""
+        },
+        {
+          "name": "phase",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "独立于formula status的流程阶段",
+          "ref": ""
+        },
+        {
+          "name": "current_submission_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "当前/最近真实提交",
+          "ref": "formula_submission"
+        },
+        {
+          "name": "current_retirement_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "当前有效原退役预约",
+          "ref": "formula_resolution"
+        },
+        {
+          "name": "current_retirement_action",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有预约固定retire_schedule",
+          "ref": ""
+        },
+        {
+          "name": "current_retire_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同真实current预约原时刻",
+          "ref": ""
+        }
+      ],
+      "origin": "U21-working.93",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "id",
+          "governance_profile_revision_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "lifecycle_version"
+          ],
+          "expression": "lifecycle_version>0",
+          "meaning": "真实正CAS"
+        },
+        {
+          "columns": [
+            "phase"
+          ],
+          "expression": "phase IN ('draft','compiled','submitted','approved','released','returned','withdrawn','rejected','cancelled','retired')",
+          "meaning": "有限流程"
+        },
+        {
+          "columns": [
+            "current_retirement_resolution_id",
+            "phase"
+          ],
+          "expression": "current_retirement_resolution_id IS NULL OR phase IN ('released','retired')",
+          "meaning": "预约只已发布/退役"
+        },
+        {
+          "columns": [
+            "current_retirement_resolution_id",
+            "current_retirement_action",
+            "current_retire_at"
+          ],
+          "expression": "(current_retirement_resolution_id IS NULL AND current_retirement_action IS NULL AND current_retire_at IS NULL) OR (current_retirement_resolution_id IS NOT NULL AND current_retirement_action IS NOT NULL AND current_retirement_action='retire_schedule' AND current_retire_at IS NOT NULL)",
+          "meaning": "预约导航三项同有同无"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id"
+        ],
+        [
+          "tenant_id",
+          "formula_subject_id"
+        ],
+        [
+          "tenant_id",
+          "governance_profile_revision_id"
+        ],
+        [
+          "tenant_id",
+          "current_submission_id"
+        ],
+        [
+          "tenant_id",
+          "current_retirement_resolution_id"
+        ],
+        [
+          "tenant_id",
+          "formula_subject_id",
+          "formula_revision_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "id",
+          "current_submission_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "id",
+          "current_retirement_resolution_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "id",
+          "current_retirement_resolution_id",
+          "current_retirement_action",
+          "current_retire_at"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "所有新编制与动作核formula.row_version/control.lifecycle_version双CAS；旧无control不自动造1。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "仅phase/导航/lifecycle_version成功事务可变；固定历史不覆盖。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id"
+          ],
+          "target": "formula_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_subject_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "governance_profile_revision_id"
+          ],
+          "target": "formula_governance_profile_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_submission_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_retirement_resolution_id"
+          ],
+          "target": "formula_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_subject_id",
+            "formula_revision_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id",
+            "current_submission_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id",
+            "current_retirement_resolution_id"
+          ],
+          "target": "formula_resolution",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id",
+            "current_retirement_resolution_id",
+            "current_retirement_action",
+            "current_retire_at"
+          ],
+          "target": "formula_resolution",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "id",
+            "action",
+            "retire_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "formula_check_run",
+      "domain": "公式治理编制与发布",
+      "title": "公式编译模拟与退役影响真实报告",
+      "grain": "某公式/程序在一个确定完整来源上的一次检查报告",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "formula_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际公式",
+          "ref": "formula_revision"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际同父流程",
+          "ref": "formula_revision_control"
+        },
+        {
+          "name": "governance_profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原固定profile",
+          "ref": "formula_governance_profile_revision"
+        },
+        {
+          "name": "kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "compile/simulation/retirement_impact",
+          "ref": ""
+        },
+        {
+          "name": "outcome",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "passed/failed/incomplete",
+          "ref": ""
+        },
+        {
+          "name": "program_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "compile失败可无程序；其余必须真实",
+          "ref": "formula_program_revision"
+        },
+        {
+          "name": "program_digest",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同实际程序摘要",
+          "ref": ""
+        },
+        {
+          "name": "formula_content_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原完整表达式/绑定/输出内容",
+          "ref": ""
+        },
+        {
+          "name": "comparison_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定业务依赖比较；不含自身流程推进/actor",
+          "ref": ""
+        },
+        {
+          "name": "capture_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实完整源Schema",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "capture_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原输入输出/来源/错误完整归档",
+          "ref": "document_revision"
+        },
+        {
+          "name": "capture_document_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原归档文件sha",
+          "ref": ""
+        },
+        {
+          "name": "suite_document_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "仅simulation固定完整案例集",
+          "ref": "document_revision"
+        },
+        {
+          "name": "suite_document_digest",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同案例集实际sha",
+          "ref": ""
+        },
+        {
+          "name": "required_case_count",
+          "type": "integer",
+          "nullable": true,
+          "default_sql": null,
+          "description": "incomplete可未知NULL；不是假0",
+          "ref": ""
+        },
+        {
+          "name": "observed_case_count",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已捕获案例数",
+          "ref": ""
+        },
+        {
+          "name": "proposed_retire_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "仅retirement_impact拟生效时刻",
+          "ref": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原报告准入有效截止，不改原outcome",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次compile/simulate检查动作回执，不冒业务执行",
+          "ref": "command_receipt"
+        }
+      ],
+      "origin": "U21-working.93",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "formula_revision_id",
+          "control_id",
+          "kind",
+          "outcome"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "formula_revision_id",
+          "program_revision_id",
+          "kind",
+          "outcome"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "kind"
+          ],
+          "expression": "kind IN ('compile','simulation','retirement_impact')",
+          "meaning": "三类检查"
+        },
+        {
+          "columns": [
+            "outcome"
+          ],
+          "expression": "outcome IN ('passed','failed','incomplete')",
+          "meaning": "三态"
+        },
+        {
+          "columns": [
+            "program_revision_id",
+            "program_digest",
+            "kind",
+            "outcome"
+          ],
+          "expression": "(kind='compile' AND outcome IN ('failed','incomplete') AND program_revision_id IS NULL AND program_digest IS NULL) OR (kind='compile' AND outcome='passed' AND program_revision_id IS NOT NULL AND program_digest IS NOT NULL) OR (kind IN ('simulation','retirement_impact') AND program_revision_id IS NOT NULL AND program_digest IS NOT NULL)",
+          "meaning": "编译失败无程序，其他完整同有"
+        },
+        {
+          "columns": [
+            "kind",
+            "suite_document_revision_id",
+            "suite_document_digest"
+          ],
+          "expression": "(kind='simulation' AND suite_document_revision_id IS NOT NULL AND suite_document_digest IS NOT NULL) OR (kind IN ('compile','retirement_impact') AND suite_document_revision_id IS NULL AND suite_document_digest IS NULL)",
+          "meaning": "suite不伪通用Dataset"
+        },
+        {
+          "columns": [
+            "kind",
+            "proposed_retire_at"
+          ],
+          "expression": "(kind='retirement_impact' AND proposed_retire_at IS NOT NULL) OR (kind IN ('compile','simulation') AND proposed_retire_at IS NULL)",
+          "meaning": "影响时刻真固定"
+        },
+        {
+          "columns": [
+            "required_case_count",
+            "observed_case_count",
+            "outcome",
+            "kind"
+          ],
+          "expression": "observed_case_count>=0 AND (required_case_count IS NULL OR required_case_count>=0) AND (outcome='incomplete' OR required_case_count IS NOT NULL) AND (kind<>'simulation' OR outcome<>'passed' OR (required_case_count IS NOT NULL AND required_case_count>0 AND observed_case_count=required_case_count))",
+          "meaning": "模拟passed必须全部非空必需案例，未知不填0"
+        },
+        {
+          "columns": [
+            "program_digest"
+          ],
+          "expression": "program_digest IS NULL OR program_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "formula_content_digest"
+          ],
+          "expression": "formula_content_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "comparison_digest"
+          ],
+          "expression": "comparison_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "capture_document_digest"
+          ],
+          "expression": "capture_document_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "suite_document_digest"
+          ],
+          "expression": "suite_document_digest IS NULL OR suite_document_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "required_case_count",
+            "observed_case_count"
+          ],
+          "expression": "required_case_count IS NULL OR observed_case_count<=required_case_count",
+          "meaning": "计数字段只计必需cases；可选case另原归档，不混超集"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id"
+        ],
+        [
+          "tenant_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "governance_profile_revision_id"
+        ],
+        [
+          "tenant_id",
+          "program_revision_id"
+        ],
+        [
+          "tenant_id",
+          "capture_schema_revision_id"
+        ],
+        [
+          "tenant_id",
+          "capture_document_revision_id"
+        ],
+        [
+          "tenant_id",
+          "suite_document_revision_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "program_revision_id",
+          "formula_revision_id",
+          "program_digest"
+        ],
+        [
+          "tenant_id",
+          "capture_document_revision_id",
+          "capture_document_digest"
+        ],
+        [
+          "tenant_id",
+          "suite_document_revision_id",
+          "suite_document_digest"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "governance_profile_revision_id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [
+        [
+          "tenant_id",
+          "id",
+          "formula_revision_id",
+          "program_revision_id",
+          "kind",
+          "outcome"
+        ]
+      ],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "完整归档保全部case actual/expected及比较；report与program源当前性按稳定比较独立核，不能挑旧passed绕最新失败。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "正文与来源摘要不可覆盖；仅受控状态/版本链与失效事件，正式引用RESTRICT",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id"
+          ],
+          "target": "formula_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "governance_profile_revision_id"
+          ],
+          "target": "formula_governance_profile_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "program_revision_id"
+          ],
+          "target": "formula_program_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "capture_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "capture_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "suite_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "program_revision_id",
+            "formula_revision_id",
+            "program_digest"
+          ],
+          "target": "formula_program_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id",
+            "program_digest"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "capture_document_revision_id",
+            "capture_document_digest"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "sha256"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "suite_document_revision_id",
+            "suite_document_digest"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "sha256"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "governance_profile_revision_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id",
+            "governance_profile_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "formula_submission",
+      "domain": "公式治理编制与发布",
+      "title": "公式固定程序冻结送审",
+      "grain": "一个真实公式/流程的一次独立冻结提交",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "formula_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际公式",
+          "ref": "formula_revision"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际同父流程",
+          "ref": "formula_revision_control"
+        },
+        {
+          "name": "program_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结真实程序",
+          "ref": "formula_program_revision"
+        },
+        {
+          "name": "program_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结程序摘要",
+          "ref": ""
+        },
+        {
+          "name": "formula_content_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结完整内容",
+          "ref": ""
+        },
+        {
+          "name": "observed_formula_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "送审前真实内容CAS",
+          "ref": ""
+        },
+        {
+          "name": "compile_run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实passed compile报告",
+          "ref": "formula_check_run"
+        },
+        {
+          "name": "compile_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定compile",
+          "ref": ""
+        },
+        {
+          "name": "simulation_run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实passed simulation报告",
+          "ref": "formula_check_run"
+        },
+        {
+          "name": "simulation_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定simulation",
+          "ref": ""
+        },
+        {
+          "name": "required_outcome",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定passed用于组合FK",
+          "ref": ""
+        },
+        {
+          "name": "approved_input_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "审批冻结业务依赖输入摘要",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实创建审批实例",
+          "ref": "approval_instance"
+        },
+        {
+          "name": "target_command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "限定formula.publishApproved真实合同",
+          "ref": "contract_command_revision"
+        },
+        {
+          "name": "target_command_code",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定formula.publishApproved",
+          "ref": ""
+        },
+        {
+          "name": "governance_profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原固定治理profile",
+          "ref": "formula_governance_profile_revision"
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原送审时刻",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原送审完成回执",
+          "ref": "command_receipt"
+        }
+      ],
+      "origin": "U21-working.93",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "approval_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "approval_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "formula_revision_id",
+          "control_id",
+          "approval_id",
+          "program_revision_id",
+          "program_digest",
+          "formula_content_digest",
+          "approved_input_digest",
+          "target_command_revision_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "observed_formula_version"
+          ],
+          "expression": "observed_formula_version>0",
+          "meaning": "实际正CAS"
+        },
+        {
+          "columns": [
+            "compile_kind",
+            "simulation_kind",
+            "required_outcome"
+          ],
+          "expression": "compile_kind='compile' AND simulation_kind='simulation' AND required_outcome='passed'",
+          "meaning": "检查kind/outcome不可混"
+        },
+        {
+          "columns": [
+            "target_command_code"
+          ],
+          "expression": "target_command_code='formula.publishApproved'",
+          "meaning": "不能跨动作消费批准"
+        },
+        {
+          "columns": [
+            "program_digest"
+          ],
+          "expression": "program_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "formula_content_digest"
+          ],
+          "expression": "formula_content_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "approved_input_digest"
+          ],
+          "expression": "approved_input_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id"
+        ],
+        [
+          "tenant_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "program_revision_id"
+        ],
+        [
+          "tenant_id",
+          "compile_run_id"
+        ],
+        [
+          "tenant_id",
+          "simulation_run_id"
+        ],
+        [
+          "tenant_id",
+          "approval_id"
+        ],
+        [
+          "tenant_id",
+          "target_command_revision_id"
+        ],
+        [
+          "tenant_id",
+          "governance_profile_revision_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "program_revision_id",
+          "formula_revision_id",
+          "program_digest"
+        ],
+        [
+          "tenant_id",
+          "compile_run_id",
+          "formula_revision_id",
+          "program_revision_id",
+          "compile_kind",
+          "required_outcome"
+        ],
+        [
+          "tenant_id",
+          "simulation_run_id",
+          "formula_revision_id",
+          "program_revision_id",
+          "simulation_kind",
+          "required_outcome"
+        ],
+        [
+          "tenant_id",
+          "target_command_revision_id",
+          "target_command_code"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "governance_profile_revision_id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "送审冻结program/compile/simulation及真实完整依赖；提交后不修改正文，部分审核不等全批准。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "正文与来源摘要不可覆盖；仅受控状态/版本链与失效事件，正式引用RESTRICT",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id"
+          ],
+          "target": "formula_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "program_revision_id"
+          ],
+          "target": "formula_program_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "compile_run_id"
+          ],
+          "target": "formula_check_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "simulation_run_id"
+          ],
+          "target": "formula_check_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "governance_profile_revision_id"
+          ],
+          "target": "formula_governance_profile_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "program_revision_id",
+            "formula_revision_id",
+            "program_digest"
+          ],
+          "target": "formula_program_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id",
+            "program_digest"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "compile_run_id",
+            "formula_revision_id",
+            "program_revision_id",
+            "compile_kind",
+            "required_outcome"
+          ],
+          "target": "formula_check_run",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id",
+            "program_revision_id",
+            "kind",
+            "outcome"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "simulation_run_id",
+            "formula_revision_id",
+            "program_revision_id",
+            "simulation_kind",
+            "required_outcome"
+          ],
+          "target": "formula_check_run",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id",
+            "program_revision_id",
+            "kind",
+            "outcome"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_command_revision_id",
+            "target_command_code"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "command_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "governance_profile_revision_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id",
+            "governance_profile_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "formula_approval_binding",
+      "domain": "公式治理编制与发布",
+      "title": "公式限定发布批准",
+      "grain": "一个全部独立批准的冻结提交的一次发布许可",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "formula_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际公式",
+          "ref": "formula_revision"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同父流程",
+          "ref": "formula_revision_control"
+        },
+        {
+          "name": "submission_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同冻结提交",
+          "ref": "formula_submission"
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实审批实例",
+          "ref": "approval_instance"
+        },
+        {
+          "name": "program_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结程序",
+          "ref": "formula_program_revision"
+        },
+        {
+          "name": "program_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结程序摘要",
+          "ref": ""
+        },
+        {
+          "name": "formula_content_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结内容摘要",
+          "ref": ""
+        },
+        {
+          "name": "approved_input_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原批准依赖摘要",
+          "ref": ""
+        },
+        {
+          "name": "target_command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "限定发布合同",
+          "ref": "contract_command_revision"
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "许可起",
+          "ref": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "半开许可止",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "active/consumed/revoked",
+          "ref": ""
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实批准绑定CAS",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全部批准原回执",
+          "ref": "command_receipt"
+        }
+      ],
+      "origin": "U21-working.93",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "submission_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "submission_id",
+          "approval_id",
+          "id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "state"
+          ],
+          "expression": "state IN ('active','consumed','revoked')",
+          "meaning": "绑定真实状态"
+        },
+        {
+          "columns": [
+            "lifecycle_version"
+          ],
+          "expression": "lifecycle_version>0",
+          "meaning": "真实正CAS"
+        },
+        {
+          "columns": [
+            "starts_at",
+            "expires_at"
+          ],
+          "expression": "starts_at<expires_at",
+          "meaning": "半开有效期"
+        },
+        {
+          "columns": [
+            "program_digest"
+          ],
+          "expression": "program_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "formula_content_digest"
+          ],
+          "expression": "formula_content_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        },
+        {
+          "columns": [
+            "approved_input_digest"
+          ],
+          "expression": "approved_input_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "摘要格式；内容真实/父链另核"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id"
+        ],
+        [
+          "tenant_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "submission_id"
+        ],
+        [
+          "tenant_id",
+          "approval_id"
+        ],
+        [
+          "tenant_id",
+          "program_revision_id"
+        ],
+        [
+          "tenant_id",
+          "target_command_revision_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "approval_id",
+          "submission_id"
+        ],
+        [
+          "tenant_id",
+          "program_revision_id",
+          "formula_revision_id",
+          "program_digest"
+        ],
+        [
+          "tenant_id",
+          "submission_id",
+          "formula_revision_id",
+          "control_id",
+          "approval_id",
+          "program_revision_id",
+          "program_digest",
+          "formula_content_digest",
+          "approved_input_digest",
+          "target_command_revision_id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "domain草稿批准不能替此native formula限定批准；发布同事务消费，撤回批准需独立治理。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "只state/lifecycle_version受控消费或撤销，原批准内容不变。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id"
+          ],
+          "target": "formula_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "submission_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "program_revision_id"
+          ],
+          "target": "formula_program_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "approval_id",
+            "submission_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "approval_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "program_revision_id",
+            "formula_revision_id",
+            "program_digest"
+          ],
+          "target": "formula_program_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id",
+            "program_digest"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "submission_id",
+            "formula_revision_id",
+            "control_id",
+            "approval_id",
+            "program_revision_id",
+            "program_digest",
+            "formula_content_digest",
+            "approved_input_digest",
+            "target_command_revision_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id",
+            "control_id",
+            "approval_id",
+            "program_revision_id",
+            "program_digest",
+            "formula_content_digest",
+            "approved_input_digest",
+            "target_command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "name": "formula_resolution",
+      "domain": "公式治理编制与发布",
+      "title": "公式完整追加处置历史",
+      "grain": "一次控制流程成功推进/独立审核/退役预约处置",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "formula_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际公式",
+          "ref": "formula_revision"
+        },
+        {
+          "name": "control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同父流程",
+          "ref": "formula_revision_control"
+        },
+        {
+          "name": "submission_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "涉及原冻结提交",
+          "ref": "formula_submission"
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "涉及真实原审批实例",
+          "ref": "approval_instance"
+        },
+        {
+          "name": "approval_step_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "涉及同实例原步骤",
+          "ref": "approval_step"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "涉及真实限定发布绑定",
+          "ref": "formula_approval_binding"
+        },
+        {
+          "name": "action",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "create/revise/compile_pass/submit/approve_step/reject_step/return/withdraw/cancel/publish/retire_schedule/retire_cancel/retire_effective",
+          "ref": ""
+        },
+        {
+          "name": "from_phase",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "create出生前NULL；其他真实前phase",
+          "ref": ""
+        },
+        {
+          "name": "to_phase",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实后phase",
+          "ref": ""
+        },
+        {
+          "name": "from_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "create0，其他真实正CAS",
+          "ref": ""
+        },
+        {
+          "name": "to_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "成功后CAS",
+          "ref": ""
+        },
+        {
+          "name": "retire_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "退役预约/取消/到期原时刻",
+          "ref": ""
+        },
+        {
+          "name": "previous_retirement_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "被替换/取消/生效的原预约",
+          "ref": "formula_resolution"
+        },
+        {
+          "name": "impact_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原真实影响报告",
+          "ref": "formula_check_run"
+        },
+        {
+          "name": "governing_approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "退役/撤销批准等独立治理实例",
+          "ref": "approval_instance"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名业务原因",
+          "ref": ""
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信实际事务时刻",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实本次处置回执",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "previous_retirement_action",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有原预约固定retire_schedule",
+          "ref": ""
+        },
+        {
+          "name": "previous_retire_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原预约真实时刻，替换不覆盖",
+          "ref": ""
+        },
+        {
+          "name": "impact_kind",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有真实impact固定retirement_impact",
+          "ref": ""
+        },
+        {
+          "name": "impact_outcome",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有真实impact固定passed",
+          "ref": ""
+        }
+      ],
+      "origin": "U21-working.93",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "id",
+          "action",
+          "retire_at"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "action"
+          ],
+          "expression": "action IN ('create','revise','compile_pass','submit','approve_step','reject_step','return','withdraw','cancel','publish','retire_schedule','retire_cancel','retire_effective')",
+          "meaning": "完整具名处置"
+        },
+        {
+          "columns": [
+            "from_phase",
+            "to_phase",
+            "from_version",
+            "to_version",
+            "action"
+          ],
+          "expression": "(action='create' AND from_phase IS NULL AND from_version=0 AND to_phase='draft' AND to_version=1) OR (action<>'create' AND from_phase IS NOT NULL AND from_phase IN ('draft','compiled','submitted','approved','released','returned','withdrawn','rejected','cancelled','retired') AND to_phase IN ('draft','compiled','submitted','approved','released','returned','withdrawn','rejected','cancelled','retired') AND from_version>0 AND to_version=from_version+1)",
+          "meaning": "出生与真实进版明确"
+        },
+        {
+          "columns": [
+            "action",
+            "retire_at"
+          ],
+          "expression": "(action IN ('retire_schedule','retire_cancel','retire_effective') AND retire_at IS NOT NULL) OR (action NOT IN ('retire_schedule','retire_cancel','retire_effective') AND retire_at IS NULL)",
+          "meaning": "取消也保原预约时刻"
+        },
+        {
+          "columns": [
+            "approval_step_id",
+            "approval_id"
+          ],
+          "expression": "approval_step_id IS NULL OR approval_id IS NOT NULL",
+          "meaning": "真实步骤须有实例"
+        },
+        {
+          "columns": [
+            "previous_retirement_resolution_id",
+            "previous_retirement_action",
+            "previous_retire_at"
+          ],
+          "expression": "(previous_retirement_resolution_id IS NULL AND previous_retirement_action IS NULL AND previous_retire_at IS NULL) OR (previous_retirement_resolution_id IS NOT NULL AND previous_retirement_action IS NOT NULL AND previous_retirement_action='retire_schedule' AND previous_retire_at IS NOT NULL)",
+          "meaning": "原预约父链完整显式非NULL"
+        },
+        {
+          "columns": [
+            "impact_run_id",
+            "impact_kind",
+            "impact_outcome"
+          ],
+          "expression": "(impact_run_id IS NULL AND impact_kind IS NULL AND impact_outcome IS NULL) OR (impact_run_id IS NOT NULL AND impact_kind IS NOT NULL AND impact_kind='retirement_impact' AND impact_outcome IS NOT NULL AND impact_outcome='passed')",
+          "meaning": "影响真实passed报告"
+        },
+        {
+          "columns": [
+            "action",
+            "impact_run_id",
+            "governing_approval_id"
+          ],
+          "expression": "action NOT IN ('retire_schedule','retire_cancel','retire_effective') OR (impact_run_id IS NOT NULL AND governing_approval_id IS NOT NULL)",
+          "meaning": "预约取消到期用原真实影响和治理批准，不另造批准"
+        },
+        {
+          "columns": [
+            "action",
+            "previous_retirement_resolution_id",
+            "previous_retire_at",
+            "retire_at"
+          ],
+          "expression": "action NOT IN ('retire_cancel','retire_effective') OR (previous_retirement_resolution_id IS NOT NULL AND previous_retire_at IS NOT NULL AND retire_at=previous_retire_at)",
+          "meaning": "取消/到期必须同原预约时刻，替换可新时刻"
+        },
+        {
+          "columns": [
+            "approval_binding_id",
+            "submission_id",
+            "approval_id"
+          ],
+          "expression": "approval_binding_id IS NULL OR (submission_id IS NOT NULL AND approval_id IS NOT NULL)",
+          "meaning": "限定批准父链必需完整"
+        },
+        {
+          "columns": [
+            "submission_id",
+            "approval_id"
+          ],
+          "expression": "submission_id IS NULL OR approval_id IS NOT NULL",
+          "meaning": "涉及冻结提交必须真实原审批实例"
+        },
+        {
+          "columns": [
+            "action",
+            "from_phase",
+            "to_phase"
+          ],
+          "expression": "(action='create' AND to_phase='draft') OR (action='revise' AND from_phase IN ('draft','compiled','returned','withdrawn','rejected') AND to_phase='draft') OR (action='compile_pass' AND from_phase IN ('draft','compiled','returned','withdrawn','rejected') AND to_phase='compiled') OR (action='submit' AND from_phase='compiled' AND to_phase='submitted') OR (action='approve_step' AND from_phase='submitted' AND to_phase IN ('submitted','approved')) OR (action='reject_step' AND from_phase='submitted' AND to_phase='rejected') OR (action='return' AND from_phase='submitted' AND to_phase='returned') OR (action='withdraw' AND from_phase IN ('submitted','approved') AND to_phase='withdrawn') OR (action='cancel' AND from_phase IN ('draft','compiled','returned','withdrawn','rejected') AND to_phase='cancelled') OR (action='publish' AND from_phase='approved' AND to_phase='released') OR (action IN ('retire_schedule','retire_cancel') AND from_phase='released' AND to_phase='released') OR (action='retire_effective' AND from_phase='released' AND to_phase='retired')",
+          "meaning": "逐动作有限转移，不可任意phase赋值"
+        },
+        {
+          "columns": [
+            "action",
+            "from_phase",
+            "governing_approval_id"
+          ],
+          "expression": "action<>'withdraw' OR from_phase<>'approved' OR governing_approval_id IS NOT NULL",
+          "meaning": "撤已批准需独立治理"
+        },
+        {
+          "columns": [
+            "action",
+            "to_phase",
+            "approval_binding_id"
+          ],
+          "expression": "(action<>'publish' AND NOT (action='approve_step' AND to_phase='approved')) OR approval_binding_id IS NOT NULL",
+          "meaning": "全部批准/发布必须真实限定binding"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id"
+        ],
+        [
+          "tenant_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "submission_id"
+        ],
+        [
+          "tenant_id",
+          "approval_id"
+        ],
+        [
+          "tenant_id",
+          "approval_step_id"
+        ],
+        [
+          "tenant_id",
+          "approval_binding_id"
+        ],
+        [
+          "tenant_id",
+          "previous_retirement_resolution_id"
+        ],
+        [
+          "tenant_id",
+          "impact_run_id"
+        ],
+        [
+          "tenant_id",
+          "governing_approval_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "previous_retirement_resolution_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "submission_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "previous_retirement_resolution_id",
+          "previous_retirement_action",
+          "previous_retire_at"
+        ],
+        [
+          "tenant_id",
+          "impact_run_id",
+          "formula_revision_id",
+          "control_id",
+          "impact_kind",
+          "impact_outcome"
+        ],
+        [
+          "tenant_id",
+          "approval_id",
+          "approval_step_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "submission_id",
+          "approval_id",
+          "approval_binding_id"
+        ],
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "approval_id",
+          "submission_id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [
+        [
+          "tenant_id",
+          "formula_revision_id",
+          "control_id",
+          "id",
+          "action",
+          "retire_at"
+        ]
+      ],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "全部追加历史，部分approve phase可同但CAS进版；未来预约不提前改retired，取消/替换完整保原身份。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "正文与来源摘要不可覆盖；仅受控状态/版本链与失效事件，正式引用RESTRICT",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id"
+          ],
+          "target": "formula_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "control_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "submission_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_step_id"
+          ],
+          "target": "approval_step",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "formula_approval_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_retirement_resolution_id"
+          ],
+          "target": "formula_resolution",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_run_id"
+          ],
+          "target": "formula_check_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "governing_approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id"
+          ],
+          "target": "formula_revision_control",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "previous_retirement_resolution_id"
+          ],
+          "target": "formula_resolution",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "submission_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "previous_retirement_resolution_id",
+            "previous_retirement_action",
+            "previous_retire_at"
+          ],
+          "target": "formula_resolution",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "id",
+            "action",
+            "retire_at"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "impact_run_id",
+            "formula_revision_id",
+            "control_id",
+            "impact_kind",
+            "impact_outcome"
+          ],
+          "target": "formula_check_run",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "formula_revision_id",
+            "control_id",
+            "kind",
+            "outcome"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id",
+            "approval_step_id"
+          ],
+          "target": "approval_step",
+          "target_columns": [
+            "tenant_id",
+            "instance_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "submission_id",
+            "approval_id",
+            "approval_binding_id"
+          ],
+          "target": "formula_approval_binding",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "submission_id",
+            "approval_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "approval_id",
+            "submission_id"
+          ],
+          "target": "formula_submission",
+          "target_columns": [
+            "tenant_id",
+            "formula_revision_id",
+            "control_id",
+            "approval_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    }
+  ]
+}

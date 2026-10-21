@@ -1,0 +1,47 @@
+# P3 七入口写前判定：最小阶段修复
+
+Rules：只方案；512封定、共享159/v3根、总方案/记忆/导航只读，只写本目录。无数据库、服务、银行、KMS/对象执行，无新AV/待办扣减。遵守用户“避免过度设计”：本次不再扩阶段平台或20技术操作。
+
+## 复用、必要新增与避免重复
+
+复用既有v3 PreparedPlan、事务持锁控制器、权限/规则/批准框架以及512准确Source/Used。自包含Schema复制必要定义只是引用闭包，不是数百个新服务或实体。
+
+只补三个必要内部类型：Held描述既有控制器的当前事务句柄；FinalInput承载准确B、v3计划与锁后新读资料；FinalDecision给短的本次判定。Held不是数据库表、可转让令牌或新锁平台。调用者不能凭JSON字段自证持锁，server必须向本次实际连接/事务控制器核实际root集合/模式/tenant/shard/plan。不同命令只固定准确身份和数据类型，不分别建立7套持锁设施。
+
+只保一份完整锁后Source。去掉草稿的重复root行传输、独立guard payload、多个阶段摘要、91组判据结果摘要与新通用evaluator注册层。29表字段目录仅给既有框架内部读取参考，不是新增API。PostWriteRecord只是同事务写后适配现有SourceUsed，复用其final_recheck两摘要，不建新DB实体/commit平台。20技术角色只沿512引用，未新增运输层。
+
+## 阅读入口
+
+先读[七入口准确映射](七准确入口写前写后定义与v3优先映射513.json)、[最小Schema](七入口独立写前判定与写后接合.bundle.schema.json)，再读[具体字段与91条判据索引](七入口具体字段判据与写前写后消费513.json)。判据是13×7现有责任索引，不是91个新接口、Schema proof或持久化对象。最后看[有限核查](独立引擎闭包与有限关系反例报告513.json)。
+
+## 写前与写后
+
+纯B先按原准确Schema和选中命令既有canonicalization冻结，不能反读本次Used/未来receipt/outbox。v3可信compiler从真实FK、当前资格和领域/条件来源合全部实例、最强模式后全序。512内嵌旧rootRecipe仅原领域模板，现行v3共同资格并集优先；permitted枚举不是实际锁清单。
+
+控制器实际持有所有根后，另起READ COMMITTED新statement。FinalInput的LockedFinalSource把全部Capture.stage收紧为locked_final_recapture；SourceView必须与Held同实际连接/事务且语句序号严格递增且实际在锁完成后发起，日志时刻不早于锁完成（允许同一微秒），当前Source/authority/原纯B与tenant/shard/epoch/命令身份对等。保持旧快照即使填locked_final字符串也不成立，常量不是来源真实性。
+
+FinalInput不得消费整体Used。FinalDecision只在该实际事务仍持锁、当前权限和全部准确领域判据满足时给admit_same_transaction；deny、incomplete、reprepare或reconcile_original_key都不写领域。准备未持锁、租户/连接错、权限拒绝、私有比较失配、源不完整/截断、根/成员变化分别处理，不能借true布尔或摘要同形放行。
+
+写后才形成PostWriteRecord：真实领域结果和实际business receipt与现有SourceUsed同事务；其中Used.final_recheck.inputDigest指真实FinalInput，decisionDigest指真实FinalDecision，Used.sourceDigest指锁后Source。Used只记录已经发生的写前判定，不倒灌为写前输入；没有本次future commitLSN/receipt作为来源。
+
+## 精确来源与隐私
+
+共享资格控制行由既有框架在真实root/正确SHARE-UPDATE角色下读取；版本相同不证明所有子集合没变。journal_entry为不可变锚，技术row_version不加1、不凭status enum授draft编辑/post/unpost。完整allocation正反向成员由账户根与所有实际writer共同保护，新正式journal头/行由准确posting writer同事务一次创建；不能用父版本冒全集。
+
+bank create的号码身份比较、cash create的完整源元组比较复用既有私有组件，锁外准备、只把必要existing identity/control/version及非秘密结果带到本次内部调用，final比当前版本/head。没有比较就incomplete，不向普通source/AI输alias/cipher/号码/完整源值或KMS对象句柄。既有核验历史与今天权源分开，锁内不等待外部系统。
+
+## journal真实依赖
+
+close、suspend、cash handover保512原三入口的真实basis/影响profile条件。activate/resume仅在实际受准risk/profile要求时使用本513新加的51/53/54条件，Source与写后Used一起补，不能把512原无该分支说成原来已支持。无需要须固定解释器证实，不由B选NA。bank create/cash create本次账号尚不存在，不预造未来账号或journal头；若profile强需该既有来源，属于profile不相容，deny并先调整准确设计。
+
+cash_movements与journal_allocations只选一口径；statement_observation不作批准期初；未知不0、完整反向/回填/水位后变化不按status/time裁掉。交接B无policyRevisionId，本次handover政策由真实scope/可信时刻完整binding竞争派生，不拿vault创建policy冒充。
+
+## 原键恢复与边界
+
+真实命令unique为(tenant,command_code,idempotency_key)，原actor再判读原结果资格，不能把别人的同key冲突当不存在。真实no_prior_receipt_proven仍要完整absence/唯一与祖先协议。committed_known需真实receipt ID；unknown/in_progress允许确实未知时NULL，绝不预造reconciliationTaskId。提交结果未知只原key查真实原签收/原Schema快照，不换key重发；当前已撤销权限不篡改旧事实，也不自动授原结果秘密读取。
+
+本包完成可审阅的阶段修复候选；具体UUID、真实服务注册和并发运行留实施阶段，非本轮文档前置。尚未正式接合所有writer、全54选择、当前source151/角色502、真实producer/事务控制器或权限消费者；不能以Schema形状或有限关系例关闭这些采用事项。主代理统一评审、记忆和导航。
+
+失败捕获尚无真实Source时，非admit Decision的sourceCaptureNonce明确可NULL，不造未来采集ID。actualBusinessReceiptId对应本次实际command_receipt.id；新结果与SourceUsed按既有归档协议同事务写齐。FinalDecision仅在server内部由实际持锁连接直接消费，不能发给客户端作为可回放写入票据。
+
+历史具名文档正文复用锁外已解码且按原Schema/摘要核准的不可变内容；锁后只重新读取其真实元数据/完整成员/当前release-access资格并核同一原件，不在持锁期间下载对象、调用KMS或等待人。本次不新增缓存平台。

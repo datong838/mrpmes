@@ -1,0 +1,70 @@
+# U21全参数族原生编制控制固定采纳与实际Scope统一设计
+
+2026-10-15；MEM-0178。承97参数正文、144/145/246/291编制与控制职责，逐个读取23族46公开请求并保typed parameters原Shape，补双质量native revise，两类分类和实际Scope分别核。只设计不执行企业规则。
+
+## 1. 全部原生生产者的有限范围
+
+原十八业务族+engineeringSpec+四专用工程/质量族，共23族create/revise46入口，统一新版u21-native-rule-authoring.2；不改code。291双质量domain create/revise v3及materialize仍原样；另增rule.qualityObligation.reviseNativeDraft与rule.qualityExemptionScope.reviseNativeDraft，明确已出生native修订编辑，不能把native UUID发送到domain revise入口。新quality没有直接createNative旁路，首次出生仍走已准材料转换。
+
+每入口parameterFamily固定本族，definition.rule_kind从真实definition和固定adoption允许集合取得；response.ruleKind是实际十五kind之一，不把credit/costAllocation/qualityConcession等参数族名称直接写入SQL kind。三者family/kind/purpose同时由已签配置和业务用途核，不能据名字猜对应关系。复制原typed parameters仅保持结构定义，不因此宣称各企业业务公式已经等价，U23语义案例继续。
+
+## 2. 请求与两CAS的实际对象
+
+create：definition真实row_version、profileAdoptionId、engineManifestRevisionId、原typed parameters、完整新Scope、可选baselineRevision(id/contentDigest)及受权sourceEvidence；所有版本字符串，algorithm.version符号版不当CAS。revise另有ruleRevision的row_version与ruleControl.lifecycle_version，control同实际rule且rule.definition本definition。旧draft.id别名在新版取消，防止和domain_draft混用。
+
+adoption必须真实同definition/profile、参数Schema/验证器/必需案例三镜像对应本族、current profile/key/control允许；新编制显式固定adoption，不能发布时悄换definition.current指针。baseline必须同definition且有可追溯原released内容/原digest；后来retired仍可作为历史基线解释，不拿当前CAS冒原内容。未知原release或Schema不补默认。请求不给future control/native IDs、批准、passed或受信collector行。
+
+create同definition锁分revision_no，并同事务native revision/control/真实subject/receipt/事件出生；新control为确实创建的CAS，不给旧候选补1。revise只phase draft/validated/returned/withdrawn/rejected且无活动实例、未converted其他来源等冲突，核两个CAS后改完整参数/Scope/IO/evidence、清旧可用验证和模拟/批准资格并回draft，两真实可变行各进版，旧报告/决定留原。validated无活动审批时允许直接修订，两个CAS同核并将status/phase回draft、validated_at清空及原评估资格失效；released/retired/cancelled都禁止正文编辑。原生修改不改变原库存/订单/工资事实，不激活business binding。
+
+## 3. 科学的新Scope与权限角色分离
+
+统一Scope封闭legalEntityIds非空，site/item/partner/spec/operationType/employee/team IDs允许明确空不限但须全声明范围授权，matchingDateBasis是原五有限值、半开validFrom/validUntil、priority。每维实际映射business_rule_binding标量列，源对象同tenant/主体/合法关系；展开最大500完整合法组合，超预算拒绝，不截断、也不把任意笛卡尔积当真实业务组合。某family/算法不支持employee/team等维时由具名Scope能力拒绝，不能悄忽略。
+
+五工程专用purpose保原engineering_spec_revision/route_parameter_profile/quality_applicability/quality_criterion_resolution/quality_sampling_sharing及原matchingDateBasis；其余十八业务族purposeMode=family_derived、purpose=NULL，语义由固定adoption.parameter_family和明确native发布来源决定，legal_entity仍必须真值。NULL只表示没有工程专用职责码，不让旧未知NULL binding变成新全租户许可；消费端只有明确新authoring-body/真实publication/adoption链才可按本族接纳。没有本族业务Scope compiler/不支持的日期或维度明确拒绝/不完整，不用NULL兜底。
+
+旧候选scope.roleIds没有business binding角色列；user_role是系统权限关系，不能拿它分配工资或扩大生产Scope。新版不接roleIds，不隐式删它再执行。业务岗位范围应在U22/U23通过明确岗位/人员/班组/资格资料映射到稳定业务范围，缺岗位归属不能从权限角色猜。原非空roleIds候选必须明确改成有依据的员工/班组范围或提出独立业务岗位模型修订；这一设计余项仍登记，不能宣布旧功能已被删除或岗位全部等价。
+
+businessDate只是经营日上下文；选版时点从原订单/事件/工资期间/工程生效事实和厂区日历推导，不让caller自报日期选择更宽政策。匹配规则kind/参数族/用途和不可突破义务，不以当前执行岗位选更宽业务policy。
+
+## 4. 原生正文与不可变出生来源
+
+统一native.authoring-body.2保存definition/family/engine/adoption/typed parameters/Scope/evidence、编制source合同及原请求业务日。typed parameter为25族精确oneOf，普通23从原canonical参数Shape保留，双quality从291 v3明确取得scope policy v2。原header迁移不能把参数改成自由json/script。
+
+origin为direct_native或materialized_domain。direct保真实出生command/schema/receipt；domain保真实sourceDraft/revision/content、conversion/claim/subject/receipt和birth摘要，沿291原conversion/claim/subject槽复核同native目标。所有revise都保原origin不覆，current内容变化与birth内容分开。已知现代来源可转换到新版正文，但必须完整来源与明确采纳；旧未知source/control不靠file名/字段名初始化。
+
+dual quality reviseNative可以改变当前参数/Scope，但材料批准只证明出生，不能证明新内容被批准；本次回draft并重走289原生验证/模拟/独立业务审批/发布。raw domain已converted仍保原，不能把其批准更新成今天新参数。origin.id存在不够，真实parent/source/body digest和formalSubject exact-target都核。
+
+## 5. 事务、结果与幂等
+
+同tenant政策owner和配置分片；definition→rule/control→profile/key控制→来源与当前授权固定锁序，全producer同definition序号锁。创建合法native编号/两个变更实体及subject，修订只两CAS和完整内容；失败全rollback，不留下rule无control或receipt success。参数/完整Scope摘要覆盖当前正文，出生origin保持。客户端不指定affectedObjects或改变原born receipt。
+
+每response/event统一给ruleRevisionId/ruleVersion、ruleControlId/controlVersion、revisionNo、definitionId/profileAdoptionId/family/actual kind、contentDigest/scopeDigest、state=draft。receipt affectedObjects恰一native rule和恰一native control，版本都是本次真实提交值；fixed subject等没有假版本。相同code/key/body返回原结果，不拿今天current版改原回执；异body拒绝，unknown先对账，不换key重发。
+
+所有新增profile禁通用导入；原60允许及typed005原镜像不扩，本代码清单升版不是新增运行权限。新版core业务族历史参数Shape保留；普通旧请求里roleIds/整数版本/draft混称仅历史解释，不可成为绕新control的执行路径。
+
+## 6. 本轮审查和接续
+
+23族46入口参数逐个对照，2quality native修订接入明确producer，Scope字段均实际有列，25个参数body分支与旧来源字节一致；旧canonical/core/四专用八角色及291 v3保持原字节。模型90不改。
+
+公共native生产者维护设计在本轮补齐，实际dispatcher/SQL/签发未实现。Scope岗位归属与各family业务模拟、参数内真实引用/单位及受信Scope compiler仍各域须完整语义收敛；不能把48合同结构检查宣称所有业务规则已验证。下一typed006及现场query/native、完整公式IR/客户确认/平面多行组装，U22各岗/U23全政策/U24逐报表/U25容量及整体自审继续。
+
+[数据库222](../../dbmodule/新MES数据库模型方案/222-U21原生编制双CAS参数族种类与Scope字段对照.md)。
+
+导入自审纠正：原60allow中有十八旧native create代码；本轮禁止的是48个明确新profile，不能把这些代码整体写入forbidden同时又保allow。Manifest032追加精确版本禁止矩阵，旧60对象完全保原；old code allow不授新Schema执行，typed006需另签固定adoption/Scope/控制适配。旧canonical仍可解释，是否可执行必须由实际dispatcher/完整当前准入核，不能绕新control。
+
+292/数据库222：23族46native编制入口+双quality reviseNative两入口统一固定adoption/真实rule与control双CAS、原参数Shape、实际Scope与不可变origin。147新Schema总2966；403动作269查询204共享/91profile103manifest；Manifest03260allow343forbid。model90不改；权限role不冒业务岗位范围，U22/U23岗位语义与全业务算法仍待。
+
+自审补强：当前native正文显式schemaVersion/contentSchemaRevisionId/lastAuthoringCommandRevisionId/receipt/businessDate与可空baseline，出生origin不变；仅origin的旧出生合同不能用于猜今天正文Schema。双quality正文只允许真实materialized_domain出生，不能伪direct路径。48完整请求/25正文/参数原Shape及Scope十二实际列逐项核，均是设计结构例非业务准入。
+
+终态易用性审查：本轮新版明确替代145/246早期可编辑阶段清单，validated且无活动审批允许修订并同步清资格，历史报告保留；48个逐版manifest的authoringLifecyclePolicy同该规则，released/retired/cancelled仍冻结。不是绕审批的正文更新。
+
+
+## MEM-0432 发货政策两作者与受控发布
+
+发货政策编制形成两专用作者、九生命周期与签发/采纳准确复用方案；26→27参数族只需一CHECK差异提案，不改inventory大类/用途或增表。19结构、17实际来源表、14形状模板与12业务判据已定义；完整正文.parameters与源codec jsonValue层次纠正。提案及全部治理尚未统一整合为全平台候选。
+
+[432编制发布完整方案](全波次设计附件/U25整轮审查/policy432/README.md)明确inventory大类不等countVariance参数族，新shipmentPolicy需要一CHECK差异；仅两个新作者，现有九生命周期/验证采纳/Suite及独立模拟治理按各自用途复用。新作者engineAlgorithmRevisionId真指product_algorithm_revision，固定simulationAdoptionId不混validation采纳。
+
+parameter_payload存完整authoring体，426参数取其中parameters；raw codec路径为parameter_payload.jsonValue.parameters，jsonValue不是SQL存储键。保存草稿、形状pass、业务模拟、独立批准、发布与实际发货分别显示，不可配置关闭产品基础守恒。当前141/592保持，本独立提案和9个既有未选模拟治理仍须集中整合。
+
+接续原量归属prepare/apply和独立计件两组完整设计，随后集中整合模型差异、两个发货政策作者及未进入592的既有模拟治理依赖，再做全writer/深层正文、各域岗位输出Wiki和十四要求终审。当前1415/物流72位置不减；141仍完整评审模型，432一CHECK提案单列。

@@ -1,0 +1,108 @@
+{
+  "status": "PROPOSED_NOT_APPLIED",
+  "baselineVersion": "U21-working.91",
+  "baselineSha256": "7b447980e9bd5fdbc877db352c9d7f51b629cfb291270dd0272eb65bf8b0376a",
+  "rationale": "现formula_revision只expression/input_schema及状态；缺不可变编译产物、真实输入捕获和发布来源",
+  "formula_revision_additions": [
+    {
+      "name": "language_contract_code",
+      "type": "varchar(64)",
+      "nullable": true,
+      "meaning": "新mes.formula.2，旧NULL仅历史"
+    },
+    {
+      "name": "content_digest",
+      "type": "varchar(64)",
+      "nullable": true,
+      "meaning": "表达式/完整输入映射/输出域固定内容，不含自身/当前状态"
+    },
+    {
+      "name": "current_program_revision_id",
+      "type": "uuid",
+      "nullable": true,
+      "meaning": "实际同公式编译产物导航；发布冻结，不以最新编译替历史"
+    }
+  ],
+  "newTables": [
+    {
+      "name": "formula_program_revision",
+      "grain": "同formula_revision固定语义/解析器的一份编译产物",
+      "columns": {
+        "id": "uuid NN",
+        "tenant_id": "uuid NN",
+        "formula_revision_id": "uuid NN",
+        "program_no": "integer NN positive",
+        "language_contract_code": "varchar(64) NN",
+        "parser_algorithm_revision_id": "uuid NN FK product_algorithm_revision",
+        "semantic_schema_revision_id": "uuid NN FK contract_schema_revision",
+        "program_document_revision_id": "uuid NN FK document_revision",
+        "program_document_digest": "varchar(64) NN",
+        "program_digest": "varchar(64) NN",
+        "formula_content_digest": "varchar(64) NN",
+        "input_binding_digest": "varchar(64) NN",
+        "created_at": "timestamptz NN",
+        "created_by": "uuid NN FK user_account"
+      },
+      "keys": [
+        "PK(tenant,id)",
+        "UQ(tenant,formula_revision_id,program_no)",
+        "UQ(tenant,id,formula_revision_id,program_digest)",
+        "FK(tenant,formula_revision_id)→formula_revision(tenant,id)",
+        "FK(tenant,program_document_revision_id,program_document_digest)→document_revision(tenant,id,sha256)"
+      ],
+      "immutability": "内容永久追加，RESTRICT；已发布formula固定program，不热换parser"
+    },
+    {
+      "name": "formula_evaluation_revision",
+      "grain": "一次真实目标意图对一formula program的一份完整评估/原输入归档",
+      "columns": {
+        "id": "uuid NN",
+        "tenant_id": "uuid NN",
+        "program_revision_id": "uuid NN",
+        "formula_revision_id": "uuid NN",
+        "program_digest": "varchar(64) NN",
+        "target_command_revision_id": "uuid NN FK contract_command_revision",
+        "target_idempotency_key": "varchar(128) NN",
+        "target_payload_digest": "varchar(64) NN",
+        "evaluation_purpose": "varchar(32) NN simulation/execution",
+        "capture_document_revision_id": "uuid NN FK document_revision",
+        "capture_document_digest": "varchar(64) NN",
+        "input_digest": "varchar(64) NN",
+        "result_digest": "varchar(64) NN",
+        "outcome": "varchar(16) NN passed/failed/incomplete",
+        "receipt_id": "uuid NULL，execution成功必须同真实target回执；simulation/失败不伪造target执行回执",
+        "created_at": "timestamptz NN",
+        "created_by": "uuid NN FK user_account"
+      },
+      "keys": [
+        "PK(tenant,id)",
+        "UQ(tenant,program_revision_id,target_command_revision_id,target_idempotency_key,target_payload_digest,evaluation_purpose)",
+        "FK(tenant,program_revision_id,formula_revision_id,program_digest)→formula_program_revision(tenant,id,formula_revision_id,program_digest)",
+        "FK(tenant,capture_document_revision_id,capture_document_digest)→document_revision(tenant,id,sha256)"
+      ],
+      "constraints": [
+        "执行成功与receipt同事务，不为未执行物理业务造回执",
+        "失败评估仅独立只读诊断；正式事务回滚不得留伪已提交target",
+        "目标同意图多行计算还需consumerSlotKey，下一模型整合必须加入唯一粒度，不使用一个targetKey误合全部BOM行"
+      ],
+      "immutability": "来源与结果均追加，RESTRICT；归档有权读取，不含自己文件digest自指"
+    }
+  ],
+  "producerDesign": [
+    "formula.createDraft",
+    "formula.reviseDraft",
+    "formula.compileDraft",
+    "formula.submitDraft",
+    "formula.approveDraft",
+    "formula.publishApproved",
+    "formula.retireFuture"
+  ],
+  "producerBoundary": "候选动作尚未登记到403；每项须明确幂等/CAS、独立批准、事实回执、原内容读取及checker/feed/导入禁用策略后再登记",
+  "noAutoImportAdmission": true,
+  "nextIntegration": [
+    "消除consumerSlotKey唯一粒度缺口并整合真实模型",
+    "7动作公开Schema/生命周期与当前fact强引用",
+    "BOM/checker源读取/IR2及正式program冻结映射",
+    "历史读取与评估归档目的授权/退出恢复"
+  ]
+}

@@ -1,0 +1,411 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "u21-core.1"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "businessDate": {
+      "type": "string",
+      "format": "date",
+      "description": "主体经营日历业务日；不会决定created_at分区"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "原因；审批和审计用途"
+    },
+    "approvalRef": {
+      "type": "string",
+      "format": "uuid",
+      "description": "服务端核验的批准身份"
+    },
+    "dependencySnapshotId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "跨对象读取快照身份"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "definition": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "业务对象ID"
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "读取时对象版本"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "engineManifestRevisionId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "只允许已注册/已批准算法与IO合同版"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "calculationKind": {
+              "type": "string",
+              "enum": [
+                "interest",
+                "commission"
+              ],
+              "description": "分开的经营计算"
+            },
+            "interest": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dayBasis": {
+                  "type": "string",
+                  "enum": [
+                    "360",
+                    "365",
+                    "actual_year"
+                  ],
+                  "description": "日数基准"
+                },
+                "annualRate": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]{1,6})?$",
+                  "description": "年利率；numeric(12,6)"
+                },
+                "graceDays": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "免息日"
+                },
+                "settlementDayIncluded": {
+                  "type": "boolean"
+                },
+                "roundingPolicyRevision": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "业务对象ID"
+                    },
+                    "expectedVersion": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "读取时对象版本"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "expectedVersion"
+                  ]
+                }
+              },
+              "required": [
+                "dayBasis",
+                "annualRate",
+                "graceDays",
+                "settlementDayIncluded",
+                "roundingPolicyRevision"
+              ]
+            },
+            "commission": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "contract",
+                    "shipment",
+                    "collection"
+                  ],
+                  "description": "提成基准"
+                },
+                "tiers": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 500,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "fromAmount": {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,4})?$",
+                        "description": "阶梯起；numeric(20,4)，原币金额"
+                      },
+                      "rate": {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]{1,6})?$",
+                        "description": "提成率；numeric(12,6)"
+                      }
+                    },
+                    "required": [
+                      "fromAmount",
+                      "rate"
+                    ]
+                  },
+                  "description": "严格递增无重叠阶梯"
+                },
+                "capAmount": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,15})(?:\\.[0-9]{1,4})?$",
+                  "description": "明确封顶；numeric(20,4)，原币金额"
+                },
+                "currencyCode": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$",
+                  "description": "已启用货币代码，不按浏览器语言猜币种"
+                },
+                "returnTreatment": {
+                  "type": "string",
+                  "enum": [
+                    "reverse_origin",
+                    "adjust_current_period"
+                  ],
+                  "description": "退货回冲"
+                },
+                "roundingPolicyRevision": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "业务对象ID"
+                    },
+                    "expectedVersion": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "读取时对象版本"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "expectedVersion"
+                  ]
+                }
+              },
+              "required": [
+                "basis",
+                "tiers",
+                "capAmount",
+                "currencyCode",
+                "returnTreatment",
+                "roundingPolicyRevision"
+              ]
+            }
+          },
+          "required": [
+            "calculationKind"
+          ],
+          "oneOf": [
+            {
+              "properties": {
+                "calculationKind": {
+                  "const": "interest"
+                }
+              },
+              "required": [
+                "interest"
+              ],
+              "not": {
+                "required": [
+                  "commission"
+                ]
+              }
+            },
+            {
+              "properties": {
+                "calculationKind": {
+                  "const": "commission"
+                }
+              },
+              "required": [
+                "commission"
+              ],
+              "not": {
+                "required": [
+                  "interest"
+                ]
+              }
+            }
+          ]
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "legalEntityIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "明确主体范围"
+              },
+              "description": "明确主体范围"
+            },
+            "siteIds": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "工厂"
+              },
+              "description": "可无厂限制但必须授权全范围"
+            },
+            "partnerIds": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "伙伴"
+              },
+              "description": "可选客户供应商范围"
+            },
+            "specRevisionIds": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "规格版"
+              },
+              "description": "特定工程范围"
+            },
+            "operationTypeIds": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "工序"
+              },
+              "description": "工序范围"
+            },
+            "roleIds": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "description": "岗位"
+              },
+              "description": "岗位用途"
+            },
+            "matchingDateBasis": {
+              "type": "string",
+              "enum": [
+                "business_date",
+                "occurred_at",
+                "commitment_date",
+                "source_date"
+              ],
+              "description": "选版归属日，不是登记月"
+            },
+            "validFrom": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+              "description": "生效起"
+            },
+            "validUntil": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+              "description": "生效止"
+            },
+            "priority": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "同类型范围明确优先级"
+            }
+          },
+          "required": [
+            "legalEntityIds",
+            "siteIds",
+            "partnerIds",
+            "specRevisionIds",
+            "operationTypeIds",
+            "roleIds",
+            "matchingDateBasis",
+            "validFrom",
+            "validUntil",
+            "priority"
+          ]
+        },
+        "baselineRevision": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "业务对象ID"
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "读取时对象版本"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "sourceEvidenceRevisionIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "description": "受权且已完成上传的文件修订ID"
+          },
+          "description": "证据文件修订，服务器查摘要及访问范围"
+        }
+      },
+      "required": [
+        "definition",
+        "engineManifestRevisionId",
+        "parameters",
+        "scope",
+        "sourceEvidenceRevisionIds"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "idempotencyKey",
+    "businessDate",
+    "reason",
+    "payload"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:rule.interestCommission.createDraft:request",
+  "title": "利息与提成createDraft请求"
+}

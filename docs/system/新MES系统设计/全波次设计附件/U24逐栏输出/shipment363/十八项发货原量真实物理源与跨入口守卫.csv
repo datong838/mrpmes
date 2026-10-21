@@ -1,0 +1,19 @@
+﻿id,rule
+S01事件,namespace/eventKey来自真实运单/出门证/受控仓储原事件，不是新command key或随机namespace；同租户唯一，重复不同key仍对账原receipt。
+S02路径,保原notice/direct互斥、order/stock互斥、直接scope/通知有效期/实际拣配/目的；stock无订单不造承诺，但仍核actual customer/法人。
+S03物理展开,logical(clientQualityConsumerKey)+clientSourceKey唯一定位：native_only源键NULL，group/custody_group用真实sourcePick key；每源一实际deliveryLine，合计等逻辑量，总实际行<=500先核预算，超限整笔拒绝不截断。
+S04跨域同量,每实际line量=其physicalSource原量=承诺分配和(order)=通知或direct履约量=scopeSubtotal+ordinarySubtotal；不把逻辑总量重复给每group。
+S05库存,stock源真实父/子/availability和主子预约CAS；同根多pick合并实际预算，各group量来自测量而非按片数比例；knownGroup不能走native_only。
+S06在手,custody源指真实custody event/原issue全时间/lot/UOM及固定选择；无balance/reservation或库存debit，普通料也建delivery_custody_source。
+S07共享物量,节点剩量=该节点受领量−所有从该节点出去的transfer/reverse_transfer−signed_native_use净额−实际return_source−实际custody发运；反交接出生新受领节点，不加回旧节点。
+S08跨入口锁,实际origin_issue_line根和custody节点在发货、报工/自动报工、交接/反交接、未耗退料共用稳定锁序与完整出账全集；immutable不造CAS，已发在手量不能再耗/交接/退。
+S09承诺,order每physicalSource的commitmentAllocations和=本源量，active series/head同真实line/UOM，Q−F−C足额；retired/已关不可发，不临时FIFO分配真实批次。
+S10通知,notice真实line/cust/order/UOM、已实际履约全部分量及容差当前核；direct不造noticeFulfillment，实际directScope余量另核；不把通知+承诺两账加成双实物。
+S11质量,clientSourceKey贯穿scopeAllocations/normalProofs/consumerMappings实际行；源account位置必须匹配物理stock/custody，当前用途/hold/release/selection守卫全保，scope账不冒物理账。
+S12库存效果,stock_debit有真txn，custody_only inventoryTxn NULL，mixed只stock部分真txn；consumer现代stock/custody typed组和实际22列来源强父，旧组只保历史不授新绕过。
+S13客户,按每实际正式line和所有客户订单分量重核311用途shipment_post与case/fact/条件/hold/授权，application复用不代当前检查；无订单不等无客户。
+S14未知实际,pieceCount现代精确BIGINT字符串，weight/native精确Decimal；未知原证据不填0，已实际发走但未获准走314事实流程，不伪正常eligible。
+S15同提交,真实delivery/lines、stock借贷或custody source、notice/direct fulfillment、承诺分配、质量move/consumer、客户档、事件去重/receipt/snapshot/outbox同提交；外部物流消息不在事务里重发。
+S16当前读取,新增custody发货必须入所有在手余量/报工/交接/退料查询；新consumer字段由38源109捕获观察，旧107全行包只历史，原元数据14表未变但绑定新query/checker。
+S17原结果,五精确版本读原包，含core/stock-path/quality-caller/customer/new；旧联合响应逐原oneOf保固定枝，不能按今天group或case重拼。
+S18后续,客户实际退回走真实return库存credit和来源分配，不恢复原员工在手量；退回是否重开承诺另政策，不删除原custody shipment source。

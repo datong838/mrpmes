@@ -1,0 +1,1162 @@
+{
+  "revision": "MEM-0444",
+  "model": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/共享物量预约143整合候选439/model-proposal.json",
+    "sha256": "353859eef43c2995b74e6265ba8eaf05a4d32f9575515272ce599931a5d98446"
+  },
+  "tables": [
+    {
+      "name": "inventory_reservation",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库存桶",
+          "ref": "inventory_balance"
+        },
+        {
+          "name": "sales_order_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "订单行",
+          "ref": "sales_order_line"
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "工序",
+          "ref": "work_operation"
+        },
+        {
+          "name": "reserved_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "预留量",
+          "ref": ""
+        },
+        {
+          "name": "fulfilled_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": "0",
+          "description": "已耗用量",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'active'",
+          "description": "active/fulfilled/released",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实本次预约量纲；历史待明确NULL非假默认",
+          "ref": "uom"
+        },
+        {
+          "name": "initial_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实物理初始预算，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "fulfilled_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实物理消费累计，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "released_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实物理释放累计，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "released_qty",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原量累计释放，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "reservation_basis",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "现代明确native或piece；NULL只供历史读，piece允许有据0原量预约但必须真实正件量"
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "reserved_qty"
+          ],
+          "expression": "reserved_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "fulfilled_qty"
+          ],
+          "expression": "fulfilled_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('active', 'fulfilled', 'released')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "fulfilled_qty",
+            "reserved_qty",
+            "reservation_basis",
+            "initial_piece_count"
+          ],
+          "expression": "fulfilled_qty>=0 AND fulfilled_qty<=reserved_qty AND (((reservation_basis IS NULL OR reservation_basis='native') AND reserved_qty>0) OR (reservation_basis IS NOT NULL AND reservation_basis='piece' AND reserved_qty>=0 AND initial_piece_count IS NOT NULL AND initial_piece_count>0))",
+          "meaning": "预留数量边界"
+        },
+        {
+          "columns": [
+            "sales_order_line_id",
+            "work_operation_id"
+          ],
+          "expression": "(sales_order_line_id IS NULL) <> (work_operation_id IS NULL)",
+          "meaning": "恰好一种预留来源"
+        },
+        {
+          "columns": [
+            "initial_piece_count",
+            "fulfilled_piece_count",
+            "released_piece_count",
+            "released_qty"
+          ],
+          "expression": "num_nonnulls(initial_piece_count,fulfilled_piece_count,released_piece_count,released_qty) IN (0,4)",
+          "meaning": "旧桥接全NULL或两维全部完整"
+        },
+        {
+          "columns": [
+            "initial_piece_count",
+            "fulfilled_piece_count",
+            "released_piece_count",
+            "released_qty",
+            "uom_id",
+            "reserved_qty",
+            "fulfilled_qty",
+            "status"
+          ],
+          "expression": "initial_piece_count IS NULL OR (uom_id IS NOT NULL AND initial_piece_count>0 AND fulfilled_piece_count>=0 AND released_piece_count>=0 AND fulfilled_piece_count::numeric+released_piece_count<=initial_piece_count AND released_qty>=0 AND fulfilled_qty+released_qty<=reserved_qty AND ((status='active' AND (fulfilled_piece_count::numeric+released_piece_count<initial_piece_count OR fulfilled_qty+released_qty<reserved_qty)) OR (status='fulfilled' AND fulfilled_piece_count=initial_piece_count AND fulfilled_qty=reserved_qty AND released_piece_count=0 AND released_qty=0) OR (status='released' AND fulfilled_piece_count::numeric+released_piece_count=initial_piece_count AND fulfilled_qty+released_qty=reserved_qty AND (released_piece_count>0 OR released_qty>0))))",
+          "meaning": "完整双维主预算及关闭，不改旧全NULL状态"
+        },
+        {
+          "columns": [
+            "released_qty"
+          ],
+          "expression": "released_qty IS NULL OR released_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有限precision不存Infinity"
+        },
+        {
+          "expression": "reservation_basis IS NULL OR reservation_basis IN ('native','piece')",
+          "columns": [
+            "reservation_basis"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inventory_dimension_reservation",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定对象身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际企业",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实记录时间",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名执行者",
+          "ref": "user_account"
+        },
+        {
+          "name": "parent_reservation_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际主预约",
+          "ref": "inventory_reservation"
+        },
+        {
+          "name": "parent_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同主库存余额",
+          "ref": "inventory_balance"
+        },
+        {
+          "name": "dimension_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实同长子余额",
+          "ref": "inventory_dimension_balance"
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定实物长度认可组",
+          "ref": "material_dimension_group"
+        },
+        {
+          "name": "initial_piece_count",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "初始预约根数正值，不更新原请求",
+          "ref": ""
+        },
+        {
+          "name": "fulfilled_piece_count",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已真实消费累计>=0",
+          "ref": ""
+        },
+        {
+          "name": "released_piece_count",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已真实释放累计>=0",
+          "ref": ""
+        },
+        {
+          "name": "initial_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "初始原计量预约量正值",
+          "ref": ""
+        },
+        {
+          "name": "fulfilled_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原量累计消费",
+          "ref": ""
+        },
+        {
+          "name": "released_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原量累计释放",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原预约计量单位",
+          "ref": "uom"
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "子预约真实CAS",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "active/fulfilled/released，双维关闭",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际预约/量纲政策",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "restored_from_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "冲回后新预约的真实原处置",
+          "ref": "inventory_dimension_reservation_resolution"
+        },
+        {
+          "name": "last_resolution_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "必须存在的真实最后处置，延迟FK原子创建",
+          "ref": "inventory_dimension_reservation_resolution"
+        },
+        {
+          "name": "creation_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原预约分配完成回执",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "reservation_basis",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "现代明确native或piece；NULL只供历史读，piece允许有据0原量预约但必须真实正件量"
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "initial_piece_count",
+            "fulfilled_piece_count",
+            "released_piece_count",
+            "initial_native_qty",
+            "fulfilled_native_qty",
+            "released_native_qty",
+            "lifecycle_version",
+            "reservation_basis"
+          ],
+          "expression": "initial_piece_count>0 AND fulfilled_piece_count>=0 AND released_piece_count>=0 AND fulfilled_piece_count::numeric+released_piece_count<=initial_piece_count AND (((reservation_basis IS NULL OR reservation_basis='native') AND initial_native_qty>0) OR (reservation_basis IS NOT NULL AND reservation_basis='piece' AND initial_native_qty>=0)) AND fulfilled_native_qty>=0 AND released_native_qty>=0 AND fulfilled_native_qty+released_native_qty<=initial_native_qty AND lifecycle_version>0",
+          "meaning": "两维真实有界预算及CAS"
+        },
+        {
+          "columns": [
+            "status",
+            "initial_piece_count",
+            "fulfilled_piece_count",
+            "released_piece_count",
+            "initial_native_qty",
+            "fulfilled_native_qty",
+            "released_native_qty"
+          ],
+          "expression": "((status='active' AND (fulfilled_piece_count::numeric+released_piece_count<initial_piece_count OR fulfilled_native_qty+released_native_qty<initial_native_qty)) OR (status='fulfilled' AND fulfilled_piece_count=initial_piece_count AND fulfilled_native_qty=initial_native_qty AND released_piece_count=0 AND released_native_qty=0) OR (status='released' AND fulfilled_piece_count::numeric+released_piece_count=initial_piece_count AND fulfilled_native_qty+released_native_qty=initial_native_qty AND (released_piece_count>0 OR released_native_qty>0)))",
+          "meaning": "两维剩余量决定关闭状态"
+        },
+        {
+          "columns": [
+            "initial_native_qty"
+          ],
+          "expression": "initial_native_qty IS NULL OR initial_native_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有限precision不存Infinity"
+        },
+        {
+          "columns": [
+            "fulfilled_native_qty"
+          ],
+          "expression": "fulfilled_native_qty IS NULL OR fulfilled_native_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有限precision不存Infinity"
+        },
+        {
+          "columns": [
+            "released_native_qty"
+          ],
+          "expression": "released_native_qty IS NULL OR released_native_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有限precision不存Infinity"
+        },
+        {
+          "expression": "reservation_basis IS NULL OR reservation_basis IN ('native','piece')",
+          "columns": [
+            "reservation_basis"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inventory_dimension_hold_transfer",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定实际身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际企业",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实登记时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名操作者",
+          "ref": "user_account"
+        },
+        {
+          "name": "inventory_txn_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际移库事务",
+          "ref": "inventory_txn"
+        },
+        {
+          "name": "source_dimension_reservation_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原源子预约",
+          "ref": "inventory_dimension_reservation"
+        },
+        {
+          "name": "source_release_resolution_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际源释放",
+          "ref": "inventory_dimension_reservation_resolution"
+        },
+        {
+          "name": "target_dimension_reservation_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "新目的子预约",
+          "ref": "inventory_dimension_reservation"
+        },
+        {
+          "name": "target_reserve_resolution_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "目的实际出生reserve",
+          "ref": "inventory_dimension_reservation_resolution"
+        },
+        {
+          "name": "source_move_allocation_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "源负实物群组移动",
+          "ref": "inventory_dimension_txn_allocation"
+        },
+        {
+          "name": "target_move_allocation_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "目标正实物群组移动",
+          "ref": "inventory_dimension_txn_allocation"
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同一真实group",
+          "ref": "material_dimension_group"
+        },
+        {
+          "name": "transferred_piece_count",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正占用根数",
+          "ref": ""
+        },
+        {
+          "name": "transferred_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正原量占用转移",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原实际native单位",
+          "ref": "uom"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际占用转移政策",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原同一完成回执",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "source_dimension_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实源群组余额，同源child/allocation",
+          "ref": "inventory_dimension_balance"
+        },
+        {
+          "name": "target_dimension_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实目的群组余额，同目标child/allocation",
+          "ref": "inventory_dimension_balance"
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "transferred_native_qty"
+          ],
+          "expression": "transferred_native_qty IS NULL OR transferred_native_qty<>'NaN'::numeric",
+          "meaning": "拒绝NaN/无限大，numeric有限精度"
+        },
+        {
+          "columns": [
+            "transferred_piece_count",
+            "transferred_native_qty"
+          ],
+          "expression": "transferred_piece_count>0 AND transferred_native_qty>0",
+          "meaning": "两维正转移，不造单维1"
+        },
+        {
+          "columns": [
+            "source_dimension_balance_id",
+            "target_dimension_balance_id",
+            "source_dimension_reservation_id",
+            "target_dimension_reservation_id",
+            "source_release_resolution_id",
+            "target_reserve_resolution_id",
+            "source_move_allocation_id",
+            "target_move_allocation_id"
+          ],
+          "expression": "source_dimension_balance_id<>target_dimension_balance_id AND source_dimension_reservation_id<>target_dimension_reservation_id AND source_release_resolution_id<>target_reserve_resolution_id AND source_move_allocation_id<>target_move_allocation_id",
+          "meaning": "真实源目标不同"
+        }
+      ]
+    },
+    {
+      "name": "inventory_txn_line_data",
+      "primaryKey": [
+        "tenant_id",
+        "id",
+        "created_at"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "txn_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库存单",
+          "ref": "inventory_txn"
+        },
+        {
+          "name": "line_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "分录次序",
+          "ref": ""
+        },
+        {
+          "name": "location_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库位",
+          "ref": "location"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "批次",
+          "ref": "material_lot"
+        },
+        {
+          "name": "owner_partner_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "客户/供应商寄存归属，NULL自有",
+          "ref": "business_partner"
+        },
+        {
+          "name": "operation_type_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "在制工序维度",
+          "ref": "operation_type"
+        },
+        {
+          "name": "stock_status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "available/hold/rejected/scrap",
+          "ref": ""
+        },
+        {
+          "name": "quantity_delta",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有符号主量",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "主单位",
+          "ref": "uom"
+        },
+        {
+          "name": "piece_delta",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有符号支数",
+          "ref": ""
+        },
+        {
+          "name": "weight_delta_kg",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有符号重量",
+          "ref": ""
+        },
+        {
+          "name": "line_effect_kind",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "legacy NULL原非零；native_change非零/dimension_only有据群组零主量",
+          "ref": ""
+        },
+        {
+          "name": "consumption_route",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "新issue整笔direct或staged明确；legacy NULL不是自动未耗用",
+          "ref": ""
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "line_no"
+          ],
+          "expression": "line_no > 0",
+          "meaning": "序号正数"
+        },
+        {
+          "columns": [
+            "stock_status"
+          ],
+          "expression": "stock_status IN ('available', 'hold', 'rejected', 'scrap')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "quantity_delta"
+          ],
+          "expression": "quantity_delta <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "weight_delta_kg"
+          ],
+          "expression": "weight_delta_kg <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "line_effect_kind",
+            "quantity_delta",
+            "weight_delta_kg"
+          ],
+          "expression": "(line_effect_kind IS NULL AND quantity_delta<>0) OR (line_effect_kind IS NOT NULL AND ((line_effect_kind='native_change' AND quantity_delta<>0) OR (line_effect_kind='dimension_only' AND quantity_delta=0 AND (weight_delta_kg IS NULL OR weight_delta_kg=0))))",
+          "meaning": "legacy/native非零；明确dimension_only零native且无重量变化，实际非零group全集服务核"
+        },
+        {
+          "columns": [
+            "line_effect_kind"
+          ],
+          "expression": "line_effect_kind IS NULL OR line_effect_kind IN ('native_change','dimension_only')",
+          "meaning": "显式效果类别，不能凭字符串授权"
+        },
+        {
+          "columns": [
+            "consumption_route",
+            "quantity_delta",
+            "line_effect_kind",
+            "piece_delta"
+          ],
+          "expression": "consumption_route IS NULL OR (consumption_route IN ('direct','staged') AND (quantity_delta<0 OR (consumption_route='staged' AND quantity_delta=0 AND line_effect_kind='dimension_only' AND piece_delta IS NOT NULL AND piece_delta<0)))",
+          "meaning": "NULL历史不伪未用，新route仅负量实际issue由header核"
+        }
+      ]
+    },
+    {
+      "name": "delivery_piece_source",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实不可变事实ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同租户分片",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "真实登记时间，保留未来分区候选",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记账号",
+          "ref": ""
+        },
+        {
+          "name": "delivery_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实发货头",
+          "ref": ""
+        },
+        {
+          "name": "delivery_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "一物理来源对应一真实件基准行",
+          "ref": ""
+        },
+        {
+          "name": "quantity_basis",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定piece",
+          "ref": ""
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实批次",
+          "ref": ""
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实受认物理群组",
+          "ref": ""
+        },
+        {
+          "name": "piece_count",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正件数，商业行numeric20,6限制本行最大14位整数",
+          "ref": ""
+        },
+        {
+          "name": "piece_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "1单位=1件的固定count单位",
+          "ref": ""
+        },
+        {
+          "name": "native_quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原单位效力，已知非负；0不等物理重量0",
+          "ref": ""
+        },
+        {
+          "name": "native_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原stock/custody单位",
+          "ref": ""
+        },
+        {
+          "name": "source_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "stock或custody",
+          "ref": ""
+        },
+        {
+          "name": "source_balance_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "stock实际母余额",
+          "ref": ""
+        },
+        {
+          "name": "dimension_balance_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "stock实际子余额",
+          "ref": ""
+        },
+        {
+          "name": "inventory_allocation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "stock真实出库子分配",
+          "ref": ""
+        },
+        {
+          "name": "inventory_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "stock原量流水锚",
+          "ref": ""
+        },
+        {
+          "name": "inventory_line_created_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "stock流水真实分区时间",
+          "ref": ""
+        },
+        {
+          "name": "custody_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "custody真实账户",
+          "ref": ""
+        },
+        {
+          "name": "origin_issue_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "custody真实原领料锚",
+          "ref": ""
+        },
+        {
+          "name": "origin_issue_line_created_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "custody原领料时间",
+          "ref": ""
+        },
+        {
+          "name": "selection_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "物理选择固定类型",
+          "ref": ""
+        },
+        {
+          "name": "selection_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际不重叠件集合及原量效力证明",
+          "ref": ""
+        },
+        {
+          "name": "selection_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际正文摘要",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "批准的件发运政策",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同冻结完整意图批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "唯一实际发货回执",
+          "ref": ""
+        },
+        {
+          "name": "shipped_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实发生时刻",
+          "ref": ""
+        }
+      ],
+      "checks": [
+        {
+          "expression": "quantity_basis='piece' AND piece_count BETWEEN 1 AND 99999999999999",
+          "columns": [
+            "quantity_basis",
+            "piece_count"
+          ]
+        },
+        {
+          "expression": "native_quantity>=0 AND native_quantity<>'NaN'::numeric",
+          "columns": [
+            "native_quantity"
+          ]
+        },
+        {
+          "expression": "selection_digest ~ '^[0-9a-f]{64}$'",
+          "columns": [
+            "selection_digest"
+          ]
+        },
+        {
+          "expression": "(source_kind='stock' AND num_nonnulls(source_balance_id,dimension_balance_id,inventory_allocation_id,inventory_line_id,inventory_line_created_at)=5 AND num_nonnulls(custody_event_id,origin_issue_line_id,origin_issue_line_created_at)=0) OR (source_kind='custody' AND num_nonnulls(source_balance_id,dimension_balance_id,inventory_allocation_id,inventory_line_id,inventory_line_created_at)=0 AND num_nonnulls(custody_event_id,origin_issue_line_id,origin_issue_line_created_at)=3)",
+          "columns": [
+            "source_kind",
+            "source_balance_id",
+            "dimension_balance_id",
+            "inventory_allocation_id",
+            "inventory_line_id",
+            "inventory_line_created_at",
+            "custody_event_id",
+            "origin_issue_line_id",
+            "origin_issue_line_created_at"
+          ]
+        }
+      ]
+    }
+  ],
+  "zeroNativePieceReservationFulfillmentAllowed": true,
+  "zeroNativeHoldTransferAllowed": false,
+  "noSqlExecuted": true
+}

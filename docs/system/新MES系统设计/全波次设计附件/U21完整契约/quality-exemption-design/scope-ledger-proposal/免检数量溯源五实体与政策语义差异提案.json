@@ -1,0 +1,983 @@
+{
+  "revision": "MEM-0166",
+  "basisModelVersion": "U21-working.87",
+  "basisModelSha256": "dde793659592bcbe7a0e2ec6f945fc5e84748db11ef5a565103ade4f38102f9f",
+  "tables": [
+    {
+      "name": "quality_scope_origin",
+      "grain": "一个真实免检放行维度分量的冻结质量权利根",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "release_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_release"
+        },
+        {
+          "name": "basis_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_revision"
+        },
+        {
+          "name": "basis_control_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_exemption_basis_control"
+        },
+        {
+          "name": "release_dimension_allocation_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_release_dimension_allocation"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_lot"
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_dimension_group"
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "origin_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "legal_entity"
+        },
+        {
+          "name": "scope_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "scope_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "business_rule_revision"
+        },
+        {
+          "name": "root_target_allocation_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "inventory_dimension_txn_allocation"
+        },
+        {
+          "name": "root_target_parent_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "inventory_balance"
+        },
+        {
+          "name": "root_target_dimension_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "inventory_dimension_balance"
+        },
+        {
+          "name": "physical_scope_evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "inventory_dimension_scope_evidence"
+        },
+        {
+          "name": "traceability_mode",
+          "type": "varchar(32)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "trace_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "contract_schema_revision"
+        },
+        {
+          "name": "trace_body",
+          "type": "jsonb",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "trace_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "issued_stock_use_lifetime",
+          "type": "varchar(24)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "downstream_valid_until",
+          "type": "timestamptz",
+          "nullable": true,
+          "target": null
+        },
+        {
+          "name": "basis_revocation_effect",
+          "type": "varchar(32)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "release_dimension_allocation_id"
+        ]
+      ],
+      "strong_relations": [
+        "tenant/release_dimension_allocation_id/release_id/dimension_group_id/origin_qty/uom_id/receipt_id→quality_release_dimension_allocation对应真行",
+        "tenant/release_id/basis_revision_id/basis_control_id/lot_id/legal_entity_id/scope_key/uom_id→quality_release exemption真实根",
+        "tenant/root_target_allocation_id/root_target_parent_balance_id/root_target_dimension_balance_id/dimension_group_id→inventory_dimension_txn_allocation真实分量",
+        "account birth target必须同root target；trace physical_scope_evidence必须原release scope proof"
+      ],
+      "checks": [
+        "origin_qty>0且finite；与原actual released_native_qty/uom/receipt强同父",
+        "traceability_mode identity_selection|verified_fungible_allocation；typed原证据不是自证flag",
+        "until_consumed时downstream_valid_until NULL，fixed_deadline时非NULL且晚于原release usedAt",
+        "basis_revocation_effect future_release_only|hold_unconsumed_allocations，强制義务优先"
+      ],
+      "partition": null,
+      "storage": "tenant_shard",
+      "record_kind": "immutable_fact"
+    },
+    {
+      "name": "quality_scope_account",
+      "grain": "一个origin在实际位置/实际消费者的当前权利数量与CAS",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_origin"
+        },
+        {
+          "name": "account_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_lot"
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "legal_entity"
+        },
+        {
+          "name": "scope_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "parent_balance_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_balance"
+        },
+        {
+          "name": "dimension_balance_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_dimension_balance"
+        },
+        {
+          "name": "custody_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "material_custody_event"
+        },
+        {
+          "name": "native_use_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "material_native_use_event"
+        },
+        {
+          "name": "delivery_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "delivery_line"
+        },
+        {
+          "name": "release_reversal_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_release_reversal"
+        },
+        {
+          "name": "account_locator_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "current_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_account_event"
+        },
+        {
+          "name": "formal_subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "business_subject"
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_dimension_group"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "origin_id",
+          "account_locator_key"
+        ],
+        [
+          "tenant_id",
+          "formal_subject_id"
+        ]
+      ],
+      "strong_relations": [
+        "tenant/origin_id/lot_id/uom_id/legal_entity_id/scope_key→origin原冻结root",
+        "tenant/current_event_id/id/origin_id/lifecycle_version/current_qty→event id/account/origin/afterVersion/afterQty deferred",
+        "tenant/formal_subject_id/id↔business_subject新quality_scope_account_id真实槽 reciprocal deferred",
+        "stock tenant/parentBalance/dimensionBalance/lot/group→实际parent/child；其他kind真custody/use/delivery/reversal根",
+        "新增dimension_group_id同origin固定group；stock parent/child/group/lot强元组，非借body或NULL跳root"
+      ],
+      "checks": [
+        "current_qty>=0 finite且lifecycle_version>0",
+        "stock parent/dimension完整；custody/consumed/delivered/returned_unlicensed各真root恰一，不能半NULL跳父",
+        "locator_key明确kind:actual UUID或stock parent:child语义，不opaquehash代作用域",
+        "true subject bridge/account current头匹配after版/qty，source/receiver账户同origin/lot/uom/entity/scope"
+      ],
+      "partition": null,
+      "storage": "tenant_shard",
+      "record_kind": "CAS_account"
+    },
+    {
+      "name": "quality_scope_movement",
+      "grain": "一origin在一个caller真实业务中的一对源目标正量流转",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_origin"
+        },
+        {
+          "name": "movement_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "source_account_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_scope_account"
+        },
+        {
+          "name": "target_account_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_account"
+        },
+        {
+          "name": "source_observed_version",
+          "type": "bigint",
+          "nullable": true,
+          "target": null
+        },
+        {
+          "name": "target_observed_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "source_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_scope_account_event"
+        },
+        {
+          "name": "target_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_account_event"
+        },
+        {
+          "name": "native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "consumer_link_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_consumer_link"
+        },
+        {
+          "name": "client_scope_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "selection_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "contract_schema_revision"
+        },
+        {
+          "name": "selection_body",
+          "type": "jsonb",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "selection_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "reversal_of_movement_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_scope_movement"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "origin_id",
+          "receipt_id",
+          "client_scope_key"
+        ]
+      ],
+      "strong_relations": [
+        "movement source/target events reciprocal sameaccount/origin/side/qty/uom/receipt/time/observed beforeVersion",
+        "movement/consumer reciprocal id/origin/kind/uom/receipt；source与target账户静态root相同，非永久当前CAS FK",
+        "reversal_of original sameorigin/consumer actualreference；不能DELETE旧scope事实"
+      ],
+      "checks": [
+        "native_qty>0 finite；sourceAccount和targetAccount不得同ID",
+        "release_allocation初生source账户/观察版/side event全NULL，target observed0；其它source完整正before观察、目标before可0或正",
+        "movement kinds固定release_allocation/stock_transfer/issue_to_custody/custody_handover/production_consume/ship/unused_return/delivery_return/reverse_release；其它未知kind拒绝",
+        "source/target side event同receipt/native qty/origin/UOM/time与actual consumer link；不与当前account今天版永久FK"
+      ],
+      "partition": null,
+      "storage": "tenant_shard",
+      "record_kind": "immutable_fact"
+    },
+    {
+      "name": "quality_scope_account_event",
+      "grain": "一次movement一账户的debit或credit连续数量事件",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_origin"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_account"
+        },
+        {
+          "name": "movement_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_movement"
+        },
+        {
+          "name": "side",
+          "type": "varchar(8)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "before_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "after_version",
+          "type": "bigint",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "before_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "after_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_scope_account_event"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "account_id",
+          "after_version"
+        ],
+        [
+          "tenant_id",
+          "movement_id",
+          "side"
+        ]
+      ],
+      "strong_relations": [
+        "event account同origin/uom和原movement对应debit/credit；currenthead与前chain exact同父",
+        "previous_event_id/account/origin/beforeVersion/beforeQty→原previous afterVersion/afterQty",
+        "event/movement source或target reciprocal deferred；无孤立delta"
+      ],
+      "checks": [
+        "native_qty>0 finite；qty前后>=0 finite，after_version=before_version+1",
+        "debit after_qty=before_qty-native_qty；credit after_qty=before_qty+native_qty",
+        "born beforeVersion0/beforeQty0/previousNULL，只credit；普通previous完整同原afterVersion/qty/同account/origin",
+        "target/source currenthead延迟同真实after，历史event不永久引用今日account.version"
+      ],
+      "partition": null,
+      "storage": "tenant_shard",
+      "record_kind": "immutable_fact"
+    },
+    {
+      "name": "quality_scope_consumer_link",
+      "grain": "一movement一对一实际业务行及库存分量；无泛化任意body占位",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "target": "user_account"
+        },
+        {
+          "name": "movement_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_movement"
+        },
+        {
+          "name": "origin_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "quality_scope_origin"
+        },
+        {
+          "name": "consumer_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "inventory_txn_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_txn"
+        },
+        {
+          "name": "source_allocation_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_dimension_txn_allocation"
+        },
+        {
+          "name": "target_allocation_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_dimension_txn_allocation"
+        },
+        {
+          "name": "issue_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_txn_line"
+        },
+        {
+          "name": "issue_line_created_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "target": null
+        },
+        {
+          "name": "custody_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "material_custody_event"
+        },
+        {
+          "name": "native_use_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "material_native_use_event"
+        },
+        {
+          "name": "report_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "production_report"
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "work_operation"
+        },
+        {
+          "name": "delivery_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "delivery_line"
+        },
+        {
+          "name": "sales_return_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "sales_return_line"
+        },
+        {
+          "name": "material_return_source_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "material_return_source"
+        },
+        {
+          "name": "release_reversal_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "quality_release_reversal"
+        },
+        {
+          "name": "consumer_total_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "uom"
+        },
+        {
+          "name": "physical_confirmation_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "document_revision"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "business_rule_revision"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "command_receipt"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_lot"
+        },
+        {
+          "name": "dimension_group_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "material_dimension_group"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "target": "legal_entity"
+        },
+        {
+          "name": "scope_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "source_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_txn_line"
+        },
+        {
+          "name": "source_line_created_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "target": null
+        },
+        {
+          "name": "target_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "inventory_txn_line"
+        },
+        {
+          "name": "target_line_created_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "target": null
+        },
+        {
+          "name": "delivery_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "delivery"
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "business_partner"
+        },
+        {
+          "name": "allocated_scope_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "other_quality_native_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "target": null
+        },
+        {
+          "name": "other_quality_source_set_id",
+          "type": "uuid",
+          "nullable": true,
+          "target": "draft_validation_dependency_set"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "movement_id"
+        ]
+      ],
+      "strong_relations": [
+        "分支实际source/target allocation同caller txn/parent/child/完整line时间身份",
+        "issue anchor tenant/id/createdAt→inventory_txn_line/data；nativeUse同report/workOperation/UOM",
+        "actualconsumer qty/UOM/receipt与来源原行强tuple，多origin qty只SUM守卫而非假单行相等",
+        "原deliveryReturn/materialReturn/releaseReverse不得错原单/错root",
+        "source/target allocation同真source/target line UUID及created_at；line anchor再同txn，qty镜像原actual total而非每origin分摊",
+        "ship deliveryLine/delivery/lot/UOM/consumerTotalQty→原delivery_line；delivery/customer/legalEntity→原delivery；其它branch客户/发货根必须完整或全NULL",
+        "同actual consumer/receipt的所有origin movement.native_qty之和=allocated_scope_native_qty；同一分摊报告的其他quality集合证据完整、与已分配scope实物集合不重叠，不能填一个otherqty绕审"
+      ],
+      "checks": [
+        "consumer kind同movement kind且actual fields各分支完整/其它消费者字段NULL",
+        "consumer_total_native_qty原实际行总量，与单origin movement.native_qty不同；跨origin sum由同锁guard核",
+        "production actual native use/report/workOperation/原issue全时间键及UOM；delivery同实际customer/legalentity/lot/UOM/receipt",
+        "returned source同原issue/return分量，delivery return同原delivery；reverse release同本origin原release，不换身份恢复",
+        "allocated_scope_native_qty>0，other_quality_native_qty>=0，sum=consumer_total_native_qty；other qty=0时sourceSetNULL，other qty>0时完整具名sourceSet非NULL且受信验证"
+      ],
+      "partition": null,
+      "storage": "tenant_shard",
+      "record_kind": "immutable_fact"
+    }
+  ],
+  "columnCount": 126,
+  "newSubjectSlot": "quality_scope_account_id",
+  "policyParametersDelta": [
+    {
+      "field": "issuedStockUseLifetime",
+      "allowed": [
+        "until_consumed",
+        "fixed_deadline"
+      ],
+      "source": "freeze approved scope policy at actual release",
+      "default": null
+    },
+    {
+      "field": "issuedStockLifetimeSeconds",
+      "type": "positive integer or NULL by mode",
+      "source": "derive downstream_deadline",
+      "default": null
+    },
+    {
+      "field": "basisRevocationEffect",
+      "allowed": [
+        "future_release_only",
+        "hold_unconsumed_allocations"
+      ],
+      "source": "current mandatory duty floor applies before enterprise option",
+      "default": null
+    }
+  ],
+  "modelIntegrated": false,
+  "runtimeVerified": false,
+  "gap": "GAP-QUAL-LINEAGE-EXACT-01",
+  "gapState": "DETAILED_FIVE_ENTITY_PROPOSAL_NOT_INTEGRATED",
+  "mixedQualityConsumerRule": "licenced scope subtotal + independently verified other eligible quality subtotal = actual consumer total; all selected physical/native quantities disjoint, current scope assigned material cannot be consumed under other proof without cancellation/requalification",
+  "accountUseStatus": "derived from current basis policy gate, origin downstream window and actual inventory/quality holds; no independently mutable account active/held flag"
+}

@@ -1,0 +1,131 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "syncBatchId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "运输收件批"
+    },
+    "itemResults": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "originEventKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "原事件键"
+          },
+          "originEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "云收件锚"
+          },
+          "received": {
+            "type": "boolean"
+          },
+          "validationState": {
+            "type": "string",
+            "enum": [
+              "received",
+              "validated",
+              "needs_review",
+              "rejected"
+            ],
+            "description": "收件与正式事实分开"
+          },
+          "resultKind": {
+            "type": "string",
+            "enum": [
+              "capture_received",
+              "draft_saved",
+              "rejected"
+            ],
+            "description": "收件/草稿/拒绝，不构造正式业务回执"
+          },
+          "errorCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "异常原因"
+          }
+        },
+        "required": [
+          "originEventKey",
+          "received",
+          "validationState",
+          "resultKind"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "received": {
+                  "const": true
+                }
+              },
+              "required": [
+                "received"
+              ]
+            },
+            "then": {
+              "required": [
+                "originEventId"
+              ],
+              "properties": {
+                "validationState": {
+                  "enum": [
+                    "received",
+                    "validated",
+                    "needs_review"
+                  ]
+                },
+                "resultKind": {
+                  "enum": [
+                    "capture_received",
+                    "draft_saved"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "required": [
+                "errorCode"
+              ],
+              "properties": {
+                "validationState": {
+                  "const": "rejected"
+                },
+                "resultKind": {
+                  "const": "rejected"
+                }
+              },
+              "not": {
+                "required": [
+                  "originEventId"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "description": "逐条正式收件或异常"
+    },
+    "hasMore": {
+      "const": false
+    }
+  },
+  "required": [
+    "syncBatchId",
+    "itemResults",
+    "hasMore"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:platform:client.sync:response",
+  "title": "离线采集批同步response"
+}

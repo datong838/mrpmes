@@ -1,0 +1,20 @@
+﻿步骤,主题,实际解码与核验要求,缺失或冲突行为
+C01,可信来源与文档,每个docRef同tenant真实document_revision/Schema；先核实际字节digest、签发与codec白名单，再解码具名布局。digest相同不代权限。,无权/缺失/不支持版本明确失败；不返回另租户原文
+C02,捕获完整性,22原始表slots按固定queryDefinition范围；complete计数必须与inline+全部chunks去重集合相等，分页键/块摘要/来源水位固定。,缺块/重复identity/未知总数不能complete；complete已知0不同于unavailable
+C03,规范分块,components+componentChunks、roots+rootChunks、legs+legChunks分别按真实稳定key合并；禁止同key重复放inline和chunk。,上限只限制每块，不截整个来源；缺块/重复/循环引用失败，不裁到10000后标完整
+C04,注册原父,origin.parent.id必须是该分支实际salesOrderLineId/purchaseOrderLineId/inventoryBalanceId；expectedVersion取真实父版本，服务锁内核同法人/UOM/头。,任意另一parent.id即拒绝；原actor和创建者不代scope
+C05,根与阶段全集,rootKey/anchorEconomicSourceId唯一；root.componentKeys恰取本scope固定components分区；每个纳管component恰归一root，未纳入项需固定政策明确排除证据。,重复消费、漏项或无真实迁移链不能发布；同吨数不代同一来源
+C06,阶段迁移,component经济根真实父及cutoffEvidence证明当时剩余义务/库存；lineage实际前序与分量守恒，不能当前ordered_qty/stock.quantity直接代asOf剩余。,原订单100转stock60按真实链核40+60；不100+60，也不按同数抵消
+C07,双截止,实际occurredAt≤asOf且该捕获knownAt≤knowledgeCut；截止后发生与截止前发生但迟报分开。业务日由主体经营日历与真实asOf/effectiveAt推定。,trade_date/created_at不代日内时点；asOf是已发生分析，未来模拟另协议，不借未来知识
+C08,持仓腿来源,每leg同实际trade/法人/ownerScope，实际operation=open/可用状态由批准statusResolution解码；closes全量同真实开/平腿及状态。,settled不自动0、other不猜open、未知所有者不可并入企业
+C09,手数与换算,实际open/close手数>0且符合受准产品的整数手语义；剩余手非负，再×真实quantityPerLot，经实际量纲换算归吨。,当前numeric close.lots允许分数不等现代认可；异常只缺项阻断，不舍入成整数
+C10,风险因子,components、roots和position.factorKey均来自固定risk.factor.set；标的/品级/期限/货权、净额组及适配档精确一致。,同合约编号或同绝对吨数不自动适配；没有受准因子政策就不能覆盖
+C11,已知量与舍入,所有输入Decimal有限、范围内，known0与incomplete区别；受准转换/比例与舍入固定，残差显式归分量并守恒。,缺单位/缺转换/NaN/精度溢出不能变0/NULL/空集或静默舍入
+C12,发布完整性,source及position完整、scope成员有权；计算每root非负量+方向和同受准因子组净量，核全部来源与批准结果摘要。,incomplete只缺项预览，无completed/published回执；确证空scope可known0/rootCount0
+C13,覆盖CAS,读真实指定snapshot/context/view，核锁内preCommitViewVersion；全snapshot旧新match/reverse跨全部根核预算。,原NULL view事实不能省；view/context不属于该snapshot或CAS旧则拒绝
+C14,原匹配反向,reverse必须同snapshot/root/trade/legal先已存在match，累计reverse有界；operation=match时originalMatchId应不存在且source.originalMatchId确证null。,禁止反向reverse；重新匹配新match，不回填旧原行view
+C15,方向和两维额度,先核同因子可比较/反向风险，再根Σ腿净覆盖≤根风险、腿Σ根净覆盖≤固定剩余持仓；反向恢复本分析账可用分析量。,覆盖不改变真实交易/平仓/现金/总账；不同历史/组合snapshot不能叠成锁仓
+C16,规则authority,发布政策匹配日取scope经营日历对asOf的业务日；注册取effectiveAt经营日；coverage取原context已固定政策，不按今天任意重选。,schema给businessDate不授日期选择权；尚未签发的exposureRisk/profile一律不可准入
+C17,原提交与未知,原键+命令+精确请求版先查原成功响应，再CAS/批准；同原event不同键仍语义去重，match/CAS/回执/outbox同事务。,unknown/pending按原键对账；not_found不自动授权重发；completed读取不重算当前覆盖
+C18,主体与岗位,register真实父subject；publish真实legal_entity subject并注册snapshot subject；coverage实际exposure_snapshot subject。,UUID存在/created_by个人标志不代subject权限；个人交易完整所有权专项未闭不推已支持
+C19,多风险组与单数量语义,固定政策quantitySummaryBasis决定snapshot.quantity_tonnes：gross_risk_tonnes取所有根绝对风险和，仅规模统计不称净风险；single_approved_group_signed_net仅所有因素同一个批准可净组才可取有符号净量。riskGroups逐组列long/short/gross与批准net或netting_not_permitted，按真实groupKey分块范围限核。 riskGroups+全部riskGroupChunks以groupKey去重，合计riskGroupCount与固定全集一致。,跨不同风险组不可正负抵成0；组分页缺块/重key/未知总数不称完整，不能裁到10000组。

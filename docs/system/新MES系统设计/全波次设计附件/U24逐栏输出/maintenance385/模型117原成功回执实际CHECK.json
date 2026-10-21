@@ -1,0 +1,212 @@
+{
+  "modelSha256": "b4c3d2054c2d981962500f944199e3af9d4debd8e887588cfd5b609abbc56d4f",
+  "checks": [
+    {
+      "columns": [
+        "receipt_outcome"
+      ],
+      "expression": "receipt_outcome='posted'",
+      "meaning": "只完整终态成功回执；报告failed/incomplete也可为命令posted，业务结果仍原样"
+    },
+    {
+      "columns": [
+        "canonicalization_code"
+      ],
+      "expression": "canonicalization_code='mes.command-envelope.1'",
+      "meaning": "固定规范JSON算法版本，不静默改变旧profile摘要"
+    },
+    {
+      "columns": [
+        "payload_digest",
+        "response_digest"
+      ],
+      "expression": "payload_digest ~ '^[0-9a-f]{64}$' AND response_digest ~ '^[0-9a-f]{64}$'",
+      "meaning": "摘要格式，真实计算与Schema语义另由可信producer负责"
+    },
+    {
+      "columns": [
+        "request_json",
+        "response_json"
+      ],
+      "expression": "jsonb_typeof(request_json)='object' AND jsonb_typeof(response_json)='object'",
+      "meaning": "完整原消息对象；具体结构按实际原合同二次校验"
+    },
+    {
+      "columns": [
+        "request_json",
+        "idempotency_key"
+      ],
+      "expression": "request_json->>'idempotencyKey' IS NOT NULL AND request_json->>'idempotencyKey'=idempotency_key",
+      "meaning": "请求原键与真实回执原键一致"
+    },
+    {
+      "columns": [
+        "response_json",
+        "receipt_id",
+        "command_code",
+        "idempotency_key"
+      ],
+      "expression": "response_json->>'status' IS NOT NULL AND response_json->>'status'='completed' AND response_json#>>'{receipt,receiptId}' IS NOT NULL AND response_json#>>'{receipt,receiptId}'=receipt_id::text AND response_json#>>'{receipt,commandCode}' IS NOT NULL AND response_json#>>'{receipt,commandCode}'=command_code AND response_json#>>'{receipt,idempotencyKey}' IS NOT NULL AND response_json#>>'{receipt,idempotencyKey}'=idempotency_key",
+      "meaning": "JSON原回执身份与真实行一致；显式非NULL避免CHECK UNKNOWN"
+    },
+    {
+      "columns": [
+        "response_json"
+      ],
+      "expression": "response_json#>'{receipt,replayed}' IS NOT NULL AND response_json#>'{receipt,replayed}'='false'::jsonb",
+      "meaning": "只存首次规范原响应，不把今天重试状态反写原件"
+    },
+    {
+      "columns": [
+        "response_json",
+        "completed_at"
+      ],
+      "expression": "response_json#>>'{receipt,completedAt}' IS NOT NULL AND response_json#>>'{receipt,completedAt}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{6}Z$' AND (response_json#>>'{receipt,completedAt}')::timestamptz=completed_at",
+      "meaning": "原响应完成时点格式明确UTC且等真实原回执，避免重放今天时间"
+    }
+  ],
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "target": "tenant",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "created_by"
+      ],
+      "target": "user_account",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "receipt_id"
+      ],
+      "target": "command_receipt",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "command_revision_id"
+      ],
+      "target": "contract_command_revision",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "actor_id"
+      ],
+      "target": "user_account",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "request_schema_id"
+      ],
+      "target": "contract_schema_revision",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "response_schema_id"
+      ],
+      "target": "contract_schema_revision",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "receipt_id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest",
+        "actor_id",
+        "receipt_outcome",
+        "completed_at"
+      ],
+      "target": "command_receipt",
+      "target_columns": [
+        "tenant_id",
+        "id",
+        "command_code",
+        "idempotency_key",
+        "payload_digest",
+        "actor_id",
+        "outcome",
+        "completed_at"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "command_revision_id",
+        "command_code",
+        "request_schema_id",
+        "response_schema_id"
+      ],
+      "target": "contract_command_revision",
+      "target_columns": [
+        "tenant_id",
+        "id",
+        "command_code",
+        "request_schema_id",
+        "response_schema_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    }
+  ]
+}

@@ -1,0 +1,6513 @@
+{
+  "revision": "MEM-0509-P2-candidate",
+  "status": "FULL_TABLE_DIFFERENCE_NOT_INTEGRATED_NOT_DDL_EXECUTED",
+  "baselineModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/账户安全政策156整合候选507/model-proposal.json",
+    "sha256": "57714f2b17e9dad91be3cfe2500d8a11633eed4d209a246caec44fcf31a0685b"
+  },
+  "baselineDesignVersion": "156-integrated507",
+  "tableDefinitionDigestAlgorithm": "sha256(UTF8(json.dumps(table,ensure_ascii=False,sort_keys=True,separators=(comma,colon))))",
+  "sourceProposal508": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeSource508/并行专题/P2-计划成本费用期间/资金计划生命周期与稳定行身份字段差异提案.md",
+    "sha256": "bd53a076e7ff3c315de2a9bc99168e88617a4f23e7b56f600b280bce527a2989"
+  },
+  "newTables": [
+    {
+      "name": "fund_plan_line_identity",
+      "title": "资金计划稳定行身份",
+      "domain": "财务人事",
+      "grain": "一个plan内一项稳定clientLineKey",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领域真实生成身份，不是请求预造未来证明；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端实际登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际执行用户；来源：当前可信actor/user_account。",
+          "ref": "user_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "client_line_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原样稳定ASCII技术键，不因版号/行号改变；来源：准确B.lines[].clientLineKey，经128 ASCII规范校验后原样保存。",
+          "ref": "",
+          "collation": "C"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "client_line_key"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "plan_id",
+          "id"
+        ]
+      ],
+      "indexes": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "client_line_key"
+          ],
+          "expression": "client_line_key COLLATE \"C\" ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'",
+          "meaning": "128字符ASCII稳定技术键；大小写敏感，不能截断或换盐"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "纯模型差异候选；精确领域命令写；当前权限/原批准/完整源及全writer最终守卫不可配置关闭。",
+      "record_kind": "业务不可变事实",
+      "origin": "MEM-0509-P2拟新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通表；全时间身份/自然唯一不按月拆分；未来变更须完整键/FK差异。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id"
+          ],
+          "target": "fund_plan",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "RESTRICT；正式历史不删除，控制与原事实分别保留。",
+      "mutation_policy": "不可变，只追加；不伪造row_version。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.createDraft",
+          "fundPlan.reviseDraft",
+          "fundPlan.forkRevision"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_control",
+      "title": "资金计划当前发布头",
+      "domain": "财务人事",
+      "grain": "一个plan恰一个可变控制根",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领域真实生成身份，不是请求预造未来证明；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端实际登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际执行用户；来源：当前可信actor/user_account。",
+          "ref": "user_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "当前头实际CAS；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+          "ref": ""
+        },
+        {
+          "name": "current_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "尚未发布NULL；否则当前同plan修订；来源：本次已核批准并实际发布的新revision；无发布时SQL NULL。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "current_publication_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "与当前修订同时空或同plan/版真实发布事件；来源：同事务真实插入的publication_event.id；无发布时SQL NULL。",
+          "ref": "fund_plan_publication_event"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "id"
+        ]
+      ],
+      "indexes": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "真实正BIGINT CAS"
+        },
+        {
+          "columns": [
+            "current_revision_id",
+            "current_publication_event_id"
+          ],
+          "expression": "(current_revision_id IS NULL AND current_publication_event_id IS NULL) OR (current_revision_id IS NOT NULL AND current_publication_event_id IS NOT NULL)",
+          "meaning": "新头先双NULL，插事件后同事务切头，非未来先证"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "纯模型差异候选；精确领域命令写；当前权限/原批准/完整源及全writer最终守卫不可配置关闭。",
+      "record_kind": "并发控制头",
+      "origin": "MEM-0509-P2拟新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通表；全时间身份/自然唯一不按月拆分；未来变更须完整键/FK差异。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id"
+          ],
+          "target": "fund_plan",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "current_revision_id"
+          ],
+          "target": "fund_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "current_revision_id",
+            "current_publication_event_id"
+          ],
+          "target": "fund_plan_publication_event",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "RESTRICT；正式历史不删除，控制与原事实分别保留。",
+      "mutation_policy": "受准writer CAS维护可重建投影；禁止通用CRUD",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.createDraft",
+          "fundPlan.publish",
+          "fundPlan.close",
+          "fundPlan.reopenRemaining"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_publication_event",
+      "title": "资金计划发布不可变事实",
+      "domain": "财务人事",
+      "grain": "一次plan发布及其精确原当前头",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领域真实生成身份，不是请求预造未来证明；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端实际登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际执行用户；来源：当前可信actor/user_account。",
+          "ref": "user_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "publication_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "plan内正序号，不能MAX代当前；来源：已锁fund_plan_control下实际前链序号，不作当前头发现算法。",
+          "ref": ""
+        },
+        {
+          "name": "previous_publication_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "首版NULL，否则原当时当前发布事件；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_publication_event行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_publication_event"
+        },
+        {
+          "name": "superseded_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "与previous事件同修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "revision_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原冻结修订准确摘要；来源：原已冻结fund_plan_revision.payload_digest及准确原件。",
+          "ref": ""
+        },
+        {
+          "name": "command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次准确发布命令修订；来源：当前已核准的准确contract_command_revision，非自由命令字符串。",
+          "ref": "contract_command_revision"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次真实发布批准绑定；来源：受信loader核真实approval_command_binding/准确命令/独立自然人/有效窗，锁内一次消费。",
+          "ref": "approval_command_binding"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实受准发布政策；来源：准确B中的既有对象或固定服务关系解析到真实business_rule_revision行；FK存在性不替当前资格/权限。",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际生效时刻；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次同一执行真实回执；来源：本次同一实际canonical receipt身份；与事实同事务保存。",
+          "ref": "command_receipt"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "publication_no"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ]
+      ],
+      "indexes": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "publication_no"
+          ],
+          "expression": "publication_no>0",
+          "meaning": "真实正序号"
+        },
+        {
+          "columns": [
+            "previous_publication_event_id",
+            "superseded_revision_id"
+          ],
+          "expression": "(previous_publication_event_id IS NULL AND superseded_revision_id IS NULL) OR (previous_publication_event_id IS NOT NULL AND superseded_revision_id IS NOT NULL AND previous_publication_event_id<>id AND superseded_revision_id<>revision_id)",
+          "meaning": "原链全NULL或完整同父；无环另核"
+        },
+        {
+          "columns": [
+            "revision_digest"
+          ],
+          "expression": "revision_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定规范sha256，不接受任意表达式"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "纯模型差异候选；精确领域命令写；当前权限/原批准/完整源及全writer最终守卫不可配置关闭。",
+      "record_kind": "业务不可变事实",
+      "origin": "MEM-0509-P2拟新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通表；全时间身份/自然唯一不按月拆分；未来变更须完整键/FK差异。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id"
+          ],
+          "target": "fund_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "superseded_revision_id",
+            "previous_publication_event_id"
+          ],
+          "target": "fund_plan_publication_event",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "command_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "RESTRICT；正式历史不删除，控制与原事实分别保留。",
+      "mutation_policy": "不可变，只追加；不伪造row_version。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.publish"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_line_lineage",
+      "title": "资金计划行跨版来历",
+      "domain": "财务人事",
+      "grain": "一对原前版真实行与新修订真实行的解释关系",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领域真实生成身份，不是请求预造未来证明；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端实际登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际执行用户；来源：当前可信actor/user_account。",
+          "ref": "user_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "from_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同plan真实前/后修订行关系；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "from_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同plan真实前/后修订行关系；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line"
+        },
+        {
+          "name": "to_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同plan真实前/后修订行关系；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "to_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同plan真实前/后修订行关系；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line"
+        },
+        {
+          "name": "mapping_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "continuation/split/merge/replacement；来源：新修订typed predecessorLines与真实同plan前链；submit冻结时实际解析物化。",
+          "ref": ""
+        },
+        {
+          "name": "change_group_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "明确同组关系，不赋资金消耗效力；来源：新修订typed predecessorLines与真实同plan前链；submit冻结时实际解析物化。",
+          "ref": "",
+          "collation": "C"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "该行或本次处置的实际业务原因；必填分支须非空白；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次冻结或fork实际回执；来源：本次同一实际canonical receipt身份；与事实同事务保存。",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "from_line_identity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该端真实line稳定身份；continuation必须两端同一，拆并替换必须不同；来源：submit冻结时沿实际from_line_id强父解析，不接受另选无关身份。",
+          "ref": "fund_plan_line_identity"
+        },
+        {
+          "name": "to_line_identity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该端真实line稳定身份；continuation必须两端同一，拆并替换必须不同；来源：submit冻结时沿实际to_line_id强父解析，不接受另选无关身份。",
+          "ref": "fund_plan_line_identity"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "from_line_id",
+          "to_line_id"
+        ]
+      ],
+      "indexes": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "change_group_key"
+          ],
+          "expression": "change_group_key COLLATE \"C\" ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'",
+          "meaning": "128字符ASCII稳定技术键；大小写敏感，不能截断或换盐"
+        },
+        {
+          "columns": [
+            "from_revision_id",
+            "to_revision_id",
+            "from_line_id",
+            "to_line_id"
+          ],
+          "expression": "from_revision_id<>to_revision_id AND from_line_id<>to_line_id",
+          "meaning": "不同真实版行"
+        },
+        {
+          "columns": [
+            "mapping_kind",
+            "reason"
+          ],
+          "expression": "mapping_kind IN ('continuation','split','merge','replacement') AND (mapping_kind='continuation' OR (reason IS NOT NULL AND length(btrim(reason))>0))",
+          "meaning": "明确类型及非空原因"
+        },
+        {
+          "columns": [
+            "mapping_kind",
+            "from_line_identity_id",
+            "to_line_identity_id"
+          ],
+          "expression": "(mapping_kind='continuation' AND from_line_identity_id=to_line_identity_id) OR (mapping_kind IN ('split','merge','replacement') AND from_line_identity_id<>to_line_identity_id)",
+          "meaning": "同键延续与新身份拆并物理分开；两端身份均由真实line复合FK约束"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "to_line_id"
+          ],
+          "predicate": "mapping_kind='continuation'",
+          "predicate_columns": [
+            "mapping_kind"
+          ],
+          "meaning": "新行至多一个直接延续前行；N:M组完整/不混用仍由固定守卫核"
+        }
+      ],
+      "nulls_not_distinct_uniques": [],
+      "rules": "纯模型差异候选；精确领域命令写；当前权限/原批准/完整源及全writer最终守卫不可配置关闭。",
+      "record_kind": "业务不可变事实",
+      "origin": "MEM-0509-P2拟新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通表；全时间身份/自然唯一不按月拆分；未来变更须完整键/FK差异。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id"
+          ],
+          "target": "fund_plan",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "from_revision_id",
+            "from_line_id",
+            "from_line_identity_id"
+          ],
+          "target": "fund_plan_line",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "id",
+            "line_identity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "to_revision_id",
+            "to_line_id",
+            "to_line_identity_id"
+          ],
+          "target": "fund_plan_line",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "id",
+            "line_identity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "RESTRICT；正式历史不删除，控制与原事实分别保留。",
+      "mutation_policy": "不可变，只追加；不伪造row_version。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.submit"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_line_availability_control",
+      "title": "资金计划行净匹配与净关闭控制",
+      "domain": "财务人事",
+      "grain": "一真实修订行一个可变余量根",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领域真实生成身份，不是请求预造未来证明；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端实际登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际执行用户；来源：当前可信actor/user_account。",
+          "ref": "user_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "某一修订中的真实行ID；与plan/revision/法人强父一致；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line"
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "所有匹配/反匹配/关闭/重开共同CAS；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际line.currency同型原币；来源：同line.currency及既有payment.currency_code；不执行跨币匹配。",
+          "ref": ""
+        },
+        {
+          "name": "expected_amount",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该行六位原币正预测额，来源合计与此相等，不代表银行已支付；来源：同一真实fund_plan_line.expected_amount；控制复制列受精确强父约束。",
+          "ref": ""
+        },
+        {
+          "name": "net_matched_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": "0",
+          "description": "真实原匹配减反匹配净额；来源：完整原fund_plan_allocation正match减reverse并结合本事务写集重建。",
+          "ref": ""
+        },
+        {
+          "name": "net_closed_amount",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": "0",
+          "description": "真实原关闭减重开净额；来源：完整原close_event减按原close关联reopen_event并结合本事务写集重建。",
+          "ref": ""
+        },
+        {
+          "name": "last_close_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实本line最新关闭定位；不代全历史；来源：本次实际close_event或既有同line真实最后事实，不能调用者任选。",
+          "ref": "fund_plan_line_close_event"
+        },
+        {
+          "name": "last_reopen_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实本line最新重开定位；不代全历史；来源：本次实际reopen_event或既有同line真实最后事实，不能调用者任选。",
+          "ref": "fund_plan_line_reopen_event"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "line_id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "line_id",
+          "id"
+        ]
+      ],
+      "indexes": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "真实正BIGINT CAS"
+        },
+        {
+          "columns": [
+            "currency_code"
+          ],
+          "expression": "currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "形式约束；是否企业启用另核当前受准货币"
+        },
+        {
+          "columns": [
+            "expected_amount"
+          ],
+          "expression": "expected_amount > 0 AND expected_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+          "meaning": "严格正/非负、有限准确十进制，方向另列"
+        },
+        {
+          "columns": [
+            "net_matched_amount"
+          ],
+          "expression": "net_matched_amount >= 0 AND net_matched_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+          "meaning": "严格正/非负、有限准确十进制，方向另列"
+        },
+        {
+          "columns": [
+            "net_closed_amount"
+          ],
+          "expression": "net_closed_amount >= 0 AND net_closed_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+          "meaning": "严格正/非负、有限准确十进制，方向另列"
+        },
+        {
+          "columns": [
+            "net_matched_amount",
+            "net_closed_amount",
+            "expected_amount"
+          ],
+          "expression": "net_matched_amount+net_closed_amount<=expected_amount",
+          "meaning": "实际跟踪与净关闭不超同预测行；不是银行余额"
+        },
+        {
+          "columns": [
+            "net_closed_amount",
+            "last_close_event_id"
+          ],
+          "expression": "net_closed_amount=0 OR last_close_event_id IS NOT NULL",
+          "meaning": "有净关闭量必须有真实本行关闭头"
+        },
+        {
+          "columns": [
+            "last_reopen_event_id",
+            "last_close_event_id"
+          ],
+          "expression": "last_reopen_event_id IS NULL OR last_close_event_id IS NOT NULL",
+          "meaning": "真实重开必须保原关闭定位"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "纯模型差异候选；精确领域命令写；当前权限/原批准/完整源及全writer最终守卫不可配置关闭。",
+      "record_kind": "并发控制头",
+      "origin": "MEM-0509-P2拟新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通表；全时间身份/自然唯一不按月拆分；未来变更须完整键/FK差异。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "currency_code",
+            "expected_amount"
+          ],
+          "target": "fund_plan_line",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id",
+            "id",
+            "currency",
+            "expected_amount"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true,
+          "design_reason": "draft完整替换金额时line与控制复制限额在同事务最终一致，NO ACTION且DEFERRABLE INITIALLY DEFERRED；正式冻结后禁改。"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "last_close_event_id"
+          ],
+          "target": "fund_plan_line_close_event",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "last_reopen_event_id"
+          ],
+          "target": "fund_plan_line_reopen_event",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "RESTRICT；正式历史不删除，控制与原事实分别保留。",
+      "mutation_policy": "受准writer CAS维护可重建投影；禁止通用CRUD",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.createDraft",
+          "fundPlan.reviseDraft",
+          "fundPlan.forkRevision",
+          "fundPlan.matchActual",
+          "fundPlan.reverseMatch",
+          "fundPlan.close",
+          "fundPlan.reopenRemaining"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_line_close_event",
+      "title": "计划行关闭不可变事实",
+      "domain": "财务人事",
+      "grain": "一个真实line在一次命令中的正预测处置",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领域真实生成身份，不是请求预造未来证明；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端实际登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际执行用户；来源：当前可信actor/user_account。",
+          "ref": "user_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "某一修订中的真实行ID；与plan/revision/法人强父一致；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line"
+        },
+        {
+          "name": "availability_control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本行真实已锁控制根；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line_availability_control行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line_availability_control"
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实本行原币；来源：同line.currency及既有payment.currency_code；不执行跨币匹配。",
+          "ref": ""
+        },
+        {
+          "name": "close_amount",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "严格正六位预测处置幅度；来源：准确B逐行正预测处置额，经原关闭净剩余/当前控制最终守卫核实。",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实处置时刻；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次准确命令修订；来源：当前已核准的准确contract_command_revision，非自由命令字符串。",
+          "ref": "contract_command_revision"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际受准政策；来源：准确B中的既有对象或固定服务关系解析到真实business_rule_revision行；FK存在性不替当前资格/权限。",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次命令真实独立批准，一次执行内消费；来源：受信loader核真实approval_command_binding/准确命令/独立自然人/有效窗，锁内一次消费。",
+          "ref": "approval_command_binding"
+        },
+        {
+          "name": "before_control_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际正CAS前版本；来源：本次真实取得的availability_control.row_version。",
+          "ref": ""
+        },
+        {
+          "name": "after_control_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实已提交后版本=前+1；来源：本次实际成功更新后row_version，严格为真实前值+1。",
+          "ref": ""
+        },
+        {
+          "name": "source_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次真实完整源Schema；来源：准确B中的既有对象或固定服务关系解析到真实contract_schema_revision行；FK存在性不替当前资格/权限。",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "source_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次真实完整源文档；来源：准确B中的既有对象或固定服务关系解析到真实document_revision行；FK存在性不替当前资格/权限。",
+          "ref": "document_revision"
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实源摘要；来源：本次实际已用typed来源原件摘要；不重采今天或写后视图覆盖。",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次同一执行回执；来源：本次同一实际canonical receipt身份；与事实同事务保存。",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该行或本次处置的实际业务原因；必填分支须非空白；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "line_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "line_id",
+          "currency_code",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id",
+          "line_id"
+        ]
+      ],
+      "indexes": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "reason"
+          ],
+          "expression": "length(btrim(reason))>0",
+          "meaning": "实际非空关闭原因"
+        },
+        {
+          "columns": [
+            "close_amount"
+          ],
+          "expression": "close_amount > 0 AND close_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+          "meaning": "严格正/非负、有限准确十进制，方向另列"
+        },
+        {
+          "columns": [
+            "currency_code"
+          ],
+          "expression": "currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "形式约束；是否企业启用另核当前受准货币"
+        },
+        {
+          "columns": [
+            "source_digest"
+          ],
+          "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定规范sha256，不接受任意表达式"
+        },
+        {
+          "columns": [
+            "before_control_version",
+            "after_control_version"
+          ],
+          "expression": "before_control_version>0 AND after_control_version>0 AND after_control_version::numeric=before_control_version::numeric+1",
+          "meaning": "真实一次CAS；numeric比较避免BIGINT加法溢出"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "纯模型差异候选；精确领域命令写；当前权限/原批准/完整源及全writer最终守卫不可配置关闭。",
+      "record_kind": "业务不可变事实",
+      "origin": "MEM-0509-P2拟新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通表；全时间身份/自然唯一不按月拆分；未来变更须完整键/FK差异。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id"
+          ],
+          "target": "fund_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "currency_code"
+          ],
+          "target": "fund_plan_line",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "id",
+            "currency"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "availability_control_id"
+          ],
+          "target": "fund_plan_line_availability_control",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "command_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "RESTRICT；正式历史不删除，控制与原事实分别保留。",
+      "mutation_policy": "不可变，只追加；不伪造row_version。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.close"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_line_reopen_event",
+      "title": "计划行重开不可变事实",
+      "domain": "财务人事",
+      "grain": "一个真实line在一次命令中的正预测处置",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领域真实生成身份，不是请求预造未来证明；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端实际登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际执行用户；来源：当前可信actor/user_account。",
+          "ref": "user_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "某一修订中的真实行ID；与plan/revision/法人强父一致；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line"
+        },
+        {
+          "name": "availability_control_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本行真实已锁控制根；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line_availability_control行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line_availability_control"
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实本行原币；来源：同line.currency及既有payment.currency_code；不执行跨币匹配。",
+          "ref": ""
+        },
+        {
+          "name": "reopen_amount",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "严格正六位预测处置幅度；来源：准确B逐行正预测处置额，经原关闭净剩余/当前控制最终守卫核实。",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实处置时刻；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次准确命令修订；来源：当前已核准的准确contract_command_revision，非自由命令字符串。",
+          "ref": "contract_command_revision"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际受准政策；来源：准确B中的既有对象或固定服务关系解析到真实business_rule_revision行；FK存在性不替当前资格/权限。",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次命令真实独立批准，一次执行内消费；来源：受信loader核真实approval_command_binding/准确命令/独立自然人/有效窗，锁内一次消费。",
+          "ref": "approval_command_binding"
+        },
+        {
+          "name": "before_control_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际正CAS前版本；来源：本次真实取得的availability_control.row_version。",
+          "ref": ""
+        },
+        {
+          "name": "after_control_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实已提交后版本=前+1；来源：本次实际成功更新后row_version，严格为真实前值+1。",
+          "ref": ""
+        },
+        {
+          "name": "source_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次真实完整源Schema；来源：准确B中的既有对象或固定服务关系解析到真实contract_schema_revision行；FK存在性不替当前资格/权限。",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "source_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次真实完整源文档；来源：准确B中的既有对象或固定服务关系解析到真实document_revision行；FK存在性不替当前资格/权限。",
+          "ref": "document_revision"
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实源摘要；来源：本次实际已用typed来源原件摘要；不重采今天或写后视图覆盖。",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次同一执行回执；来源：本次同一实际canonical receipt身份；与事实同事务保存。",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "original_close_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原关闭事件，不是receipt UUID；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line_close_event行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line_close_event"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "line_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "line_id",
+          "currency_code",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id",
+          "line_id",
+          "original_close_event_id"
+        ]
+      ],
+      "indexes": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "reopen_amount"
+          ],
+          "expression": "reopen_amount > 0 AND reopen_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+          "meaning": "严格正/非负、有限准确十进制，方向另列"
+        },
+        {
+          "columns": [
+            "currency_code"
+          ],
+          "expression": "currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "形式约束；是否企业启用另核当前受准货币"
+        },
+        {
+          "columns": [
+            "source_digest"
+          ],
+          "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定规范sha256，不接受任意表达式"
+        },
+        {
+          "columns": [
+            "before_control_version",
+            "after_control_version"
+          ],
+          "expression": "before_control_version>0 AND after_control_version>0 AND after_control_version::numeric=before_control_version::numeric+1",
+          "meaning": "真实一次CAS；numeric比较避免BIGINT加法溢出"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "纯模型差异候选；精确领域命令写；当前权限/原批准/完整源及全writer最终守卫不可配置关闭。",
+      "record_kind": "业务不可变事实",
+      "origin": "MEM-0509-P2拟新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通表；全时间身份/自然唯一不按月拆分；未来变更须完整键/FK差异。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id"
+          ],
+          "target": "fund_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "currency_code"
+          ],
+          "target": "fund_plan_line",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "id",
+            "currency"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "availability_control_id"
+          ],
+          "target": "fund_plan_line_availability_control",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "command_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "currency_code",
+            "original_close_event_id"
+          ],
+          "target": "fund_plan_line_close_event",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "currency_code",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "RESTRICT；正式历史不删除，控制与原事实分别保留。",
+      "mutation_policy": "不可变，只追加；不伪造row_version。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.reopenRemaining"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    }
+  ],
+  "replacementTables": [
+    {
+      "name": "fund_plan",
+      "title": "资金计划身份",
+      "domain": "财务人事",
+      "grain": "法律主体的一项计划稳定身份",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "法人内稳定计划编号；与其它法人同号互不冲突，禁止静默截断/改大小写；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": "",
+          "collation": "C"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "岗位可读计划名称，不作为自然身份或防重键；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "code"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "id"
+        ]
+      ],
+      "indexes": [
+        [
+          "tenant_id",
+          "legal_entity_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "code",
+            "name"
+          ],
+          "expression": "length(btrim(code))>0 AND code=btrim(code) AND code COLLATE \"C\" !~ '[[:cntrl:]]' AND length(btrim(name))>0",
+          "meaning": "编号/名称非空白"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "通过所属领域命令写入；强引用保留；删除RESTRICT。",
+      "record_kind": "业务单据",
+      "origin": "U19新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.createDraft"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_revision",
+      "title": "资金计划修订",
+      "domain": "财务人事",
+      "grain": "一个计划的一次冻结修订",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+          "ref": ""
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同一稳定计划内递增的版本序号，仅追溯顺序，不能MAX选当前；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "预测计划含首日窗口起；与完整行expected_on和法人业务日历联合校验；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "预测计划含末日窗口止；不得早于窗口起，不是数据分区时刻；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本修订生命周期；只有单一当前头与完整资格均匹配才可执行；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "本修订真实审批instance；pending为原申请、approved以后为已通过状态，不另造批准UUID；来源：准确B中的既有对象或固定服务关系解析到真实approval_instance行；FK存在性不替当前资格/权限。",
+          "ref": "approval_instance"
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "本修订明确引用的同plan前版，不是已自动替代的证据；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "payload_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本修订完整正文、行来源、窗口及政策的规范摘要；不能凭摘要猜原件；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次资金计划正文实际受准政策，不从digest猜；来源：准确B中的既有对象或固定服务关系解析到真实business_rule_revision行；FK存在性不替当前资格/权限。",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "content_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整计划原正文实际Schema；来源：准确B中的既有对象或固定服务关系解析到真实contract_schema_revision行；FK存在性不替当前资格/权限。",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "content_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整计划正文原件；草稿替换留原回执档，冻结后不可改；来源：准确B中的既有对象或固定服务关系解析到真实document_revision行；FK存在性不替当前资格/权限。",
+          "ref": "document_revision"
+        },
+        {
+          "name": "frozen_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际送审冻结时刻；draft可NULL；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "本轮实际送审时刻；历史在原档；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际发布生效时刻；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "resolution_reason",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "本轮退回/撤审/撤批/取消非空原因；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "last_resolution_kind",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "withdraw/return/revoke/cancel，不虚构独立事件表；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "last_resolution_receipt_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实同一原执行回执，不冒领域事件ID；来源：撤审/退回/撤批/取消的实际原canonical回执，非假领域事件。",
+          "ref": "command_receipt"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "plan_id",
+          "id"
+        ]
+      ],
+      "indexes": [
+        [
+          "tenant_id",
+          "approval_id"
+        ],
+        [
+          "tenant_id",
+          "supersedes_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "starts_on",
+            "ends_on"
+          ],
+          "expression": "starts_on <= ends_on",
+          "meaning": "计划含首尾业务日期"
+        },
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "revision_no"
+          ],
+          "expression": "revision_no>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('draft','pending','approved','published','superseded','closed','cancelled')",
+          "meaning": "替代原tracking，准确状态不猜映射"
+        },
+        {
+          "columns": [
+            "status",
+            "frozen_at",
+            "approval_id"
+          ],
+          "expression": "status NOT IN ('pending','approved','published','superseded','closed') OR (frozen_at IS NOT NULL AND approval_id IS NOT NULL)",
+          "meaning": "真实已冻结及审批instance；pending存原申请身份，不造第二批准ID"
+        },
+        {
+          "columns": [
+            "status",
+            "effective_at"
+          ],
+          "expression": "status NOT IN ('published','superseded','closed') OR effective_at IS NOT NULL",
+          "meaning": "发布过有实际生效"
+        },
+        {
+          "columns": [
+            "supersedes_id"
+          ],
+          "expression": "supersedes_id IS NULL OR supersedes_id<>id",
+          "meaning": "无自指；全链无环由固定前链guard"
+        },
+        {
+          "columns": [
+            "last_resolution_kind",
+            "last_resolution_receipt_id",
+            "resolution_reason"
+          ],
+          "expression": "(last_resolution_kind IS NULL AND last_resolution_receipt_id IS NULL) OR (last_resolution_kind IS NOT NULL AND last_resolution_receipt_id IS NOT NULL AND last_resolution_kind IN ('withdraw','return','revoke','cancel') AND resolution_reason IS NOT NULL AND length(btrim(resolution_reason))>0)",
+          "meaning": "NULL分支完整，真实回执不是假事件"
+        },
+        {
+          "columns": [
+            "payload_digest"
+          ],
+          "expression": "payload_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定规范sha256，不接受任意表达式"
+        }
+      ],
+      "partial_unique_indexes": [
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id"
+          ],
+          "predicate": "status IN ('published','closed')",
+          "predicate_columns": [
+            "status"
+          ],
+          "meaning": "每plan最多一当前资格状态行；仍需单头精确一致"
+        }
+      ],
+      "nulls_not_distinct_uniques": [],
+      "rules": "通过所属领域命令写入；强引用保留；删除RESTRICT。",
+      "record_kind": "发布版本",
+      "origin": "U19新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id"
+          ],
+          "target": "fund_plan",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_id",
+            "supersedes_id"
+          ],
+          "target": "fund_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "plan_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "content_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "content_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "last_resolution_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "草稿可改，发布后参数不可改；新版本替代；允许受控撤销生效/归档状态并追加历史。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.createDraft",
+          "fundPlan.reviseDraft",
+          "fundPlan.submit",
+          "fundPlan.approve",
+          "fundPlan.publish",
+          "fundPlan.forkRevision",
+          "fundPlan.close",
+          "fundPlan.reopenRemaining",
+          "fundPlan.withdrawSubmission",
+          "fundPlan.returnForRevision",
+          "fundPlan.revokeUnpublishedApproval",
+          "fundPlan.cancelDraft"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_line",
+      "title": "资金计划收支行",
+      "domain": "财务人事",
+      "grain": "计划修订/币种/预计日的一项收支",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+          "ref": ""
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "line_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本修订内的显示排序号，不承担稳定行身份，不跨版猜匹配；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "direction",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "预计流入in或流出out；正金额与方向分开，匹配须真实同付款方向；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "currency",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "现有列名保留，类型由char(3)统一varchar(3)，与payment精确同型；来源：准确B.currencyCode及真实所选来源原币，经企业当前启用资格核验。",
+          "ref": ""
+        },
+        {
+          "name": "expected_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该行预计资金发生的主体业务日期，必须落在修订窗口内；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "expected_amount",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该行六位原币正预测额，来源合计与此相等，不代表银行已支付；来源：准确B.lines[].expectedAmount及完整六位原币预测来源合计。",
+          "ref": ""
+        },
+        {
+          "name": "priority",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准企业政策内的计划行处理优先级，不改变资金余额或批准资格；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "responsible_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该行明确责任用户；必须真实同tenant且当前有岗位适用资格；来源：准确B中的既有对象或固定服务关系解析到真实user_account行；FK存在性不替当前资格/权限。",
+          "ref": "user_account"
+        },
+        {
+          "name": "delay_reason",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "计划迟延的已知业务原因；不把未知补空白冒已处理；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "该行或本次处置的实际业务原因；必填分支须非空白；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "line_identity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同plan稳定逻辑行身份，跨版保身份但不搬allocation；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line_identity行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line_identity"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "revision_id",
+          "line_no"
+        ],
+        [
+          "tenant_id",
+          "revision_id",
+          "line_identity_id"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "plan_id",
+          "revision_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "plan_id",
+          "revision_id",
+          "id",
+          "currency"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "plan_id",
+          "revision_id",
+          "id",
+          "currency",
+          "expected_amount"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "id",
+          "currency"
+        ],
+        [
+          "tenant_id",
+          "plan_id",
+          "revision_id",
+          "id",
+          "line_identity_id"
+        ]
+      ],
+      "indexes": [
+        [
+          "tenant_id",
+          "responsible_user_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "direction"
+          ],
+          "expression": "direction IN ('in','out')",
+          "meaning": "收支分开"
+        },
+        {
+          "columns": [
+            "expected_amount"
+          ],
+          "expression": "expected_amount > 0",
+          "meaning": "预计正金额；方向另列"
+        },
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "expected_amount"
+          ],
+          "expression": "expected_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "expected_amount"
+          ],
+          "expression": "expected_amount > 0 AND expected_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+          "meaning": "严格正/非负、有限准确十进制，方向另列"
+        },
+        {
+          "columns": [
+            "currency"
+          ],
+          "expression": "currency ~ '^[A-Z]{3}$'",
+          "meaning": "形式约束；是否企业启用另核当前受准货币"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "通过所属领域命令写入；强引用保留；删除RESTRICT。",
+      "record_kind": "发布版本",
+      "origin": "U19新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "responsible_user_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id"
+          ],
+          "target": "fund_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "line_identity_id"
+          ],
+          "target": "fund_plan_line_identity",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "仅draft且无正式引用时同根CAS完整替换；冻结后正文/金额/来源不可变；正式匹配/关闭行不得删除。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.createDraft",
+          "fundPlan.reviseDraft",
+          "fundPlan.forkRevision"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_source",
+      "title": "资金计划来源分配",
+      "domain": "财务人事",
+      "grain": "一个计划行的一项预计业务来源",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+          "ref": ""
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "某一修订中的真实行ID；与plan/revision/法人强父一致；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line"
+        },
+        {
+          "name": "financial_document_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "预测来源的真实应收/应付单据，核同法人、币及方向；不是本次未来债务；来源：准确B中的既有对象或固定服务关系解析到真实financial_document行；FK存在性不替当前资格/权限。",
+          "ref": "financial_document"
+        },
+        {
+          "name": "purchase_order_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "预测来源的真实采购行，沿其真实订单/政策取预测时点及金额；来源：准确B中的既有对象或固定服务关系解析到真实purchase_order_line行；FK存在性不替当前资格/权限。",
+          "ref": "purchase_order_line"
+        },
+        {
+          "name": "payroll_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "预测来源的真实工资批次；岗位只获准汇总，不读取个人工资明细；来源：准确B中的既有对象或固定服务关系解析到真实payroll_run行；FK存在性不替当前资格/权限。",
+          "ref": "payroll_run"
+        },
+        {
+          "name": "expense_document_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "预测来源的真实费用，核性质/生命周期与主体原币；草稿不能冒正式费用；来源：准确B中的既有对象或固定服务关系解析到真实expense_document行；FK存在性不替当前资格/权限。",
+          "ref": "expense_document"
+        },
+        {
+          "name": "manual_reason",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "无真实单据的人工预测说明，五选一且非空白，不造虚拟源UUID；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "source_amount",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该来源贡献的六位原币正预测额，与同一计划行其它来源完整求和；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "client_source_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "行内稳定来源技术键；来源：准确B.lines[].sources[].clientSourceKey，经规范校验后原样保存。",
+          "ref": "",
+          "collation": "C"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "line_id",
+          "client_source_key"
+        ]
+      ],
+      "indexes": [
+        [
+          "tenant_id",
+          "line_id"
+        ],
+        [
+          "tenant_id",
+          "financial_document_id"
+        ],
+        [
+          "tenant_id",
+          "purchase_order_line_id"
+        ],
+        [
+          "tenant_id",
+          "payroll_run_id"
+        ],
+        [
+          "tenant_id",
+          "expense_document_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "financial_document_id",
+            "purchase_order_line_id",
+            "payroll_run_id",
+            "expense_document_id",
+            "manual_reason"
+          ],
+          "expression": "num_nonnulls(financial_document_id,purchase_order_line_id,payroll_run_id,expense_document_id,manual_reason)=1",
+          "meaning": "真实来源或人工预测恰一"
+        },
+        {
+          "columns": [
+            "source_amount"
+          ],
+          "expression": "source_amount > 0",
+          "meaning": "预计来源正金额"
+        },
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "source_amount"
+          ],
+          "expression": "source_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "manual_reason"
+          ],
+          "expression": "manual_reason IS NULL OR length(btrim(manual_reason))>0",
+          "meaning": "人工预测原因非空白"
+        },
+        {
+          "columns": [
+            "client_source_key"
+          ],
+          "expression": "client_source_key COLLATE \"C\" ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'",
+          "meaning": "128字符ASCII稳定技术键；大小写敏感，不能截断或换盐"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "通过所属领域命令写入；强引用保留；删除RESTRICT。",
+      "record_kind": "发布版本",
+      "origin": "U19新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "financial_document_id"
+          ],
+          "target": "financial_document",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "purchase_order_line_id"
+          ],
+          "target": "purchase_order_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "payroll_run_id"
+          ],
+          "target": "payroll_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "expense_document_id"
+          ],
+          "target": "expense_document",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id",
+            "line_id"
+          ],
+          "target": "fund_plan_line",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "草稿可改，发布后参数不可改；新版本替代；允许受控撤销生效/归档状态并追加历史。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.createDraft",
+          "fundPlan.reviseDraft",
+          "fundPlan.forkRevision"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    },
+    {
+      "name": "fund_plan_allocation",
+      "title": "计划实际资金匹配",
+      "domain": "财务人事",
+      "grain": "实际资金事实对一个计划行的一次分配",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；来源：当前已核权的租户路由上下文。",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "受控状态并发版本；来源：保留原事实元信息列；正式正文不可变，不能用它代line availability或payment池CAS。",
+          "ref": ""
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "某一修订中的真实行ID；与plan/revision/法人强父一致；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实已登记并已证资格的资金事实；未知/部分确认不能拿整额当可匹配池；来源：准确B中的既有对象或固定服务关系解析到真实payment行；FK存在性不替当前资格/权限。",
+          "ref": "payment"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际原币正额4位，反向由kind/reverses表达；不是6位预测；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "allocated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次真实匹配或反匹配发生时刻，不能回写成原预测日；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "allocated_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际登记匹配的受权用户，来自可信当前执行人；来源：准确B中的既有对象或固定服务关系解析到真实user_account行；FK存在性不替当前资格/权限。",
+          "ref": "user_account"
+        },
+        {
+          "name": "reverses_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "反匹配引用的原正向match allocation；不能引用反向行或其它line/payment；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_allocation行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_allocation"
+        },
+        {
+          "name": "command_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次准确命令的同一canonical回执；不是新增付款或第二次执行；来源：准确B中的既有对象或固定服务关系解析到真实command_receipt行；FK存在性不替当前资格/权限。",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同line.currency与payment.currency_code原币；来源：同line.currency及既有payment.currency_code；不执行跨币匹配。",
+          "ref": ""
+        },
+        {
+          "name": "allocation_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "match/reverse；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "original_allocation_kind",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "reverse固定match，正向为NULL；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "allocation_kind",
+          "line_id",
+          "payment_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "command_receipt_id"
+        ]
+      ],
+      "indexes": [
+        [
+          "tenant_id",
+          "line_id"
+        ],
+        [
+          "tenant_id",
+          "payment_id"
+        ],
+        [
+          "tenant_id",
+          "allocated_by"
+        ],
+        [
+          "tenant_id",
+          "reverses_id"
+        ],
+        [
+          "tenant_id",
+          "command_receipt_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "amount"
+          ],
+          "expression": "amount > 0",
+          "meaning": "反向通过reverses_id，金额仍为正"
+        },
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "amount"
+          ],
+          "expression": "amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "allocation_kind",
+            "reverses_id",
+            "original_allocation_kind"
+          ],
+          "expression": "(allocation_kind='match' AND reverses_id IS NULL AND original_allocation_kind IS NULL) OR (allocation_kind='reverse' AND reverses_id IS NOT NULL AND original_allocation_kind IS NOT NULL AND original_allocation_kind='match' AND reverses_id<>id)",
+          "meaning": "MATCH SIMPLE缺列不能绕原match父；不反向反向"
+        },
+        {
+          "columns": [
+            "currency_code"
+          ],
+          "expression": "currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "形式约束；是否企业启用另核当前受准货币"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "通过所属领域命令写入；强引用保留；删除RESTRICT。",
+      "record_kind": "追加事实",
+      "origin": "U19新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "allocated_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id",
+            "line_id",
+            "currency_code"
+          ],
+          "target": "fund_plan_line",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "plan_id",
+            "revision_id",
+            "id",
+            "currency"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "payment_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "payment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reverses_id",
+            "original_allocation_kind",
+            "line_id",
+            "payment_id",
+            "currency_code"
+          ],
+          "target": "fund_plan_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "allocation_kind",
+            "line_id",
+            "payment_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "正式追加不可变；row_version保现有兼容元信息但不当任意修改许可；并发由line availability与payment池真实协调根。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "write_read_design": {
+        "writers": [
+          "fundPlan.matchActual",
+          "fundPlan.reverseMatch"
+        ],
+        "allOtherWriters": "禁止绕过；导入/修复/特权维护需显式同协议登记，否则准入阻断",
+        "readers": [
+          "FIN-04受权计划编制/批准/执行跟踪/审计",
+          "具名报表同法人币/修订/截点读取",
+          "AI仅获准业务DTO与脱敏解释"
+        ],
+        "privateRawReadableByOrdinaryAI": false
+      }
+    }
+  ],
+  "changes": [
+    {
+      "tableCode": "fund_plan",
+      "baselineDefinitionDigest": "a5ef6eddc249837201b7ad0e65573ce76abadde1cfdbbe4b3910a85bb38762ee",
+      "candidateDefinitionDigest": "8f3e3b863c7794f2d0f228f5508706712de6a7c72d44c0c7c69d003b30d65924",
+      "addedColumns": [],
+      "removedColumns": [],
+      "changedColumns": [
+        {
+          "name": "id",
+          "before": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认",
+            "ref": ""
+          },
+          "after": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "tenant_id",
+          "before": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户",
+            "ref": "tenant"
+          },
+          "after": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户；来源：当前已核权的租户路由上下文。",
+            "ref": "tenant"
+          }
+        },
+        {
+          "name": "created_at",
+          "before": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻",
+            "ref": ""
+          },
+          "after": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "row_version",
+          "before": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本",
+            "ref": ""
+          },
+          "after": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "legal_entity_id",
+          "before": {
+            "name": "legal_entity_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "legal_entity_id",
+            "ref": "legal_entity"
+          },
+          "after": {
+            "name": "legal_entity_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+            "ref": "legal_entity"
+          }
+        },
+        {
+          "name": "code",
+          "before": {
+            "name": "code",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "code",
+            "ref": ""
+          },
+          "after": {
+            "name": "code",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "法人内稳定计划编号；与其它法人同号互不冲突，禁止静默截断/改大小写；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": "",
+            "collation": "C"
+          }
+        },
+        {
+          "name": "name",
+          "before": {
+            "name": "name",
+            "type": "text",
+            "nullable": false,
+            "default_sql": null,
+            "description": "name",
+            "ref": ""
+          },
+          "after": {
+            "name": "name",
+            "type": "text",
+            "nullable": false,
+            "default_sql": null,
+            "description": "岗位可读计划名称，不作为自然身份或防重键；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        }
+      ],
+      "constraintChanges": {
+        "unique": {
+          "before": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "code"
+            ]
+          ],
+          "after": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "legal_entity_id",
+              "code"
+            ],
+            [
+              "tenant_id",
+              "legal_entity_id",
+              "id"
+            ]
+          ]
+        },
+        "check_constraints": {
+          "before": [
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "code",
+                "name"
+              ],
+              "expression": "length(btrim(code))>0 AND code=btrim(code) AND code COLLATE \"C\" !~ '[[:cntrl:]]' AND length(btrim(name))>0",
+              "meaning": "编号/名称非空白"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tableCode": "fund_plan_revision",
+      "baselineDefinitionDigest": "4d6d07896d0af5a4257976dba09d095b241f79159115b525912fccefb584ba45",
+      "candidateDefinitionDigest": "e733af4f3ccebb383cc6354f2702695188dd64a44939a628add833ccbce8b64c",
+      "addedColumns": [
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次资金计划正文实际受准政策，不从digest猜；来源：准确B中的既有对象或固定服务关系解析到真实business_rule_revision行；FK存在性不替当前资格/权限。",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "content_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整计划原正文实际Schema；来源：准确B中的既有对象或固定服务关系解析到真实contract_schema_revision行；FK存在性不替当前资格/权限。",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "content_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整计划正文原件；草稿替换留原回执档，冻结后不可改；来源：准确B中的既有对象或固定服务关系解析到真实document_revision行；FK存在性不替当前资格/权限。",
+          "ref": "document_revision"
+        },
+        {
+          "name": "frozen_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际送审冻结时刻；draft可NULL；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "本轮实际送审时刻；历史在原档；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "实际发布生效时刻；来源：对应真实生命周期转移的受准业务时刻与服务端当前核验。",
+          "ref": ""
+        },
+        {
+          "name": "resolution_reason",
+          "type": "text",
+          "nullable": true,
+          "default_sql": null,
+          "description": "本轮退回/撤审/撤批/取消非空原因；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "last_resolution_kind",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "withdraw/return/revoke/cancel，不虚构独立事件表；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "last_resolution_receipt_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实同一原执行回执，不冒领域事件ID；来源：撤审/退回/撤批/取消的实际原canonical回执，非假领域事件。",
+          "ref": "command_receipt"
+        }
+      ],
+      "removedColumns": [],
+      "changedColumns": [
+        {
+          "name": "id",
+          "before": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认",
+            "ref": ""
+          },
+          "after": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "tenant_id",
+          "before": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户",
+            "ref": "tenant"
+          },
+          "after": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户；来源：当前已核权的租户路由上下文。",
+            "ref": "tenant"
+          }
+        },
+        {
+          "name": "created_at",
+          "before": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻",
+            "ref": ""
+          },
+          "after": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "row_version",
+          "before": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本",
+            "ref": ""
+          },
+          "after": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "plan_id",
+          "before": {
+            "name": "plan_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "plan_id",
+            "ref": "fund_plan"
+          },
+          "after": {
+            "name": "plan_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+            "ref": "fund_plan"
+          }
+        },
+        {
+          "name": "revision_no",
+          "before": {
+            "name": "revision_no",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "revision_no",
+            "ref": ""
+          },
+          "after": {
+            "name": "revision_no",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "同一稳定计划内递增的版本序号，仅追溯顺序，不能MAX选当前；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "starts_on",
+          "before": {
+            "name": "starts_on",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "starts_on",
+            "ref": ""
+          },
+          "after": {
+            "name": "starts_on",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "预测计划含首日窗口起；与完整行expected_on和法人业务日历联合校验；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "ends_on",
+          "before": {
+            "name": "ends_on",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "ends_on",
+            "ref": ""
+          },
+          "after": {
+            "name": "ends_on",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "预测计划含末日窗口止；不得早于窗口起，不是数据分区时刻；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "status",
+          "before": {
+            "name": "status",
+            "type": "varchar(32)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "status",
+            "ref": ""
+          },
+          "after": {
+            "name": "status",
+            "type": "varchar(32)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "本修订生命周期；只有单一当前头与完整资格均匹配才可执行；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "approval_id",
+          "before": {
+            "name": "approval_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "approval_id",
+            "ref": "approval_instance"
+          },
+          "after": {
+            "name": "approval_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "本修订真实审批instance；pending为原申请、approved以后为已通过状态，不另造批准UUID；来源：准确B中的既有对象或固定服务关系解析到真实approval_instance行；FK存在性不替当前资格/权限。",
+            "ref": "approval_instance"
+          }
+        },
+        {
+          "name": "supersedes_id",
+          "before": {
+            "name": "supersedes_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "supersedes_id",
+            "ref": "fund_plan_revision"
+          },
+          "after": {
+            "name": "supersedes_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "本修订明确引用的同plan前版，不是已自动替代的证据；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+            "ref": "fund_plan_revision"
+          }
+        },
+        {
+          "name": "payload_digest",
+          "before": {
+            "name": "payload_digest",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "payload_digest",
+            "ref": ""
+          },
+          "after": {
+            "name": "payload_digest",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "本修订完整正文、行来源、窗口及政策的规范摘要；不能凭摘要猜原件；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        }
+      ],
+      "constraintChanges": {
+        "unique": {
+          "before": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "plan_id",
+              "revision_no"
+            ]
+          ],
+          "after": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "plan_id",
+              "revision_no"
+            ],
+            [
+              "tenant_id",
+              "plan_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "legal_entity_id",
+              "plan_id",
+              "id"
+            ]
+          ]
+        },
+        "check_constraints": {
+          "before": [
+            {
+              "columns": [
+                "starts_on",
+                "ends_on"
+              ],
+              "expression": "starts_on <= ends_on",
+              "meaning": "计划含首尾业务日期"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "revision_no"
+              ],
+              "expression": "revision_no>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "status"
+              ],
+              "expression": "status IN ('draft','pending','approved','tracking','closed','cancelled')",
+              "meaning": "受限候选状态；转移权限在领域合同"
+            },
+            {
+              "columns": [
+                "status",
+                "approval_id"
+              ],
+              "expression": "status NOT IN ('approved','tracking','closed') OR approval_id IS NOT NULL",
+              "meaning": "批准及后续修订有实际批准"
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "starts_on",
+                "ends_on"
+              ],
+              "expression": "starts_on <= ends_on",
+              "meaning": "计划含首尾业务日期"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "revision_no"
+              ],
+              "expression": "revision_no>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "status"
+              ],
+              "expression": "status IN ('draft','pending','approved','published','superseded','closed','cancelled')",
+              "meaning": "替代原tracking，准确状态不猜映射"
+            },
+            {
+              "columns": [
+                "status",
+                "frozen_at",
+                "approval_id"
+              ],
+              "expression": "status NOT IN ('pending','approved','published','superseded','closed') OR (frozen_at IS NOT NULL AND approval_id IS NOT NULL)",
+              "meaning": "真实已冻结及审批instance；pending存原申请身份，不造第二批准ID"
+            },
+            {
+              "columns": [
+                "status",
+                "effective_at"
+              ],
+              "expression": "status NOT IN ('published','superseded','closed') OR effective_at IS NOT NULL",
+              "meaning": "发布过有实际生效"
+            },
+            {
+              "columns": [
+                "supersedes_id"
+              ],
+              "expression": "supersedes_id IS NULL OR supersedes_id<>id",
+              "meaning": "无自指；全链无环由固定前链guard"
+            },
+            {
+              "columns": [
+                "last_resolution_kind",
+                "last_resolution_receipt_id",
+                "resolution_reason"
+              ],
+              "expression": "(last_resolution_kind IS NULL AND last_resolution_receipt_id IS NULL) OR (last_resolution_kind IS NOT NULL AND last_resolution_receipt_id IS NOT NULL AND last_resolution_kind IN ('withdraw','return','revoke','cancel') AND resolution_reason IS NOT NULL AND length(btrim(resolution_reason))>0)",
+              "meaning": "NULL分支完整，真实回执不是假事件"
+            },
+            {
+              "columns": [
+                "payload_digest"
+              ],
+              "expression": "payload_digest ~ '^[0-9a-f]{64}$'",
+              "meaning": "固定规范sha256，不接受任意表达式"
+            }
+          ]
+        },
+        "foreign_keys": {
+          "before": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "plan_id"
+              ],
+              "target": "fund_plan",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "approval_id"
+              ],
+              "target": "approval_instance",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "supersedes_id"
+              ],
+              "target": "fund_plan_revision",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "approval_id"
+              ],
+              "target": "approval_instance",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id"
+              ],
+              "target": "fund_plan",
+              "target_columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "plan_id",
+                "supersedes_id"
+              ],
+              "target": "fund_plan_revision",
+              "target_columns": [
+                "tenant_id",
+                "plan_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "policy_revision_id"
+              ],
+              "target": "business_rule_revision",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "content_schema_revision_id"
+              ],
+              "target": "contract_schema_revision",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "content_document_revision_id"
+              ],
+              "target": "document_revision",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "last_resolution_receipt_id"
+              ],
+              "target": "command_receipt",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ]
+        },
+        "partial_unique_indexes": {
+          "before": [],
+          "after": [
+            {
+              "columns": [
+                "tenant_id",
+                "plan_id"
+              ],
+              "predicate": "status IN ('published','closed')",
+              "predicate_columns": [
+                "status"
+              ],
+              "meaning": "每plan最多一当前资格状态行；仍需单头精确一致"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tableCode": "fund_plan_line",
+      "baselineDefinitionDigest": "c95a194faff5666c6cd6d953276c14ac5e5e36dc24b6b241d3af8f620fd58e4f",
+      "candidateDefinitionDigest": "4ad08778cbcb3fdb89403d61e49d763583ffd15e528bfa076f1774a0d7716efb",
+      "addedColumns": [
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "line_identity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同plan稳定逻辑行身份，跨版保身份但不搬allocation；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line_identity行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_line_identity"
+        }
+      ],
+      "removedColumns": [],
+      "changedColumns": [
+        {
+          "name": "id",
+          "before": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认",
+            "ref": ""
+          },
+          "after": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "tenant_id",
+          "before": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户",
+            "ref": "tenant"
+          },
+          "after": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户；来源：当前已核权的租户路由上下文。",
+            "ref": "tenant"
+          }
+        },
+        {
+          "name": "created_at",
+          "before": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻",
+            "ref": ""
+          },
+          "after": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "row_version",
+          "before": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本",
+            "ref": ""
+          },
+          "after": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "revision_id",
+          "before": {
+            "name": "revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "revision_id",
+            "ref": "fund_plan_revision"
+          },
+          "after": {
+            "name": "revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+            "ref": "fund_plan_revision"
+          }
+        },
+        {
+          "name": "line_no",
+          "before": {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "line_no",
+            "ref": ""
+          },
+          "after": {
+            "name": "line_no",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "本修订内的显示排序号，不承担稳定行身份，不跨版猜匹配；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "direction",
+          "before": {
+            "name": "direction",
+            "type": "varchar(16)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "direction",
+            "ref": ""
+          },
+          "after": {
+            "name": "direction",
+            "type": "varchar(16)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "预计流入in或流出out；正金额与方向分开，匹配须真实同付款方向；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "currency",
+          "before": {
+            "name": "currency",
+            "type": "char(3)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "currency",
+            "ref": ""
+          },
+          "after": {
+            "name": "currency",
+            "type": "varchar(3)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "现有列名保留，类型由char(3)统一varchar(3)，与payment精确同型；来源：准确B.currencyCode及真实所选来源原币，经企业当前启用资格核验。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "expected_on",
+          "before": {
+            "name": "expected_on",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "expected_on",
+            "ref": ""
+          },
+          "after": {
+            "name": "expected_on",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "该行预计资金发生的主体业务日期，必须落在修订窗口内；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "expected_amount",
+          "before": {
+            "name": "expected_amount",
+            "type": "numeric(20,6)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "expected_amount",
+            "ref": ""
+          },
+          "after": {
+            "name": "expected_amount",
+            "type": "numeric(20,6)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "该行六位原币正预测额，来源合计与此相等，不代表银行已支付；来源：准确B.lines[].expectedAmount及完整六位原币预测来源合计。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "priority",
+          "before": {
+            "name": "priority",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "priority",
+            "ref": ""
+          },
+          "after": {
+            "name": "priority",
+            "type": "integer",
+            "nullable": false,
+            "default_sql": null,
+            "description": "受准企业政策内的计划行处理优先级，不改变资金余额或批准资格；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "responsible_user_id",
+          "before": {
+            "name": "responsible_user_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "responsible_user_id",
+            "ref": "user_account"
+          },
+          "after": {
+            "name": "responsible_user_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "该行明确责任用户；必须真实同tenant且当前有岗位适用资格；来源：准确B中的既有对象或固定服务关系解析到真实user_account行；FK存在性不替当前资格/权限。",
+            "ref": "user_account"
+          }
+        },
+        {
+          "name": "delay_reason",
+          "before": {
+            "name": "delay_reason",
+            "type": "text",
+            "nullable": true,
+            "default_sql": null,
+            "description": "delay_reason",
+            "ref": ""
+          },
+          "after": {
+            "name": "delay_reason",
+            "type": "text",
+            "nullable": true,
+            "default_sql": null,
+            "description": "计划迟延的已知业务原因；不把未知补空白冒已处理；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "reason",
+          "before": {
+            "name": "reason",
+            "type": "text",
+            "nullable": true,
+            "default_sql": null,
+            "description": "reason",
+            "ref": ""
+          },
+          "after": {
+            "name": "reason",
+            "type": "text",
+            "nullable": true,
+            "default_sql": null,
+            "description": "该行或本次处置的实际业务原因；必填分支须非空白；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        }
+      ],
+      "constraintChanges": {
+        "unique": {
+          "before": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "revision_id",
+              "line_no"
+            ]
+          ],
+          "after": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "revision_id",
+              "line_no"
+            ],
+            [
+              "tenant_id",
+              "revision_id",
+              "line_identity_id"
+            ],
+            [
+              "tenant_id",
+              "plan_id",
+              "revision_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "legal_entity_id",
+              "plan_id",
+              "revision_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "legal_entity_id",
+              "plan_id",
+              "revision_id",
+              "id",
+              "currency"
+            ],
+            [
+              "tenant_id",
+              "legal_entity_id",
+              "plan_id",
+              "revision_id",
+              "id",
+              "currency",
+              "expected_amount"
+            ],
+            [
+              "tenant_id",
+              "plan_id",
+              "revision_id",
+              "id",
+              "currency"
+            ],
+            [
+              "tenant_id",
+              "plan_id",
+              "revision_id",
+              "id",
+              "line_identity_id"
+            ]
+          ]
+        },
+        "check_constraints": {
+          "before": [
+            {
+              "columns": [
+                "direction"
+              ],
+              "expression": "direction IN ('in','out')",
+              "meaning": "收支分开"
+            },
+            {
+              "columns": [
+                "expected_amount"
+              ],
+              "expression": "expected_amount > 0",
+              "meaning": "预计正金额；方向另列"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "expected_amount"
+              ],
+              "expression": "expected_amount <> 'NaN'::numeric",
+              "meaning": "拒绝NaN；可空表示不适用，不表示零"
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "direction"
+              ],
+              "expression": "direction IN ('in','out')",
+              "meaning": "收支分开"
+            },
+            {
+              "columns": [
+                "expected_amount"
+              ],
+              "expression": "expected_amount > 0",
+              "meaning": "预计正金额；方向另列"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "expected_amount"
+              ],
+              "expression": "expected_amount <> 'NaN'::numeric",
+              "meaning": "拒绝NaN；可空表示不适用，不表示零"
+            },
+            {
+              "columns": [
+                "expected_amount"
+              ],
+              "expression": "expected_amount > 0 AND expected_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+              "meaning": "严格正/非负、有限准确十进制，方向另列"
+            },
+            {
+              "columns": [
+                "currency"
+              ],
+              "expression": "currency ~ '^[A-Z]{3}$'",
+              "meaning": "形式约束；是否企业启用另核当前受准货币"
+            }
+          ]
+        },
+        "foreign_keys": {
+          "before": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "revision_id"
+              ],
+              "target": "fund_plan_revision",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "responsible_user_id"
+              ],
+              "target": "user_account",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "responsible_user_id"
+              ],
+              "target": "user_account",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "revision_id"
+              ],
+              "target": "fund_plan_revision",
+              "target_columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "line_identity_id"
+              ],
+              "target": "fund_plan_line_identity",
+              "target_columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tableCode": "fund_plan_source",
+      "baselineDefinitionDigest": "a5580f7b83dc95eb37e0e80344892dcf904a10b827070cb94b204bf1b33da48f",
+      "candidateDefinitionDigest": "5d2c1663c9b708a3daeafa45b6339c8220e5ea15239557edcdd4bcb76fbcb8de",
+      "addedColumns": [
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "client_source_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "行内稳定来源技术键；来源：准确B.lines[].sources[].clientSourceKey，经规范校验后原样保存。",
+          "ref": "",
+          "collation": "C"
+        }
+      ],
+      "removedColumns": [],
+      "changedColumns": [
+        {
+          "name": "id",
+          "before": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认",
+            "ref": ""
+          },
+          "after": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "tenant_id",
+          "before": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户",
+            "ref": "tenant"
+          },
+          "after": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户；来源：当前已核权的租户路由上下文。",
+            "ref": "tenant"
+          }
+        },
+        {
+          "name": "created_at",
+          "before": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻",
+            "ref": ""
+          },
+          "after": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "row_version",
+          "before": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本",
+            "ref": ""
+          },
+          "after": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本；来源：本次实际协调根CAS；成功变更才递增，不从请求自签。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "line_id",
+          "before": {
+            "name": "line_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "line_id",
+            "ref": "fund_plan_line"
+          },
+          "after": {
+            "name": "line_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "某一修订中的真实行ID；与plan/revision/法人强父一致；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+            "ref": "fund_plan_line"
+          }
+        },
+        {
+          "name": "financial_document_id",
+          "before": {
+            "name": "financial_document_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "financial_document_id",
+            "ref": "financial_document"
+          },
+          "after": {
+            "name": "financial_document_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "预测来源的真实应收/应付单据，核同法人、币及方向；不是本次未来债务；来源：准确B中的既有对象或固定服务关系解析到真实financial_document行；FK存在性不替当前资格/权限。",
+            "ref": "financial_document"
+          }
+        },
+        {
+          "name": "purchase_order_line_id",
+          "before": {
+            "name": "purchase_order_line_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "purchase_order_line_id",
+            "ref": "purchase_order_line"
+          },
+          "after": {
+            "name": "purchase_order_line_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "预测来源的真实采购行，沿其真实订单/政策取预测时点及金额；来源：准确B中的既有对象或固定服务关系解析到真实purchase_order_line行；FK存在性不替当前资格/权限。",
+            "ref": "purchase_order_line"
+          }
+        },
+        {
+          "name": "payroll_run_id",
+          "before": {
+            "name": "payroll_run_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "payroll_run_id",
+            "ref": "payroll_run"
+          },
+          "after": {
+            "name": "payroll_run_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "预测来源的真实工资批次；岗位只获准汇总，不读取个人工资明细；来源：准确B中的既有对象或固定服务关系解析到真实payroll_run行；FK存在性不替当前资格/权限。",
+            "ref": "payroll_run"
+          }
+        },
+        {
+          "name": "expense_document_id",
+          "before": {
+            "name": "expense_document_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "expense_document_id",
+            "ref": "expense_document"
+          },
+          "after": {
+            "name": "expense_document_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "预测来源的真实费用，核性质/生命周期与主体原币；草稿不能冒正式费用；来源：准确B中的既有对象或固定服务关系解析到真实expense_document行；FK存在性不替当前资格/权限。",
+            "ref": "expense_document"
+          }
+        },
+        {
+          "name": "manual_reason",
+          "before": {
+            "name": "manual_reason",
+            "type": "text",
+            "nullable": true,
+            "default_sql": null,
+            "description": "人工预测只有此栏，无假造来源",
+            "ref": ""
+          },
+          "after": {
+            "name": "manual_reason",
+            "type": "text",
+            "nullable": true,
+            "default_sql": null,
+            "description": "无真实单据的人工预测说明，五选一且非空白，不造虚拟源UUID；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "source_amount",
+          "before": {
+            "name": "source_amount",
+            "type": "numeric(20,6)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "source_amount",
+            "ref": ""
+          },
+          "after": {
+            "name": "source_amount",
+            "type": "numeric(20,6)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "该来源贡献的六位原币正预测额，与同一计划行其它来源完整求和；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        }
+      ],
+      "constraintChanges": {
+        "unique": {
+          "before": [
+            [
+              "tenant_id",
+              "id"
+            ]
+          ],
+          "after": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "line_id",
+              "client_source_key"
+            ]
+          ]
+        },
+        "check_constraints": {
+          "before": [
+            {
+              "columns": [
+                "financial_document_id",
+                "purchase_order_line_id",
+                "payroll_run_id",
+                "expense_document_id",
+                "manual_reason"
+              ],
+              "expression": "num_nonnulls(financial_document_id,purchase_order_line_id,payroll_run_id,expense_document_id,manual_reason)=1",
+              "meaning": "真实来源或人工预测恰一"
+            },
+            {
+              "columns": [
+                "source_amount"
+              ],
+              "expression": "source_amount > 0",
+              "meaning": "预计来源正金额"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "source_amount"
+              ],
+              "expression": "source_amount <> 'NaN'::numeric",
+              "meaning": "拒绝NaN；可空表示不适用，不表示零"
+            },
+            {
+              "columns": [
+                "manual_reason"
+              ],
+              "expression": "manual_reason IS NULL OR length(btrim(manual_reason))>0",
+              "meaning": "人工预测原因非空白"
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "financial_document_id",
+                "purchase_order_line_id",
+                "payroll_run_id",
+                "expense_document_id",
+                "manual_reason"
+              ],
+              "expression": "num_nonnulls(financial_document_id,purchase_order_line_id,payroll_run_id,expense_document_id,manual_reason)=1",
+              "meaning": "真实来源或人工预测恰一"
+            },
+            {
+              "columns": [
+                "source_amount"
+              ],
+              "expression": "source_amount > 0",
+              "meaning": "预计来源正金额"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "source_amount"
+              ],
+              "expression": "source_amount <> 'NaN'::numeric",
+              "meaning": "拒绝NaN；可空表示不适用，不表示零"
+            },
+            {
+              "columns": [
+                "manual_reason"
+              ],
+              "expression": "manual_reason IS NULL OR length(btrim(manual_reason))>0",
+              "meaning": "人工预测原因非空白"
+            },
+            {
+              "columns": [
+                "client_source_key"
+              ],
+              "expression": "client_source_key COLLATE \"C\" ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'",
+              "meaning": "128字符ASCII稳定技术键；大小写敏感，不能截断或换盐"
+            }
+          ]
+        },
+        "foreign_keys": {
+          "before": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "line_id"
+              ],
+              "target": "fund_plan_line",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "financial_document_id"
+              ],
+              "target": "financial_document",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "purchase_order_line_id"
+              ],
+              "target": "purchase_order_line",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "payroll_run_id"
+              ],
+              "target": "payroll_run",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "expense_document_id"
+              ],
+              "target": "expense_document",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "financial_document_id"
+              ],
+              "target": "financial_document",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "purchase_order_line_id"
+              ],
+              "target": "purchase_order_line",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "payroll_run_id"
+              ],
+              "target": "payroll_run",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "expense_document_id"
+              ],
+              "target": "expense_document",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "revision_id",
+                "line_id"
+              ],
+              "target": "fund_plan_line",
+              "target_columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "revision_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tableCode": "fund_plan_allocation",
+      "baselineDefinitionDigest": "59c43e8921edaea5ab22a92b6bedd885e80ea97725caa0f29df6f56184ef2d23",
+      "candidateDefinitionDigest": "d00395b20b5bf16cdff718e84edd76abdadc1f1b2b17722734f9640276292dfd",
+      "addedColumns": [
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "资金计划所属真实法律主体；与plan/修订/行冗余强父一致；来源：准确B中的既有对象或固定服务关系解析到真实legal_entity行；FK存在性不替当前资格/权限。",
+          "ref": "legal_entity"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定计划真实身份；修订、行、控制和事实均不得改挂其它计划；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实行/事实所属的准确修订；原allocation永远保原修订；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_revision行；FK存在性不替当前资格/权限。",
+          "ref": "fund_plan_revision"
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同line.currency与payment.currency_code原币；来源：同line.currency及既有payment.currency_code；不执行跨币匹配。",
+          "ref": ""
+        },
+        {
+          "name": "allocation_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "match/reverse；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        },
+        {
+          "name": "original_allocation_kind",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "reverse固定match，正向为NULL；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+          "ref": ""
+        }
+      ],
+      "removedColumns": [],
+      "changedColumns": [
+        {
+          "name": "id",
+          "before": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认",
+            "ref": ""
+          },
+          "after": {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认；来源：领域服务同事务生成真实UUID；不由前置来源要求未来ID。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "tenant_id",
+          "before": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户",
+            "ref": "tenant"
+          },
+          "after": {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户；来源：当前已核权的租户路由上下文。",
+            "ref": "tenant"
+          }
+        },
+        {
+          "name": "created_at",
+          "before": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻",
+            "ref": ""
+          },
+          "after": {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻；来源：服务端实际登记时钟。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "row_version",
+          "before": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本",
+            "ref": ""
+          },
+          "after": {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "受控状态并发版本；来源：保留原事实元信息列；正式正文不可变，不能用它代line availability或payment池CAS。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "line_id",
+          "before": {
+            "name": "line_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "line_id",
+            "ref": "fund_plan_line"
+          },
+          "after": {
+            "name": "line_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "某一修订中的真实行ID；与plan/revision/法人强父一致；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_line行；FK存在性不替当前资格/权限。",
+            "ref": "fund_plan_line"
+          }
+        },
+        {
+          "name": "payment_id",
+          "before": {
+            "name": "payment_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "payment_id",
+            "ref": "payment"
+          },
+          "after": {
+            "name": "payment_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实已登记并已证资格的资金事实；未知/部分确认不能拿整额当可匹配池；来源：准确B中的既有对象或固定服务关系解析到真实payment行；FK存在性不替当前资格/权限。",
+            "ref": "payment"
+          }
+        },
+        {
+          "name": "amount",
+          "before": {
+            "name": "amount",
+            "type": "numeric(20,6)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "amount",
+            "ref": ""
+          },
+          "after": {
+            "name": "amount",
+            "type": "numeric(20,4)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "实际原币正额4位，反向由kind/reverses表达；不是6位预测；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "allocated_at",
+          "before": {
+            "name": "allocated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": null,
+            "description": "allocated_at",
+            "ref": ""
+          },
+          "after": {
+            "name": "allocated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": null,
+            "description": "本次真实匹配或反匹配发生时刻，不能回写成原预测日；来源：准确资金计划B正文或受控当前生命周期读取；不得由未经核验的自由proof替代。",
+            "ref": ""
+          }
+        },
+        {
+          "name": "allocated_by",
+          "before": {
+            "name": "allocated_by",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "allocated_by",
+            "ref": "user_account"
+          },
+          "after": {
+            "name": "allocated_by",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "实际登记匹配的受权用户，来自可信当前执行人；来源：准确B中的既有对象或固定服务关系解析到真实user_account行；FK存在性不替当前资格/权限。",
+            "ref": "user_account"
+          }
+        },
+        {
+          "name": "reverses_id",
+          "before": {
+            "name": "reverses_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "reverses_id",
+            "ref": "fund_plan_allocation"
+          },
+          "after": {
+            "name": "reverses_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "反匹配引用的原正向match allocation；不能引用反向行或其它line/payment；来源：准确B中的既有对象或固定服务关系解析到真实fund_plan_allocation行；FK存在性不替当前资格/权限。",
+            "ref": "fund_plan_allocation"
+          }
+        },
+        {
+          "name": "command_receipt_id",
+          "before": {
+            "name": "command_receipt_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "command_receipt_id",
+            "ref": "command_receipt"
+          },
+          "after": {
+            "name": "command_receipt_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "本次准确命令的同一canonical回执；不是新增付款或第二次执行；来源：准确B中的既有对象或固定服务关系解析到真实command_receipt行；FK存在性不替当前资格/权限。",
+            "ref": "command_receipt"
+          }
+        }
+      ],
+      "constraintChanges": {
+        "unique": {
+          "before": [
+            [
+              "tenant_id",
+              "id"
+            ]
+          ],
+          "after": [
+            [
+              "tenant_id",
+              "id"
+            ],
+            [
+              "tenant_id",
+              "id",
+              "allocation_kind",
+              "line_id",
+              "payment_id",
+              "currency_code"
+            ],
+            [
+              "tenant_id",
+              "command_receipt_id"
+            ]
+          ]
+        },
+        "check_constraints": {
+          "before": [
+            {
+              "columns": [
+                "amount"
+              ],
+              "expression": "amount > 0",
+              "meaning": "反向通过reverses_id，金额仍为正"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "amount"
+              ],
+              "expression": "amount <> 'NaN'::numeric",
+              "meaning": "拒绝NaN；可空表示不适用，不表示零"
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "amount"
+              ],
+              "expression": "amount > 0",
+              "meaning": "反向通过reverses_id，金额仍为正"
+            },
+            {
+              "columns": [
+                "row_version"
+              ],
+              "expression": "row_version>0",
+              "meaning": "版本/序号正数"
+            },
+            {
+              "columns": [
+                "amount"
+              ],
+              "expression": "amount <> 'NaN'::numeric",
+              "meaning": "拒绝NaN；可空表示不适用，不表示零"
+            },
+            {
+              "columns": [
+                "allocation_kind",
+                "reverses_id",
+                "original_allocation_kind"
+              ],
+              "expression": "(allocation_kind='match' AND reverses_id IS NULL AND original_allocation_kind IS NULL) OR (allocation_kind='reverse' AND reverses_id IS NOT NULL AND original_allocation_kind IS NOT NULL AND original_allocation_kind='match' AND reverses_id<>id)",
+              "meaning": "MATCH SIMPLE缺列不能绕原match父；不反向反向"
+            },
+            {
+              "columns": [
+                "currency_code"
+              ],
+              "expression": "currency_code ~ '^[A-Z]{3}$'",
+              "meaning": "形式约束；是否企业启用另核当前受准货币"
+            }
+          ]
+        },
+        "foreign_keys": {
+          "before": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "line_id"
+              ],
+              "target": "fund_plan_line",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "payment_id"
+              ],
+              "target": "payment",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "allocated_by"
+              ],
+              "target": "user_account",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "reverses_id"
+              ],
+              "target": "fund_plan_allocation",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "command_receipt_id"
+              ],
+              "target": "command_receipt",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ],
+          "after": [
+            {
+              "columns": [
+                "tenant_id"
+              ],
+              "target": "tenant",
+              "target_columns": [
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "allocated_by"
+              ],
+              "target": "user_account",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "command_receipt_id"
+              ],
+              "target": "command_receipt",
+              "target_columns": [
+                "tenant_id",
+                "id"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "revision_id",
+                "line_id",
+                "currency_code"
+              ],
+              "target": "fund_plan_line",
+              "target_columns": [
+                "tenant_id",
+                "legal_entity_id",
+                "plan_id",
+                "revision_id",
+                "id",
+                "currency"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "payment_id",
+                "legal_entity_id",
+                "currency_code"
+              ],
+              "target": "payment",
+              "target_columns": [
+                "tenant_id",
+                "id",
+                "legal_entity_id",
+                "currency_code"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            },
+            {
+              "columns": [
+                "tenant_id",
+                "reverses_id",
+                "original_allocation_kind",
+                "line_id",
+                "payment_id",
+                "currency_code"
+              ],
+              "target": "fund_plan_allocation",
+              "target_columns": [
+                "tenant_id",
+                "id",
+                "allocation_kind",
+                "line_id",
+                "payment_id",
+                "currency_code"
+              ],
+              "on_delete": "RESTRICT",
+              "on_update": "RESTRICT",
+              "deferrable": false
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "sharedDependencies": [
+    {
+      "tableCode": "payment",
+      "baselineTableDigest": "dd7f538d5526e983394aff704574bf1164fcca9ec78fda8cfc2c58dd4e5739d0",
+      "requiredUnique": [
+        "tenant_id",
+        "id",
+        "legal_entity_id",
+        "currency_code"
+      ],
+      "status": "existing_satisfied",
+      "mutationRequested": false,
+      "notes": "按真实目标列序匹配，不擅改共享表；当前资格/方向/批准生命周期仍锁内核"
+    },
+    {
+      "tableCode": "approval_command_binding",
+      "baselineTableDigest": "b65a9b0b4aa9719d7fb7788fbd18c8c53a70bc9022bddf46474f20fcd76b122c",
+      "requiredUnique": [
+        "tenant_id",
+        "id",
+        "command_revision_id"
+      ],
+      "status": "existing_satisfied",
+      "mutationRequested": false,
+      "notes": "按真实目标列序匹配，不擅改共享表；当前资格/方向/批准生命周期仍锁内核"
+    }
+  ],
+  "semanticRefinementsBeyond508": [
+    "currency字段名保留line.currency但类型varchar(3)，所有新币字段currency_code varchar(3)，直接沿payment既有精确唯一，无新增payment唯一。",
+    "permissionId并入真实approval_command_binding；物理只存approval_binding_id，不造重复permission列；一次执行消费active→consumed/lifecycle_version+1。",
+    "原候选withdraw/return/cancel resolutionEventId、revoke revocationEventId未有计划独立事件表，本候选B/R明确改resolutionKind+revisionVersion，实际审计只认canonical receipt原档不冒另一个事件UUID。",
+    "修订增加真实policy与原正文Schema/文档及最后处置回执承载，避免仅payload_digest找不到准确原件。"
+  ],
+  "counts": {
+    "newTables": 7,
+    "replacements": 5,
+    "newColumns": 107,
+    "addedExistingColumns": 23
+  },
+  "sourceAdopted": false,
+  "remainingDecrement": 0
+}

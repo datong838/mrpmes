@@ -1,0 +1,293 @@
+{
+  "revision": "MEM-0495",
+  "basisModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/模具资格153整合候选490/model-proposal.json",
+    "sha256": "861805d597b826b97ea6c8a5c09c7090883531d5724bc45a8d0205d6397b2930"
+  },
+  "findings": [
+    {
+      "id": "ENE495-01",
+      "table": "energy_meter_binding",
+      "modelPointer": "/tables/102",
+      "observedTableSha256": "68dac946efa3776535c081438ff1a4ee614c99ab520545c636ea07f5f49249f1",
+      "observedChecks": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "allocation_ratio"
+          ],
+          "expression": "allocation_ratio <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "valid_from",
+            "valid_to"
+          ],
+          "expression": "valid_from <= valid_to",
+          "meaning": "时间区间；可空终点不限制无期限"
+        }
+      ],
+      "observation": "原CHECK是valid_from <= valid_to，容许零长度；新计量有效窗按半开非空。",
+      "candidateConstraint": "valid_to IS NULL OR valid_from < valid_to",
+      "case": "valid_from=valid_to",
+      "expectedDesign": "拒绝正式有效绑定；无期限NULL保留",
+      "status": "INDEPENDENT_PROPOSAL_NOT_IN_MODEL153",
+      "scope": "数据库行约束与业务守卫分列；不声称当前实现有漏洞"
+    },
+    {
+      "id": "ENE495-02",
+      "table": "energy_meter_binding",
+      "modelPointer": "/tables/102",
+      "observedTableSha256": "68dac946efa3776535c081438ff1a4ee614c99ab520545c636ea07f5f49249f1",
+      "observedChecks": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "allocation_ratio"
+          ],
+          "expression": "allocation_ratio <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "valid_from",
+            "valid_to"
+          ],
+          "expression": "valid_from <= valid_to",
+          "meaning": "时间区间；可空终点不限制无期限"
+        }
+      ],
+      "observation": "现有CHECK仅拒NaN；rules说比例和<=1，尚无单行范围CHECK。",
+      "candidateConstraint": "allocation_ratio >= 0 AND allocation_ratio <= 1",
+      "case": "allocation_ratio=-0.1 或 1.1",
+      "expectedDesign": "单行拒绝；跨绑定合计及当时目标全集仍由同根事务核",
+      "status": "INDEPENDENT_PROPOSAL_NOT_IN_MODEL153",
+      "scope": "数据库行约束与业务守卫分列；不声称当前实现有漏洞"
+    },
+    {
+      "id": "ENE495-03",
+      "table": "energy_reading_data",
+      "modelPointer": "/tables/251",
+      "observedTableSha256": "bc2be42a0d9175c783e2a1685f48911c4185f7f7f5cd8af446c0384623926f66",
+      "observedChecks": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "cumulative_value"
+          ],
+          "expression": "cumulative_value <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "event_kind"
+          ],
+          "expression": "event_kind IN ('normal', 'reset', 'replacement')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "observation": "rules声明读数>=0，当前CHECK仅拒NaN。",
+      "candidateConstraint": "cumulative_value >= 0",
+      "case": "cumulative_value=-1",
+      "expectedDesign": "拒绝作为正常累计值；真实异常原件另留待核，未知不造0",
+      "status": "INDEPENDENT_PROPOSAL_NOT_IN_MODEL153",
+      "scope": "数据库行约束与业务守卫分列；不声称当前实现有漏洞"
+    },
+    {
+      "id": "ENE495-04",
+      "table": "energy_reading_data",
+      "modelPointer": "/tables/251",
+      "observedTableSha256": "bc2be42a0d9175c783e2a1685f48911c4185f7f7f5cd8af446c0384623926f66",
+      "observedChecks": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "cumulative_value"
+          ],
+          "expression": "cumulative_value <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "event_kind"
+          ],
+          "expression": "event_kind IN ('normal', 'reset', 'replacement')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "observation": "列非空，description限定actual/estimated，当前CHECK无其枚举。",
+      "candidateConstraint": "measurement_kind IN ('actual','estimated')",
+      "case": "measurement_kind=arbitrary",
+      "expectedDesign": "原始载荷拒非法类型；确认正文measured明确映射actual，非改历史字节",
+      "status": "INDEPENDENT_PROPOSAL_NOT_IN_MODEL153",
+      "scope": "数据库行约束与业务守卫分列；不声称当前实现有漏洞"
+    },
+    {
+      "id": "ENE495-05",
+      "table": "energy_meter_revision",
+      "modelPointer": "/tables/234",
+      "observedTableSha256": "31752494a5e41b2cf05967685f8c8e6a455796b897fbb35bef4a16a3f627668d",
+      "observedChecks": [
+        {
+          "columns": [
+            "status",
+            "approval_id"
+          ],
+          "expression": "(status='draft' AND approval_id IS NULL) OR (status IN ('published','retired') AND approval_id IS NOT NULL)",
+          "meaning": "先有草稿再审批，避免批准对象与目标循环必填"
+        },
+        {
+          "columns": [
+            "multiplier"
+          ],
+          "expression": "multiplier>0",
+          "meaning": "计量倍率正数"
+        },
+        {
+          "columns": [
+            "valid_from",
+            "valid_to"
+          ],
+          "expression": "valid_to IS NULL OR (valid_from IS NOT NULL AND valid_from<valid_to)",
+          "meaning": "生效时刻半开区间"
+        },
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "revision_no"
+          ],
+          "expression": "revision_no>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "multiplier"
+          ],
+          "expression": "multiplier <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "rollover_value"
+          ],
+          "expression": "rollover_value <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        }
+      ],
+      "observation": "当前rollover_value只拒NaN，新segment的rollover_modulus已要求正数。",
+      "candidateConstraint": "rollover_value IS NULL OR rollover_value > 0",
+      "case": "rollover_value=0 或 -1000",
+      "expectedDesign": "非回卷表NULL，真实回卷模数正数；次数另有据",
+      "status": "INDEPENDENT_PROPOSAL_NOT_IN_MODEL153",
+      "scope": "数据库行约束与业务守卫分列；不声称当前实现有漏洞"
+    },
+    {
+      "id": "ENE495-06",
+      "table": "energy_allocation_run",
+      "modelPointer": "/tables/185",
+      "observedTableSha256": "7ede3945d8f590c20c2e2320b2062a4cf119136851bf4ac98872788225a692e5",
+      "observedChecks": [
+        {
+          "columns": [
+            "version"
+          ],
+          "expression": "version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "source_quantity"
+          ],
+          "expression": "source_quantity <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "source_amount"
+          ],
+          "expression": "source_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "expression": "valuation_mode IS NULL OR (valuation_mode='quantity_only' AND uom_id IS NOT NULL AND currency_code IS NULL AND source_amount IS NULL) OR (valuation_mode='priced' AND uom_id IS NOT NULL AND currency_code IS NOT NULL AND source_amount IS NOT NULL)",
+          "meaning": "真实源UOM/原币持久化，未计价不造0元"
+        }
+      ],
+      "observation": "列可空且CHECK保valuation_mode IS NULL旁路，现代分摊正文必须明确量价模式。",
+      "candidateConstraint": "valuation_mode IS NOT NULL",
+      "case": "valuation_mode=NULL 且 source_amount=1 currency_code=NULL",
+      "expectedDesign": "新产品正式run不走NULL模式；旧导入原件解码与正式事实分列，不为历史候选常设任意NULL旁路",
+      "status": "INDEPENDENT_PROPOSAL_NOT_IN_MODEL153",
+      "scope": "数据库行约束与业务守卫分列；不声称当前实现有漏洞"
+    },
+    {
+      "id": "ENE495-07",
+      "table": "energy_meter_binding",
+      "modelPointer": "/tables/102",
+      "observedTableSha256": "68dac946efa3776535c081438ff1a4ee614c99ab520545c636ea07f5f49249f1",
+      "observedChecks": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "allocation_ratio"
+          ],
+          "expression": "allocation_ratio <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "valid_from",
+            "valid_to"
+          ],
+          "expression": "valid_from <= valid_to",
+          "meaning": "时间区间；可空终点不限制无期限"
+        }
+      ],
+      "observation": "rules写设备/部门二选一，而423允许设备主受益附当时部门context；不能直接给旧binding加XOR或把两目标算两份。",
+      "candidateConstraint": null,
+      "case": "设备主受益同时有部门归属",
+      "expectedDesign": "先完成旧binding与channel配置目标的实际写入者/语义分工；本轮不盲加XOR，是否保留辅助表须后续决定",
+      "status": "INDEPENDENT_PROPOSAL_NOT_IN_MODEL153",
+      "scope": "数据库行约束与业务守卫分列；不声称当前实现有漏洞"
+    }
+  ],
+  "changesAppliedToModel": false,
+  "next": "先核21完整业务/结果及所有写入路径，再独立整合新完整模型；不改153原件"
+}

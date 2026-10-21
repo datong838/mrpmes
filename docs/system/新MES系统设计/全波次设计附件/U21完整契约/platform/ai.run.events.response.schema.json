@@ -1,0 +1,284 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "resumeMode": {
+      "type": "string",
+      "enum": [
+        "incremental",
+        "snapshot_required"
+      ],
+      "description": "过期或缺口回快照"
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "稳定事件ID"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "当前运行"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "运行内连续序号"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "运行状态版"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "state_changed",
+              "message_delta",
+              "input_requested",
+              "approval_requested",
+              "execution_updated",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "description": "候选显示事件类型"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$",
+            "description": "云事件时刻"
+          },
+          "schemaVersion": {
+            "const": "u21-platform.1"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "queued",
+              "running",
+              "waiting_input",
+              "waiting_approval",
+              "waiting_execution",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "description": "AI运行九态，不等于业务状态"
+          },
+          "message": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "input_prompt",
+                  "approval_request",
+                  "execution_status"
+                ],
+                "description": "受控展示种类"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000,
+                "description": "已授权过滤的展示文本"
+              },
+              "interactionId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "交互请求"
+              },
+              "approvalRequestId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "独立审批工作项"
+              },
+              "executionId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "受控执行身份"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "input_prompt"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "interactionId"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "approval_request"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "approvalRequestId"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "execution_status"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "executionId"
+                  ]
+                }
+              }
+            ]
+          },
+          "receiptRefs": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "description": "受权正式领域回执"
+            },
+            "description": "仅实际已提交事实有回执；run取消仍保留已提交事实"
+          }
+        },
+        "required": [
+          "eventId",
+          "runId",
+          "seq",
+          "revision",
+          "type",
+          "occurredAt",
+          "schemaVersion",
+          "state",
+          "receiptRefs"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "completed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "state": {
+                  "const": "completed"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "failed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "state": {
+                  "const": "failed"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "cancelled"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "state": {
+                  "const": "cancelled"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "description": "当前有权事件，SSE每frame同event结构"
+    },
+    "snapshotCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "恢复快照游标"
+    },
+    "nextSequence": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "下一可消费序号"
+    },
+    "continuationCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "续接游标"
+    }
+  },
+  "required": [
+    "resumeMode",
+    "events",
+    "snapshotCursor",
+    "nextSequence",
+    "continuationCursor"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:platform:ai.run.events:response",
+  "title": "事件流恢复response"
+}

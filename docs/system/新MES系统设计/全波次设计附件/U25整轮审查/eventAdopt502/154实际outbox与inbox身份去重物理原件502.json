@@ -1,0 +1,356 @@
+{
+  "revision": "MEM-0502",
+  "model": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/能源来源154整合候选497/model-proposal.json",
+    "sha256": "cc4b87df67d699b87d9d15739f2f404090e80af32b65c0996de805c69a84f2de"
+  },
+  "tables": [
+    {
+      "pointer": "/tables/112",
+      "table": {
+        "name": "outbox_event",
+        "domain": "文档平台",
+        "title": "可靠事件发件箱",
+        "grain": "一次事务提交的事件",
+        "legacy_tables": [
+          "inforcall"
+        ],
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定技术主键",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "所属企业/租户",
+            "ref": "tenant"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "创建时间",
+            "ref": ""
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "最近更新时间；不可变记录不更新",
+            "ref": ""
+          },
+          {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "并发版本，修改时加一",
+            "ref": ""
+          },
+          {
+            "name": "event_key",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "事件幂等码",
+            "ref": ""
+          },
+          {
+            "name": "aggregate_type",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "聚合类型",
+            "ref": ""
+          },
+          {
+            "name": "aggregate_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "聚合ID快照",
+            "ref": ""
+          },
+          {
+            "name": "aggregate_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": null,
+            "description": "聚合版本",
+            "ref": ""
+          },
+          {
+            "name": "event_type",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "事件类型",
+            "ref": ""
+          },
+          {
+            "name": "payload",
+            "type": "jsonb",
+            "nullable": false,
+            "default_sql": null,
+            "description": "事件负载",
+            "ref": "",
+            "json_contract": {
+              "schema_key": "outbox_event.payload.v1",
+              "validation": "服务端类型化schema；关键身份/量/金额不靠JSON唯一约束；完整接口schema在U21收敛"
+            }
+          },
+          {
+            "name": "occurred_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": null,
+            "description": "发生时间",
+            "ref": ""
+          },
+          {
+            "name": "status",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": "'pending'",
+            "description": "pending/published",
+            "ref": ""
+          },
+          {
+            "name": "published_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "default_sql": null,
+            "description": "发布时刻",
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "event_key"
+          ]
+        ],
+        "rules": "与业务写同事务；至少一次投递，消费者幂等；外部失败不回滚已过账事实。",
+        "indexes": [
+          [
+            "tenant_id",
+            "status",
+            "occurred_at"
+          ]
+        ],
+        "nulls_not_distinct_uniques": [],
+        "check_constraints": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('pending', 'published')",
+            "meaning": "受限状态或类别值"
+          }
+        ],
+        "partial_unique_indexes": [],
+        "origin": "v0.3",
+        "record_kind": "业务单据或关系",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+        "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null
+      }
+    },
+    {
+      "pointer": "/tables/113",
+      "table": {
+        "name": "inbox_event",
+        "domain": "文档平台",
+        "title": "事件收件去重",
+        "grain": "消费者收到一条事件",
+        "legacy_tables": [
+          "inforcall"
+        ],
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定技术主键",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "所属企业/租户",
+            "ref": "tenant"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "创建时间",
+            "ref": ""
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "最近更新时间；不可变记录不更新",
+            "ref": ""
+          },
+          {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "并发版本，修改时加一",
+            "ref": ""
+          },
+          {
+            "name": "consumer_code",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "消费者码",
+            "ref": ""
+          },
+          {
+            "name": "event_key",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "源事件码",
+            "ref": ""
+          },
+          {
+            "name": "received_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": null,
+            "description": "接收",
+            "ref": ""
+          },
+          {
+            "name": "processed_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "default_sql": null,
+            "description": "处理完成",
+            "ref": ""
+          },
+          {
+            "name": "status",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": "'pending'",
+            "description": "pending/processed/failed",
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "consumer_code",
+            "event_key"
+          ]
+        ],
+        "rules": "保留历史引用；停用不删除；业务写入统一由服务事务执行。",
+        "indexes": [],
+        "nulls_not_distinct_uniques": [],
+        "check_constraints": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('pending', 'processed', 'failed')",
+            "meaning": "受限状态或类别值"
+          }
+        ],
+        "partial_unique_indexes": [],
+        "origin": "v0.3",
+        "record_kind": "业务单据或关系",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+        "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null
+      }
+    }
+  ],
+  "eventKeyRule": "evt:+canonical lower-case eventId,40 chars; same as actual outbox.event_key/inbox.event_key; never truncate/hash field twice",
+  "consumerCodeRule": "view502:+24-char stable unit suffix,32 chars; definition registry binds exact consumer/purpose,not caller permission",
+  "uniqueness": "inbox real tenant_id/consumer_code/event_key unique; source consumption table is not this consumer inbox",
+  "limits": "缓存外部失效不在PG事务里等待；只缓存失效不执行领域写，不借processed跳过当前授权；新投影版本受准rebuild另定consumerCode，不能混原业务事件重执行"
+}

@@ -1,0 +1,231 @@
+{
+  "revision": "MEM-0504",
+  "issueId": "D504-SEC-01",
+  "status": "OPEN_DESIGN_MODEL_DIFFERENCE",
+  "model": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/能源来源154整合候选497/model-proposal.json",
+    "sha256": "cc4b87df67d699b87d9d15739f2f404090e80af32b65c0996de805c69a84f2de"
+  },
+  "actualBankAccount": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "稳定技术主键",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "所属企业/租户",
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "创建时间",
+        "ref": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "最近更新时间；不可变记录不更新",
+        "ref": ""
+      },
+      {
+        "name": "row_version",
+        "type": "bigint",
+        "nullable": false,
+        "default_sql": "1",
+        "description": "并发版本，修改时加一",
+        "ref": ""
+      },
+      {
+        "name": "owner_partner_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "NULL企业自有",
+        "ref": "business_partner"
+      },
+      {
+        "name": "account_code",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "内部账户码",
+        "ref": ""
+      },
+      {
+        "name": "bank_name",
+        "type": "varchar(200)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "开户行",
+        "ref": ""
+      },
+      {
+        "name": "account_number_cipher",
+        "type": "text",
+        "nullable": false,
+        "default_sql": null,
+        "description": "受保护账号密文或密库引用",
+        "ref": ""
+      },
+      {
+        "name": "currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "币种；币种由批准企业政策/业务输入给出，无写死默认",
+        "ref": ""
+      },
+      {
+        "name": "status",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": "'active'",
+        "description": "active/inactive",
+        "ref": ""
+      },
+      {
+        "name": "legal_entity_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实收支/义务主体，与工厂区分",
+        "ref": "legal_entity"
+      }
+    ],
+    "foreignKeys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "owner_partner_id"
+        ],
+        "target": "business_partner",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "legal_entity_id"
+        ],
+        "target": "legal_entity",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "account_code"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "legal_entity_id",
+        "currency_code"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "legal_entity_id"
+      ]
+    ]
+  },
+  "namedProposedEntitiesAbsent": [
+    "account_number_intake_session",
+    "secured_account_number_revision"
+  ],
+  "all863TableNamesChecked": true,
+  "bankAccountFkTargets": [
+    "business_partner",
+    "legal_entity",
+    "tenant"
+  ],
+  "accountCipherStillPresent": true,
+  "ordinaryDocumentRevisionSubstitutionAllowed": false,
+  "sourceIdentityVerificationIsOwnershipVerification": false,
+  "affectedCommandCodes": [
+    "bankAccount.createDraft",
+    "bankAccount.activateVerified",
+    "bankAccount.resume",
+    "bankAccount.suspend",
+    "bankAccount.close"
+  ],
+  "requiredDifferenceProposal": [
+    "同业务分片的号码收件会话/不可变安全号码版/受限操作签收，固定tenant、法人、币、银行、政策、用途、绑定期限、状态及同键内容比较。",
+    "bank_account安全版真实FK及同租户/法人/币/银行绑定；旧account_number_cipher退役方案、全部writer/读DTO/查询及历史设计去向。不直接ALTER154。",
+    "受限证据会话/块签收/封存清单/扫描准入/不可变证据版；clean不等ownership verified，不能借普通document_revision充当。",
+    "责任核验任务/读取许可/不可变核验结果及逐安全证据关联；核验与activate批准独立，当前吊销和政策重核。",
+    "自然账号防重、指纹政策/密钥代际连续性、一个安全版一个账户的实际唯一与竞争，跨密钥轮换不新生资金账户。",
+    "begin/putValue/seal/abort/绑定/核验/启用的全写路径和同事务边界；对象字节写成但签收未知按原键恢复，不把跨存储伪成数据库ACID。",
+    "受限行与密文字节/密钥责任分离；密钥外置，来源raw只许受控状态/身份/指纹用途断言，原值/密文/原件/OCR不给普通页面或AI/Wiki。",
+    "保留与销毁状态、防重键不释放，吊销后停止后续字节、分段重核；审计/备份/恢复/轮换与字段级读取方案同步。"
+  ],
+  "notEvidenceOfProductionVulnerability": "本项目尚未实施；这是新方案/模型不一致，不是对运行系统的安全判断。",
+  "completeAdoptionBlockedForBankFamily": true,
+  "newModelNotIntegrated": true,
+  "contractsBefore504": [
+    {
+      "originalPath": "docs/system/新MES系统设计/100-U21敏感账户收件与受控绑定详细协议.md",
+      "preserved": {
+        "path": "docs/project-memory/历史快照/MEM-0503闭合后-财务来源54与账户安全差异前/docs/system/新MES系统设计/100-U21敏感账户收件与受控绑定详细协议.md",
+        "sha256": "187726c281d839dabd4c4a35dd494ea64dbfabb22ee0723a87195057f6868e2e"
+      }
+    },
+    {
+      "originalPath": "docs/system/新MES系统设计/107-U21受限账户证据收件读取与核验详细协议.md",
+      "preserved": {
+        "path": "docs/project-memory/历史快照/MEM-0503闭合后-财务来源54与账户安全差异前/docs/system/新MES系统设计/107-U21受限账户证据收件读取与核验详细协议.md",
+        "sha256": "2bd1e8cb8ac47756cc6a14f8f1eed802d529b7adfce31f8bdd1582cbc96102bc"
+      }
+    }
+  ],
+  "currentContracts": [
+    {
+      "path": "docs/system/新MES系统设计/100-U21敏感账户收件与受控绑定详细协议.md",
+      "sha256": "65440f71c6b6782b5f40d7c5e0c1ecc04548f665e8fae473d3c89950d81df6c3"
+    },
+    {
+      "path": "docs/system/新MES系统设计/107-U21受限账户证据收件读取与核验详细协议.md",
+      "sha256": "582d96bd4121936add5c7c3da8e51bd9d95b40a7e49ebf64d7d39ac8c35b24e3"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# U24归档Schema、参数原文与封闭引用包设计
+
+2026-10-16；MEM-0225；对应[系统339](../../system/新MES系统设计/339-U24报表参数与六类归档固定解析合同设计.md)。工作模型及公开目录不改。
+
+22个现代参数Schema需先作为实际contract_query_revision.argument_schema_id及read_context_query.argument_schema_id的固定注册目标，才可供336封存引用；候选文件不是现行查询已支持。原parameters_document必须是原arguments规范全文，不新加包装字段再沿旧hash；scope_document的observedEpoch/status是历史观察，scopeDigest仍是原角色的规范来源摘要。337的query/context/scope/actor/回执强元组继续有效，所有新增归档内容都不能覆盖原元数据。
+
+模板binding的列/类型/用途与Dataset固定Schema逐项相等，grain keys/parent/join两侧完整键与原约束核，有限布局与resolverBindingKey不执行自由表达式。主行data part包只含338当前最小主行，partNo/snapshot与数据库分片一致；rowCount是业务行不是打印表头。attempt归档必须同job/attempt/renderer/generationKey和实际存储证据，不能以lease expiry填虚构终态。
+
+27新角色加22已有主行组成49固定ID文件闭包，引用ID对应清单内确切SHA，不自动从网络拉Schema。新角色均未签发，JSON引用/父链/授权/实际字节完整解释还需完整codec与发布能力核验；有限闭包检查不证明运行或全部企业报表已等价。辅助子集和25业务源差异仍待整合，本批不增加表列FK或真实输出任务。

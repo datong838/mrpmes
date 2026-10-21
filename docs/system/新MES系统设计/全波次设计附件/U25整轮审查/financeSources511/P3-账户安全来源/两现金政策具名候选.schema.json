@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:finance511:p3:cash-account-policies-candidate",
+  "title": "现金创建/责任交接独立typed政策提案，不复用银行九叶",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/cash_creation"
+    },
+    {
+      "$ref": "#/$defs/cash_custody_handover"
+    }
+  ],
+  "$defs": {
+    "PositiveBigint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 19,
+      "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])$(?![\\s\\S])",
+      "description": "实际正BIGINT业务CAS的十进制字符串，不JS number"
+    },
+    "AlgorithmRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registryKind": {
+          "const": "product_algorithm_revision"
+        },
+        "revisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifestDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "slotCode": {
+          "enum": [
+            "cash.source_identity.v1",
+            "cash.opening.validate.v1",
+            "cash.custody.watermark.v1",
+            "cash.custody.balance.v1"
+          ]
+        }
+      },
+      "required": [
+        "registryKind",
+        "revisionId",
+        "manifestDigest",
+        "slotCode"
+      ]
+    },
+    "AccessPolicyRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registryKind": {
+          "const": "access_policy_revision"
+        },
+        "revisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "registryKind",
+        "revisionId",
+        "contentDigest"
+      ]
+    },
+    "AppliesTo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "legalEntityIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "currencyCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$(?![\\s\\S])"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "siteSelection": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "all_authorized_sites"
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "const": "selected_sites"
+                },
+                "siteIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "minItems": 1,
+                  "maxItems": 500,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "mode",
+                "siteIds"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "legalEntityIds",
+        "currencyCodes",
+        "siteSelection"
+      ]
+    },
+    "cash_creation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "cash_account.cash_creation"
+        },
+        "policyKind": {
+          "const": "cash_creation"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/AppliesTo"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sourceRegisterProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "openingEvidenceProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "sourceIdentityCollector": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/AlgorithmRef"
+                },
+                {
+                  "properties": {
+                    "slotCode": {
+                      "const": "cash.source_identity.v1"
+                    }
+                  }
+                }
+              ]
+            },
+            "openingValidator": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/AlgorithmRef"
+                },
+                {
+                  "properties": {
+                    "slotCode": {
+                      "const": "cash.opening.validate.v1"
+                    }
+                  }
+                }
+              ]
+            },
+            "registrationAuthorityPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "recipientEligibilityPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "independentApprovalPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "maximumEvidenceAgeSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "effectiveDatePolicy": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "const": "current_business_period_only"
+                    }
+                  },
+                  "required": [
+                    "mode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "const": "independent_approved_bounded"
+                    },
+                    "priorDayLimit": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 36600
+                    },
+                    "priorPeriodAuthorityPolicy": {
+                      "$ref": "#/$defs/AccessPolicyRef"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "priorDayLimit",
+                    "priorPeriodAuthorityPolicy"
+                  ]
+                }
+              ]
+            },
+            "sourceValueComparison": {
+              "const": "exact_full_utf8_tuple"
+            },
+            "requireSourceUnclaimed": {
+              "const": true
+            },
+            "requireThreeNamedEvidenceRoles": {
+              "const": true
+            },
+            "zeroOpeningConsumesSource": {
+              "const": true
+            },
+            "unknownOpeningAsZero": {
+              "const": false
+            },
+            "creationCreatesPaymentOrMovement": {
+              "const": false
+            },
+            "aiMayConfirmReceipt": {
+              "const": false
+            },
+            "requireCurrentAuthorityAndFullSource": {
+              "const": true
+            }
+          },
+          "required": [
+            "sourceRegisterProfileCodes",
+            "openingEvidenceProfileCodes",
+            "sourceIdentityCollector",
+            "openingValidator",
+            "registrationAuthorityPolicy",
+            "recipientEligibilityPolicy",
+            "independentApprovalPolicy",
+            "maximumEvidenceAgeSeconds",
+            "effectiveDatePolicy",
+            "sourceValueComparison",
+            "requireSourceUnclaimed",
+            "requireThreeNamedEvidenceRoles",
+            "zeroOpeningConsumesSource",
+            "unknownOpeningAsZero",
+            "creationCreatesPaymentOrMovement",
+            "aiMayConfirmReceipt",
+            "requireCurrentAuthorityAndFullSource"
+          ]
+        }
+      },
+      "required": [
+        "contractKind",
+        "policyKind",
+        "appliesTo",
+        "settings"
+      ]
+    },
+    "cash_custody_handover": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractKind": {
+          "const": "cash_account.cash_custody_handover"
+        },
+        "policyKind": {
+          "const": "cash_custody_handover"
+        },
+        "appliesTo": {
+          "$ref": "#/$defs/AppliesTo"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "countEvidenceProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "confirmationEvidenceProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "watermarkCollector": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/AlgorithmRef"
+                },
+                {
+                  "properties": {
+                    "slotCode": {
+                      "const": "cash.custody.watermark.v1"
+                    }
+                  }
+                }
+              ]
+            },
+            "balanceReducer": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/AlgorithmRef"
+                },
+                {
+                  "properties": {
+                    "slotCode": {
+                      "const": "cash.custody.balance.v1"
+                    }
+                  }
+                }
+              ]
+            },
+            "oldCustodianAuthorityPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "newCustodianEligibilityPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "independentApprovalPolicy": {
+              "$ref": "#/$defs/AccessPolicyRef"
+            },
+            "maximumConfirmationAgeSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "varianceDisposition": {
+              "enum": [
+                "block_until_no_variance",
+                "independently_resolved_and_booked"
+              ]
+            },
+            "periodGuardProfileCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\\s\\S])"
+              },
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true
+            },
+            "oldAndNewCustodianMustDiffer": {
+              "const": true
+            },
+            "requireRealOldAndNewConfirmation": {
+              "const": true
+            },
+            "requireFullOpeningMovementAndReversalSet": {
+              "const": true
+            },
+            "requirePostWatermarkChangeRecheck": {
+              "const": true
+            },
+            "lastCreatedAtProvesCompleteness": {
+              "const": false
+            },
+            "handoverCreatesPaymentOrMovement": {
+              "const": false
+            },
+            "unknownBalanceAsZero": {
+              "const": false
+            },
+            "aiMayConfirmEitherParty": {
+              "const": false
+            },
+            "requireCurrentAuthorityAndFullSource": {
+              "const": true
+            }
+          },
+          "required": [
+            "countEvidenceProfileCodes",
+            "confirmationEvidenceProfileCodes",
+            "watermarkCollector",
+            "balanceReducer",
+            "oldCustodianAuthorityPolicy",
+            "newCustodianEligibilityPolicy",
+            "independentApprovalPolicy",
+            "maximumConfirmationAgeSeconds",
+            "varianceDisposition",
+            "periodGuardProfileCodes",
+            "oldAndNewCustodianMustDiffer",
+            "requireRealOldAndNewConfirmation",
+            "requireFullOpeningMovementAndReversalSet",
+            "requirePostWatermarkChangeRecheck",
+            "lastCreatedAtProvesCompleteness",
+            "handoverCreatesPaymentOrMovement",
+            "unknownBalanceAsZero",
+            "aiMayConfirmEitherParty",
+            "requireCurrentAuthorityAndFullSource"
+          ]
+        }
+      },
+      "required": [
+        "contractKind",
+        "policyKind",
+        "appliesTo",
+        "settings"
+      ]
+    }
+  }
+}

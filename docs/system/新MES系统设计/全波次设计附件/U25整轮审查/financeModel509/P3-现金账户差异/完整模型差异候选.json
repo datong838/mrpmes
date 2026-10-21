@@ -1,0 +1,2528 @@
+{
+  "revision": "MEM-0509-P3",
+  "status": "PROPOSAL_ONLY_NOT_INTEGRATED",
+  "baseline": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/账户安全政策156整合候选507/model-proposal.json",
+    "sha256": "57714f2b17e9dad91be3cfe2500d8a11633eed4d209a246caec44fcf31a0685b"
+  },
+  "baselineCounts": {
+    "tables": 886,
+    "columns": 13793,
+    "foreignKeys": 8034
+  },
+  "newTables": [
+    {
+      "name": "cash_opening_source_identity",
+      "domain": "财务账户来源治理",
+      "title": "同真实现金保管来源的跨文档跨日期稳定身份",
+      "grain": "同真实现金保管来源的跨文档跨日期稳定身份",
+      "origin": "MEM-0509-P3候选",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务真实分配身份，不作未来证明",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "从可信当前会话/服务上下文取得的实际租户，与所有引用父链及路由同片，不信任客户端任意tenantId",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "数据库或可信云端记录的本事实真实登记时刻，与外部事实发生/资料核验时刻区分",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信会话中实际具名登记/核验经办主体，真实user_account身份，不以AI或客户端自报代责任人",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "该稳定原源身份的真实正BIGINT当前CAS，注册初版及claimed/限制/恢复均由同序writer推进",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实现金或银行资金责任法律主体；由获权B/源注册或原账户实际scope取得，非工厂site替代",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原源/原账户与本次事实的真实币种，须与法人启用币、清点和证据一致；不按浏览器语言默认",
+          "ref": ""
+        },
+        {
+          "name": "source_system_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准原现金账源系统目录代码；从具名登记证据和受准命名目录取得，不能任意换代码再导入",
+          "ref": ""
+        },
+        {
+          "name": "source_register_code",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该系统内真实现金保管台账目录代码；稳定跨文件/跨日期，与完整原源值共同定义源",
+          "ref": ""
+        },
+        {
+          "name": "source_identity_value",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整原源值，不截断不放普通AI；展示码或documentId不等原源",
+          "ref": ""
+        },
+        {
+          "name": "source_identity_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信固定分帧SHA256目录键；命中必须精确比较全部原元组，碰撞拒绝无换盐",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "registered/claimed/restricted/retired",
+          "ref": ""
+        },
+        {
+          "name": "registration_evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记前已存在的真实原台账/现金保管源识别证据修订；按明确typed职责核内容而非UUID存在",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次实际采用且用途匹配的现金来源/创建政策版，真实business_rule_revision；当前资格另核",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "currency_code",
+          "source_system_code",
+          "source_register_code",
+          "source_identity_digest"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "check_constraints": [
+        {
+          "expression": "row_version>0 AND state IN ('registered','claimed','restricted','retired')",
+          "meaning": "当前CAS/状态不伪派生余额"
+        },
+        {
+          "expression": "currency_code ~ '^[A-Z]{3}$' AND source_system_code ~ '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$' AND source_register_code ~ '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$'",
+          "meaning": "固定目录code与完整原自然值分离"
+        },
+        {
+          "expression": "char_length(source_identity_value) BETWEEN 1 AND 2000 AND source_identity_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "长度形状不是trusted digest计算证明"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "registration_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；与cash_vault/bank_account及command同片",
+      "partition": null,
+      "partition_status": "普通表；全时间自然源唯一，不按created_at分割一次纳入",
+      "record_kind": "当前CAS根",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "mutation_policy": "固定同序writer/CAS推进，scope与原身份不变",
+      "deletion_policy": "RESTRICT；保原来源与已提交责任，不释放自然身份",
+      "rules": "所有实际内容/来源/权源与完整集合由固定程序复核；结构不授运行许可"
+    },
+    {
+      "name": "cash_opening_source_claim",
+      "domain": "财务账户来源治理",
+      "title": "一个稳定现金源仅一次正式纳入一个初始现金期初",
+      "grain": "一个稳定现金源仅一次正式纳入一个初始现金期初",
+      "origin": "MEM-0509-P3候选",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务真实分配身份，不作未来证明",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "从可信当前会话/服务上下文取得的实际租户，与所有引用父链及路由同片，不信任客户端任意tenantId",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "数据库或可信云端记录的本事实真实登记时刻，与外部事实发生/资料核验时刻区分",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信会话中实际具名登记/核验经办主体，真实user_account身份，不以AI或客户端自报代责任人",
+          "ref": ""
+        },
+        {
+          "name": "source_identity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已受准登记的cash_opening_source_identity稳定身份；本次包选择已有源，不用新文件ID当源",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实现金或银行资金责任法律主体；由获权B/源注册或原账户实际scope取得，非工厂site替代",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原源/原账户与本次事实的真实币种，须与法人启用币、清点和证据一致；不按浏览器语言默认",
+          "ref": ""
+        },
+        {
+          "name": "cash_vault_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次纳入目标的真实现金根，首次与opening/claim同事务创建；不能事前拿未来vaultID作证据",
+          "ref": ""
+        },
+        {
+          "name": "opening_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "一次正式纳入产生的真实cash_account_opening初始事实；与vault/法人币/basis复合FK约束",
+          "ref": ""
+        },
+        {
+          "name": "opening_basis_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定approved_opening，不借银行观察",
+          "ref": ""
+        },
+        {
+          "name": "opening_source_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "事务前实际已签发CashVaultOpeningAdmission.v1包修订；冻结清点/受领/完整水位，非opening事实ID",
+          "ref": ""
+        },
+        {
+          "name": "source_watermark_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "事务前collector对原现金源与全部既有claim形成的完整水位文档；锁内复核变化，不是max(created_at)",
+          "ref": ""
+        },
+        {
+          "name": "claim_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次同片事务实际完成的业务签收ID；与正式opening/claim同提交，不由前置调用者造未来ID",
+          "ref": ""
+        },
+        {
+          "name": "claimed_source_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原锁内看到的实际source CAS值",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "source_identity_id"
+        ],
+        [
+          "tenant_id",
+          "opening_id"
+        ],
+        [
+          "tenant_id",
+          "cash_vault_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "check_constraints": [
+        {
+          "expression": "opening_basis_kind='approved_opening' AND claimed_source_version>0",
+          "meaning": "正式初始存量一次纳入；后续原期初修订不重建claim"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_identity_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "cash_opening_source_identity",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "cash_vault_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "cash_vault",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "opening_id",
+            "cash_vault_id",
+            "legal_entity_id",
+            "currency_code",
+            "opening_basis_kind"
+          ],
+          "target": "cash_account_opening",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "cash_vault_id",
+            "legal_entity_id",
+            "currency_code",
+            "basis_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "opening_source_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_watermark_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "claim_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；与cash_vault/bank_account及command同片",
+      "partition": null,
+      "partition_status": "普通表；全时间自然源唯一，不按created_at分割一次纳入",
+      "record_kind": "不可变已提交事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "mutation_policy": "INSERT_ONLY；后继更正另记真实事实，不覆盖/删除原经济责任",
+      "deletion_policy": "RESTRICT；保原来源与已提交责任，不释放自然身份",
+      "rules": "所有实际内容/来源/权源与完整集合由固定程序复核；结构不授运行许可"
+    },
+    {
+      "name": "bank_account_closure_assessment",
+      "domain": "财务账户来源治理",
+      "title": "同已存在银行账户号码版的一次真实外部关户责任核验",
+      "grain": "同已存在银行账户号码版的一次真实外部关户责任核验",
+      "origin": "MEM-0509-P3候选",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务真实分配身份，不作未来证明",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "从可信当前会话/服务上下文取得的实际租户，与所有引用父链及路由同片，不信任客户端任意tenantId",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "数据库或可信云端记录的本事实真实登记时刻，与外部事实发生/资料核验时刻区分",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信会话中实际具名登记/核验经办主体，真实user_account身份，不以AI或客户端自报代责任人",
+          "ref": ""
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已存在的真实bank_account稳定身份；从原账户和当前请求受权加载，关闭后保历史关系",
+          "ref": ""
+        },
+        {
+          "name": "number_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实账户绑定的安全号码版ID；与account复合父链一致，号码原值不进入普通来源",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实现金或银行资金责任法律主体；由获权B/源注册或原账户实际scope取得，非工厂site替代",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原源/原账户与本次事实的真实币种，须与法人启用币、清点和证据一致；不按浏览器语言默认",
+          "ref": ""
+        },
+        {
+          "name": "review_task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已指派具名关户核验用途的真实责任任务；同账户/号码/核验人复合FK并核当前窗口/状态",
+          "ref": ""
+        },
+        {
+          "name": "verifier_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前实际具名责任核验人；由可信会话和真实任务assigned_reviewer_id匹配，不接受任意代填",
+          "ref": ""
+        },
+        {
+          "name": "observed_account_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "核验时真实看到的bank_account.row_version正BIGINT；记录值不FK引用可变版本，消费时再核当前版本",
+          "ref": ""
+        },
+        {
+          "name": "lifecycle_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该次真实account_lifecycle且allowedActions含close的政策；消费当前scope/签发及证据profile另核",
+          "ref": ""
+        },
+        {
+          "name": "ownership_verification_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原真实所有权核验，不代本次关户事实",
+          "ref": ""
+        },
+        {
+          "name": "external_closed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "只有真实verified_closed非空",
+          "ref": ""
+        },
+        {
+          "name": "assessed_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该次责任核验实际完成时刻；可信服务记录，与外部关户事实时刻及DB创建时刻分开",
+          "ref": ""
+        },
+        {
+          "name": "verdict",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "verified_closed或rejected的实际核验结论；有据外部关户且固定检查通过才前者，未知不冒成功",
+          "ref": ""
+        },
+        {
+          "name": "account_matches",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际原证与本次账户/号码/法人币相符的核验事实；不是请求自报即可放行",
+          "ref": ""
+        },
+        {
+          "name": "external_closure_confirmed",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "责任核验实际确认外部银行已关闭该账户的事实；旧ownership verified不等此事实",
+          "ref": ""
+        },
+        {
+          "name": "evidence_admissible",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "核验时完整clean受限证据真实同scope且当前可采纳；有UUID或扫描clean本身不足",
+          "ref": ""
+        },
+        {
+          "name": "result_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "按固定真实核验内容/成员/时刻形成的摘要；非客户端自造授权或只对摘要Schema作验证",
+          "ref": ""
+        },
+        {
+          "name": "operation_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本次专用安全核验实际签收；按原操作/原key恢复unknown，不能要求未来签收当输入",
+          "ref": ""
+        },
+        {
+          "name": "rejection_reason_codes",
+          "type": "varchar(64)[]",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定原因码，不自由抄原值",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "account_id",
+          "number_revision_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "check_constraints": [
+        {
+          "expression": "observed_account_version>0 AND verdict IN ('verified_closed','rejected')",
+          "meaning": "原观察版本值不FK可变bank版本"
+        },
+        {
+          "expression": "(verdict='verified_closed' AND external_closed_at IS NOT NULL AND account_matches AND external_closure_confirmed AND evidence_admissible AND cardinality(rejection_reason_codes)=0) OR (verdict='rejected' AND external_closed_at IS NULL AND cardinality(rejection_reason_codes) BETWEEN 1 AND 500)",
+          "meaning": "拒绝不伪外部已关户"
+        },
+        {
+          "expression": "result_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "真实固定核验内容摘要"
+        },
+        {
+          "expression": "rejection_reason_codes <@ ARRAY['account_mismatch','closure_not_confirmed','evidence_untrusted','evidence_incomplete','current_authority_missing']::varchar(64)[]",
+          "meaning": "固定非秘密原因"
+        },
+        {
+          "expression": "CASE WHEN cardinality(rejection_reason_codes)=0 THEN TRUE WHEN array_ndims(rejection_reason_codes)=1 THEN array_position(rejection_reason_codes,NULL) IS NULL ELSE FALSE END",
+          "meaning": "拒NULL成员及多维绕码表"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "account_id",
+            "number_revision_id"
+          ],
+          "target": "bank_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "secured_number_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "account_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "bank_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "review_task_id",
+            "account_id",
+            "number_revision_id",
+            "verifier_id"
+          ],
+          "target": "account_ownership_review_task",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "account_id",
+            "number_revision_id",
+            "assigned_reviewer_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verifier_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lifecycle_policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "ownership_verification_revision_id",
+            "account_id",
+            "number_revision_id"
+          ],
+          "target": "account_ownership_verification_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "account_id",
+            "number_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "operation_receipt_id"
+          ],
+          "target": "secure_account_operation_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；与cash_vault/bank_account及command同片",
+      "partition": null,
+      "partition_status": "普通表；全时间自然源唯一，不按created_at分割一次纳入",
+      "record_kind": "不可变已提交事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "mutation_policy": "INSERT_ONLY；后继更正另记真实事实，不覆盖/删除原经济责任",
+      "deletion_policy": "RESTRICT；保原来源与已提交责任，不释放自然身份",
+      "rules": "所有实际内容/来源/权源与完整集合由固定程序复核；结构不授运行许可"
+    },
+    {
+      "name": "bank_account_closure_assessment_evidence",
+      "domain": "财务账户来源治理",
+      "title": "该次关户核验的完整受限证据成员",
+      "grain": "该次关户核验的完整受限证据成员",
+      "origin": "MEM-0509-P3候选",
+      "legacy_tables": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务真实分配身份，不作未来证明",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "从可信当前会话/服务上下文取得的实际租户，与所有引用父链及路由同片，不信任客户端任意tenantId",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "数据库或可信云端记录的本事实真实登记时刻，与外部事实发生/资料核验时刻区分",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信会话中实际具名登记/核验经办主体，真实user_account身份，不以AI或客户端自报代责任人",
+          "ref": ""
+        },
+        {
+          "name": "assessment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已存在bank_account_closure_assessment同账户/号码的真实父记录，与其完整成员同事务写入",
+          "ref": ""
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已存在的真实bank_account稳定身份；从原账户和当前请求受权加载，关闭后保历史关系",
+          "ref": ""
+        },
+        {
+          "name": "number_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该真实账户绑定的安全号码版ID；与account复合父链一致，号码原值不进入普通来源",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际clean且属于该号码/账户scope的受限安全证据版；不借普通document_revision占位",
+          "ref": ""
+        },
+        {
+          "name": "ordinal",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本核验完整证据集合中的稳定正序号；唯一序号并由固定程序核连续、完整、无重复",
+          "ref": ""
+        },
+        {
+          "name": "checked_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "核验者实际读取并核对的不可变证据字节摘要；必须等真实证据版content_digest，不能只信客户字符串",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "assessment_id",
+          "ordinal"
+        ],
+        [
+          "tenant_id",
+          "assessment_id",
+          "evidence_revision_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "check_constraints": [
+        {
+          "expression": "ordinal>0 AND checked_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "连续/完整非空集合及digest实值另核"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assessment_id",
+            "account_id",
+            "number_revision_id"
+          ],
+          "target": "bank_account_closure_assessment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "account_id",
+            "number_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id",
+            "number_revision_id"
+          ],
+          "target": "secured_ownership_evidence_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "number_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；与cash_vault/bank_account及command同片",
+      "partition": null,
+      "partition_status": "普通表；全时间自然源唯一，不按created_at分割一次纳入",
+      "record_kind": "不可变已提交事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "mutation_policy": "INSERT_ONLY；后继更正另记真实事实，不覆盖/删除原经济责任",
+      "deletion_policy": "RESTRICT；保原来源与已提交责任，不释放自然身份",
+      "rules": "所有实际内容/来源/权源与完整集合由固定程序复核；结构不授运行许可"
+    }
+  ],
+  "replacementTables": [],
+  "sharedDependencies": [
+    {
+      "table": "cash_account_opening",
+      "baselineTableDigest": "a2d3faa7d98a71c60d68fa2bf5dba9dcad0cf816a055c7456944db424de9a92c",
+      "baselineColumns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "description": "服务分配的真实全时间身份",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "description": "可信业务租户",
+          "default_sql": null,
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "description": "登记时刻，不代业务发生时刻",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "description": "实际具名登记主体",
+          "default_sql": null,
+          "ref": "user_account"
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "description": "本事实实际效力时刻，非随意回填创建时刻",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "description": "实际执行命令固定修订",
+          "default_sql": null,
+          "ref": "contract_command_revision"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "description": "本次原完成回执",
+          "default_sql": null,
+          "ref": "command_receipt"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "有企业可变政策时必需；确证产品固定合同分支才可无",
+          "default_sql": null,
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "原目的/范围要求批准时必需，批准不代应用",
+          "default_sql": null,
+          "ref": "approval_instance"
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "原实际固定证据文件",
+          "default_sql": null,
+          "ref": "document_revision"
+        },
+        {
+          "name": "bank_account_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "",
+          "default_sql": null,
+          "ref": "bank_account"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "description": "",
+          "default_sql": null,
+          "ref": "legal_entity"
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "description": "",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "balance_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "description": "",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "ledger_basis",
+          "type": "varchar(24)",
+          "nullable": false,
+          "description": "cash_movements/journal_allocations，固定基准择一归约",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "description": "",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "basis_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "description": "approved_opening/statement_observation",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "bigint",
+          "nullable": false,
+          "description": "",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "previous_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "",
+          "default_sql": null,
+          "ref": "cash_account_opening"
+        },
+        {
+          "name": "source_watermark_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "description": "",
+          "default_sql": null,
+          "ref": "document_revision"
+        },
+        {
+          "name": "cash_vault_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "",
+          "ref": ""
+        }
+      ],
+      "baselinePrimaryKey": [
+        "id"
+      ],
+      "baselineUnique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "bank_account_id",
+          "balance_at",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "bank_account_id",
+          "balance_at",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "cash_vault_id",
+          "balance_at",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "cash_vault_id",
+          "balance_at",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "basis_kind"
+        ],
+        [
+          "tenant_id",
+          "previous_id"
+        ]
+      ],
+      "baselineChecks": [
+        {
+          "expression": "ledger_basis IN ('cash_movements','journal_allocations')",
+          "meaning": "一个批准期初仅择一归约源，不将付款和凭证重复计"
+        },
+        {
+          "expression": "revision_no>0 AND basis_kind IN ('approved_opening','statement_observation') AND ((revision_no=1 AND previous_id IS NULL) OR (revision_no>1 AND previous_id IS NOT NULL))",
+          "meaning": "实际期初/银行观察分开；多个期初时点不可相加"
+        },
+        {
+          "expression": "currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "形式校验不等企业启用币种许可"
+        },
+        {
+          "expression": "previous_id IS NULL OR previous_id<>id",
+          "meaning": "原前版/反向不可自指；多步环另守卫"
+        },
+        {
+          "expression": "(bank_account_id IS NOT NULL AND cash_vault_id IS NULL) OR (bank_account_id IS NULL AND cash_vault_id IS NOT NULL)",
+          "meaning": "真实银行/现金恰一；旧cash NULL仍必真bank，现金不能伪银行"
+        },
+        {
+          "expression": "amount<>'NaN'::numeric",
+          "meaning": "未知期初不以NaN冒实际余额，真零须有据"
+        },
+        {
+          "expression": "cash_vault_id IS NULL OR basis_kind<>'approved_opening' OR amount>=0",
+          "meaning": "确证现金实物期初不能负；银行确证透支可signed，异常账面观察不冒实际现金"
+        }
+      ],
+      "baselineForeignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "target": "command_receipt_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "receipt_id",
+            "command_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "bank_account_id"
+          ],
+          "target": "bank_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_watermark_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "bank_account_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "bank_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "bank_account_id",
+            "balance_at",
+            "previous_id"
+          ],
+          "target": "cash_account_opening",
+          "target_columns": [
+            "tenant_id",
+            "bank_account_id",
+            "balance_at",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "cash_vault_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "cash_vault",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "cash_vault_id",
+            "balance_at",
+            "previous_id"
+          ],
+          "target": "cash_account_opening",
+          "target_columns": [
+            "tenant_id",
+            "cash_vault_id",
+            "balance_at",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_id",
+            "basis_kind"
+          ],
+          "target": "cash_account_opening",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "basis_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "requestedChange": [
+        "新增UNIQUE(tenant_id,id,cash_vault_id,legal_entity_id,currency_code,basis_kind)；不改旧列类型/NULL/PK/原CHECK/FK"
+      ],
+      "reason": "让一次source claim真复合FK绑定实际现金/法人币/approved_opening",
+      "owner": "root统一合并，本专题不改现行共享表"
+    },
+    {
+      "table": "secured_evidence_intake_session",
+      "baselineTableDigest": "19c76422f8aa6867a44f979ca2003b2e0109940da925b89056d24876963da7f1",
+      "baselineColumns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术身份，不预先作为本次业务结果传入",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；全安全域与账户同业务分片",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "真实记录时间，不替业务发生日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信责任操作者",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "本实体实际CAS，变化加一",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实账户主体",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实币种，无写死默认",
+          "ref": ""
+        },
+        {
+          "name": "bank_identity_code",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准银行身份解析器稳定输出；展示名不当身份",
+          "ref": ""
+        },
+        {
+          "name": "number_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 secured_account_number_revision/secured_ownership_evidence_revision 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "requester_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 user_account 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "open/sealed/scan_pending/scanning/clean/blocked/aborted/expired；保原实际回执状态",
+          "ref": ""
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受限所有权证据收件会话的固定字段 purpose；按本表完整约束及受准服务解释，不由客户端自由签发",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该用途实际已发布受准政策修订，当前有效性另核",
+          "ref": ""
+        },
+        {
+          "name": "expected_bytes",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受限所有权证据收件会话的固定字段 expected_bytes；按本表完整约束及受准服务解释，不由客户端自由签发",
+          "ref": ""
+        },
+        {
+          "name": "expected_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "仅安全域中使用的字节摘要，不公开",
+          "ref": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实有效窗口终点；到期不删除原事实/防重键",
+          "ref": ""
+        },
+        {
+          "name": "sealed_manifest_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实关联 secured_evidence_manifest 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实关联 secured_ownership_evidence_revision 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "evidence_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原bank_account_certificate/bank_ownership_confirmation",
+          "ref": ""
+        },
+        {
+          "name": "manifest_revision",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "当前实际块成员修订，初始真实空集1；新块递增、同块重放不增",
+          "ref": ""
+        },
+        {
+          "name": "blocking_reason_codes",
+          "type": "varchar(64)[]",
+          "nullable": false,
+          "default_sql": "'{}'::varchar(64)[]",
+          "description": "blocked时真实受控原因；其它状态空数组",
+          "ref": ""
+        }
+      ],
+      "baselinePrimaryKey": [
+        "id"
+      ],
+      "baselineUnique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code",
+          "bank_identity_code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "number_revision_id"
+        ]
+      ],
+      "baselineChecks": [
+        {
+          "expression": "row_version >= 1",
+          "meaning": "真实正版本，不把无行当version0"
+        },
+        {
+          "expression": "expected_bytes > 0 AND expires_at > created_at",
+          "meaning": "额度/窗口由当前受准政策再核"
+        },
+        {
+          "expression": "(state = 'clean') = (evidence_revision_id IS NOT NULL)",
+          "meaning": "未clean无真实安全证据版"
+        },
+        {
+          "expression": "expected_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定SHA256小写十六进制；字节真实性/发行者另核"
+        },
+        {
+          "expression": "evidence_kind IN ('bank_account_certificate','bank_ownership_confirmation')",
+          "meaning": "保原证据类别，不默认为某类"
+        },
+        {
+          "expression": "state IN ('open','sealed','scan_pending','scanning','clean','blocked','aborted','expired')",
+          "meaning": "不把quarantined/scanning猜作同一个旧wire状态"
+        },
+        {
+          "expression": "manifest_revision >= 1 AND ((state = 'blocked' AND cardinality(blocking_reason_codes) >= 1) OR (state <> 'blocked' AND cardinality(blocking_reason_codes) = 0))",
+          "meaning": "真实阻断原因非空，非blocked不假填原因"
+        },
+        {
+          "expression": "blocking_reason_codes <@ ARRAY['malware','unsupported_format','digest_mismatch','unsafe_content','policy_blocked']::varchar(64)[]",
+          "meaning": "原协议受准原因码，数组不含重复由固定服务核"
+        },
+        {
+          "expression": "CASE WHEN cardinality(blocking_reason_codes) = 0 THEN TRUE WHEN array_ndims(blocking_reason_codes) = 1 THEN array_position(blocking_reason_codes, NULL) IS NULL AND cardinality(blocking_reason_codes) <= 500 ELSE FALSE END",
+          "meaning": "原API原因列表仅一维、最多500、元素非NULL；状态所需空/非空和允许代码沿原检查",
+          "design_constraint_id": "SEC506-blocking_reason_codes"
+        }
+      ],
+      "baselineForeignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "number_revision_id",
+            "legal_entity_id",
+            "currency_code",
+            "bank_identity_code"
+          ],
+          "target": "secured_account_number_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code",
+            "bank_identity_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "requester_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "sealed_manifest_id",
+            "id"
+          ],
+          "target": "secured_evidence_manifest",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "session_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id",
+            "id",
+            "number_revision_id"
+          ],
+          "target": "secured_ownership_evidence_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "session_id",
+            "number_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "requestedChange": [
+        {
+          "replaceExactCheck": "evidence_kind IN ('bank_account_certificate','bank_ownership_confirmation')",
+          "with": "evidence_kind IN ('bank_account_certificate','bank_ownership_confirmation','bank_closure_confirmation')",
+          "allOtherChecksPreserved": true
+        }
+      ],
+      "reason": "敏感关户原件不能冒现有两类，精确增加类别",
+      "owner": "root统一合并，本专题不改现行共享表"
+    },
+    {
+      "table": "secured_ownership_evidence_revision",
+      "baselineTableDigest": "66fb51b36f542ce0f2bba6a914fda5407acfed0097944ae435da04f929de003c",
+      "baselineColumns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术身份，不预先作为本次业务结果传入",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户；全安全域与账户同业务分片",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "真实记录时间，不替业务发生日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信责任操作者",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实账户主体",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实币种，无写死默认",
+          "ref": ""
+        },
+        {
+          "name": "bank_identity_code",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准银行身份解析器稳定输出；展示名不当身份",
+          "ref": ""
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 secured_evidence_intake_session 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "number_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 secured_account_number_revision/secured_evidence_intake_session 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "manifest_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 secured_evidence_scan_result 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "scan_result_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 secured_evidence_scan_result 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "scan_verdict",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定clean用于真FK，不由普通调用者选",
+          "ref": ""
+        },
+        {
+          "name": "content_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受限真实完整字节SHA256小写hex，不向普通搜索/AI开放",
+          "ref": ""
+        },
+        {
+          "name": "byte_count",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实已核字节数；不取客户端自报当实测",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该用途实际已发布受准政策修订，当前有效性另核",
+          "ref": ""
+        },
+        {
+          "name": "evidence_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原bank_account_certificate/bank_ownership_confirmation",
+          "ref": ""
+        }
+      ],
+      "baselinePrimaryKey": [
+        "id"
+      ],
+      "baselineUnique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code",
+          "bank_identity_code"
+        ],
+        [
+          "tenant_id",
+          "session_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "number_revision_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "session_id",
+          "number_revision_id"
+        ]
+      ],
+      "baselineChecks": [
+        {
+          "expression": "scan_verdict = 'clean' AND byte_count > 0",
+          "meaning": "真实clean事实强关联；仍不证明所有权"
+        },
+        {
+          "expression": "content_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "固定SHA256小写十六进制；字节真实性/发行者另核"
+        },
+        {
+          "expression": "evidence_kind IN ('bank_account_certificate','bank_ownership_confirmation')",
+          "meaning": "保原证据类别，不默认为某类"
+        }
+      ],
+      "baselineForeignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "number_revision_id",
+            "legal_entity_id",
+            "currency_code",
+            "bank_identity_code"
+          ],
+          "target": "secured_account_number_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code",
+            "bank_identity_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scan_result_id",
+            "manifest_id",
+            "scan_verdict"
+          ],
+          "target": "secured_evidence_scan_result",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "manifest_id",
+            "verdict"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "session_id",
+            "number_revision_id"
+          ],
+          "target": "secured_evidence_intake_session",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "number_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "session_id",
+            "legal_entity_id",
+            "currency_code",
+            "bank_identity_code"
+          ],
+          "target": "secured_evidence_intake_session",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code",
+            "bank_identity_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "requestedChange": [
+        {
+          "replaceExactCheck": "evidence_kind IN ('bank_account_certificate','bank_ownership_confirmation')",
+          "with": "evidence_kind IN ('bank_account_certificate','bank_ownership_confirmation','bank_closure_confirmation')",
+          "allOtherChecksPreserved": true
+        }
+      ],
+      "reason": "敏感关户原件不能冒现有两类，精确增加类别",
+      "owner": "root统一合并，本专题不改现行共享表"
+    },
+    {
+      "table": "secured_evidence_upload_grant",
+      "baselineTableDigest": "7481a60873cad721c369e4b42526f75a2406b60ac5dec1258119ab8c8f88dbba",
+      "baselineColumns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本实体稳定技术身份，真实创建后才作为结果返回",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户身份；与账户同业务分片",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "真实创建时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信责任操作者；原执行责任不被当前查看人替换",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "真实许可CAS",
+          "ref": ""
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 secured_evidence_intake_session 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "uploader_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实关联 user_account 的对象身份；按完整复合FK核父/租户/号码，不凭同形UUID互换",
+          "ref": ""
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定ownership_evidence_upload",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "active/revoked/expired/sealed",
+          "ref": ""
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实有效窗口终点；到期不删除原事实/防重键",
+          "ref": ""
+        },
+        {
+          "name": "max_parts",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "专用受限证据上传许可的固定字段 max_parts；按本表完整约束及受准服务解释，不由客户端自由签发",
+          "ref": ""
+        },
+        {
+          "name": "max_part_bytes",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "专用受限证据上传许可的固定字段 max_part_bytes；按本表完整约束及受准服务解释，不由客户端自由签发",
+          "ref": ""
+        },
+        {
+          "name": "max_total_bytes",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "专用受限证据上传许可的固定字段 max_total_bytes；按本表完整约束及受准服务解释，不由客户端自由签发",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该用途实际已发布受准政策修订，当前有效性另核",
+          "ref": ""
+        }
+      ],
+      "baselinePrimaryKey": [
+        "id"
+      ],
+      "baselineUnique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "session_id"
+        ]
+      ],
+      "baselineChecks": [
+        {
+          "expression": "row_version >= 1 AND purpose = 'ownership_evidence_upload' AND state IN ('active','revoked','expired','sealed')",
+          "meaning": "专用当前许可，不是bearer或一般上传令牌"
+        },
+        {
+          "expression": "expires_at > created_at AND max_parts BETWEEN 1 AND 10000 AND max_part_bytes > 0 AND max_total_bytes >= max_part_bytes",
+          "meaning": "额度与窗口均真实；实际累计按全清单/原键重放核"
+        }
+      ],
+      "baselineForeignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uploader_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "session_id"
+          ],
+          "target": "secured_evidence_intake_session",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "requestedChange": [
+        {
+          "replaceExactCheck": "row_version >= 1 AND purpose = 'ownership_evidence_upload' AND state IN ('active','revoked','expired','sealed')",
+          "with": "row_version >= 1 AND purpose IN ('ownership_evidence_upload','bank_closure_evidence_upload') AND state IN ('active','revoked','expired','sealed')",
+          "allOtherChecksPreserved": true
+        }
+      ],
+      "reason": "保独立短窗/上传配额/每块资格，闭合新关户purpose",
+      "owner": "root统一合并，本专题不改现行共享表"
+    }
+  ],
+  "notAltered": "完整156与原23安全表不修改；依赖未经root合并不能称FK闭包成立",
+  "newTableCounts": {
+    "tables": 4,
+    "columns": 60,
+    "foreignKeys": 26
+  },
+  "sourceIdentityCodec": {
+    "domainPrefix": "mrpmes-cash-opening-source-v1\u0000",
+    "frame": "每字段UTF8字节前U32BE长度，依次可信tenant UUID小写规范文本、legal UUID、currency、source_system_code、source_register_code、原source_identity_value；SHA256 lowerhex",
+    "comparison": "目录命中后逐实际完整元组比较，digest碰撞/材料不全/原范围无法证明时拒绝，不换盐；历史身份不能因新代码/文件/日期变新源",
+    "scope": "一整个真实现金保管/原台账来源，不把每个balanceAt或包revision当新源；分割/合并要单独受准来源关系提案，不能绕一次纳入"
+  },
+  "absenceAndClaim": "已有source root按真实row_version/同序锁；原source identity新注册无行时已有legal_entity/政策祖先保护固定完整自然谓词＋唯一/SERIALIZABLE冲突重验，所有登记writer共同采用。claim UNIQUE(tenant,source_identity_id)全时间不可释放；sameTx insert claim及推进source state claimed；后继opening更正保原claim，不能再导入同源。"
+}

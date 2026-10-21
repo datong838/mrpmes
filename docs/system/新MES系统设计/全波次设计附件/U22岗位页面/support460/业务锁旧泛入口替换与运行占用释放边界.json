@@ -1,0 +1,28 @@
+{
+  "revision": "MEM-0346",
+  "commandCode": "businessLock.release",
+  "newWireVersion": "u22-operational-hold.design.460.1",
+  "sourceComponent": "operational-hold-registry.1; bounded ephemeral application ownership, no durable business authority",
+  "persistence": "new command_receipt + command_receipt_snapshot + audit/outbox records capture release/reconciliation; registry itself transient, no fake lockId database column",
+  "acquire": "domain/application service creates a bounded edit/session occupancy after actual identity and subject checks; no new permission or business hold created by this diagnostic command",
+  "release": "same holdId and exact registryVersion compare-and-release only after owner ended and original command outcome verified terminal; already_released is idempotent, active/unknown rejects",
+  "expiryOrRegistryLoss": "does not delete/clear any business hold, grant, period fence, tenant fence or facts; domain current guards still apply; previous unknown command stays reconciliation-only",
+  "neverExecute": [
+    "pg_terminate_backend",
+    "pg_cancel_backend",
+    "unlock PostgreSQL transaction/advisory lock",
+    "clear tenant_write_fence",
+    "change period_scope_state",
+    "delete/reset command receipt",
+    "resend unknown command"
+  ],
+  "errors": [
+    "HOLD_OWNER_ACTIVE",
+    "HOLD_ORIGIN_UNKNOWN",
+    "HOLD_KIND_NOT_RELEASEABLE",
+    "HOLD_VERSION_CHANGED",
+    "HOLD_SCOPE_DENIED"
+  ],
+  "sqlOrRedisExecuted": false,
+  "physical137ModelChanged": false
+}

@@ -1,0 +1,208 @@
+{
+  "revision": "MEM-0501",
+  "model": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/能源来源154整合候选497/model-proposal.json",
+    "sha256": "cc4b87df67d699b87d9d15739f2f404090e80af32b65c0996de805c69a84f2de"
+  },
+  "pointer": "/tables/112",
+  "table": {
+    "name": "outbox_event",
+    "domain": "文档平台",
+    "title": "可靠事件发件箱",
+    "grain": "一次事务提交的事件",
+    "legacy_tables": [
+      "inforcall"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "稳定技术主键",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "所属企业/租户",
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "创建时间",
+        "ref": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "最近更新时间；不可变记录不更新",
+        "ref": ""
+      },
+      {
+        "name": "row_version",
+        "type": "bigint",
+        "nullable": false,
+        "default_sql": "1",
+        "description": "并发版本，修改时加一",
+        "ref": ""
+      },
+      {
+        "name": "event_key",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "事件幂等码",
+        "ref": ""
+      },
+      {
+        "name": "aggregate_type",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "聚合类型",
+        "ref": ""
+      },
+      {
+        "name": "aggregate_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "聚合ID快照",
+        "ref": ""
+      },
+      {
+        "name": "aggregate_version",
+        "type": "bigint",
+        "nullable": false,
+        "default_sql": null,
+        "description": "聚合版本",
+        "ref": ""
+      },
+      {
+        "name": "event_type",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "事件类型",
+        "ref": ""
+      },
+      {
+        "name": "payload",
+        "type": "jsonb",
+        "nullable": false,
+        "default_sql": null,
+        "description": "事件负载",
+        "ref": "",
+        "json_contract": {
+          "schema_key": "outbox_event.payload.v1",
+          "validation": "服务端类型化schema；关键身份/量/金额不靠JSON唯一约束；完整接口schema在U21收敛"
+        }
+      },
+      {
+        "name": "occurred_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": null,
+        "description": "发生时间",
+        "ref": ""
+      },
+      {
+        "name": "status",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": "'pending'",
+        "description": "pending/published",
+        "ref": ""
+      },
+      {
+        "name": "published_at",
+        "type": "timestamptz",
+        "nullable": true,
+        "default_sql": null,
+        "description": "发布时刻",
+        "ref": ""
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "event_key"
+      ]
+    ],
+    "rules": "与业务写同事务；至少一次投递，消费者幂等；外部失败不回滚已过账事实。",
+    "indexes": [
+      [
+        "tenant_id",
+        "status",
+        "occurred_at"
+      ]
+    ],
+    "nulls_not_distinct_uniques": [],
+    "check_constraints": [
+      {
+        "columns": [
+          "row_version"
+        ],
+        "expression": "row_version >= 1",
+        "meaning": "并发版本正数"
+      },
+      {
+        "columns": [
+          "status"
+        ],
+        "expression": "status IN ('pending', 'published')",
+        "meaning": "受限状态或类别值"
+      }
+    ],
+    "partial_unique_indexes": [],
+    "origin": "v0.3",
+    "record_kind": "业务单据或关系",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ],
+    "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+    "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null
+  },
+  "mapping": {
+    "eventId": "outbox_event.id",
+    "tenantId": "outbox_event.tenant_id",
+    "eventType": "outbox_event.event_type",
+    "aggregateType": "outbox_event.aggregate_type",
+    "aggregateId": "outbox_event.aggregate_id",
+    "aggregateVersion": "outbox_event.aggregate_version",
+    "occurredAt": "outbox_event.occurred_at",
+    "result_and_effectRecord": "outbox_event.payload中受保护的固定事件正文；同事务真实效力归档引用"
+  },
+  "notGuaranteedByTheseColumns": "receiptId/typed内容Schema/真实聚合归属及消费者资格须领域固定程序核；无SQL FK时不能声称列名已强制；aggregateVersion不是对不可变对象捏造CAS"
+}

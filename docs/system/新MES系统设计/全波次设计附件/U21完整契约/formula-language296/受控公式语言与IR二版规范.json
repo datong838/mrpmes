@@ -1,0 +1,319 @@
+{
+  "grammarCode": "mes.formula.2",
+  "irContractCode": "mes.formula.ir.2",
+  "status": "CANDIDATE_LANGUAGE_DESIGN_NOT_REGISTERED_ENGINE",
+  "inputSchemaContract": "mes.formula.inputs.2",
+  "lexer": {
+    "encoding": "UTF-8",
+    "identifiers": "ASCII [A-Za-z][A-Za-z0-9_]{0,63}; case-sensitive; reserved opcode/function/true/false不可做变量",
+    "whitespace": "仅ASCII空格/CR/LF/TAB忽略；其他不可见字符拒绝",
+    "numbers": "十进制无指数/千分位/leading-plus；负号独立unary；最多38有效十进制位及18小数位",
+    "strings": "仅JSON双引号转义；不插值/不执行；按原码点，不Unicode重写",
+    "disallowed": [
+      "assignment",
+      "property access",
+      "index access",
+      "SQL",
+      "JavaScript",
+      "regex",
+      "network",
+      "time/random/environment",
+      "comments",
+      "recursion",
+      "user-defined functions",
+      "implicit aggregate"
+    ]
+  },
+  "operators": [
+    {
+      "opcode": "input",
+      "arity": 0,
+      "argumentRule": "符号表inputCode真实存在且唯一",
+      "resultRule": "符号声明类型",
+      "extraFields": "inputCode；无literal/round/conversion字段",
+      "semantics": "显式绑定源缺失不可用"
+    },
+    {
+      "opcode": "constant",
+      "arity": 0,
+      "argumentRule": "numeric/boolean/text精确一个literal",
+      "resultRule": "声明类型；numeric显式unitType",
+      "extraFields": "literal；无inputCode",
+      "semantics": "精确十进制，不隐式二进制float"
+    },
+    {
+      "opcode": "add",
+      "arity": 2,
+      "argumentRule": "同数值类型且同单位/币种",
+      "resultRule": "原类型",
+      "extraFields": "无附加字段",
+      "semantics": "不隐式单位或货币换算"
+    },
+    {
+      "opcode": "sub",
+      "arity": 2,
+      "argumentRule": "同数值类型且同单位/币种",
+      "resultRule": "原类型",
+      "extraFields": "无附加字段",
+      "semantics": "结果可负，由业务输出域另约束"
+    },
+    {
+      "opcode": "mul",
+      "arity": 2,
+      "argumentRule": "numeric×numeric；money仅可乘无量纲numeric",
+      "resultRule": "numeric维度相加；money保持原币种且不引入物理维度",
+      "extraFields": "无附加字段",
+      "semantics": "money×money与money×有量纲numeric拒绝；单位费率另明确定义类型扩展"
+    },
+    {
+      "opcode": "div",
+      "arity": 2,
+      "argumentRule": "numeric÷numeric，或money÷无量纲numeric",
+      "resultRule": "numeric维度相减；money保持原币种",
+      "extraFields": "无附加字段",
+      "semantics": "分母0失败；分母money或money除有量纲数拒绝"
+    },
+    {
+      "opcode": "min",
+      "arity": 2,
+      "argumentRule": "同数值类型且同单位/币种",
+      "resultRule": "原类型",
+      "extraFields": "无附加字段",
+      "semantics": "固定二元，多个值由显式节点组合"
+    },
+    {
+      "opcode": "max",
+      "arity": 2,
+      "argumentRule": "同数值类型且同单位/币种",
+      "resultRule": "原类型",
+      "extraFields": "无附加字段",
+      "semantics": "固定二元"
+    },
+    {
+      "opcode": "floor",
+      "arity": 1,
+      "argumentRule": "无量纲numeric",
+      "resultRule": "无量纲numeric整数",
+      "extraFields": "无附加字段",
+      "semantics": "数学向负无穷取整"
+    },
+    {
+      "opcode": "ceil",
+      "arity": 1,
+      "argumentRule": "无量纲numeric",
+      "resultRule": "无量纲numeric整数",
+      "extraFields": "无附加字段",
+      "semantics": "数学向正无穷取整"
+    },
+    {
+      "opcode": "round",
+      "arity": 1,
+      "argumentRule": "numeric或money",
+      "resultRule": "同单位/币种",
+      "extraFields": "scale 0..18；mode六枚举必填",
+      "semantics": "只在该节点量化，禁止默认舍入"
+    },
+    {
+      "opcode": "abs",
+      "arity": 1,
+      "argumentRule": "numeric或money",
+      "resultRule": "原类型",
+      "extraFields": "无附加字段",
+      "semantics": "绝对值仍受输出域"
+    },
+    {
+      "opcode": "eq",
+      "arity": 2,
+      "argumentRule": "两同类型；数值单位/币种相同",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "文本按Unicode码点精确，不trim或locale"
+    },
+    {
+      "opcode": "lt",
+      "arity": 2,
+      "argumentRule": "数值同单位/币种",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "不允许文本/布尔排序"
+    },
+    {
+      "opcode": "lte",
+      "arity": 2,
+      "argumentRule": "数值同单位/币种",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "不隐式转换"
+    },
+    {
+      "opcode": "gt",
+      "arity": 2,
+      "argumentRule": "数值同单位/币种",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "不隐式转换"
+    },
+    {
+      "opcode": "gte",
+      "arity": 2,
+      "argumentRule": "数值同单位/币种",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "不隐式转换"
+    },
+    {
+      "opcode": "and",
+      "arity": 2,
+      "argumentRule": "boolean×boolean",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "左到右短路；完整结构两边仍静态检查"
+    },
+    {
+      "opcode": "or",
+      "arity": 2,
+      "argumentRule": "boolean×boolean",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "左到右短路"
+    },
+    {
+      "opcode": "not",
+      "arity": 1,
+      "argumentRule": "boolean",
+      "resultRule": "boolean",
+      "extraFields": "无附加字段",
+      "semantics": "不把0/空串当false"
+    },
+    {
+      "opcode": "if",
+      "arity": 3,
+      "argumentRule": "boolean及两个相同分支类型/单位/币种",
+      "resultRule": "分支类型",
+      "extraFields": "无附加字段",
+      "semantics": "仅求值选中分支；两分支静态检查"
+    },
+    {
+      "opcode": "convert",
+      "arity": 1,
+      "argumentRule": "numeric；源/目标同维度且固定实际换算依据",
+      "resultRule": "目标单位numeric",
+      "extraFields": "conversionBindingCode",
+      "semantics": "因子精确有理；不含外汇和仿射温标"
+    }
+  ],
+  "ir": {
+    "nodeRequired": [
+      "nodeKey",
+      "opcode",
+      "argumentKeys",
+      "resultType"
+    ],
+    "nodeOrder": "所有argument必须为此前node，唯一nodeKey；允许DAG共享，禁止forward/cycle/unreachable nodes",
+    "root": "唯一outputNodeKey，全部node可从root到达；短路未执行节点仍结构可达",
+    "inputExtra": [
+      "inputCode"
+    ],
+    "constantExtra": [
+      "typedLiteral"
+    ],
+    "roundExtra": [
+      "scale",
+      "mode"
+    ],
+    "convertExtra": [
+      "conversionBindingCode"
+    ],
+    "additionalProperties": false,
+    "argumentKeysDistinct": "不强制distinct；x*x合法，必须保持顺序和重复",
+    "declaredResultType": "服务推导后逐节点完全匹配，来稿不能自报绕类型",
+    "programDigest": "canonical-json-v1完整ir主体，不包含自身digest/捕获时刻/actor/当前状态；grammar/parser/语义规范摘要/固定符号表与换算全部纳入"
+  },
+  "types": {
+    "scalarKinds": [
+      "numeric",
+      "boolean",
+      "text",
+      "money"
+    ],
+    "numeric": "exact rational + dimensionVector + exact unit identity; known length/mass/time/count维度指数整数-8..8；特殊维度通过已准单位字典扩展，未知incomplete",
+    "money": "exact rational + currencyCode；本版money不携物理维度，只与无量纲数乘除；单价/费率要先用专用类型契约归一，不能偷删单位",
+    "ratio": "dimensionless numeric；percent必须显式除100，未定义不猜",
+    "text": "不参加数值运算；enum原定义值精确判断",
+    "boolean": "仅true/false；无truthiness",
+    "unitIdentity": "add/compare/branch同维度仍需同namedUnit或已规范同组合unit；mm+m先显式convert",
+    "compoundUnits": "mul/div产生规范单位token指数有序积，combine抵消同token；不凭dimension相同合并不同namedUnit",
+    "affineUnits": "摄氏绝对温度等仿射单位不能普通乘除换算；专用注册操作再扩展",
+    "output": "BOM必须numeric quantity正有限且uom与line相同；money只独立计价用途且币种相同；ratio输出无UOM且声明业务域"
+  },
+  "arithmetic": {
+    "representation": "约分有理数分子/分母；输入十进制精确转换，分母>0，不截断中间div",
+    "zero": "规范无负零",
+    "roundModes": [
+      "HALF_UP",
+      "HALF_EVEN",
+      "TOWARD_ZERO",
+      "AWAY_FROM_ZERO",
+      "FLOOR",
+      "CEILING"
+    ],
+    "roundNegativeTie": "HALF_UP远离0；HALF_EVEN至偶数；FLOOR至负无穷",
+    "finalStorage": "只有显式round或恰可无损落目标精度才可持久化；不可无限小数自动舍入",
+    "domainCheck": "运行每个实际求值输入/结果均按固定契约；输出负/0在用途禁止时明确failed",
+    "shortCircuit": "if/and/or惰性求值，但全静态检查，不预先算DAG全部节点"
+  },
+  "sourceKinds": [
+    "SPEC_PARAMETER",
+    "ROUTE_PARAMETER",
+    "SPEC_BUILTIN",
+    "ORDER_PLAN",
+    "OPERATION_PLAN",
+    "BOM_BASIS",
+    "COMMAND_QUANTITY",
+    "APPROVED_CONSTANT"
+  ],
+  "inputBindingRequired": [
+    "inputCode",
+    "scalarType",
+    "sourceKind",
+    "sourceSelector",
+    "missingPolicy",
+    "allowedDomain"
+  ],
+  "sourceSelector": "有限sourceKind专用结构；表/列/SQL不可由企业任意填。definition+revision、fixed实体+父链、或精确命令字段映射必须已准",
+  "missingPolicy": "REJECT_ONLY v2；来源未知/无权为incomplete，完整已证缺值为failed；不coalesce默认0",
+  "captureRequired": [
+    "formulaRevisionId",
+    "formulaContentDigest",
+    "grammarCode",
+    "parserImplementationDigest",
+    "semanticSpecDigest",
+    "compiledProgramDigest",
+    "actualInputValues",
+    "actualSourceIdentities",
+    "sourceSchemaDigests",
+    "sourceVersionsOrContentDigests",
+    "conversionSnapshots",
+    "purposeScope",
+    "targetCommandAndIntentDigest",
+    "resultAndEvaluationTrace"
+  ],
+  "captureLocation": "固定规范document_revision私有归档，服务端生成；新的formula_program_revision/formula_evaluation_revision强指针提案另见数据库226；当前model91尚无",
+  "runtime": "同真实目标caller transaction完成源守卫、额度消费、评估/回执归档；纯公式计算不替代物理来源/单位/权限核验",
+  "budgets": {
+    "maxExpressionUtf8Bytes": 16384,
+    "maxAstDepth": 64,
+    "maxIrNodes": 2048,
+    "maxInputs": 128,
+    "maxStringUtf8Bytes": 4096,
+    "maxCallArgs": 3,
+    "maxEvaluationNodeVisits": 4096,
+    "maxRationalNumeratorBits": 4096,
+    "maxRationalDenominatorBits": 4096,
+    "overflow": "拒绝FORMULA_RESOURCE_LIMIT，不截断/继续float",
+    "configuration": "本语言确定上界；租户/服务可更严，不可提高；总事务预算另由U25采纳"
+  },
+  "lifecycle": "草稿→编译/域验证→模拟→独立批准→发布；发布内容永久不可改，撤销当前使用不删历史。缺专用命令/模型待下一批，不借SQL直接写formula_revision",
+  "legacyCompatibility": "原expression/input_schema旧合同只历史解释；未知grammar不可eval，必须具名重新编制/对照案例后采纳；七层旧展开上限属于BOM政策，不是语言的默认递归",
+  "runtimeVerified": false
+}

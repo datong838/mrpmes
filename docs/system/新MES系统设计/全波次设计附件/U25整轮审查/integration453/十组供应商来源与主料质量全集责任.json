@@ -1,0 +1,142 @@
+{
+  "revision": "MEM-0453",
+  "groups": [
+    {
+      "id": "V01",
+      "code": "actual_order_and_partner",
+      "tables": [
+        "subcontract_order",
+        "supplier_agreement_revision"
+      ],
+      "rule": "按真实order全时间身份、supplier、当前job_kind与实际agreement伙伴/适用工艺/单位/有效窗；现代NULL job_kind不作默认转换，未知缺证不猜"
+    },
+    {
+      "id": "V02",
+      "code": "all_dispatch_sources",
+      "tables": [
+        "subcontract_dispatch",
+        "subcontract_dispatch_line",
+        "subcontract_direct_handover"
+      ],
+      "rule": "所有同order发出头/行和直交桥，真实同头/库存行/协议/伙伴；不只取请求中的若干行"
+    },
+    {
+      "id": "V03",
+      "code": "all_processed_and_reversed_allocations",
+      "tables": [
+        "subcontract_source_allocation",
+        "subcontract_receipt"
+      ],
+      "rule": "每个原dispatch line全部正及reverses_id反向、good/reject/scrap_return/approved_loss，含各本次receipt与实际原发生来源"
+    },
+    {
+      "id": "V04",
+      "code": "all_conversion_reservations",
+      "tables": [
+        "material_conversion_order",
+        "material_conversion_batch",
+        "material_conversion_input",
+        "material_conversion_output",
+        "material_conversion_attribution",
+        "material_conversion_loss",
+        "material_conversion_resolution"
+      ],
+      "rule": "同dispatch line所有批次input及其原反向、归属/损耗和source_allocation别名；supplier_added按同来源跨batch/order查全，不把本次batch当全集"
+    },
+    {
+      "id": "V05",
+      "code": "purchase_receipt_and_all_handover_bindings",
+      "tables": [
+        "purchase_order",
+        "purchase_order_line",
+        "purchase_order_line_quantity_revision",
+        "goods_receipt",
+        "goods_receipt_line",
+        "receipt_source_binding",
+        "receipt_confirmation",
+        "subcontract_direct_handover"
+      ],
+      "rule": "当前采购量版/实际实收分量及全部已有绑定，采购商和加工商分别取真实父；多PO合并实收按sourceBinding，不以整行purchaseId为空判无来源"
+    },
+    {
+      "id": "V06",
+      "code": "actual_external_location_and_stock",
+      "tables": [
+        "location",
+        "warehouse",
+        "inventory_balance",
+        "inventory_txn",
+        "inventory_txn_line",
+        "inventory_txn_line_data",
+        "lot_genealogy"
+      ],
+      "rule": "真实subcontract库位及custody_partner、货权、原仓外receipt/transfer分录完整PK；当前库存和在外责任不相加，原txn不是新建标志；bind_existing还核原实收分量物理来源当前可追溯现存，不用同lot总余额或会计FIFO猜仍在。"
+    },
+    {
+      "id": "V07",
+      "code": "all_dimension_and_reservation_members",
+      "tables": [
+        "inventory_dimension_balance",
+        "inventory_dimension_txn_allocation",
+        "inventory_dimension_availability_state",
+        "inventory_dimension_reservation",
+        "inventory_reservation",
+        "material_dimension_group",
+        "inventory_dimension_classification",
+        "inventory_dimension_classified_flow",
+        "inventory_dimension_native_resolution",
+        "inventory_dimension_scope_evidence"
+      ],
+      "rule": "真实parent/child、原group/量测、owner预约及全部影响份额；不能按件数比例猜native，主子预算同父汇总；原群组/分类流、native解析与量测谱系完整，不将未知原量补0。"
+    },
+    {
+      "id": "V08",
+      "code": "quality_current_and_original_rights",
+      "tables": [
+        "quality_release",
+        "quality_release_gate",
+        "quality_scope_origin",
+        "quality_scope_account",
+        "quality_scope_consumer_link",
+        "quality_scope_movement",
+        "quality_scope_account_event",
+        "quality_release_reversal",
+        "quality_release_reversal_component"
+      ],
+      "rule": "普通/免检/用途与scope实际原关系、当前限制/撤权、完整连续事件；已收但待核保持hold，不以协议/物量平衡充合格；146主料终点查原负投入全时间、全部原反向及当前撤权；正更正只实物未耗，不以归属反向造回库，产出新批次独立放行。"
+    },
+    {
+      "id": "V09",
+      "code": "aux_pending_barrier_when_really_dependent",
+      "tables": [
+        "subcontract_aux_material",
+        "auxiliary_consumption_fact",
+        "auxiliary_return_source"
+      ],
+      "rule": "仅本动作确有依赖的supply全量pending/NULL/未知返还及净耗/原反向，不能靠主料命令绕其整根否决，也不全域扫描无关供料"
+    },
+    {
+      "id": "V10",
+      "code": "original_evidence_and_actual_result",
+      "tables": [
+        "document_revision",
+        "business_subject",
+        "command_receipt",
+        "command_receipt_snapshot",
+        "command_result_document"
+      ],
+      "rule": "读取原固定Schema/正文/批准来历和真实效果，当前ACL另核；completed重放原版本，unknown原事件/key对账，不把actor UUID冒supplier/device"
+    }
+  ],
+  "registeredCompilerSelectsExactExistingRoots": true,
+  "newIdsNotRequiredAsPreReadFacts": true,
+  "allApplicablePagesAndChunksRequired": true,
+  "notArbitrarySql": true,
+  "completionNotAuthorization": true,
+  "mainInputQualityReadRules": [
+    "读所有本次原投入及同scope origin原movement反向历史，跨月按原键，不限当前月",
+    "仅正常新加工读当前有效质量，受限补记必须实际已发生证据与独立批准",
+    "更正同时查原负分录/原receipt/实际剩余/当前限制及真实正更正计划",
+    "成本归属更正不得产生物理份额；normal_scope分开真实子行，缺量测不比例猜"
+  ]
+}

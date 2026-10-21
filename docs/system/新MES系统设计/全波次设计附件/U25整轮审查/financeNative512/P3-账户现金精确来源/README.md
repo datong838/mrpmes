@@ -1,0 +1,49 @@
+# P3 原7账户现金精确159来源、native与算法IO候选
+
+采用Rules：中文、方案先行、纯文档；旧资料/159/511封定只读，只写本目录。共享模型、根/全writer、记忆和导航root单写。未执行DB/KMS/对象/银行，不给新AV、不扣426/财务54。
+
+## 建议阅读
+
+先读本页，再读[7准确入口映射](7原身份159来源与七治理消费映射512.json)及[真实列/固定谓词](50投影159真实列与固定谓词映射512.json)，来源结构见[Source/Capture/Used](159账户来源捕获与消费.bundle.schema.json)。专用关户另读[20角色映射](20技术stage精确字段谓词角色映射512.json)和[20结构](20技术操作159最小来源与消费.bundle.schema.json)。现金政策读[两叶作者/native/profile](现金两叶完整作者native与profile.bundle.schema.json)、[真实生产与采纳职责](现金作者profile四算法producer与模拟采用规则512.json)、[四算法IO](四现金算法精确输入输出.bundle.schema.json)。最后看[有限报告](独立引擎闭包与有限边界报告512.json)及下述差异。
+
+## 新结构与真实边界
+
+本次新建159专属50组原投影精确Row/Capture/Used，保原7 unit/AV/page/B/R；额外补4个journal条件投影，总54。独立20技术操作各有最小metadata的Source/Used。它们是准确新候选，未改旧151/475的Schema、未换旧头SHA冒兼容。159只比158扩两表三CHECK，现金kind=cash_account、family=cashAccount、时基=cash_admission_at必须与单叶、作者、profile/算法和真实当前准入配套。
+
+Row严格真实列名/NULL/type：SQL NULL用JSON null，缺属性不是NULL；bigint用严格有界十进制字符串，numeric固定scale字符串拒NaN/Infinity/浮点，timestamptz为UTC六微秒并核真实历法。原值保留，不trim、截断或大小写折叠。jsonb仅allowed_rule_kinds精确枚举数组；政策完整正文由具名可信loader读取，普通source不透传任意JSON。
+
+Capture由真实producer在固定谓词/可信tenant/实际父FK和同read view捕获，memberCount必须等真实成员数，PK顺序/摘要和完整分页对等。required缺行、无权限、截断、未知都阻断；NA只能按实际已证条件。complete/authorizesExecutionByShape等constant只是结构，不自证来源或许可。CaptureNonce为真实采集时内部生成的瞬时身份，不是假设某张DB表已签发capture记录。
+
+Source纯B digest先冻结，不读本次未来receipt/outbox/final/成功结果。Used只记真正已被本角色消费的Capture及成员摘要；七治理消费明确意图、已提交历史、当前资格、影响、权限、prepared根计划、锁内最终重读。所有摘要与捕获身份要由可信producer实际核验，不接caller拼proof执行。prepared不代表已持锁。root的最新完整158协调根候选仍未全writer采用；本目录不改其rank/class或声称并发已成立。
+
+## 具名内容补充
+
+Source namedContents按命令精确要求内容角色，不能塞任意NamedContent数组抵数。cash create要求已有CashVaultOpeningAdmission.v1及其真实初盘/初受领/源水位；close按B逐份真实BankClosureVerifiedSummary.v1；resume为BankRiskResolution.v1。body沿原510精确内容Schema与原Schema字节/角色校验，Content510前缀只是本自包含候选内部引用，不给原Schema身份换字节注册。
+
+复核发现初盘CashCountEvidence.v1与CashRecipientConfirmation.v1均固定cash_initial_admission，不能拿到交接。补[交接具名差异](交接双方确认具名内容与源文档差异512.json)：CashCustodyCountEvidence.v1与CashCustodyConfirmation.v1两个from/to角色，同真实vault/当前head/实际版本/盘点/水位/意图；双方各有真实确认和现有access_role_assignment来源。原B的countEvidenceRevisionId/oldCustodianConfirmationId/newCustodianConfirmationId仍是既有真实文档ID，不要求本次未来custody_event/receipt。双方责任确认和独立批准分别核，AI不能代任一方签字。新内容/producer/当前读取仍是候选，由root联合裁决。
+
+## 两个余额basis与实际写者
+
+[双basis补充](journal双basis来源缺口与四投影补充512.json)补511准确缺口：journal_allocations路径必须取bank_journal_allocation及真实journal_entry/line；旧50仅movement/payment/期初/ledger binding不能称已覆盖。新增P3S512-051银行分摊、052现金分摊、053凭证头、054凭证行，依真实选定approved_opening.ledger_basis或明确当前影响profile条件读取；未知不能NA。物理真实观察类型为statement_observation，不是observed_statement；观察不能当已批准期初。cash_movements/journal_allocations只择一归约，不重复叠加payment/event。
+
+[写者与根提案](journal实际资格写者与账户头根依赖提案512.json)明确allocation追加/反向均参与实际bank/cash归属根；既有journal头/行登记后业务载荷不可覆盖，技术row_version仅原值观察不加1；status枚举不授draft编辑/post/unpost。正式新journal头/行/allocation可由具名真实posting writer同事务一次创建，准确原命令/producer和期间/借贷平衡资格须另核；既有事实更正真实追加反向。root据此补journal_entry PK=id的不可变锁锚（无可推进CAS）；line由父锚保护，allocation集合由账户归属根保护，不机械每表新增根，不以头版本冒子集合没变。只新增4投影不证明全writer并发完整，未来ID不作既有根。
+
+## 现金native和四算法
+
+两现金单叶分别有完整create/revise B、真实draft R、完整Native和精确单叶ProfileBody/validation案例IO，不能把合并CashPolicy根作为任一单叶parameter_schema_id。参数正文完整存business_rule_revision.parameter_payload，parameters只本叶；jsonValue仅来源codec。Native.origin.creationReceiptId/lastAuthoringReceiptId是实际同事务新结果，B不能传未来签收；修订保原origin、last*为本次真实命令/签收。draft不运行现金业务，不等validate/approve/release/current资格。
+
+Profile本体固定family/kind/time/purpose及精确参数叶、case输入输出和模板全集，真实profile/issuer/key/control/签名原字节/definition采纳/独立simulation仍须注册与核准。结构验证用candidateParameters任意JSON仅为合法/非法结构测试载荷，不是native参数或业务source端口，也不授任何执行。四业务算法不冒结构验证器，validator实际input/output须匹配case两Schema。
+
+四槽均有准确Input/Output结构、对应purpose、真实算法/IO/manifest/profile/producer准入绑定以及能力上限。身份比较只私有登记元组；opening消费真实三证与源版本；watermark/余额消费完整opening/movement/reversal/payment及journal备选路径。注册scope仅tenant/legal/currency，无假site；真实opening/交接才有site。无网络/DB写/KMS对象字节/用户代码/发权源/发付款或改状态能力；超成员预算/超时/unknown均不能截断或当0。输出eligible_candidate仍不单独授权执行。
+
+原transfer B无policyRevisionId，因此handover政策由真实vault scope、trustedAdmissionAt与完整binding竞争派生；不能把vault.policy_revision_id的创建政策当交接政策。实际custody_event存真正本次handover版，vault原创建政策保历史。原源一次claim（真零也占用）、双人责任、完整水位、无凭空movement均固定不可由企业关闭。
+
+## 账户安全、恢复和剩余
+
+task.policy_revision_id仍是从真实lifecycle叶固定引用派生的专用closure核验政策，不存lifecycle UUID；旧ownership上下文可NULL，专用task/grant强父不减。旧17不能因新CHECK自动接受closure，新20角色仍未注册。历史原结果lookup按原actor/tenant/准确operation/稳定原key和原Schema解码；今日GET/每段bytes独立当前许可，completed不重开、同readKey不重复字节，未知不造reconciliationTaskId/不换key。closed的新用途阻断与真实晚到外部事实受控补录分工保持；补录不授新付款。
+
+尚未全采用：source151/selection502、准确新来源producer/used/七治理服务、实际current IAM/typed政策正文/批准step-route消费、两新现金政策作者/单叶profile和四算法正式签发/IO注册与独立simulation、交接三具名内容producer、所有账户/journal/源claim writer及root/final共同协议。root负责三路联合、共享入口/记忆/导航；本次只交准确候选和有限证据，不据文件数、Schema例或新版号宣称全MES完成。
+
+专用原key补充见[真实归档链与最新根](原操作签收真实归档与最新158根依赖512.json)：secure_account_operation_receipt.business_receipt_id→真实command_receipt→command_receipt_snapshot，原JSON只由专用历史decoder按原Schema/摘要处理，普通raw不含整块request_json/response_json。缺原快照不能读今天资源头伪补；新20若采用须先准确内部command/Schema/decoder注册，真实资源与两签收/快照同事务，不把此候选当已支持。
+
+核验集合基数按实际不同引用逐一检查：每个B具名核验/每个非NULL旧closure ownership引用须准确各有一行，同一入口的完整引用集合可能多于一行，不把“每ID恰一”误作整组只能一条。

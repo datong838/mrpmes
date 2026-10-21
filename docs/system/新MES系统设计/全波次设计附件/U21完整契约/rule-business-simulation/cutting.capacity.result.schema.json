@@ -1,0 +1,166 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "ruleRevisionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "inputDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "lengthUomCode": {
+      "const": "mm"
+    },
+    "status": {
+      "enum": [
+        "feasible",
+        "no_fit",
+        "blocked"
+      ]
+    },
+    "calculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "piecesPerLane": {
+          "type": "string",
+          "pattern": "^(?:0|(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]))$",
+          "maxLength": 19
+        },
+        "kerfCountPerLane": {
+          "type": "string",
+          "pattern": "^(?:0|(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]))$",
+          "maxLength": 19
+        },
+        "candidateRemnantMm": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+        },
+        "totalOutputPieces": {
+          "type": "string",
+          "pattern": "^(?:0|(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]))$",
+          "maxLength": 19
+        },
+        "remnantDisposition": {
+          "enum": [
+            "no_remnant",
+            "candidate_reusable",
+            "candidate_scrap",
+            "unused_stock"
+          ]
+        }
+      },
+      "required": [
+        "piecesPerLane",
+        "kerfCountPerLane",
+        "candidateRemnantMm",
+        "totalOutputPieces",
+        "remnantDisposition"
+      ]
+    },
+    "reasonCodes": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 10,
+      "items": {
+        "enum": [
+          "NO_FIT",
+          "TRIM_EXCEEDS_STOCK",
+          "EXACT_FIT_REQUIRED",
+          "CAVITY_SOURCE_MISMATCH",
+          "PHYSICAL_COUNT_MISMATCH",
+          "MIXING_NOT_ALLOWED",
+          "COMPATIBILITY_APPROVAL_REQUIRED",
+          "COUNT_OVERFLOW",
+          "SOURCE_DIMENSION_UNKNOWN"
+        ]
+      }
+    }
+  },
+  "required": [
+    "ruleRevisionId",
+    "inputDigest",
+    "lengthUomCode",
+    "status",
+    "reasonCodes"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "feasible"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "calculation"
+        ],
+        "properties": {
+          "reasonCodes": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "no_fit"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "calculation"
+        ],
+        "properties": {
+          "reasonCodes": {
+            "minItems": 1
+          },
+          "calculation": {
+            "properties": {
+              "piecesPerLane": {
+                "const": "0"
+              },
+              "totalOutputPieces": {
+                "const": "0"
+              },
+              "remnantDisposition": {
+                "const": "unused_stock"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "blocked"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "calculation"
+          ]
+        },
+        "properties": {
+          "reasonCodes": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:rule-business-simulation:cutting.capacity.result:1",
+  "description": "164物理容量业务模拟候选，非生产/库存动作；原引用/长度群组与政策由服务核"
+}

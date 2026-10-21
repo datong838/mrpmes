@@ -1,0 +1,306 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "snapshotId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "有限留存受控读快照"
+    },
+    "readAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "id",
+                "type": "string",
+                "format": "uuid"
+              },
+              "createdAt": {
+                "description": "created_at",
+                "type": "string",
+                "format": "date-time",
+                "pattern": "(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "legalEntityId": {
+                "description": "legal_entity_id",
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "description": "code",
+                "type": "string",
+                "maxLength": 64
+              },
+              "name": {
+                "description": "name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "version"
+            ]
+          },
+          "redactedFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "legalEntityId",
+                "code",
+                "name"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "fields",
+          "redactedFields"
+        ],
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "properties": {
+                  "fields": {
+                    "required": [
+                      "legalEntityId"
+                    ]
+                  },
+                  "redactedFields": {
+                    "not": {
+                      "contains": {
+                        "const": "legalEntityId"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "fields": {
+                    "not": {
+                      "required": [
+                        "legalEntityId"
+                      ]
+                    }
+                  },
+                  "redactedFields": {
+                    "contains": {
+                      "const": "legalEntityId"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "oneOf": [
+              {
+                "properties": {
+                  "fields": {
+                    "required": [
+                      "code"
+                    ]
+                  },
+                  "redactedFields": {
+                    "not": {
+                      "contains": {
+                        "const": "code"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "fields": {
+                    "not": {
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "redactedFields": {
+                    "contains": {
+                      "const": "code"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "oneOf": [
+              {
+                "properties": {
+                  "fields": {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  "redactedFields": {
+                    "not": {
+                      "contains": {
+                        "const": "name"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "fields": {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  "redactedFields": {
+                    "contains": {
+                      "const": "name"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 200
+    },
+    "hasMore": {
+      "type": "boolean"
+    },
+    "nextCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "后页游标"
+    },
+    "readContextBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "readContextId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "同请求共享上下文"
+        },
+        "clientQueryKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "同冻结子项"
+        },
+        "queryCode": {
+          "const": "fundPlan.list"
+        },
+        "planDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "readContextId",
+        "clientQueryKey",
+        "queryCode",
+        "planDigest"
+      ]
+    },
+    "readMode": {
+      "type": "string",
+      "enum": [
+        "independent",
+        "shared"
+      ]
+    }
+  },
+  "required": [
+    "snapshotId",
+    "readAt",
+    "expiresAt",
+    "items",
+    "hasMore",
+    "readMode"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "hasMore": {
+            "const": true
+          }
+        },
+        "required": [
+          "hasMore"
+        ]
+      },
+      "then": {
+        "required": [
+          "nextCursor"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "nextCursor"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "readMode": {
+            "const": "shared"
+          }
+        },
+        "required": [
+          "readMode"
+        ]
+      },
+      "then": {
+        "required": [
+          "readContextBinding"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "readContextBinding"
+          ]
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fundPlan.list.response"
+}

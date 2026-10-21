@@ -1,0 +1,68 @@
+{
+  "revision": "MEM-0496",
+  "basisModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/模具资格153整合候选490/model-proposal.json",
+    "sha256": "861805d597b826b97ea6c8a5c09c7090883531d5724bc45a8d0205d6397b2930"
+  },
+  "existing495Findings": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/energy495/能源七项数据约束差异独立提案495.json",
+    "sha256": "7ec8213bbaa27dc106ed80d22d003146016fee6145dda42f17cabcebc90b25b9"
+  },
+  "newFindings": [
+    {
+      "id": "ENE496-08",
+      "observation": "B namespace/key各128，读数锚及载荷只有source_key64且无namespace，不能证明无损落点",
+      "candidate": {
+        "tables": [
+          "energy_reading",
+          "energy_reading_data"
+        ],
+        "addColumn": {
+          "name": "source_namespace",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default": null
+        },
+        "alterColumn": {
+          "name": "source_key",
+          "type": "varchar(128)"
+        },
+        "anchorNaturalUnique": [
+          "tenant_id",
+          "source_namespace",
+          "source_key"
+        ],
+        "replaceOldUnique": [
+          "tenant_id",
+          "source_key"
+        ],
+        "extendAnchorPayloadIdentityFKWith": "source_namespace"
+      },
+      "guards": [
+        "命名空间必须绑定受准采集/手工登记来源，不信客户端随意起名",
+        "相同来源元组同规范原值返回原观察；异值冲突保原件，不覆盖或换键",
+        "不得截断、任意拼接或hash替代可核自然元组",
+        "同物理表同测量时刻冲突仍保当前唯一约束并对账，原始异值资料不丢弃"
+      ]
+    },
+    {
+      "id": "ENE496-09",
+      "observation": "旧reverse/release共用oneOf且金额允许负数，DB只许非负且至少一维正",
+      "candidate": "本轮新独立Schema已分支固定并禁负amount；至少一维真正数由精确Decimal语义核，金额差符号仅adjustValuation",
+      "modelChangeNeeded": false
+    },
+    {
+      "id": "ENE496-10",
+      "observation": "channel.register.code128对真实列64；rawObservation未显式给非空meter_revision_id及measurement_kind",
+      "candidate": "本轮新B限制code64并新增实际计量修订与原测量类别；measured/actual语义映射分原始/确认层",
+      "modelChangeNeeded": false
+    }
+  ],
+  "bindingDisposition": {
+    "finding": "ENE495-07",
+    "canonicalModernTargets": "受准configuration document内typed target+当时departmentContext；持久在channel_event.configuration_revision_id，物理segments另表",
+    "legacyBindingTreatment": "energy_meter_binding不作为21现代写入目标；旧接纳输入须经完整配置候选和批准转换，禁止双写分摊权威",
+    "nextPhysicalDecision": "完整引用/查询/导入消费者复核后再提删除或限定归档；495-01/02先作为保留该表时的数据校验候选，未证明现代写链需要该表，不能为unused表制造新写入口"
+  },
+  "modelChanged": false
+}

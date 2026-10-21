@@ -1,0 +1,3869 @@
+{
+  "baselineModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/账户安全政策156整合候选507/model-proposal.json",
+    "sha256": "57714f2b17e9dad91be3cfe2500d8a11633eed4d209a246caec44fcf31a0685b"
+  },
+  "tables": [
+    {
+      "name": "bill_identity_authority",
+      "title": "可信票据身份/来源机构",
+      "domain": "票据日息",
+      "grain": "可信票据身份/来源机构的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "authority_code",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "治理稳定代码，非长值截短",
+          "ref": ""
+        },
+        {
+          "name": "authority_raw_key",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整机构规范命名空间",
+          "ref": ""
+        },
+        {
+          "name": "authority_key_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定域完整原元组摘要",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前资格",
+          "ref": ""
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实正CAS",
+          "ref": ""
+        },
+        {
+          "name": "decoder_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已有固定原件",
+          "ref": ""
+        },
+        {
+          "name": "decoder_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件准确Schema",
+          "ref": ""
+        },
+        {
+          "name": "decoder_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件实际字节摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "authority_code"
+        ],
+        [
+          "tenant_id",
+          "authority_key_digest"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "status IN ('active','restricted','retired')",
+          "meaning": "固定受准分支"
+        },
+        {
+          "expression": "authority_key_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "decoder_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "lifecycle_version>=1 AND char_length(authority_raw_key)>0",
+          "meaning": "真实CAS与非空身份"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "decoder_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "decoder_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "可变协调根",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "仅真实CAS推进资格/头，稳定身份不改"
+    },
+    {
+      "name": "bill_issuer_identity",
+      "title": "真实出票人根",
+      "domain": "票据日息",
+      "grain": "真实出票人根的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "authority_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信机构根",
+          "ref": ""
+        },
+        {
+          "name": "issuer_stable_key",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整规范issuer，不用可空partner代替",
+          "ref": ""
+        },
+        {
+          "name": "issuer_key_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定域完整issuer前像",
+          "ref": ""
+        },
+        {
+          "name": "issuer_partner_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "可选真实partner映射，不入自然身份",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实验证资格",
+          "ref": ""
+        },
+        {
+          "name": "lifecycle_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实正CAS",
+          "ref": ""
+        },
+        {
+          "name": "identity_evidence_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已有固定原件",
+          "ref": ""
+        },
+        {
+          "name": "identity_evidence_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件准确Schema",
+          "ref": ""
+        },
+        {
+          "name": "identity_evidence_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件实际字节摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "authority_id",
+          "issuer_key_digest"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "identity_evidence_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "issuer_key_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "status IN ('verified','restricted','retired')",
+          "meaning": "固定受准分支"
+        },
+        {
+          "expression": "lifecycle_version>=1 AND char_length(issuer_stable_key)>0",
+          "meaning": "真实CAS和issuer"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "authority_id"
+          ],
+          "target": "bill_identity_authority",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "issuer_partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_evidence_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_evidence_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "可变协调根",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "仅真实CAS推进资格/头，稳定身份不改"
+    },
+    {
+      "name": "commercial_bill_identity",
+      "title": "全时间自然票/真实分片身份",
+      "domain": "票据日息",
+      "grain": "全时间自然票/真实分片身份的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "issuer_identity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定出票人",
+          "ref": ""
+        },
+        {
+          "name": "instrument_type_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信票种/号码体系，不自由换code",
+          "ref": ""
+        },
+        {
+          "name": "canonical_bill_number",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整规范号；收票API仍64/拆票2000",
+          "ref": ""
+        },
+        {
+          "name": "raw_bill_number",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原真实号码，保前导零",
+          "ref": ""
+        },
+        {
+          "name": "identity_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "instrument/fragment",
+          "ref": ""
+        },
+        {
+          "name": "parent_identity_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "fragment真实父",
+          "ref": ""
+        },
+        {
+          "name": "external_fragment_key",
+          "type": "varchar(2000)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实机构分片key，非client成员key",
+          "ref": ""
+        },
+        {
+          "name": "identity_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定域自然元组摘要",
+          "ref": ""
+        },
+        {
+          "name": "codec_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际身份Codec Schema",
+          "ref": ""
+        },
+        {
+          "name": "creation_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实同事务完成回执，非本次输入",
+          "ref": ""
+        },
+        {
+          "name": "identity_evidence_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已有固定原件",
+          "ref": ""
+        },
+        {
+          "name": "identity_evidence_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件准确Schema",
+          "ref": ""
+        },
+        {
+          "name": "identity_evidence_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件实际字节摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "identity_digest"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "issuer_identity_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "identity_evidence_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "identity_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "(identity_kind='instrument' AND parent_identity_id IS NULL AND external_fragment_key IS NULL) OR (identity_kind='fragment' AND parent_identity_id IS NOT NULL AND external_fragment_key IS NOT NULL AND char_length(external_fragment_key)>0)",
+          "meaning": "严格二分支，不宽NULL绕身份"
+        },
+        {
+          "expression": "parent_identity_id IS NULL OR parent_identity_id<>id",
+          "meaning": "非自父；完整祖先环守卫另核"
+        },
+        {
+          "expression": "char_length(canonical_bill_number)>0 AND char_length(raw_bill_number)>0",
+          "meaning": "完整非空号码"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "issuer_identity_id"
+          ],
+          "target": "bill_issuer_identity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "parent_identity_id"
+          ],
+          "target": "commercial_bill_identity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "codec_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "creation_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_evidence_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_evidence_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "parent_identity_id",
+            "issuer_identity_id"
+          ],
+          "target": "commercial_bill_identity",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "issuer_identity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "commercial_bill_source_event",
+      "title": "真实票据来源事件",
+      "domain": "票据日息",
+      "grain": "真实票据来源事件的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "identity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实自然票；拆分源事件指父票",
+          "ref": ""
+        },
+        {
+          "name": "source_authority_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信来源机构",
+          "ref": ""
+        },
+        {
+          "name": "canonical_source_namespace",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整源namespace",
+          "ref": ""
+        },
+        {
+          "name": "source_event_stable_key",
+          "type": "varchar(2000)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整真实外部事件键",
+          "ref": ""
+        },
+        {
+          "name": "source_event_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定域完整源元组摘要",
+          "ref": ""
+        },
+        {
+          "name": "event_family",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名来源族不由caller换名",
+          "ref": ""
+        },
+        {
+          "name": "business_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实同事务回执",
+          "ref": ""
+        },
+        {
+          "name": "effect_class",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已发生效力",
+          "ref": ""
+        },
+        {
+          "name": "source_evidence_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已有固定原件",
+          "ref": ""
+        },
+        {
+          "name": "source_evidence_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件准确Schema",
+          "ref": ""
+        },
+        {
+          "name": "source_evidence_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件实际字节摘要",
+          "ref": ""
+        },
+        {
+          "name": "bill_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实本地票，与identity一一同父",
+          "ref": ""
+        },
+        {
+          "name": "maturity_record_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "仅maturity_observation真实银行观察",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "source_authority_id",
+          "event_family",
+          "source_event_digest"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "identity_id",
+          "business_receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "maturity_record_id",
+          "bill_id",
+          "business_receipt_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "source_evidence_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "source_event_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "event_family IN ('custody_source','maturity_observation','split_source')",
+          "meaning": "固定受准分支"
+        },
+        {
+          "expression": "effect_class IN ('actual_receive','opening_custody_verified','existing_custody_verified','bank_observation_recorded','actual_split_recorded')",
+          "meaning": "固定受准分支"
+        },
+        {
+          "expression": "char_length(canonical_source_namespace)>0 AND char_length(source_event_stable_key)>0",
+          "meaning": "真实来源不能空key"
+        },
+        {
+          "expression": "(event_family='custody_source' AND maturity_record_id IS NULL AND effect_class IN ('actual_receive','opening_custody_verified','existing_custody_verified')) OR (event_family='maturity_observation' AND maturity_record_id IS NOT NULL AND effect_class='bank_observation_recorded') OR (event_family='split_source' AND maturity_record_id IS NULL AND effect_class='actual_split_recorded')",
+          "meaning": "真实来源族与效力/银行观察身份不串"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_id"
+          ],
+          "target": "commercial_bill_identity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_authority_id"
+          ],
+          "target": "bill_identity_authority",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "business_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_evidence_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_evidence_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "identity_id"
+          ],
+          "target": "commercial_bill",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "identity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "bill_id",
+            "maturity_record_id"
+          ],
+          "target": "commercial_bill_maturity_record",
+          "target_columns": [
+            "tenant_id",
+            "bill_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_scope",
+      "title": "客户或销售员组合计息稳定范围",
+      "domain": "票据日息",
+      "grain": "客户或销售员组合计息稳定范围的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实法人",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原债务币",
+          "ref": ""
+        },
+        {
+          "name": "scope_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "客户或组合",
+          "ref": ""
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "仅客户分支非空",
+          "ref": ""
+        },
+        {
+          "name": "salesperson_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "仅组合分支非空",
+          "ref": ""
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "客户管理/合同草算/销售员考核",
+          "ref": ""
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整起日",
+          "ref": ""
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整止日",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实协调CAS",
+          "ref": ""
+        },
+        {
+          "name": "last_revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已提交最后计算版，初始0",
+          "ref": ""
+        },
+        {
+          "name": "scope_subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "STORED实际scope主体：customer真实partner，portfolio真实salesperson",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "CASE WHEN scope_kind='customer' THEN partner_id ELSE salesperson_id END"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "scope_kind",
+          "purpose"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "scope_subject_id",
+          "legal_entity_id",
+          "currency_code",
+          "scope_kind",
+          "purpose",
+          "starts_on",
+          "ends_on"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "currency_code",
+          "scope_kind",
+          "partner_id",
+          "salesperson_id",
+          "purpose",
+          "starts_on",
+          "ends_on"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "expression": "(scope_kind='customer' AND partner_id IS NOT NULL AND salesperson_id IS NULL AND purpose IN ('management','contractual_charge')) OR (scope_kind='salesperson_portfolio' AND partner_id IS NULL AND salesperson_id IS NOT NULL AND purpose='salesperson_assessment')",
+          "meaning": "精确粒度严格互斥"
+        },
+        {
+          "expression": "starts_on<=ends_on AND version>=1 AND last_revision_no>=0",
+          "meaning": "实际范围/版本"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "salesperson_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "可变协调根",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "仅真实CAS推进资格/头，稳定身份不改"
+    },
+    {
+      "name": "receivable_interest_balance_event",
+      "title": "原领域事实的不可变本金解释投影",
+      "domain": "票据日息",
+      "grain": "原领域事实的不可变本金解释投影的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原债务法人",
+          "ref": ""
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实客户",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原债务币",
+          "ref": ""
+        },
+        {
+          "name": "counterparty_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定business_partner",
+          "ref": ""
+        },
+        {
+          "name": "source_kind",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "document/allocation/reversal",
+          "ref": ""
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真原财务单",
+          "ref": ""
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "核销类真实款",
+          "ref": ""
+        },
+        {
+          "name": "allocation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "核销类真原核销",
+          "ref": ""
+        },
+        {
+          "name": "reversal_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "仅反向真原reversal",
+          "ref": ""
+        },
+        {
+          "name": "original_balance_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "reversal对应原allocation投影",
+          "ref": ""
+        },
+        {
+          "name": "balance_effective_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "源writer按真实typed依据确认经济日",
+          "ref": ""
+        },
+        {
+          "name": "effective_date_basis",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实来源日/当期纠正/独立追溯",
+          "ref": ""
+        },
+        {
+          "name": "principal_delta",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有符号债务币本金影响；不新生债/核销",
+          "ref": ""
+        },
+        {
+          "name": "source_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "源领域实际事务回执；非未来run回执",
+          "ref": ""
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原事实/五维/日期依据准确摘要",
+          "ref": ""
+        },
+        {
+          "name": "date_basis_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已有固定原件",
+          "ref": ""
+        },
+        {
+          "name": "date_basis_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件准确Schema",
+          "ref": ""
+        },
+        {
+          "name": "date_basis_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件实际字节摘要",
+          "ref": ""
+        },
+        {
+          "name": "original_source_kind",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "反向固定指allocation来源类别；非反向为空",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "CASE WHEN source_kind='reversal' THEN 'allocation' ELSE NULL::varchar END"
+        },
+        {
+          "name": "effective_date_approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "授权追溯实际独立批准binding，不是未来本run批准",
+          "ref": ""
+        },
+        {
+          "name": "allocation_effective_on",
+          "type": "date",
+          "nullable": true,
+          "default_sql": null,
+          "description": "STORED仅allocation投影；reversal不同日期不能错强同原日",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "CASE WHEN source_kind='allocation' THEN balance_effective_on ELSE NULL::date END"
+        },
+        {
+          "name": "allocation_date_basis",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "STORED仅allocation原日期解释",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "CASE WHEN source_kind='allocation' THEN effective_date_basis ELSE NULL::varchar END"
+        },
+        {
+          "name": "document_direction",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定receivable，真实FK核，不混payable本金",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "document_id",
+          "payment_id",
+          "allocation_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "source_kind",
+          "document_id",
+          "payment_id",
+          "allocation_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [
+        [
+          "tenant_id",
+          "source_kind",
+          "document_id",
+          "allocation_id",
+          "reversal_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "expression": "date_basis_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "counterparty_kind='business_partner'",
+          "meaning": "员工义务不混客户"
+        },
+        {
+          "expression": "(source_kind='document' AND payment_id IS NULL AND allocation_id IS NULL AND reversal_id IS NULL AND original_balance_event_id IS NULL) OR (source_kind='allocation' AND payment_id IS NOT NULL AND allocation_id IS NOT NULL AND reversal_id IS NULL AND original_balance_event_id IS NULL) OR (source_kind='reversal' AND payment_id IS NOT NULL AND allocation_id IS NOT NULL AND reversal_id IS NOT NULL AND original_balance_event_id IS NOT NULL)",
+          "meaning": "准确typed原关系"
+        },
+        {
+          "expression": "effective_date_basis IN ('source_value_date','contractual_effective_date','current_period_correction','authorized_prior_period_restatement')",
+          "meaning": "固定受准分支"
+        },
+        {
+          "expression": "principal_delta<>'NaN'::numeric",
+          "meaning": "真实有符号影响，未知不补0"
+        },
+        {
+          "expression": "effective_date_basis<>'authorized_prior_period_restatement' OR effective_date_approval_binding_id IS NOT NULL",
+          "meaning": "追溯必须真实独立批准与期内权限，非自签日期"
+        },
+        {
+          "expression": "document_direction='receivable'",
+          "meaning": "本链仅客户应收本金"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "document_id",
+            "counterparty_kind",
+            "partner_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "financial_document",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "counterparty_kind",
+            "partner_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "payment_id",
+            "document_id",
+            "allocation_id"
+          ],
+          "target": "settlement_allocation",
+          "target_columns": [
+            "tenant_id",
+            "payment_id",
+            "document_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_id",
+            "allocation_id",
+            "payment_id",
+            "document_id"
+          ],
+          "target": "settlement_allocation_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "allocation_id",
+            "payment_id",
+            "document_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_balance_event_id",
+            "document_id",
+            "payment_id",
+            "allocation_id"
+          ],
+          "target": "receivable_interest_balance_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "document_id",
+            "payment_id",
+            "allocation_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "date_basis_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "date_basis_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "original_balance_event_id",
+            "original_source_kind",
+            "document_id",
+            "payment_id",
+            "allocation_id"
+          ],
+          "target": "receivable_interest_balance_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "source_kind",
+            "document_id",
+            "payment_id",
+            "allocation_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "effective_date_approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "allocation_id",
+            "payment_id",
+            "document_id",
+            "allocation_effective_on",
+            "allocation_date_basis"
+          ],
+          "target": "settlement_allocation",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "payment_id",
+            "document_id",
+            "balance_effective_on",
+            "effective_date_basis"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_id",
+            "allocation_id",
+            "payment_id",
+            "document_id",
+            "balance_effective_on",
+            "effective_date_basis"
+          ],
+          "target": "settlement_allocation_reversal",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "allocation_id",
+            "payment_id",
+            "document_id",
+            "balance_effective_on",
+            "effective_date_basis"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "document_id",
+            "document_direction",
+            "counterparty_kind",
+            "partner_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "financial_document",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "direction",
+            "counterparty_kind",
+            "partner_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行 只由源事实writer同原事务产生一份稳定解释投影；不是新经济事实，不按run复制。反向引用原allocation解释，以原可反向分量恢复本金；授权追溯改变未来知识截点重算的生效日，不改原投影或旧run。",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_assignment_revision",
+      "title": "客户销售责任不可变归属版",
+      "domain": "票据日息",
+      "grain": "客户销售责任不可变归属版的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实法人",
+          "ref": ""
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实客户",
+          "ref": ""
+        },
+        {
+          "name": "salesperson_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际销售责任",
+          "ref": ""
+        },
+        {
+          "name": "valid_from",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "含起",
+          "ref": ""
+        },
+        {
+          "name": "valid_to",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "不含止",
+          "ref": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真修订序",
+          "ref": ""
+        },
+        {
+          "name": "supersedes_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真原同客户归属版",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准归属规则",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原归属登记回执",
+          "ref": ""
+        },
+        {
+          "name": "assignment_basis_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已有固定原件",
+          "ref": ""
+        },
+        {
+          "name": "assignment_basis_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件准确Schema",
+          "ref": ""
+        },
+        {
+          "name": "assignment_basis_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件实际字节摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "partner_id",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "partner_id",
+          "salesperson_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "partner_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "assignment_basis_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "valid_from<valid_to AND revision_no>0",
+          "meaning": "非空半开归属"
+        },
+        {
+          "expression": "supersedes_revision_id IS NULL OR supersedes_revision_id<>id",
+          "meaning": "同客户/法人真归属替代，不自引"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "salesperson_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "supersedes_revision_id"
+          ],
+          "target": "receivable_interest_assignment_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_basis_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_basis_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "supersedes_revision_id",
+            "legal_entity_id",
+            "partner_id"
+          ],
+          "target": "receivable_interest_assignment_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "partner_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行 全集原归属/替代链解释当前有效片，不能只取今天客户经理；同根序保护重叠/新归属插入。",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_input_snapshot",
+      "title": "实际完整冻结计息来源",
+      "domain": "票据日息",
+      "grain": "实际完整冻结计息来源的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "准备阶段已真实出生的scope元数据，不是未来run ID",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同scope法人",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同scope币",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际具名政策",
+          "ref": ""
+        },
+        {
+          "name": "knowledge_cutoff_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信MVCC采集截点描述，不单靠时刻推已提交",
+          "ref": ""
+        },
+        {
+          "name": "read_view_token",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实受信读视图opaque标识",
+          "ref": ""
+        },
+        {
+          "name": "input_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "准确范围/政策/完整成员摘要",
+          "ref": ""
+        },
+        {
+          "name": "member_set_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实完整成员有序摘要",
+          "ref": ""
+        },
+        {
+          "name": "captured_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实采集时刻",
+          "ref": ""
+        },
+        {
+          "name": "balance_member_count",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际成员数不代完整证明",
+          "ref": ""
+        },
+        {
+          "name": "assignment_member_count",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际归属成员数，客户有据0",
+          "ref": ""
+        },
+        {
+          "name": "source_archive_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已有固定原件",
+          "ref": ""
+        },
+        {
+          "name": "source_archive_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件准确Schema",
+          "ref": ""
+        },
+        {
+          "name": "source_archive_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原件实际字节摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "scope_id",
+          "legal_entity_id",
+          "currency_code",
+          "policy_revision_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "scope_id",
+          "knowledge_cutoff_at",
+          "input_digest"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "source_archive_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "input_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "member_set_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "balance_member_count>=0 AND assignment_member_count>=0 AND knowledge_cutoff_at<=captured_at",
+          "meaning": "真实计数和读视图，不以count替完整"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scope_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "receivable_interest_scope",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "receivable_interest_policy_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_archive_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_archive_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id",
+            "currency_code"
+          ],
+          "target": "receivable_interest_policy_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_snapshot_balance_member",
+      "title": "冻结来源本金真实成员",
+      "domain": "票据日息",
+      "grain": "冻结来源本金真实成员的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "snapshot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实输入快照",
+          "ref": ""
+        },
+        {
+          "name": "balance_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "此前已提交投影，非新建本金",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同snapshot/原事实法人",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同snapshot/原事实币",
+          "ref": ""
+        },
+        {
+          "name": "event_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该投影原字节摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "snapshot_id",
+          "balance_event_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "event_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "receivable_interest_input_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "balance_event_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "receivable_interest_balance_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_snapshot_assignment_member",
+      "title": "冻结来源归属真实片段",
+      "domain": "票据日息",
+      "grain": "冻结来源归属真实片段的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "snapshot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实输入快照",
+          "ref": ""
+        },
+        {
+          "name": "assignment_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实归属版",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实同scope法人",
+          "ref": ""
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实客户",
+          "ref": ""
+        },
+        {
+          "name": "salesperson_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实责任",
+          "ref": ""
+        },
+        {
+          "name": "included_from",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "纳入含起",
+          "ref": ""
+        },
+        {
+          "name": "included_to",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "纳入不含止",
+          "ref": ""
+        },
+        {
+          "name": "assignment_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "准确原字节摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "snapshot_id",
+          "assignment_revision_id",
+          "included_from"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "assignment_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "included_from<included_to",
+          "meaning": "真有效片；全覆盖/替代/不重叠固定守卫"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "snapshot_id",
+            "legal_entity_id"
+          ],
+          "target": "receivable_interest_input_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_revision_id",
+            "legal_entity_id",
+            "partner_id",
+            "salesperson_id"
+          ],
+          "target": "receivable_interest_assignment_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "partner_id",
+            "salesperson_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_rate_tier",
+      "title": "政策任意有限计息档",
+      "domain": "票据日息",
+      "grain": "政策任意有限计息档的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实政策正文版",
+          "ref": ""
+        },
+        {
+          "name": "tier_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正序，无自由SQL",
+          "ref": ""
+        },
+        {
+          "name": "balance_domain",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "positive/negative/zero固定分支",
+          "ref": ""
+        },
+        {
+          "name": "lower_bound",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该分支本金幅度下界>=0含",
+          "ref": ""
+        },
+        {
+          "name": "upper_bound",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "上界不含；NULL明确无上界不是未知",
+          "ref": ""
+        },
+        {
+          "name": "daily_rate",
+          "type": "numeric(12,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准归一比例，原5/100000完整可表达",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "policy_revision_id",
+          "tier_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "policy_revision_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "balance_domain IN ('positive','negative','zero')",
+          "meaning": "固定受准分支"
+        },
+        {
+          "expression": "tier_no>0 AND lower_bound>=0 AND lower_bound<>'NaN'::numeric AND (upper_bound IS NULL OR (upper_bound>lower_bound AND upper_bound<>'NaN'::numeric)) AND daily_rate>=0 AND daily_rate<>'NaN'::numeric",
+          "meaning": "实际有限档参数；全覆盖不重叠/zero分支/阈值credit_limit吻合由发布校验器核"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "receivable_interest_policy_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行 本表随business_rule_revision真实发布冻结；档数不是可选绕过；固定算法验证完整区间与原credit_limit及负余额策略，不能自由代码或SQL。",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_run_period",
+      "title": "计息区间全部期间覆盖",
+      "domain": "票据日息",
+      "grain": "计息区间全部期间覆盖的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真run",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同run/period法人",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同run币",
+          "ref": ""
+        },
+        {
+          "name": "period_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实期间",
+          "ref": ""
+        },
+        {
+          "name": "covered_starts_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "含起",
+          "ref": ""
+        },
+        {
+          "name": "covered_ends_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "含止",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "run_id",
+          "period_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "covered_starts_on<=covered_ends_on",
+          "meaning": "所有日无漏无重与期内范围由fixed reducer核"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "run_id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "target": "receivable_interest_run",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "period_id"
+          ],
+          "target": "accounting_period",
+          "target_columns": [
+            "tenant_id",
+            "legal_entity_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_day_customer",
+      "title": "逐日真实客户本金",
+      "domain": "票据日息",
+      "grain": "逐日真实客户本金的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "day_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真日汇总",
+          "ref": ""
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真run",
+          "ref": ""
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实客户",
+          "ref": ""
+        },
+        {
+          "name": "balance",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有符号真实本金",
+          "ref": ""
+        },
+        {
+          "name": "source_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该日客户完整事件与日期摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "day_id",
+          "partner_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "字节摘要只定位，不自证真实性/权限"
+        },
+        {
+          "expression": "balance<>'NaN'::numeric",
+          "meaning": "未知不写0"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "day_id",
+            "run_id"
+          ],
+          "target": "receivable_interest_day",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "run_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    },
+    {
+      "name": "receivable_interest_day_tier",
+      "title": "实际每日分档息额",
+      "domain": "票据日息",
+      "grain": "实际每日分档息额的一条真实记录",
+      "legacy_tables": [],
+      "origin": "P1-finance509",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份，不提前要求未来业务ID",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "登记时间，不代经济生效日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名责任主体",
+          "ref": ""
+        },
+        {
+          "name": "day_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真日汇总",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真run政策",
+          "ref": ""
+        },
+        {
+          "name": "policy_tier_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际选中受准档",
+          "ref": ""
+        },
+        {
+          "name": "threshold_scope",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "per_customer/whole_scope",
+          "ref": ""
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "仅per_customer非空",
+          "ref": ""
+        },
+        {
+          "name": "principal_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本档有符号真实本金",
+          "ref": ""
+        },
+        {
+          "name": "daily_rate",
+          "type": "numeric(12,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本档实际日比例",
+          "ref": ""
+        },
+        {
+          "name": "raw_interest",
+          "type": "numeric(24,10)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本档原始息额",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [
+        [
+          "tenant_id",
+          "day_id",
+          "policy_tier_id",
+          "threshold_scope",
+          "partner_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "expression": "(threshold_scope='per_customer' AND partner_id IS NOT NULL) OR (threshold_scope='whole_scope' AND partner_id IS NULL)",
+          "meaning": "严格范围，whole_scope不可给每客户重复信用额度"
+        },
+        {
+          "expression": "principal_amount<>'NaN'::numeric AND daily_rate<>'NaN'::numeric AND raw_interest<>'NaN'::numeric",
+          "meaning": "真实值不NaN"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "day_id",
+            "policy_revision_id"
+          ],
+          "target": "receivable_interest_day",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "policy_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_tier_id",
+            "policy_revision_id"
+          ],
+          "target": "receivable_interest_rate_tier",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "policy_revision_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "day_id",
+            "partner_id"
+          ],
+          "target": "receivable_interest_day_customer",
+          "target_columns": [
+            "tenant_id",
+            "day_id",
+            "partner_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "rules": "固定typed域writer与完整缺行谓词/自然唯一/独立批准/主全局序；本候选未运行 实际日比例/区间/金额严格对应不可变policy_tier，固定reducer核不是caller自填率；按全额或边际具名模式保原企业可配置算法。",
+      "record_kind": "不可变派生或冻结事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；全租户业务同片",
+      "partition": null,
+      "partition_status": "普通表保全时间身份/真实FK；未来载荷分区另出锚与完整键",
+      "deletion_policy": "已引用RESTRICT；正式冻结事实不删、不回收源身份",
+      "mutation_policy": "写后不可变；纠正追加有真父的新事实，不UPDATE原金额/日期"
+    }
+  ],
+  "adopted": false
+}

@@ -1,0 +1,236 @@
+{
+  "revision": "MEM0516_SELECTED_MINIMAL_DIFFERENCES_AND_CURRENT161_SOURCE_RULE",
+  "baseline": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/主体资格160整合候选515/model-proposal.json",
+    "sha256": "ad39c47630689bd46190e90037ed63149d0fdb952953feb8f6fff98b4a969f67"
+  },
+  "rootDecisions": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/README.md",
+    "sha256": "28cb184a55b2e649af719c29acc69770e13ff101f551cebb3d48dfb6a5776b05"
+  },
+  "physicalChanges": {
+    "commodity_trade": {
+      "id": "C02",
+      "affectedUnits": [
+        "UNIT515-94bb5cd30fb26b7fc9bb9bd0",
+        "UNIT515-0af4f05701f8002ac364e3c5",
+        "UNIT515-a2698970940ea4c97ce23853"
+      ],
+      "status": "最小商品身份模型/契约候选，159未具有这些新列，不冒已整合",
+      "evidence": {
+        "legacy": "docs/system/旭德MES客户端解析/MES业务流程串联/文档/REAL-16_铝价_期货_现货敞口.md",
+        "existingDesign": "docs/system/新MES系统设计/106-U21票据流转与套保逐腿查询详细设计.md",
+        "tablePointer": "/tables/135",
+        "missing": [
+          "个人真实所有者",
+          "冻结合约修订强父",
+          "外部成交原元组与防重固定职责"
+        ]
+      },
+      "recommendedColumns": [
+        {
+          "table": "commodity_trade",
+          "name": "owner_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "values": [
+            "entity",
+            "employee"
+          ],
+          "default_sql": null
+        },
+        {
+          "table": "commodity_trade",
+          "name": "owner_employee_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "employee",
+          "default_sql": null
+        },
+        {
+          "table": "commodity_trade",
+          "name": "contract_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "document_revision",
+          "default_sql": null
+        }
+      ],
+      "checks": [
+        "(owner_kind='entity' AND owner_employee_id IS NULL) OR (owner_kind='employee' AND owner_employee_id IS NOT NULL)",
+        "owner_kind IN ('entity','employee')"
+      ],
+      "fks": [
+        {
+          "columns": [
+            "tenant_id",
+            "owner_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "contract_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "ownerRule": "entity归属已有legal_entity；employee归属真实注册employee，多个账号按同employee，legal_entity仅受权报告/托管范围不变成资金所有权。不能把无员工身份的外部个人当支持；若产品评审要求此范围须独立给真实自然人身份设计，当前无旧证据证明外部个人必须作为新账户主体。权限复用employee subject与现有访问机制，不建交易平台/新portfolio表。",
+      "sourceIdentityReuse": "复用external_reference(system_code<=64,object_type=commodity_trade,external_key<=200)租户唯一及真实subject→commodity_trade_id。system_code是受控稳定来源authority，decoder从真实broker/venue/成交原件核namespace及原元组，不是caller自由选。两经纪同号用不同真实authority；同authority同号换key也不得再造trade。完整原件存既有不可变document_revision，不在外部键里拼2000元组/不只信hash。",
+      "assembly": "取现有来源命名空间/映射集合共同根及真实权限根，先查完整external_reference冲突；首次trade、真实business_subject(commodity_trade_id)、external_reference和签收同事务生成。已存在映射与原元组全同则只核原业务结果/当前读权，不重新登记；异义冲突拒。唯一冲突重新只读查原映射，不补造另号。contract_revision真实强父已存在才引用；源proof和批准只现有框架保存，不另造表。",
+      "nativeBusinessCandidate": {
+        "retain": "原B全部金额/量纲/日期/法人/经纪证据",
+        "add": [
+          "ownerKind(entity|employee)",
+          "ownerEmployeeId(entity时NULL，employee时真实employee)",
+          "contractRevisionId(真实document_revision)",
+          "sourceAuthorityCode(受控来源稳定code；源decoder确认)"
+        ],
+        "tighten": {
+          "contractNumber": {
+            "maxLength": 64
+          },
+          "externalTradeReference": {
+            "maxLength": 200
+          }
+        },
+        "oversize": "新候选B明确拒绝，不截断、不改原件；现有通用max2000不等已证明企业需要2000。若评审真实源案例超过上限再针对性扩列及索引方案。"
+      },
+      "approvalAndAllocation": "approve/allocate每次取保存的owner/合约/原元组并核当前权，不让caller改归属/合约。所有开/平腿同owner_kind/employee或entity、同冻结合约、实际币单位/方向；个人量不进入企业覆盖/资金账，除非既有有据范围另明示。新B及source decoder是必要显式候选，不伪现行159可落。"
+    },
+    "commodity_close_allocation": {
+      "id": "C03",
+      "affectedUnits": [
+        "UNIT515-a2698970940ea4c97ce23853"
+      ],
+      "evidence": {
+        "tablePointer": "/tables/179",
+        "column": "lots",
+        "actualType": "numeric(20,6)",
+        "currentChecks": "仅拒NaN；无正整数约束；真实准确B用positive integer，commodity_trade.lots是integer"
+      },
+      "recommendation": "保numeric(20,6)物理型以最小变动；增lots>0 AND lots=trunc(lots) AND lots<=2147483647，并在全部已有writer统一固定守卫。不是必须改integer，也不凭Schema alone证明全部writer已遵守。",
+      "checkCandidate": {
+        "columns": [
+          "lots"
+        ],
+        "expression": "lots > 0 AND lots = trunc(lots) AND lots <= 2147483647",
+        "meaning": "本受控产品正整数手；原NaN拒绝仍保留"
+      },
+      "reverse": "本条只约束实际正向匹配行，不让反向用负手偷减历史；撤审/反向按原来源和既有批准协议处理，需审当前dependents。未来可分数手为不同受控产品，不能租户参数一键绕过。"
+    }
+  },
+  "domainProtocolSelections": [
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P1-企业规则风险改进22/22准确入口业务来源写者岗位精简目录516.json",
+        "sha256": "86411be7b7d43c639f931a1df2d8b504fcc47d374be8fda8e22516d594c0fb5a",
+        "pointer": "/minimalCandidateDeltas/0"
+      },
+      "choice": "373已有现代敞口真实业务字段及准确R，服务证明私有/当前读取；非机械复制旧全wrapper"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P2-文件知识输出52/52准确入口来源事务岗位与159承载目录516.json",
+        "sha256": "52188d9a3f3fb7e13e485bbf4beb1075640955c13abb4e75e7d08c6a3d03bd9d",
+        "pointer": "/minimalProposals/0"
+      },
+      "choice": "D516-P2-01"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P2-文件知识输出52/52准确入口来源事务岗位与159承载目录516.json",
+        "sha256": "52188d9a3f3fb7e13e485bbf4beb1075640955c13abb4e75e7d08c6a3d03bd9d",
+        "pointer": "/minimalProposals/1"
+      },
+      "choice": "D516-P2-02"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P2-文件知识输出52/52准确入口来源事务岗位与159承载目录516.json",
+        "sha256": "52188d9a3f3fb7e13e485bbf4beb1075640955c13abb4e75e7d08c6a3d03bd9d",
+        "pointer": "/minimalProposals/2"
+      },
+      "choice": "D516-P2-03"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P2-文件知识输出52/52准确入口来源事务岗位与159承载目录516.json",
+        "sha256": "52188d9a3f3fb7e13e485bbf4beb1075640955c13abb4e75e7d08c6a3d03bd9d",
+        "pointer": "/minimalProposals/3"
+      },
+      "choice": "D516-P2-04"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P3-平台身份导入纠正139/139准确入口职责来源与最小差异目录516.json",
+        "sha256": "d68e10931f7c7c72bdf6afdf87b1f5808976d09576e626c0af82e518b9459d31",
+        "pointer": "/minimalDeltas/0"
+      },
+      "choice": "D516-IMPORT-UNKNOWN"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P3-平台身份导入纠正139/139准确入口职责来源与最小差异目录516.json",
+        "sha256": "d68e10931f7c7c72bdf6afdf87b1f5808976d09576e626c0af82e518b9459d31",
+        "pointer": "/minimalDeltas/1"
+      },
+      "choice": "D516-IMPORT-FIXED-INPUT"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P3-平台身份导入纠正139/139准确入口职责来源与最小差异目录516.json",
+        "sha256": "d68e10931f7c7c72bdf6afdf87b1f5808976d09576e626c0af82e518b9459d31",
+        "pointer": "/minimalDeltas/2"
+      },
+      "choice": "D516-IMPORT-TARGET-ENUM"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P3-平台身份导入纠正139/139准确入口职责来源与最小差异目录516.json",
+        "sha256": "d68e10931f7c7c72bdf6afdf87b1f5808976d09576e626c0af82e518b9459d31",
+        "pointer": "/minimalDeltas/3"
+      },
+      "choice": "D516-WAGE-IDENTITY"
+    }
+  ],
+  "typedContentsRemainTyped": true,
+  "oneCanonicalEffectAndReceipt": true,
+  "fullModelCreated": true,
+  "currentModelRemains160": false,
+  "subjectSimplificationReviewPending": false,
+  "productCodeOrDatabaseExecuted": false,
+  "mergedModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63"
+  },
+  "currentDirectorySourceAndWriters": {
+    "fullDefinition": {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "pointer": "/tables/233"
+    },
+    "exactTypeRegistrationAnd27References": {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/P3-数据库复杂度与技术边界/对象目录最小差异与27宽引用审查517.json",
+      "sha256": "e101782cb032797fa613d30d728afbbbf21860a62a4971ace07043b4674b0f04"
+    },
+    "currentPhysicalLayout": "准确6列＋19表21固定生成kind；旧390nullable槽不再物理存在；有权resolver按tenant/kind/object查实际repo，不是390表全JOIN",
+    "responsibilityChange": "56普通引用保目录存在，27kind/值引用保直接DB元组；390实际目标存在/登记后不删由受控同事务领域writer，不伪动态FK",
+    "sameTransaction": "首次真实对象/目录/必要claim转换/单receipt快照outbox同TX，实际互引用允许原deferrable，不预造未来外部证据",
+    "cleanup": "已注册身份行不物理删；未注册过期草稿清理与注册/新增引用共真实domain父，锁后新语句核目录/引用/保留；普通用户/AI无目录DML",
+    "history": "真实历史按原Schema；候选物理不需维护未发布的390槽运行兼容层"
+  }
+}

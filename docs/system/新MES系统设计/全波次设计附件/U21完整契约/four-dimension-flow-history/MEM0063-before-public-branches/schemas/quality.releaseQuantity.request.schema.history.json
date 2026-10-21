@@ -1,0 +1,262 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "u21-core.1"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "businessDate": {
+      "type": "string",
+      "format": "date",
+      "description": "主体经营日历业务日；不会决定created_at分区"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "原因；审批和审计用途"
+    },
+    "approvalRef": {
+      "type": "string",
+      "format": "uuid",
+      "description": "服务端核验的批准身份"
+    },
+    "dependencySnapshotId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "跨对象读取快照身份"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "业务对象ID"
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "读取时对象版本"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "inspection": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "业务对象ID"
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "读取时对象版本"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "nonconformance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "业务对象ID"
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "读取时对象版本"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "dispositionDecisionId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "批准处置决定"
+        },
+        "quantity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+              "description": "数量；领域守卫要求严格大于0"
+            },
+            "uomId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "计量单位；必须与对象量纲兼容"
+            }
+          },
+          "required": [
+            "value",
+            "uomId"
+          ]
+        },
+        "sourceBalance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "业务对象ID"
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "读取时对象版本"
+            }
+          },
+          "required": [
+            "id",
+            "expectedVersion"
+          ]
+        },
+        "destinationLocationId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "放行后库位"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "production",
+            "specified_customer",
+            "specified_operation"
+          ],
+          "description": "本次使用目的"
+        },
+        "customerId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "实际客户"
+        },
+        "workOperationId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "实际任务"
+        }
+      },
+      "required": [
+        "lot",
+        "inspection",
+        "quantity",
+        "sourceBalance",
+        "destinationLocationId",
+        "purpose"
+      ],
+      "dependentRequired": {
+        "nonconformance": [
+          "dispositionDecisionId"
+        ],
+        "dispositionDecisionId": [
+          "nonconformance"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "specified_customer"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "customerId"
+            ],
+            "not": {
+              "required": [
+                "workOperationId"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "specified_operation"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "workOperationId"
+            ],
+            "not": {
+              "required": [
+                "customerId"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "production"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "customerId"
+                  ]
+                },
+                {
+                  "required": [
+                    "workOperationId"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "idempotencyKey",
+    "businessDate",
+    "reason",
+    "payload",
+    "approvalRef"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:quality.releaseQuantity:request",
+  "title": "执行部分质量放行请求"
+}

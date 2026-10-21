@@ -1,0 +1,23 @@
+﻿table,check,reason
+rule_simulation_profile_revision,revision_no>0,真实正序号/CAS
+rule_simulation_profile_revision,profile_byte_digest ~ '^[0-9a-f]{64}$',精确摘要格式；不证明真实性
+rule_simulation_profile_revision,signed_payload_digest ~ '^[0-9a-f]{64}$',精确摘要格式；不证明真实性
+rule_simulation_profile_revision,required_case_set_digest ~ '^[0-9a-f]{64}$',精确摘要格式；不证明真实性
+rule_simulation_profile_revision,required_case_count>0,真实正序号/CAS
+rule_simulation_profile_control,lifecycle_version>0,真实正序号/CAS
+rule_simulation_profile_resolution,from_version>0,真实正序号/CAS
+rule_simulation_profile_resolution,to_version>0,真实正序号/CAS
+rule_definition_simulation_adoption,adoption_no>0,真实正序号/CAS
+rule_definition_simulation_adoption,content_digest ~ '^[0-9a-f]{64}$',精确摘要格式；不证明真实性
+rule_simulation_governance_execution,content_digest ~ '^[0-9a-f]{64}$',精确摘要格式；不证明真实性
+rule_simulation_governance_execution,scope_digest ~ '^[0-9a-f]{64}$',精确摘要格式；不证明真实性
+rule_simulation_profile_revision,purpose='business_simulation',用途与validation隔离
+rule_simulation_profile_revision,jsonb_typeof(allowed_rule_kinds)='array' AND jsonb_array_length(allowed_rule_kinds)>0,允许分类集合非空，元素仍精确包Schema核
+rule_simulation_profile_revision,octet_length(signature_bytes)>0,不接受空签名；真实验证另核
+rule_simulation_profile_control,"status IN ('active','revoked')",当前许可状态有限
+rule_simulation_profile_control,(status='active' AND current_resolution_id IS NULL) OR (status='revoked' AND current_resolution_id IS NOT NULL),初生与终态历史指针相符
+rule_simulation_profile_resolution,from_status='active' AND to_status='revoked' AND to_version=from_version+1,唯一吊销推进，BIGINT溢出拒绝不回绕
+rule_simulation_profile_revision,previous_profile_revision_id IS NULL OR previous_profile_revision_id<>id,前版直接自环拒绝
+rule_definition_simulation_adoption,previous_adoption_id IS NULL OR previous_adoption_id<>id,前版直接自环拒绝
+rule_simulation_governance_execution,(operation='register_profile' AND adoption_id IS NULL AND resolution_id IS NULL AND profile_control_id IS NULL) OR (operation='adopt_profile' AND adoption_id IS NOT NULL AND resolution_id IS NULL AND profile_control_id IS NULL) OR (operation='revoke_profile' AND adoption_id IS NULL AND resolution_id IS NOT NULL AND profile_control_id IS NOT NULL),NULL不能逃过实际结果分支
+rule_simulation_governance_execution,"num_nonnulls(registered_target_profile_id,revoked_target_control_id,adopted_target_adoption_id)=1",恰一个实际结果目标，生成值不可伪填

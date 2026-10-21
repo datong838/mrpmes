@@ -1,0 +1,241 @@
+{
+  "revision": "MEM0152-sampling-physical-public-proposal1",
+  "commands": [
+    {
+      "commandCode": "quality.samplingCollection.record",
+      "input": [
+        "inspection{id,expectedVersion真实bigint字符串}",
+        "sourceInputRevisionId",
+        "sourceSystem/sourceKey",
+        "collectedAt/actualCollectorId",
+        "参与sourceId及methodBindingId全集",
+        "实际piece标记/时间/采集人原证据"
+      ],
+      "output": [
+        "collection/requirement/group/piece/use全真实ID映射",
+        "原inputReceiptId及本次commandReceiptId",
+        "contentDigest",
+        "pieceControl与collectionControl原初版本"
+      ],
+      "guards": [
+        "完整参与源/已准binding/default规则",
+        "current method与原window/实际时点/native scope",
+        "实际piece标记与兼容分组双射",
+        "无未来requirement/groupID来稿",
+        "预算超限整集合拒绝不分页半提交"
+      ]
+    },
+    {
+      "commandCode": "quality.measurementAttempt.reserve",
+      "input": [
+        "inspection/collection/group真实ID",
+        "实际pieceControl IDs与原CAS全集",
+        "拟覆盖原sampleUse IDs",
+        "实际operatorId",
+        "initial或retest及原attemptId",
+        "原输入证据/受控批准绑定"
+      ],
+      "output": [
+        "attempt/member/coverage/control身份",
+        "逐piece新CAS/原子占用回执"
+      ],
+      "guards": [
+        "样件available且in_storage且同inspection/collection/group",
+        "当前方法active/原SOP/仪器及操作资格",
+        "完整policy允许复用/次数/retention窗",
+        "同piece不能并发reserve",
+        "reservations非实际物理开始"
+      ]
+    },
+    {
+      "commandCode": "quality.measurementAttempt.recordStarted",
+      "input": [
+        "attempt{id,expectedVersion}",
+        "原start证据/actualOperator/startedAt",
+        "原native执行或受控人工派工身份"
+      ],
+      "output": [
+        "start resolution/receipt",
+        "逐piece event与新CAS"
+      ],
+      "guards": [
+        "native fence/派工许可仍真且唯一",
+        "取消与启动同栅栏",
+        "不以客户端按钮冒设备已启动"
+      ]
+    },
+    {
+      "commandCode": "quality.measurementAttempt.cancelBeforeStart",
+      "input": [
+        "attempt{id,expectedVersion}",
+        "确证not_started资料",
+        "取消原因"
+      ],
+      "output": [
+        "cancel resolution/receipt",
+        "未用piece释放新CAS"
+      ],
+      "guards": [
+        "未启动且dispatch栅栏已取消/设备确认not_started",
+        "未知不能按TTL撤销",
+        "没有物理副作用可证才available"
+      ]
+    },
+    {
+      "commandCode": "quality.measurementAttempt.recordOutcome",
+      "input": [
+        "attempt{id,expectedVersion}",
+        "原outcome input/schema/receipt",
+        "actualStartedAt/finishedAt/operator",
+        "每piece physicalEffect及原证据",
+        "完整原measurement values或controlled failure/missing"
+      ],
+      "output": [
+        "resolution/control/pieceEvents回执",
+        "原raw值受理身份，不自动合格/放行"
+      ],
+      "guards": [
+        "按每piece effects而非整批默认",
+        "measured/failed与consumed/damaged两个维度",
+        "破坏性确认发生不能返回available",
+        "device unknown不造completed也不释放piece",
+        "同origin key不同bytes拒绝"
+      ]
+    },
+    {
+      "commandCode": "quality.measurementAttempt.reconcileUnknown",
+      "input": [
+        "原attempt/version",
+        "原native任务/设备/现场可信证据",
+        "已准调解目标与原摘要",
+        "核实的每piece effect/实际值"
+      ],
+      "output": [
+        "唯一追加reconciliation resolution/逐piece事件",
+        "原key最终回执映射"
+      ],
+      "guards": [
+        "读原执行非发新执行",
+        "unknown→cancel仅确证not_started",
+        "有破坏则consumed/unusable",
+        "无确证保持unknown不填none"
+      ]
+    },
+    {
+      "commandCode": "quality.samplePiece.transferCustody",
+      "input": [
+        "pieceControl/version全集",
+        "原地点/保管人及目标storageLocation/keeper",
+        "actualHandedAt/双方原收发证据"
+      ],
+      "output": [
+        "custody event/新CAS",
+        "待确认交接明确in_transit通过typed事件原资料"
+      ],
+      "guards": [
+        "不在active/unknown attempt",
+        "无已准收方不得伪in_storage",
+        "transferred_out不给本inspection再用许可"
+      ]
+    },
+    {
+      "commandCode": "quality.samplePiece.extendRetention",
+      "input": [
+        "pieceControl/version",
+        "原handlingPolicy",
+        "proposedRetentionUntil",
+        "原因/独立批准/原证据"
+      ],
+      "output": [
+        "追加延期event/新CAS"
+      ],
+      "guards": [
+        "已准policy允许延期",
+        "不缩短原留样窗",
+        "延期不恢复consumed/unusable/unknown物理状态"
+      ]
+    },
+    {
+      "commandCode": "quality.samplePiece.dispose",
+      "input": [
+        "pieceControl/version",
+        "原发生证据/actualOperator/time",
+        "销毁或报损typed理由",
+        "原批准/完整影响snapshot"
+      ],
+      "output": [
+        "逐piece disposal event/新CAS/原receipt"
+      ],
+      "guards": [
+        "不占用/不unknown",
+        "未到retentionUntil须独立已准例外，不伪到期",
+        "检测用量与样件存量不重复记库存损耗",
+        "disposed终结不允许复用"
+      ]
+    },
+    {
+      "commandCode": "quality.samplingCollection.resolveAvailability",
+      "input": [
+        "collectionControl/version",
+        "quarantine/unquarantine/invalidate",
+        "原资料/理由/原批准绑定/完整impact snapshot"
+      ],
+      "output": [
+        "collectionResolution/control/receipt",
+        "实际后续影响任务，不改过去事实"
+      ],
+      "guards": [
+        "invalidated终结",
+        "current用途重新核不冒历史采样错误",
+        "unknown attempt不由unquarantine释放",
+        "已正式消费/放行/发货不能静默覆写"
+      ]
+    },
+    {
+      "commandCode": "quality.samplingCollection.appendAmendment",
+      "input": [
+        "collectionId",
+        "原metadata supplement schema/证据",
+        "已准受控字段差异",
+        "previousAmendmentId/批准"
+      ],
+      "output": [
+        "固定amendment/原receipt链"
+      ],
+      "guards": [
+        "不改lot/method/binding/piece身份改变物理事实",
+        "不重建同件虚构新collection",
+        "旧内容与旧hash保留",
+        "影响实际时点/collector归属须隔离及专项影响审核"
+      ]
+    },
+    {
+      "commandCode": "inspection.submitResult升级采样分支",
+      "input": [
+        "原complete result request",
+        "每measured observation的原attempt/member与coverage/useIDs",
+        "原measuredAt/operator/instrument/calibration/evidence",
+        "missing/no_physical的明确适用分支",
+        "initial/correction原resultSet/impact引用"
+      ],
+      "output": [
+        "新resultSet/observations/measurement/links原子全量",
+        "结果回执与全部原来源"
+      ],
+      "guards": [
+        "新增分支不可用legacy漏采样身份",
+        "同set每sampleUse只一个被选observation",
+        "多source共享同观测须同piece/条件，noData不当measured",
+        "更正沿原已发生attempt，不发新物理指令",
+        "真正retest新attempt且重新核物理许可",
+        "consumer来源全而非聚合item摘要"
+      ]
+    }
+  ],
+  "registered": false,
+  "currentCommandCountUnchanged": 375,
+  "existingRequestVersion": "inspection.submitResult u21-core.1保留原历史，不直接覆写",
+  "exactRequestResponseSchemasPending": true,
+  "common": "key/digest/真实tenant actor purpose/原证据Schema/原资料回执与本命令回执分开；unknown只对账",
+  "runtimeVerified": false
+}

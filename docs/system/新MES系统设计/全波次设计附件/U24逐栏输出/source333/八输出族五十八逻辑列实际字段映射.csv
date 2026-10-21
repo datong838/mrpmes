@@ -1,0 +1,59 @@
+﻿报表ID,逻辑列,映射类别,实际字段引用,计算与过滤,尚缺条件,效力
+RPT-015,documentId,direct,financial_document.id,原币债务单身份,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-015,legalEntityId,direct,financial_document.legal_entity_id,法律债务主体，不等工厂或集团,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-015,currency,direct,financial_document.currency_code,原债务币，核销使用document_amount维度,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-015,dueDate,direct,financial_document.due_on,业务日期，不把UTC午夜作为本地逾期日,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-015,remainingAmount,conditional,financial_document.total_amount;financial_document.status;settlement_allocation.allocated_amount;settlement_allocation_reversal.document_amount;credit_offset.amount,原已过账债务+有效调整-净核销-净贷项抵销；核销冲回用新reversal.document_amount，旧reversal_of_id解码分支不能再扣同一效力,G333-01 完整原反向及调整来源和历史截点；不同债务方向不相互抹平,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-015,overdueDays,derived,financial_document.due_on,"max(企业业务截至日-到期日,0)；到期当天0；dueDate未知则NULL",G333-01 企业日历与原期限变更版,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-015,agingBucket,derived,financial_document.due_on,未来到期单列not_due；到期当天due_today，逾期1—30/31—60等按固定半开范围政策，不让边界重叠,G333-01 分桶政策版需冻结,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-016,accountId,direct,bank_account.id,只资金子集；票据不伪造银行账户,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-016,currency,direct,bank_account.currency_code;commercial_bill.currency_code,各子集真实币种，不混原币合计,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-016,billId,direct,commercial_bill.id,实际票据身份，父子票谱系单列,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-016,cashNetAmount,conditional,payment.direction;payment.amount;payment.method;payment.status;payment.bank_account_id,本期现金/银行净流入与期初余额分开；bill方法不是银行现金，不把所有payment相加称现金余额,G333-02 期初、内部转账双腿、资金反向及账户归属来源,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-016,billState,conditional,commercial_bill.status;bill_event.event_kind;bill_event.occurred_on,当前投影与历史事件分开；收/背书/贴现/兑付/退票按实际有效链,G333-02,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-016,leafFaceAmount,conditional,commercial_bill.face_amount;commercial_bill_split.parent_bill_id;commercial_bill_split.child_bill_id;commercial_bill_split.amount,截点当时有效未再拆的叶票面额；母票仅谱系，不再加总,G333-02 拆分状态/时刻/撤销效力与严格金额守恒,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-016,leafHeldAmount,conditional,bill_event.amount;commercial_bill.status,叶票当前仍持有未转出的实际面额；贴现已收款不能再当持有票和现金双算,G333-02,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-017,calculationRevisionId,conditional,cost_calculation.id;commission_run.id;receivable_interest_run.id,按calculationKind分别引用固定计算版；UUID无类型不允许跨成本/提成/利息错配,G333-03,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-017,sourceKey,conditional,commission_expense_allocation.id;receivable_interest_day.id;material_use_cost_reallocation.id,子集真实来源身份，不把同批次各来源重贴父总额,G333-03 成本分项完整来源分配仍待核,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-017,amountKind,derived,commission_line.turnover_commission;commission_line.profit_commission;commission_line.guarantee_adjustment,分成本类别、提成分项、利息日明细，不将分项和批总两次合计,G333-03,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-017,amount,conditional,cost_calculation.material_cost;cost_calculation.labor_cost;cost_calculation.energy_cost;cost_calculation.subcontract_cost;cost_calculation.overhead_cost;commission_run.total_amount;receivable_interest_day.raw_interest;receivable_interest_day.display_interest,原固定计算结果，不用当前政策重算；逐日展示舍入不一定等批次最终舍入,G333-03,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-017,currency,direct,cost_calculation.currency_code;commission_run.currency_code;receivable_interest_run.currency_code,各固定计算版真实币种，不默认同一本位币,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-017,policyRevisionId,conditional,cost_calculation.policy_version;commission_run.policy_revision_id;receivable_interest_run.policy_revision_id,policy_version文本不是可直接JOIN的UUID；成本政策需确证注册映射，提成利息用真实固定引用,G333-03,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-017,publishedState,conditional,cost_calculation.status;commission_run.status;receivable_interest_run.status,calculated/reviewed/approved/posted按各族效力分别解释；approved提成不当已付款，管理成本不当总账已记账,G333-03,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,snapshotId,direct,exposure_snapshot.id,固定敞口快照；时间as_of随版冻结,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,sourceKey,direct,exposure_source.id;commodity_trade.id,现货源与交易腿独立子集及kind，不将两类ID混无类型,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,sourceClass,conditional,exposure_source.source_kind;commodity_trade.direction;commodity_trade.operation_kind,现货订单/采购/库存/在途与买卖开平分开；同一经济敞口跨阶段不叠算,G333-04,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,openQty,conditional,commodity_trade.lots;commodity_trade.quantity_per_lot;commodity_close_allocation.lots,交易腿原开仓量-净实际平仓量；已settled不自动剩0，手与吨固定换算,G333-04,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,matchedQty,gap,exposure_source.quantity_tonnes;commodity_close_allocation.open_trade_id,close_allocation是平仓对开仓，不是现货对套保的匹配桥，不能挪用,G333-04,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,unmatchedQty,derived,exposure_source.quantity_tonnes,原固定现货敞口-真实同方向匹配分配；没有匹配桥则NULL，不默认全未匹配或全已匹配,G333-04,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,weightUom,conditional,commodity_trade.uom_id;exposure_source.conversion_id,现货quantity_tonnes明示吨；交易单位先固定换算，手数不是重量,G333-04,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-018,currency,direct,commodity_trade.currency_code,交易金额/盈亏原币；纯实物敞口行无金额币种则not_applicable，不补币种,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-019,employeeId,direct,payroll_line.employee_id,本人或独立薪资目的授权，不因主管角色开放全员工,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-019,payrollRevisionKey,direct,payroll_run.id;payroll_run.revision_no,真实固定批次身份及修订；revision_no不能跨run独立标识,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-019,payItem,direct,payroll_line.component_code,原工资项目；扣项方向依固定项目定义，不能一概amount正即收入,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-019,earnedAmount,conditional,payroll_line.amount;payroll_line.rule_revision_id;payroll_source.allocated_amount,固定原应计结果与来源分配分层；应发总额/实发净额分开，来源allocated_amount不再加工资行,G333-05 项目正负和税扣款语义,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-019,adjustmentAmount,conditional,payroll_adjustment.original_payroll_line_id;payroll_adjustment.adjustment_run_id;payroll_adjustment.amount_delta;payroll_adjustment.approval_id,已实际应用的净调整；调整run若已计同一delta不能原版和调整版再叠两次,G333-05,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-019,paidAmount,gap,payment.id;payment.method,没有真实工资清偿分配时不得按员工名/同金额/付款伙伴猜；payment仅资金来源候选,G333-05,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-019,currency,direct,payroll_run.currency_code,固定工资版币种，跨币支付另展示实际换汇，不覆盖工资原币,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,sourceKey,direct,equipment_downtime.id;energy_reading_data.id;energy_allocation_line.id,停机事件、表计段、分配来源独立粒度；表计段需固定两端或换表事件集合,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,sourceKind,derived,energy_reading_data.event_kind;energy_reading_data.measurement_kind,downtime/meter_segment/allocation分别子集；estimated不是实际测量,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,startAt,conditional,equipment_downtime.started_at;energy_reading_data.read_at,停机开始；表计段另取实际前读数read_at,G333-06,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,endAt,conditional,equipment_downtime.ended_at;energy_reading_data.read_at,停机结束为空表示尚未结束，截到输出观察时刻并标open；表计段实际后读数,G333-06,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,downtimeSeconds,derived,equipment_downtime.started_at;equipment_downtime.ended_at,每设备/观察窗不重叠区间并集；事件次数另计，维修人时另域,G333-06 当前空末值与历史截点,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,consumptionQty,conditional,energy_reading_data.cumulative_value;energy_meter_revision.multiplier;energy_meter_revision.rollover_value;energy_meter_event.old_reading;energy_meter_event.new_baseline;energy_allocation_run.source_quantity,按固定倍率/回卷/换表段算耗用，分配quantity是该source拆分不再与source总量相加,G333-06 完整端点/修订/实际确认及输入快照codec,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,estimated,conditional,energy_reading_data.measurement_kind,段任一估算端点或未证估算换算则标估算/待核，不因后续确认回执把原估算改写实测,G333-06,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-020,uom,direct,energy_meter_revision.uom_id,随测量适用版单位；不同能源单位不合计，费用另币种,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-021,documentRevisionId,direct,document_revision.id,文档固定修订，响应不返回原object_key永久下载,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-021,sourceState,conditional,document_revision.status,发布状态与原来源是否待复核分列；status=published不证明引用来源仍有效,G333-07,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-021,grantScope,conditional,document_access.document_id;document_access.user_id;document_access.role_id;access_policy_revision.scope_schema,实际主体/角色/目的/范围按固定受准策略解码；不得全文回传私有scope JSON给普通用户,G333-07,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-021,grantExpiresAt,conditional,access_policy_revision.valid_to;authorization_delegation.valid_until;authorization_delegation.revoked_at,直授document_access没有期限列；只有确证无限期才NULL+unbounded，未知不当永久,G333-07 授权组合交并集/撤销及实际有效期,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-021,approvalInstanceId,direct,approval_instance.id,审批单独子集，需subject_id准确对应实际文档/修订，不能靠workflow_code模糊连,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-021,approvalState,direct,approval_instance.status,实例当前态；approval_step多步骤不复制文档数，历史态另固定证据,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,answerKey,direct,ai_answer.id,回答身份；无回答的工具run用独立run子集，不伪造answer,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,articleRevisionId,conditional,ai_citation.source_reference_id;kb_source_reference.article_revision_id,回答→citation→实际source_reference→文章版；业务事实引用可无文章，使用类型分支,G333-08 同一回答多引用不得复制用量,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,usageEventId,direct,ai_usage_record.id;ai_usage_record_data.id,全时间用量锚及实际月载荷完整定位；不能按回答摘要计数代替原请求用量,,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,inputTokens,conditional,ai_usage_record_data.input_tokens,沿真实请求用量事件，明确累计快照或单次增量；缓存是输入子集，推理是输出子集，重试实际请求需计但不得同事件重计,G333-08 事件计费粒度及去重key,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,cachedInputTokens,conditional,ai_usage_record_data.cached_input_tokens,沿真实请求用量事件，明确累计快照或单次增量；缓存是输入子集，推理是输出子集，重试实际请求需计但不得同事件重计,G333-08 事件计费粒度及去重key,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,outputTokens,conditional,ai_usage_record_data.output_tokens,沿真实请求用量事件，明确累计快照或单次增量；缓存是输入子集，推理是输出子集，重试实际请求需计但不得同事件重计,G333-08 事件计费粒度及去重key,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,priceRevisionKey,gap,ai_usage_record_data.pricing_snapshot_json,现有JSON价格快照不是已验证结构的统一价格修订UUID；需模型/供应商/档位/时效/单位及校验摘要,G333-08,候选读取；不生成付款/核销/工资/授权/交易事实
+RPT-022,costKind,derived,ai_usage_record_data.cost_estimate;ai_usage_record_data.pricing_snapshot_json,actual_billed/estimated/noncached_reference明确分型；cost_estimate不是实付，非缓存参照全部input计价,G333-08 未有账单证据不能写actual_billed,候选读取；不生成付款/核销/工资/授权/交易事实

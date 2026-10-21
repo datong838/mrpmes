@@ -1,0 +1,35 @@
+﻿报表ID,逻辑列,映射类别,实际字段引用,计算与过滤,尚缺条件,效力
+RPT-001,orderLineId,direct,sales_order_line.id;sales_order_line.tenant_id,以可信tenant与id标识原行；先按订单法律主体/客户/工厂授权,,候选读取设计；不新增业务事实
+RPT-001,deliveryBucketKey,conditional,order_commitment.id;order_commitment.order_line_id;order_commitment.previous_id,交期批次用真实承诺身份，禁止日期拼接伪造UUID,G331-01 原承诺修订/并列分批选择及履约归属未齐,候选读取设计；不新增业务事实
+RPT-001,committedQty,conditional,order_commitment.quantity;order_commitment.uom_id;sales_order_line.ordered_qty,逐有效承诺版取quantity；同线并列批次需完整承诺集合且不叠旧版,G331-01；历史观察还需G331-08,候选读取设计；不新增业务事实
+RPT-001,fulfilledQty,conditional,delivery_notice_fulfillment.quantity;delivery_notice_fulfillment.order_line_id;delivery_notice_fulfillment.delivery_line_id;delivery_line.quantity;delivery_line.uom_id;delivery.status,订单行级按真发货净事实；通知履约是发货分配桥，不能和整条delivery_line再相加,G331-01；退货重开与冲回按已准政策，不按当前reversed整行抹历史,候选读取设计；不新增业务事实
+RPT-001,approvedClosedQty,conditional,sales_order_action.action_kind;sales_order_action.effective_at;sales_order_action_line.remaining_quantity;sales_order_action_line.original_version,剩余关闭容量由close/reopen生效链重建，pause不关闭；不累计多次remaining_quantity快照,G331-02,候选读取设计；不新增业务事实
+RPT-001,outstandingQty,derived,order_commitment.quantity;sales_order_action_line.remaining_quantity,"只有同批次承诺、净履约、仍有效关闭容量均完整且同单位才算max(承诺-履约-关闭,0)；另列超交",G331-01/02/08；任一未知则NULL及完整性原因,候选读取设计；不新增业务事实
+RPT-001,uom,direct,order_commitment.uom_id,批次单位；订单行汇总若不同单位先固定换算；未准换算禁止合计,,候选读取设计；不新增业务事实
+RPT-002,demandId,direct,demand_request.id,可信租户内需求身份,,候选读取设计；不新增业务事实
+RPT-002,requestedQty,direct,demand_request.quantity,所选需求固定观察版的原量,G331-08 需要历史版时不能读取当前可变值,候选读取设计；不新增业务事实
+RPT-002,uom,direct,demand_request.uom_id,原需求单位,,候选读取设计；不新增业务事实
+RPT-002,convertedQty,conditional,demand_conversion.demand_id;demand_conversion.quantity;demand_conversion.uom_id;demand_conversion.reverses_id;demand_conversion.status,先按原分配及实际反向链算净量，转换到需求单位后聚合；不把正向已撤状态和反向两次扣除,G331-03,候选读取设计；不新增业务事实
+RPT-002,remainingQty,derived,demand_request.quantity;demand_conversion.quantity,请求量-净转正量-仍有效关闭余量；关闭不是转正；负值为冲突而非默默归0,G331-03/08；330未关闭样例100-(40-10)=70只该分支,候选读取设计；不新增业务事实
+RPT-002,conversionState,derived,demand_request.status;demand_request.authorized_until;demand_conversion.status,状态投影分授权到期、部分转正、全部转正、关闭、资料待核；到期不冲掉已转正事实,G331-03 精确状态与效力来源需固定解码,候选读取设计；不新增业务事实
+RPT-010,purchaseLineId,direct,purchase_order_line.id,租户/采购主体授权内实际行,,候选读取设计；不新增业务事实
+RPT-010,orderedQty,direct,purchase_order_line.quantity,所选观察版订购量,G331-08,候选读取设计；不新增业务事实
+RPT-010,netReceivedQty,conditional,goods_receipt_line.received_qty;goods_receipt_line.purchase_order_line_id;goods_receipt_line.confirmation_state;goods_receipt.status;purchase_return_line.receipt_line_id;purchase_return_line.quantity;purchase_return.status,物理暂收与其商业确认只算同一收货行一次；实际返货回原收货行后聚合；报表显式选择物理接收或商业确认履行口径,G331-04；冲回/晚到需完整过账链，未发出的退货批准不扣,候选读取设计；不新增业务事实
+RPT-010,closedQty,gap,purchase_order.status,订单头closed不能推行关闭量；没有独立量证据不填订购量或0,G331-05,候选读取设计；不新增业务事实
+RPT-010,outstandingQty,derived,purchase_order_line.quantity,同口径订单量-净履行-已准关闭；退货是否重开按冻结政策；物理在途和商业待确认分列,G331-04/05/08，缺一则NULL,候选读取设计；不新增业务事实
+RPT-010,priceStatus,conditional,purchase_commercial_revision.price_state;purchase_order_line.current_commercial_revision_id,当前导航须以同行复合FK取商业版；历史按冻结revision，不信旧浮动unit_price,G331-08,候选读取设计；不新增业务事实
+RPT-010,knownAmount,conditional,purchase_commercial_revision.unit_price;purchase_commercial_revision.price_uom_id;purchase_commercial_revision.price_basis;purchase_commercial_revision.tax_basis;purchase_commercial_revision.rounding_policy_revision_id,只对confirmed、明确计价基数与单位换算的分量按固定舍入计算；pending为NULL；部分已知小计另标覆盖量,G331-04 分量口径与实际计价基数；不可直接主数量×计价单位价,候选读取设计；不新增业务事实
+RPT-010,currency,direct,purchase_commercial_revision.currency_code,随已选商业版；不同币种分组，不按订单头回填历史价版,,候选读取设计；不新增业务事实
+RPT-011,dispatchSourceId,direct,subcontract_dispatch_line.id,真派出行，非委外头或回收批次,,候选读取设计；不新增业务事实
+RPT-011,dispatchedQty,conditional,subcontract_dispatch_line.quantity;subcontract_dispatch_line.inventory_txn_line_id;inventory_txn.status,只计真实过账派出，原行与反向库存效力共同证明；不把委托计划quantity当已派量,G331-06 需完整净效力解码,候选读取设计；不新增业务事实
+RPT-011,returnedInputEquivalentQty,conditional,subcontract_source_allocation.dispatch_line_id;subcontract_source_allocation.source_quantity;subcontract_source_allocation.kind;subcontract_source_allocation.reverses_id;subcontract_source_allocation.command_receipt_id,按真实返还类分配source_quantity，净反向后聚合；subcontract_receipt.quantity是产出，不是本列,G331-06 不能猜kind枚举/正负约定,候选读取设计；不新增业务事实
+RPT-011,approvedLossQty,conditional,subcontract_source_allocation.source_quantity;subcontract_source_allocation.kind;subcontract_source_allocation.approval_id,实际批准且已生效的损耗分配净量；仅批准申请还未应用不扣在外,G331-06,候选读取设计；不新增业务事实
+RPT-011,outsideQty,derived,subcontract_dispatch_line.quantity;subcontract_source_allocation.source_quantity,净派出-净返还原投入-净已应用损耗；同单位守恒，不混实际产出单位,G331-06，负数标超分配冲突,候选读取设计；不新增业务事实
+RPT-011,inputUom,direct,subcontract_dispatch_line.uom_id,沿派出行原单位，不取回收成品uom,,候选读取设计；不新增业务事实
+RPT-012,agreementRevisionId,gap,supplier_agreement_revision.id;auxiliary_return_source.agreement_revision_id;auxiliary_return_source.source_supply_id,退还链可定位原协议；未退供应仍不能靠当前有效协议或included_in_price布尔猜原固定版,G331-07,候选读取设计；不新增业务事实
+RPT-012,materialId,conditional,subcontract_aux_material.item_id;auxiliary_return_source.source_supply_id,以原供应事实取物料，不让返还和供应产生两条主供应,G331-07 原供应种类需受准解码,候选读取设计；不新增业务事实
+RPT-012,suppliedQty,conditional,subcontract_aux_material.quantity;subcontract_aux_material.txn_line_id;inventory_txn.status,经真实供应库存效力确认的原供应量；同流水只算一次,G331-07,候选读取设计；不新增业务事实
+RPT-012,returnedQty,conditional,auxiliary_return_source.source_supply_id;auxiliary_return_source.quantity;auxiliary_return_source.return_txn_line_id;auxiliary_return_source.receipt_id,按真供应父链聚合已过账返还；不能只凭已申请/当前status,G331-07 净冲回及原供应归属需完整,候选读取设计；不新增业务事实
+RPT-012,approvedConsumedQty,gap,subcontract_aux_material.quantity,不能把无法解释的余额或委外产出折算自动称已批准耗用；需专用消耗事实和反向链,G331-07,候选读取设计；不新增业务事实
+RPT-012,outstandingQty,derived,subcontract_aux_material.quantity;auxiliary_return_source.quantity,原供应-净退回-已准实际消耗；不是自动应收债务或可用库存,G331-07，任一来源未知NULL,候选读取设计；不新增业务事实
+RPT-012,uom,direct,subcontract_aux_material.uom_id,原供应单位；返还单位需同量纲固定换算,,候选读取设计；不新增业务事实

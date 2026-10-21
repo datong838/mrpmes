@@ -1,0 +1,230 @@
+{
+  "revision": "DIMENSION-AVAILABILITY-BATCH-ROOT-001",
+  "status": "PROPOSED_NOT_APPLIED_TO_MODEL",
+  "source_model_version": "U21-working.57",
+  "source_model_sha256": "1c46c7e9b0efd51cb251f0741e4dc9a134c0c908fd5152f3adbc08fa6aa7d400",
+  "objects": [
+    {
+      "name": "inventory_dimension_availability_resolution",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际稳定提交根",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际企业",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "实际记录时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "具名操作者",
+          "ref": "user_account"
+        },
+        {
+          "name": "parent_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际父桶",
+          "ref": "inventory_balance"
+        },
+        {
+          "name": "dimension_balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "同group真实子余额",
+          "ref": "inventory_dimension_balance"
+        },
+        {
+          "name": "availability_state_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际同父/子聚合",
+          "ref": "inventory_dimension_availability_state"
+        },
+        {
+          "name": "operation",
+          "type": "varchar(24)",
+          "nullable": false,
+          "meaning": "hold_change/reconcile/composite服务器固定编排",
+          "ref": ""
+        },
+        {
+          "name": "change_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "created/updated",
+          "ref": ""
+        },
+        {
+          "name": "before_version",
+          "type": "bigint",
+          "nullable": true,
+          "meaning": "真实前版，birth无",
+          "ref": ""
+        },
+        {
+          "name": "after_version",
+          "type": "bigint",
+          "nullable": false,
+          "meaning": "同根实际提交CAS",
+          "ref": ""
+        },
+        {
+          "name": "before_completeness",
+          "type": "varchar(16)",
+          "nullable": true,
+          "meaning": "前complete/incomplete，birth无",
+          "ref": ""
+        },
+        {
+          "name": "after_completeness",
+          "type": "varchar(16)",
+          "nullable": false,
+          "meaning": "真实complete/incomplete",
+          "ref": ""
+        },
+        {
+          "name": "before_reserved_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "meaning": "前hold已知或unknown NULL",
+          "ref": ""
+        },
+        {
+          "name": "after_reserved_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "meaning": "提交hold已知或unknown NULL",
+          "ref": ""
+        },
+        {
+          "name": "previous_legacy_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "前真实旧单成员聚合提交",
+          "ref": "inventory_dimension_reservation_resolution"
+        },
+        {
+          "name": "previous_availability_resolution_id",
+          "type": "uuid",
+          "nullable": true,
+          "meaning": "前真实新聚合提交根",
+          "ref": "inventory_dimension_availability_resolution"
+        },
+        {
+          "name": "source_set_body",
+          "type": "jsonb",
+          "nullable": false,
+          "meaning": "群组完整来源/成员ID与操作投影，不嵌自己摘要",
+          "ref": ""
+        },
+        {
+          "name": "source_set_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "meaning": "根完整规范正文摘要",
+          "ref": ""
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "实际固定适用政策",
+          "ref": "business_rule_revision"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "meaning": "同外层完成回执",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "meaning": "实际提交处置时点",
+          "ref": ""
+        }
+      ],
+      "unique_proposals": [
+        [
+          "tenant_id",
+          "availability_state_id",
+          "after_version"
+        ],
+        [
+          "tenant_id",
+          "receipt_id",
+          "availability_state_id"
+        ]
+      ]
+    }
+  ],
+  "bridge_fields": [
+    {
+      "object": "inventory_dimension_reservation_resolution",
+      "name": "availability_resolution_id",
+      "type": "uuid",
+      "nullable": true,
+      "ref": "inventory_dimension_availability_resolution",
+      "meaning": "新成员同group提交根，旧legacy NULL"
+    },
+    {
+      "object": "inventory_dimension_availability_state",
+      "name": "last_availability_resolution_id",
+      "type": "uuid",
+      "nullable": true,
+      "ref": "inventory_dimension_availability_resolution",
+      "meaning": "新模式真实当前根，与旧last恰一"
+    },
+    {
+      "object": "business_subject",
+      "name": "inventory_dimension_availability_resolution_id",
+      "type": "uuid",
+      "nullable": true,
+      "ref": "inventory_dimension_availability_resolution",
+      "meaning": "真实新群组提交根主体槽，须入exactly-one/kind规则"
+    }
+  ],
+  "existing_changes": [
+    {
+      "object": "inventory_dimension_availability_state",
+      "column": "last_resolution_id",
+      "from_nullable": false,
+      "to_nullable": true,
+      "guard": "原/new last恰一，旧FK保留，新root同实际after态FK"
+    },
+    {
+      "object": "inventory_dimension_reservation_resolution",
+      "remove_unique": [
+        "tenant_id",
+        "availability_state_id",
+        "after_availability_version"
+      ],
+      "replace_with_partial_unique_where": "availability_resolution_id IS NULL",
+      "guard": "子提交版唯一保留；新根提交版唯一；其它带id目标唯一保留"
+    }
+  ],
+  "required_followup": [
+    "复合FK/CHECK/来源完整二次codec及新增根subject",
+    "169源body/checkpoint兼容和168commands/queries新lastCommitFact",
+    "四动作exact target模式与批成员回执/事件",
+    "完整源、反向、期间质量和全部后续波次"
+  ]
+}

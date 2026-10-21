@@ -1,0 +1,7 @@
+# 完整159现金政策存储类型差异候选
+
+MEM0511联合候选；以完整158为基线，911表14216列8222FK/13月载荷不变。仅两张表三CHECK：business_rule_definition增加cash_account与cash_admission_at，rule_capability_profile_revision增加cashAccount，所有旧值保留；909表逐值保持，全部字段/键/FK/索引/分区路由逐表保持。
+
+这是现金创建和责任交接受控政策的必要存储许可，不是签发/采纳/执行。参数体单叶存真实business_rule_revision.parameter_payload；绑定scope/UTC可信最终准入半开时间，完整模型不能代完整作者Schema、算法IO/manifest、准入规则及企业评审。企业可配置额度、责任政策、有限时间、证据profile和合法差异处置，不可关闭tenant/原源一次claim/真零也占用/完整水位/双人真实责任/未知不0/无凭空款项等平台守恒。
+
+现金政策与银行安全九叶分开。子代理Schema正修独立cash算法槽引用与完整可满足性，尚未封定不作已采用。本目录不覆盖158，当前完整结构候选指针已切159，准确来源仍158基线待新kind联编，151来源/502角色保持，426/54不扣。完整差异及有限核查在financeSources511附件，未执行SQL/DDL或数据库。

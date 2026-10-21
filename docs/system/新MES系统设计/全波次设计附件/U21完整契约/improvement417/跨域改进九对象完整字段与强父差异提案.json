@@ -1,0 +1,2934 @@
+{
+  "revision": "MEM-0303",
+  "baseModelSha256": "f1839fb241373ca6b6f31476a2b2463986261662370cf7f8366b3db8520eab68",
+  "tables": [
+    {
+      "name": "improvement_task",
+      "title": "跨域改进稳定任务",
+      "grain": "一个租户内有具名来源的协作任务；不含实际领域业务效力",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_no",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户任务号",
+          "ref": ""
+        },
+        {
+          "name": "source_subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原异常/已有文档主体",
+          "ref": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前事件CAS",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前周期；历史子事实不FK此可变列",
+          "ref": ""
+        },
+        {
+          "name": "state",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "registered/assigned/active/awaiting_verification/verified/closed/cancelled",
+          "ref": ""
+        },
+        {
+          "name": "current_event_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实同根头",
+          "ref": ""
+        },
+        {
+          "name": "current_plan_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "当前冻结计划，未发布NULL",
+          "ref": ""
+        },
+        {
+          "name": "current_assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "已接收当前主责；offered不冒接收",
+          "ref": ""
+        },
+        {
+          "name": "privacy_class",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准敏感分类；不由自由标签降级",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "task_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_subject_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_event_id",
+            "id",
+            "version",
+            "cycle_no",
+            "state"
+          ],
+          "target": "improvement_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "event_no",
+            "cycle_no",
+            "to_state"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_plan_revision_id",
+            "id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_assignment_id",
+            "id",
+            "cycle_no",
+            "current_plan_revision_id"
+          ],
+          "target": "improvement_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "current_plan_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "version>0 AND cycle_no>0 AND state IN ('registered','assigned','active','awaiting_verification','verified','closed','cancelled') AND (state NOT IN ('active','awaiting_verification','verified','closed') OR (current_plan_revision_id IS NOT NULL AND current_assignment_id IS NOT NULL))",
+          "meaning": "关闭也保真实当时主责和计划；cancelled不冒成功"
+        },
+        {
+          "expression": "current_assignment_id IS NULL OR current_plan_revision_id IS NOT NULL",
+          "meaning": "已接收责任必须有当前计划，不能可空复合FK绕过"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_plan_revision",
+      "title": "改进计划不可变修订",
+      "grain": "任务某周期的一个批准完整计划",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定任务",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计划属固定周期",
+          "ref": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "任务内版本",
+          "ref": ""
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "前计划同根，不覆盖旧措施",
+          "ref": ""
+        },
+        {
+          "name": "objective_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "目标/边界固定正文",
+          "ref": ""
+        },
+        {
+          "name": "criteria_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "必须措施与验证标准",
+          "ref": ""
+        },
+        {
+          "name": "measurement_profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准比较口径/指标集",
+          "ref": ""
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计划承诺期限",
+          "ref": ""
+        },
+        {
+          "name": "proposer_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实计划提出人",
+          "ref": ""
+        },
+        {
+          "name": "draft_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实冻结草稿",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整批准binding",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实独立批准",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "发布真实回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "task_id",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "task_id",
+          "cycle_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "task_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id",
+            "task_id"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "objective_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "criteria_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "measurement_profile_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "proposer_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id",
+            "draft_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "cycle_no>0 AND revision_no>0 AND (previous_revision_id IS NULL OR previous_revision_id<>id)",
+          "meaning": "前计划同根；前周期/采用义务由固定转换守卫核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_measure",
+      "title": "冻结计划措施行",
+      "grain": "原固定计划中的一项具体义务",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同任务",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同周期",
+          "ref": ""
+        },
+        {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定计划",
+          "ref": ""
+        },
+        {
+          "name": "line_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计划内行号",
+          "ref": ""
+        },
+        {
+          "name": "mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "domain_result/manual_evidence/analysis",
+          "ref": ""
+        },
+        {
+          "name": "mandatory",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "是否阻断完整验证",
+          "ref": ""
+        },
+        {
+          "name": "target_subject_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "domain_result必须真实目标",
+          "ref": ""
+        },
+        {
+          "name": "domain_profile_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "domain_result固定结果解码profile",
+          "ref": ""
+        },
+        {
+          "name": "description_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有限措施正文/允许证据",
+          "ref": ""
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本措施截止",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_revision_id",
+          "line_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "task_id",
+          "cycle_no",
+          "plan_revision_id"
+        ],
+        [
+          "tenant_id",
+          "target_subject_id",
+          "id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_revision_id",
+            "task_id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_subject_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "domain_profile_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "description_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "line_no>0 AND ((mode='domain_result' AND target_subject_id IS NOT NULL AND domain_profile_revision_id IS NOT NULL) OR (mode IN ('manual_evidence','analysis') AND target_subject_id IS NULL AND domain_profile_revision_id IS NULL))",
+          "meaning": "模式恰一；手工不能冒实际领域效力"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_assignment",
+      "title": "具名责任邀约",
+      "grain": "一个固定计划的一次有限主责邀约，接收由事件证明",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同任务",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同周期",
+          "ref": ""
+        },
+        {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定计划",
+          "ref": ""
+        },
+        {
+          "name": "assignee_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名账号",
+          "ref": ""
+        },
+        {
+          "name": "assignee_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实自然人",
+          "ref": ""
+        },
+        {
+          "name": "offered_by_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "具名分派人",
+          "ref": ""
+        },
+        {
+          "name": "offered_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实邀约时刻",
+          "ref": ""
+        },
+        {
+          "name": "accept_before",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "邀约接受窗口",
+          "ref": ""
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "责任截止",
+          "ref": ""
+        },
+        {
+          "name": "replaces_assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原主责；新接收前旧仍负责",
+          "ref": ""
+        },
+        {
+          "name": "reason_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "限定责任/转交原件",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "邀约真实回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "task_id",
+          "cycle_no",
+          "plan_revision_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "task_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_revision_id",
+            "task_id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "replaces_assignment_id",
+            "task_id"
+          ],
+          "target": "improvement_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignee_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "offered_by_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reason_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignee_user_id",
+            "assignee_employee_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "accept_before>offered_at AND due_at>=accept_before AND (replaces_assignment_id IS NULL OR replaces_assignment_id<>id)",
+          "meaning": "期限和主责切头同事务；期限不凭job"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_event",
+      "title": "任务当前头与职责事件",
+      "grain": "任务版本序列的一个真实事件；不覆盖历史",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实根",
+          "ref": ""
+        },
+        {
+          "name": "event_no",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "根内version",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本事件周期",
+          "ref": ""
+        },
+        {
+          "name": "previous_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "前版同根",
+          "ref": ""
+        },
+        {
+          "name": "from_state",
+          "type": "varchar(32)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "首生NULL",
+          "ref": ""
+        },
+        {
+          "name": "to_state",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际后态",
+          "ref": ""
+        },
+        {
+          "name": "operation",
+          "type": "varchar(32)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "register/publish_plan/offer/accept/decline/transfer_accept/submit/verify_pass/verify_fail/verify_inconclusive/close/cancel/reopen/mark_stale",
+          "ref": ""
+        },
+        {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "相关计划",
+          "ref": ""
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "相关责任人",
+          "ref": ""
+        },
+        {
+          "name": "actor_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实操作人",
+          "ref": ""
+        },
+        {
+          "name": "evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际源/理由/输入全清单",
+          "ref": ""
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "扩大/关闭/取消/重开依策略所需批准",
+          "ref": ""
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实批准与binding同组",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "此事件原回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "task_id",
+          "event_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "task_id",
+          "event_no",
+          "cycle_no",
+          "to_state"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "task_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_revision_id",
+            "task_id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_event_id",
+            "task_id"
+          ],
+          "target": "improvement_event",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "target": "improvement_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "actor_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "approval_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "approval_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "event_no>0 AND cycle_no>0 AND ((event_no=1 AND previous_event_id IS NULL AND from_state IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL AND from_state IS NOT NULL)) AND num_nonnulls(approval_binding_id,approval_id) IN (0,2)",
+          "meaning": "状态迁移表/真实人独立/完整源由命令守卫另核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_measure_result",
+      "title": "措施实际提交",
+      "grain": "一个措施在一个责任派任下的一次不可变结果申报",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同周期",
+          "ref": ""
+        },
+        {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同计划",
+          "ref": ""
+        },
+        {
+          "name": "measure_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际措施",
+          "ref": ""
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当时已接收责任",
+          "ref": ""
+        },
+        {
+          "name": "performer_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实完成账号",
+          "ref": ""
+        },
+        {
+          "name": "performer_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同自然人，不假服务账号",
+          "ref": ""
+        },
+        {
+          "name": "result_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "措施内序号",
+          "ref": ""
+        },
+        {
+          "name": "previous_result_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原结果同措施",
+          "ref": ""
+        },
+        {
+          "name": "claim",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "claimed_complete/partial/blocked/unknown",
+          "ref": ""
+        },
+        {
+          "name": "actual_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "body_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定有限结果正文",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本提交回执；不是领域回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "measure_id",
+          "result_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "measure_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "measure_id",
+          "task_id",
+          "cycle_no",
+          "plan_revision_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_revision_id",
+            "task_id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "measure_id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "target": "improvement_measure",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "target": "improvement_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_result_id",
+            "measure_id"
+          ],
+          "target": "improvement_measure_result",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "measure_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "performer_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "body_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "performer_user_id",
+            "performer_employee_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "result_no>0 AND claim IN ('claimed_complete','partial','blocked','unknown') AND (previous_result_id IS NULL OR previous_result_id<>id)",
+          "meaning": "申报不授领域成功"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_domain_result_link",
+      "title": "真实领域结果关联",
+      "grain": "某措施提交与实际已发生领域子结果的幂等关系",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同周期",
+          "ref": ""
+        },
+        {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同计划",
+          "ref": ""
+        },
+        {
+          "name": "measure_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同措施",
+          "ref": ""
+        },
+        {
+          "name": "measure_result_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本措施实际提交",
+          "ref": ""
+        },
+        {
+          "name": "target_subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实领域目标",
+          "ref": ""
+        },
+        {
+          "name": "domain_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "已存在实际回执",
+          "ref": ""
+        },
+        {
+          "name": "command_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际命令修订",
+          "ref": ""
+        },
+        {
+          "name": "command_code",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同真实入口",
+          "ref": ""
+        },
+        {
+          "name": "response_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "精确原响应版",
+          "ref": ""
+        },
+        {
+          "name": "result_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准解码的原子结果身份",
+          "ref": ""
+        },
+        {
+          "name": "decoding_evidence_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际原件摘要/locator/有效性，不是自由SQL",
+          "ref": ""
+        },
+        {
+          "name": "link_key",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "关联请求原幂等键",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "只本关联回执，不重做领域",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "measure_id",
+          "domain_receipt_id",
+          "result_key"
+        ],
+        [
+          "tenant_id",
+          "task_id",
+          "link_key"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_revision_id",
+            "task_id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "measure_id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "target": "improvement_measure",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "measure_result_id",
+            "measure_id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "target": "improvement_measure_result",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "measure_id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_subject_id",
+            "measure_id"
+          ],
+          "target": "improvement_measure",
+          "target_columns": [
+            "tenant_id",
+            "target_subject_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "domain_receipt_id",
+            "command_code"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "command_code"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_revision_id",
+            "command_code"
+          ],
+          "target": "contract_command_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "command_code"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_subject_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "response_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "decoding_evidence_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_verification",
+      "title": "独立验证事实",
+      "grain": "固定计划完整措施及领域结果集合的一次独立复核",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同周期",
+          "ref": ""
+        },
+        {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同冻结计划",
+          "ref": ""
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "被复核的真实主责",
+          "ref": ""
+        },
+        {
+          "name": "verification_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计划内验证序号",
+          "ref": ""
+        },
+        {
+          "name": "verifier_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实复核账号",
+          "ref": ""
+        },
+        {
+          "name": "verifier_employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实独立自然人",
+          "ref": ""
+        },
+        {
+          "name": "input_manifest_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "完整结果/域结果/比较输入原件",
+          "ref": ""
+        },
+        {
+          "name": "verdict",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "pass/fail/inconclusive",
+          "ref": ""
+        },
+        {
+          "name": "reason_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定结论与限制",
+          "ref": ""
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际独立复核时刻",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "验证回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_revision_id",
+          "verification_no"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_revision_id",
+            "task_id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "assignment_id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "target": "improvement_assignment",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no",
+            "plan_revision_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verifier_employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "input_manifest_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reason_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "verifier_user_id",
+            "verifier_employee_id"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "employee_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "verification_no>0 AND verdict IN ('pass','fail','inconclusive')",
+          "meaning": "独立性/输入未变/全部措施由同事务当前守卫核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    },
+    {
+      "name": "improvement_metric_comparison",
+      "title": "效果比较不可变记录",
+      "grain": "同固定指标/可比规范的一对前后观察；不证明因果或财务收益",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时间；不代实际发生时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实人或具名服务账号",
+          "ref": ""
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根",
+          "ref": ""
+        },
+        {
+          "name": "cycle_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同周期",
+          "ref": ""
+        },
+        {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定计划",
+          "ref": ""
+        },
+        {
+          "name": "metric_code",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准指标身份",
+          "ref": ""
+        },
+        {
+          "name": "profile_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定比较规范/维度/窗/分母",
+          "ref": ""
+        },
+        {
+          "name": "before_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "前观察完整受权原件",
+          "ref": ""
+        },
+        {
+          "name": "after_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "后观察完整受权原件",
+          "ref": ""
+        },
+        {
+          "name": "comparison_kind",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "quantity/money/ratio/duration/qualitative",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "quantity/duration明确受准单位",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "money明确币种；非钱NULL",
+          "ref": ""
+        },
+        {
+          "name": "before_value",
+          "type": "numeric(30,12)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "完整可比数字；不完整NULL",
+          "ref": ""
+        },
+        {
+          "name": "after_value",
+          "type": "numeric(30,12)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同口径数字",
+          "ref": ""
+        },
+        {
+          "name": "conclusion",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "comparable/incomparable/incomplete/qualitative",
+          "ref": ""
+        },
+        {
+          "name": "scope_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际范围/分母/样本/水位原件",
+          "ref": ""
+        },
+        {
+          "name": "limitations_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "假设和因果限制",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本比较记录回执",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "plan_revision_id",
+          "metric_code",
+          "before_revision_id",
+          "after_revision_id"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "task_id"
+          ],
+          "target": "improvement_task",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "plan_revision_id",
+            "task_id",
+            "cycle_no"
+          ],
+          "target": "improvement_plan_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "task_id",
+            "cycle_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "profile_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "before_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "after_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "scope_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "limitations_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "comparison_kind IN ('quantity','money','ratio','duration','qualitative') AND conclusion IN ('comparable','incomparable','incomplete','qualitative') AND ((conclusion='comparable' AND comparison_kind<>'qualitative' AND before_value IS NOT NULL AND after_value IS NOT NULL) OR (conclusion<>'comparable' AND before_value IS NULL AND after_value IS NULL))",
+          "meaning": "不可比/不完整不假0；qualitative正文有真实结论"
+        },
+        {
+          "expression": "(comparison_kind='money' AND currency_code IS NOT NULL AND uom_id IS NULL) OR (comparison_kind IN ('quantity','duration') AND currency_code IS NULL AND uom_id IS NOT NULL) OR (comparison_kind IN ('ratio','qualitative') AND currency_code IS NULL AND uom_id IS NULL)",
+          "meaning": "量纲与币种恰正确，fixed profile明确率和持续时长定义"
+        },
+        {
+          "expression": "(comparison_kind='qualitative' AND conclusion='qualitative') OR (comparison_kind<>'qualitative' AND conclusion<>'qualitative')",
+          "meaning": "定性不能冒定量可比结论；量纲/数字仍依原两CHECK"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "status": "PROPOSED_NOT_IN_WORKING129"
+    }
+  ],
+  "existingUniqueAdditions": {},
+  "subjectBridgeProposal": {
+    "table": "business_subject",
+    "column": {
+      "name": "improvement_task_id",
+      "type": "uuid",
+      "nullable": true,
+      "description": "真实跨域改进任务槽，来源/责任/工厂不并填"
+    },
+    "foreignKey": {
+      "columns": [
+        "tenant_id",
+        "improvement_task_id"
+      ],
+      "target": "improvement_task",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ]
+    },
+    "unique": [
+      "tenant_id",
+      "improvement_task_id"
+    ],
+    "checkExpansion": "原386槽/kind分支保留；只扩一个真实task槽为387；不在本波改模型"
+  },
+  "materializedInWorkingModel": false,
+  "sourceModelVersion": "U21-working.129",
+  "transactionGuardDesign": [
+    "已有任务新批准plan先待采用，accept一次事务切换plan/assignment；不能先改current plan让旧assignment FK失效",
+    "current_assignment只已接收，offered另事件历史；转交前旧责任保留但失效账号不能继续准入",
+    "历史子事实FK不可变plan/cycle，不引用根可变cycle；新周期不篡改旧行",
+    "domain_result只准受准精确code/wire/result-key原结果，不自动调用域动作",
+    "独立复核核实际employee，跨账号不能自验"
+  ]
+}

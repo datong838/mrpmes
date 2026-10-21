@@ -1,0 +1,86 @@
+{
+  "base_model_version": "U21-working.107",
+  "base_model_sha256": "0a314001acd4c71223e507ba8d767e896844bb6935bfdf69e05ebdb7c667e356",
+  "table": "order_commitment_series",
+  "new_columns": [
+    {
+      "name": "lifecycle_state",
+      "type": "varchar(16)",
+      "nullable": false,
+      "default_sql": "'active'",
+      "description": "362：承诺批次受准退役；保历史正量，非删除",
+      "ref": ""
+    },
+    {
+      "name": "retired_at",
+      "type": "timestamptz",
+      "nullable": true,
+      "default_sql": null,
+      "description": "362：承诺批次受准退役；保历史正量，非删除",
+      "ref": ""
+    },
+    {
+      "name": "retired_by_application_line_id",
+      "type": "uuid",
+      "nullable": true,
+      "default_sql": null,
+      "description": "362：承诺批次受准退役；保历史正量，非删除",
+      "ref": ""
+    },
+    {
+      "name": "retirement_policy_revision_id",
+      "type": "uuid",
+      "nullable": true,
+      "default_sql": null,
+      "description": "362：承诺批次受准退役；保历史正量，非删除",
+      "ref": ""
+    }
+  ],
+  "new_foreign_keys": [
+    {
+      "columns": [
+        "tenant_id",
+        "retired_by_application_line_id",
+        "order_line_id"
+      ],
+      "target": "order_change_application_line",
+      "target_columns": [
+        "tenant_id",
+        "id",
+        "order_line_id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "retirement_policy_revision_id"
+      ],
+      "target": "business_rule_revision",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    }
+  ],
+  "new_unique_targets": [
+    {
+      "table": "order_change_application_line",
+      "columns": [
+        "tenant_id",
+        "id",
+        "order_line_id"
+      ]
+    }
+  ],
+  "new_check": {
+    "expression": "(lifecycle_state='active' AND retired_at IS NULL AND retired_by_application_line_id IS NULL AND retirement_policy_revision_id IS NULL) OR (lifecycle_state='retired' AND retired_at IS NOT NULL AND retired_by_application_line_id IS NOT NULL AND retirement_policy_revision_id IS NOT NULL)",
+    "meaning": "批次退役全组；已有语义默认active，不允许NULL半组/0量占位；只允许无履约/无关闭/无执行分配按批准退役，跨行守卫另核"
+  },
+  "semantics": "retire仅实际F=C=0且无未解除执行/发运分配；永久保head正量历史。退役后新业务必须批准创建新series，不隐式复活。"
+}
