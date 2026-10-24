@@ -1,0 +1,27 @@
+import React,{useState} from 'react';
+import {flowDefinitions} from './design';
+import {mainJourneyIds,journeySupportBands,journeyShortNames as names,relationKinds,journeyRelations,relationsForJourney,globalJourneySources} from './journey-relations';
+import './journey-relationships.css';
+const fullName=id=>flowDefinitions.find(f=>f.id===id)?.name||names[id];
+function SourceLinks({sources,source}){return <details className="jr-sources"><summary>关系图的方案依据</summary>{sources.map((s,i)=><button key={s.path+i} data-drilldown-kind="source" onClick={()=>source?.({title:'关系说明的详细方案',reference:{path:s.path},content:{阅读章节:s.section,性质:'职责关系的阅读摘要；具体效力沿详细方案及准确合同'}})}>{s.section||s.path.split('/').pop()}</button>)}</details>}
+export function JourneyRelationships({selected,onNavigate,source,product}){
+ const [globalOpen,setGlobalOpen]=useState(true),[focus,setFocus]=useState(null);const current=journeyRelations[selected],edges=relationsForJourney(selected),activeGroup=current?.groups.find(g=>g.id===focus),localEdges=current?.edges.filter(e=>!activeGroup||e.from===focus||e.to===focus)||[];
+ const nodeButton=(id,extra='')=><button key={id} type="button" className={'jr-journey-node '+extra+(selected===id?' is-current':'')} aria-current={selected===id?'page':undefined} data-journey-map-node={id} data-node-help-title={fullName(id)} data-node-help={flowDefinitions.find(f=>f.id===id)?.desc+' 点开阅读本业务链的子模块和详细职责。'} onClick={()=>onNavigate('flows',id)}><strong>{names[id]}</strong><small>{selected===id?'当前所在':'展开完整链路 →'}</small></button>;
+ return <section className="journey-relationships" aria-label="业务链全局及子模块关系">
+ <div className="jr-global-head"><div><small>第一层 · 全局关系</small><h2>这些业务链怎样协作？</h2></div><button type="button" aria-expanded={globalOpen} onClick={()=>setGlobalOpen(x=>!x)}>{globalOpen?'收起全局图':'展开全局图'}</button></div>
+ {globalOpen&&<><p className="jr-description">主干看交接，支撑看用途。点击领域进入详细链；下方关系表说明当前链从哪里接收、向哪里交接。</p>
+ <div className="jr-main-heading"><strong>订单兑现阅读主干</strong>{nodeButton('main','jr-overview-link')}</div>
+ <div className="jr-main-scroll" tabIndex={0} role="region" aria-label="主干关系图，宽屏横向阅读，窄屏纵向阅读"><ol className="jr-main-rail">{mainJourneyIds.map((id,i)=><li key={id}>{nodeButton(id)}{i<mainJourneyIds.length-1&&<span className="jr-main-arrow" aria-label={'接续阅读 '+names[mainJourneyIds[i+1]]}>→</span>}</li>)}</ol></div>
+ <p className="jr-caption">此线只压缩阅读主干。工程会回到商业确认，实物可先隔离入库；质量用途、收付款与关账各自核准，不能凭箭头跳过。</p>
+ <div className="jr-support-bands">{journeySupportBands.map(b=><section key={b.id}><header><h3>{b.title}</h3><p>{b.text}</p></header>{b.ids.map(id=><div key={id} className="jr-support-node">{nodeButton(id)}<p className="jr-targets">↗ {id==='platform'?'向各域提供受控依据':id==='correction'?'向原事实所属域核对恢复':relationsForJourney(id).filter(e=>e.from===id).map(e=>names[e.to]).filter((v,i,a)=>a.indexOf(v)===i).join('、')}</p></div>)}</section>)}</div>
+ {selected==='main'?<p className="jr-current-note">共17条阅读链；采购、维修、人事、能源等可独立发生，不要求先有销售订单。</p>:<div className="jr-current-relations"><h3>{names[selected]}：与其它链怎样连接</h3><div className="jr-table-wrap"><table><thead><tr><th>来源链</th><th>关系及交接内容</th><th>接收链</th></tr></thead><tbody>{edges.map((e,i)=><tr key={i} data-cross-journey-edge={e.from+':'+e.to}><td><button data-drilldown-kind="navigation" onClick={()=>onNavigate('flows',e.from)}>{names[e.from]}</button></td><td><small className={'jr-kind jr-kind-'+e.kind}>{relationKinds[e.kind]}</small><span>{e.label}</span></td><td><button data-drilldown-kind="navigation" onClick={()=>onNavigate('flows',e.to)}>{names[e.to]}</button></td></tr>)}</tbody></table></div><p className="jr-caption">这里只列本链的主要职责连接；具体触发、范围和例外继续读专业链，支撑目标不是全部依赖清单。</p></div>}
+ <SourceLinks sources={globalJourneySources} source={source}/></>}
+ {current&&<div className="jr-local" key={selected}><header><small>第二层 · 本链子模块</small><h2>{names[selected]}内部怎样衔接？</h2><p>{current.summary}</p></header><div className="jr-module-grid">{current.groups.map((g,i)=><button type="button" key={g.id} data-journey-module={g.id} className={focus===g.id?'is-focused':''} aria-pressed={focus===g.id} data-node-help-title={g.title} data-node-help={g.text+' 点击聚焦本模块的输入与去向，相关工作区见下方。'} onClick={()=>setFocus(focus===g.id?null:g.id)}><small>模块 {String(i+1).padStart(2,'0')}</small><strong>{g.title}</strong><span>{g.text}</span></button>)}</div>
+ <div className="jr-module-links"><strong>{activeGroup?'聚焦：'+activeGroup.title+'（再次点选恢复全部）':'全部子模块关系'}</strong>{localEdges.map((e,i)=><div className={'jr-local-edge jr-edge-'+e.kind} key={i} data-local-journey-edge={e.from+':'+e.to}><b>{current.groups.find(g=>g.id===e.from)?.title}</b><span><small>{relationKinds[e.kind]} →</small>{e.label}</span><b>{current.groups.find(g=>g.id===e.to)?.title}</b></div>)}</div>
+ <div className="jr-workspaces"><strong>{activeGroup?'本模块工作区':'本链相关工作区'}</strong>{[...new Set((activeGroup?[activeGroup]:current.groups).flatMap(g=>g.pages))].map(id=><button key={id} data-drilldown-kind="navigation" onClick={()=>onNavigate('workspace',id)}>{id} · {product.pages.find(p=>p.pageId===id)?.name||id}</button>)}</div>
+ <p className="jr-case-note"><strong>下方的“正常、冲突、未知、部分”等按钮是独立比较情境。</strong>任选一个查看相应条件与结果边界，不按按钮排列顺序执行。并列能力、可选分支与恢复回环按上表标注阅读。</p>
+ <SourceLinks sources={current.sources} source={source}/>
+ <a className="jr-detail-link" href={'#flows/'+selected} data-node-help-title="阅读本链详细图" data-node-help="保留当前产品端与情境，滚动到下方原有专业图，继续逐节点阅读。" onClick={e=>{e.preventDefault();document.getElementById('journey-detail-'+selected)?.scrollIntoView({block:'start'});}}>第三层 · 阅读下方详细职责图 ↓</a>
+ </div>}
+ </section>;
+}

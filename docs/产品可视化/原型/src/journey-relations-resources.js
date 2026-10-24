@@ -1,0 +1,137 @@
+// 关系总览只解释既有职责分组；箭头不发业务命令，也不把并行条件当全部必经。
+export const resourceJourneyRelations={
+ procurement:{
+  summary:'需求核准、报价许可、采购承诺、真实收货与结算来源分别成立；询价不是全部采购必经，价格待补也不能把未知当免费。',
+  groups:[
+   {id:'request',title:'需求与数量决定',text:'申请草稿转为真实申请后，逐原行独立核准用途和数量；部分核准不冒整单批准。',pages:['BUY-01']},
+   {id:'quotation',title:'来价、审核与未来采用',text:'询价邀请、供应商原来价、追加修订及独立审核各留原件；拒绝新价保旧许可，撤回只阻未来采用。',pages:['BUY-01']},
+   {id:'order',title:'采购编制与正式发布',text:'合并需求保逐行分配，受准无需求例外另核；发布逐行选报价、其它已批依据或待补价，未来变价不追改已收部分。',pages:['BUY-01','BUY-02']},
+   {id:'receipt',title:'到货、来源与确认份额',text:'暂收或受准例外实收只入一次实物；补认采购来源与分批确认各有原份额，质量许可单独核，未称重量不补零。',pages:['WH-01','QLT-03']},
+   {id:'commercial',title:'范围定价与结算交接',text:'原收货按计价范围固定价税，父残量和子范围不重计；结算按可计费净来源另核，发票、付款与核销仍独立。',pages:['WH-01','FIN-01']}
+  ],
+  edges:[
+   {from:'request',to:'order',kind:'handoff',label:'已核准需求按原行分配；无需求例外不伪造申请'},
+   {from:'quotation',to:'order',kind:'condition',label:'仅采用报价时核准确修订及当前许可；其它已批或待补价路径另核'},
+   {from:'quotation',to:'order',kind:'branch',label:'既有采购仅获准未履约范围可采用新价，历史已收价不变'},
+   {from:'order',to:'receipt',kind:'reference',label:'真实到货引用采购来源与数量预算；采购发布不等收到'},
+   {from:'receipt',to:'commercial',kind:'handoff',label:'按真实确认与定价范围交接，缺价可待补，不重复入库'},
+   {from:'commercial',to:'receipt',kind:'feedback',label:'来源或价款缺项回原范围补认补价，不重收、不自动付款'}
+  ],
+  sources:[
+   {path:'docs/system/新MES系统设计/09-采购供应委外与岗位.md',section:'§1 分离采购与委外；§2 岗位与模块；§3 动作契约；§4 政策与异常'},
+   {path:'docs/system/新MES系统设计/502-订单承诺采购未来价格与工程等价受控发布设计.md',section:'§3 来价、采用和未来商业范围'},
+   {path:'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/warehouse478/仓储交付业务链与收货退货分支恢复详细设计.md',section:'§3 收货五项的完整责任；§7 页面、输出和Wiki联合要求'}
+  ]
+ },
+ warehouse:{
+  summary:'到货、在库领退、盘点、发运和运输是相接的职责组；盘点不是每次出库必经，运输事件和费用也不等新的库存效力。',
+  groups:[
+   {id:'receipt',title:'到货与采购责任',text:'暂收隔离、例外实收、来源补认、采购确认和商业定价分轴，质量仍独立核；确认不再入同量库存。',pages:['WH-01']},
+   {id:'stock',title:'预约、领退与保管',text:'准确维度预约不搬货；暂存领用、直接耗用、双方保管交接和真实余料返库按实际用途分支，移位与释放各保自身效力。',pages:['WH-02']},
+   {id:'count',title:'固定截点与盘点差异',text:'范围草稿、开盘基线、本人实盘、必要复盘、独立选择及差异过账分阶段；原截点差额应用当前目标，不拿今天余额重造历史。',pages:['WH-03']},
+   {id:'delivery',title:'通知许可与真实发货',text:'通知批准不代实际出库；普通发运与独立件路径按真实来源选择，关闭和恢复只承接允许的未发或关闭剩余。',pages:['WH-04']},
+   {id:'transport',title:'在途、签收、退货与费用',text:'真实发货交承运后，事件登记与有权采用分开；客户分类、实退隔离、处置、核费及费用采用各自成立，不因签收而自动付款。',pages:['WH-05']}
+  ],
+  edges:[
+   {from:'receipt',to:'stock',kind:'condition',label:'真实库存按当前维度和质量用途核可用；到货隔离不等可领'},
+   {from:'stock',to:'count',kind:'reference',label:'盘点选定范围与原截点，独立开展，不是每次领退的下一步'},
+   {from:'count',to:'stock',kind:'feedback',label:'真实批准的固定差额过账前重核当前目标，不偷释放预约'},
+   {from:'stock',to:'delivery',kind:'condition',label:'真实库存或在手来源、质量和通知许可共同核，不能假返库'},
+   {from:'delivery',to:'transport',kind:'handoff',label:'承接一次真实发货及原物量，不随运输段重复出库'},
+   {from:'transport',to:'stock',kind:'branch',label:'真实客户实退先隔离再按质量处置；拒收不等已返库，也不重开旧通知'}
+  ],
+  sources:[
+   {path:'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/warehouse478/仓储交付业务链与收货退货分支恢复详细设计.md',section:'§1 岗位看到的业务链；§3 收货五项的完整责任；§5 其它34项与相邻已采用职责；§7 页面、输出和Wiki联合要求'}
+  ]
+ },
+ mold:{
+  summary:'模具的资产定义、实物保管、使用计量、真实维修和独立复验分层；收到、修完、验收与可再次使用不能合并成一个状态。',
+  groups:[
+   {id:'definition',title:'定义、退役与再评估',text:'新定义只形成待资格资产；真实报废保原历史和残余责任，独立再评估也只回待资格，不清寿命或改变位置。',pages:['MOLD-01','MOLD-03']},
+   {id:'custody',title:'准备、发出与本人实收',text:'借还、送修返修或内部移位各核真实方向；准备不搬货，途中不等接收，未知保管沿完整历史与现场核对。',pages:['MOLD-02']},
+   {id:'use',title:'真实使用与寿命计量',text:'实际使用、次数、重量和原计量腿分别保存；迟到或估算纠正保原来源，不把同一次使用在报工与手工中重复计量。',pages:['MOLD-03']},
+   {id:'work',title:'维修计划与实际工作',text:'计划、批准、开始、结束和停止各记真实责任；人员、资源与材料完整核，费用独立归属，完工不付钱也不自动解除限制。',pages:['MOLD-03']},
+   {id:'verification',title:'独立验收与受控恢复',text:'初次、维修或再资格分别用准确依据；维修后须独立复验、当前厂内位置、全交接与资源门齐，恢复仍不授永久使用许可。',pages:['MOLD-01','MOLD-03']}
+  ],
+  edges:[
+   {from:'definition',to:'verification',kind:'reference',label:'初次定义或真实再评估提供各自验收依据，不伪造维修'},
+   {from:'custody',to:'use',kind:'condition',label:'实收后仍核当前资格、位置和资源；收到不授使用权'},
+   {from:'use',to:'work',kind:'branch',label:'故障或寿命需要时准备维修；不是每次使用必经'},
+   {from:'custody',to:'work',kind:'condition',label:'外修须真实外部实收；内部作业不强造外送交接'},
+   {from:'work',to:'verification',kind:'handoff',label:'真实结束及材料责任交独立复验，失败和未完整不冒成功'},
+   {from:'custody',to:'verification',kind:'condition',label:'恢复另核厂内可用位置与全部交接，返途中不能恢复'},
+   {from:'verification',to:'use',kind:'condition',label:'受控恢复后仍按每次当前门核准，不自动开始使用'},
+   {from:'use',to:'definition',kind:'branch',label:'确需退役或报废后再评估时独立办理，原寿命与责任保留'}
+  ],
+  sources:[
+   {path:'docs/system/新MES系统设计/503-模具未知保管维修证据与独立复验联合准入设计.md',section:'§3 未知保管与真正absence；§4 真实工作、人员、资源和材料；§5 独立复验与恢复资格；§6 纠正记录与真实版本；§7 事务、岗位与知识'},
+   {path:'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/moldReact494/报废再评估独立入口岗位验收与旧能力承接详细设计.md',section:'§1 旧功能证据与新效力边界；§3 五角色与一次提交；§4 岗位、再资格、报表与Wiki'}
+  ]
+ },
+ equipment:{
+  summary:'设备台账与资源、本人承责、实际维修、独立验收和技术恢复各自负责；初次投用有自己的依据，关单与复机也不是前后必经的一步。',
+  groups:[
+   {id:'foundation',title:'设备、投用依据与资源',text:'台账发布不等可用，设备身份不当资源身份；初次投用、能力和日历分别有真实依据，不为投用伪造维修单。',pages:['EQ-01']},
+   {id:'responsibility',title:'报障、邀约与本人接责',text:'真实报障和草稿物化是同层首报路径；现场状态如实保留，邀约须本人接受才交责任，主管或AI不能代签。',pages:['EQ-02']},
+   {id:'work',title:'实际作业、备件与完工',text:'安全、资格和资源齐才记录真实开始；安装、损耗、拆出和剩余材料各负责，修复、失败或未完整均保真，停止不冒从未开工。',pages:['EQ-02']},
+   {id:'verification',title:'独立安全与功能验收',text:'按同完成或投用依据保存两类真实结果，未知不当通过；退回原完工保历史，后续真实新工作另记，不自动重启。',pages:['EQ-03']},
+   {id:'decision',title:'有限恢复、关单与限制',text:'技术恢复另核当前全部故障、占用、批准及范围，不发开机指令；关单核自身完整义务，当前依据失效则独立限制，均不互代。',pages:['EQ-03']}
+  ],
+  edges:[
+   {from:'responsibility',to:'work',kind:'handoff',label:'本人真实承责后仍核安全、资格及资源，计划时刻不当实际时刻'},
+   {from:'foundation',to:'work',kind:'condition',label:'当前资源能力与日历为作业条件，登记不证明现场空闲'},
+   {from:'work',to:'verification',kind:'handoff',label:'真实完工、材料和必要试机原件交独立两类复验'},
+   {from:'foundation',to:'verification',kind:'reference',label:'初次投用使用投用依据，替代维修依据而非先造完工'},
+   {from:'verification',to:'work',kind:'feedback',label:'退回只推进流程；需要后续作业时另记真实工作，不重开原事件'},
+   {from:'verification',to:'decision',kind:'condition',label:'验收是必要条件；恢复与关单分支各核自己的完整义务'},
+   {from:'foundation',to:'decision',kind:'condition',label:'有限恢复再核当前全部资源、故障与占用，不永久沿用旧许可'}
+  ],
+  sources:[
+   {path:'docs/system/新MES系统设计/498-设备维修独立恢复与能源时序预算成组收口设计.md',section:'§3 设备：从报障到真实责任和工作；§4 完工、验收、关单与资格恢复'}
+  ]
+ },
+ energy:{
+  summary:'配置与原观察支撑标准用量，互斥覆盖支撑分摊；物理量与经济金额双轨守恒，仅数量模式不要求先有价格，反向和重估不是再次采集或付款。',
+  groups:[
+   {id:'configuration',title:'通道配置、纪元与变迁',text:'固定真实物理边界、历史配置和不可变纪元；换表、回卷或重置有原件，不为每条读数重建配置，也不以新编号再生预算。',pages:['ENE-01']},
+   {id:'measurement',title:'原观察、当前确认与用量',text:'原字节收件不等确认；标准用量按发生时倍率、合法端点与换表分段，未知不补零，纠正保原历史及下游影响。',pages:['ENE-01']},
+   {id:'allocation',title:'互斥来源与正式分摊',text:'父表直用、完整子表或互斥分量三模式分别选；按完整目标、基数、未分摊与双尾差核真实批准，保留也占源量，不默认平均。',pages:['ENE-02']},
+   {id:'valuation',title:'唯一费用根与独立估值',text:'有价来源核真实费用、币种及经济预算；仅数量金额不适用不等免费，首次计价与重估只调经济分量，不重耗物理量。',pages:['ENE-02','FIN-05']},
+   {id:'reversal',title:'原份额反向与保留释放',text:'原行来源反向、封存未分摊释放分别沿原净剩余办理；金额反向不恢复能量，不造目标行，也不触发付款退款。',pages:['ENE-02']}
+  ],
+  edges:[
+   {from:'configuration',to:'measurement',kind:'reference',label:'引用发生时配置及真实纪元；不以今天倍率重算旧观察'},
+   {from:'measurement',to:'allocation',kind:'reference',label:'已准标准用量与完整物理覆盖作为真实来源，不直接叠加父子表'},
+   {from:'valuation',to:'allocation',kind:'condition',label:'仅有价模式引用真实估值；仅数量模式不强制走此轨'},
+   {from:'allocation',to:'valuation',kind:'branch',label:'已有数量份额需首次计价或重估时，另核真实经济来源，原模式不改'},
+   {from:'allocation',to:'reversal',kind:'branch',label:'需撤回原份额时分清已分目标行与封存未分摊，不要求两者连做'},
+   {from:'reversal',to:'allocation',kind:'feedback',label:'按真实反向历史重核净占用；不凭金额恢复量或换批重占'}
+  ],
+  sources:[
+   {path:'docs/system/新MES系统设计/498-设备维修独立恢复与能源时序预算成组收口设计.md',section:'§5 能源：真实边界、时序和标准用量；§6 分摊、费用根与量价独立守恒'},
+   {path:'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/energy496/README.md',section:'§3 原观察、确认、数值与测量修订；§4 分摊、反向和调价的独立效力；§5 旧绑定与新产品唯一权威；§6 岗位、报表、知识与端云衔接'}
+  ]
+ },
+ people:{
+  summary:'发生日归属与当前权限分别核；原劳动形成工资草算，独立发布形成正式责任，真实资金与受益人分量再供实付核实，本人申诉不是自行批准改薪。',
+  groups:[
+   {id:'identity',title:'任职、合同与原劳动来源',text:'员工、账号和真实雇主分开；发生日任职、合同、资格与原劳动保完整历史，今天离职不删除尾薪责任，工资不重造报工。',pages:['HR-01','SHOP-02']},
+   {id:'payroll',title:'完整草算、校验与独立发布',text:'完整计薪来源和固定规则先形成草算，再核全批贡献、责任及必要批准；正常更正或申诉更正仍须独立发布，草稿不是应付或已付。',pages:['HR-02','HR-03']},
+   {id:'payment',title:'真实资金与成功受益分量',text:'已发布工资批仅指付款来源范围；银行或现金原观察、真实资金登记及已证成功行分别负责，根扣款不证明所有员工已收。',pages:['FIN-04']},
+   {id:'reconcile',title:'原款原责任的实付核实',text:'核同员工、原款、成功行及跨域共享预算；匹配、错误反向和真实退款分支独立，核实不发送付款，未知不补成功行。',pages:['HR-03']},
+   {id:'self',title:'本人读取、申诉与补救反馈',text:'按当前本人或有限代办范围读取已发布项目与清偿解释；调查、独立复核、授权更正及原处理产物关联各负责，不向本人或知识库泄露内部全批原件。',pages:['HR-03']}
+  ],
+  edges:[
+   {from:'identity',to:'payroll',kind:'reference',label:'发生日归属和完整原劳动提供计薪依据，当前操作者仍需有权'},
+   {from:'payroll',to:'payment',kind:'reference',label:'正式发布批只作真实付款来源范围，不生成银行观察或发薪指令'},
+   {from:'payment',to:'reconcile',kind:'handoff',label:'真实原款与已证成功受益分量交共享预算核实，未知部分保留'},
+   {from:'payroll',to:'reconcile',kind:'reference',label:'当前稳定工资责任与原币同核，不按调整草稿改变应付本金'},
+   {from:'payroll',to:'self',kind:'handoff',label:'仅已发布且当前本人可见的项目交付，不等已实付'},
+   {from:'reconcile',to:'self',kind:'reference',label:'提供真实净清偿解释，已阅不等满意或全部收讫'},
+   {from:'self',to:'payroll',kind:'feedback',label:'申诉经独立复核及当前授权才交更正草稿，再核全批发布；正常更正无需强造案件'}
+  ],
+  sources:[
+   {path:'docs/system/新MES系统设计/505-工资人员任职纠正与申诉来源成组契约整合设计.md',section:'§2 工资原责任、批准与真实效力；§3 申诉源的139适配有实际字段依据；§4 人员原任职与当前时段分开；§5 通用纠正只有一次实际领域效力；§6 工资实付与共同预算'}
+  ]
+ }
+};
