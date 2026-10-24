@@ -16,6 +16,6 @@ export function DocumentObjectDetails({detail,page,model,product,source,initialS
  <p className="notice">专业完整路径选择只是本地情境，实际当前读取资格仍未知。不能凭文档UUID、索引ready、旧ACL或历史ticket读取；AI新检索/投喂/答案/回放同样重核。</p></>}
  {section==='delivery'&&<><div className="handoff-steps"><span>固定本人 / 用途 / 具体修订</span><b>→</b><span>签发受限读票据</span><b>→</b><span>当前单段准入</span><b>→</b><span>实际交付原结果</span></div><div className="qualification-preview"><div><b>签发或准入</b><strong>不证明送达</strong></div><div><b>原实际交付</b><strong>尚未读取</strong></div><div><b>阅读 / 测评 / 资格</b><strong>分别核对</strong></div></div>
  <p>持久ticket不是bearer许可或永久下载URL；每段按本人/上下文/原range/hash/当前权再核。交付unknown查原attempt/key，不自动重发、改已读或完成。已发有限段可能晚到，不承诺追回已送字节。</p>
- <p className="notice">本原型不上传文件、运行扫描或传输原件，只演示责任与读取边界。资料中指令只是资料；AI可整理出处和草稿，不代发布批准。源合法而AI/索引不可用仍可走有权文件读取。</p><button onClick={()=>navigate('workspace','DOC-02')}>知识来源与受控发布</button><button onClick={()=>navigate('workspace','DOC-03')}>输出产物与独立下载</button></>}
+ <p className="notice">本原型不上传文件、运行扫描或传输原件，只演示责任与读取边界。资料中指令只是资料；AI可整理出处和草稿，不代发布批准。源合法而AI/索引不可用仍可走有权文件读取。</p><button onClick={()=>navigate('workspace','DOC-02')} data-drilldown-kind="navigation">知识来源与受控发布</button><button onClick={()=>navigate('workspace','DOC-03')} data-drilldown-kind="navigation">输出产物与独立下载</button></>}
  </section>;
 }

@@ -17,6 +17,6 @@ export function AuthorityObjectDetails({detail,page,model,product,source,initial
  <p className="notice">撤销只停本路径，其它真实合法路径重评；适用deny仍优先。权威先拒新准入再异步清缓存/离线副本，ACK不授权；已提交历史不回滚，已交付字节不承诺收回。AI续页工具按原人和服务交集重核。</p></>}
  {section==='emergency'&&<><div className="two-column">{card(detail.request)}{card(detail.grant)}</div>{card(detail.use)}<div className="qualification-preview"><div><b>独立原最大次数</b><strong>{u.maximum}</strong></div><div><b>独立已观察使用</b><strong>{u.observed===null?'未知':u.observed}</strong></div><div><b>独立剩余</b><strong>{u.remaining===null?'未知':u.remaining}</strong></div></div>
  <p>请求本身没有授权。真实独立自然人批准incident/角色范围/窗口/次数/复核期限，不绕deny或领域硬约束。全部use/outcome包含unknown计数，失败/未知不自动退次数，部分成功清单不冒完整复核。</p>
- <p className="notice">命令use连真实同事务receipt；query/export/AI读取use连真实read scope，不造命令签收。最大3已用未知不填0或可用3，本例数值不代真实grant。首位所有者/管理员丢失沿独立provisioning信任链，不因无管理员自授全权。</p><button onClick={()=>navigate('workspace','ADM-03')}>审计与有限恢复责任</button></>}
+ <p className="notice">命令use连真实同事务receipt；query/export/AI读取use连真实read scope，不造命令签收。最大3已用未知不填0或可用3，本例数值不代真实grant。首位所有者/管理员丢失沿独立provisioning信任链，不因无管理员自授全权。</p><button onClick={()=>navigate('workspace','ADM-03')} data-drilldown-kind="navigation">审计与有限恢复责任</button></>}
  </section>;
 }

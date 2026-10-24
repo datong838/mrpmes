@@ -11,7 +11,7 @@ import {actionName} from './design';
 const go=id=>navigate('workspace',id);
 function Box({title,children}){return <section className="card"><div className="section-head"><h2>{title}</h2><span className="pill">合成业务案例</span></div>{children}</section>}
 function Facts({rows}){return <div className="detail-grid">{rows.map(([k,v])=><div className="detail-cell" key={k}><label>{k}</label><strong>{v}</strong></div>)}</div>}
-function Buttons({codes,actions,openAction}){return <div className="chips">{codes.map(code=>{const a=actions.find(a=>a.code===code);return a&&<button key={code} onClick={()=>openAction(a)}>{actionName(a)}</button>})}</div>}
+function Buttons({codes,actions,openAction}){return <div className="chips">{codes.map(code=>{const a=actions.find(a=>a.code===code);return a&&<button key={code} onClick={()=>openAction(a)} data-drilldown-kind="task">{actionName(a)}</button>})}</div>}
 export function WarehouseWorkspace({page,actions,openAction,source}){
  const reviewObject=useReviewObjectKey(page);
  const [receiptMode,setReceiptMode]=useState('planned'),[weightCase,setWeightCase]=useState('unmeasured'),[inheritance,setInheritance]=useState('pending'),[mode,setMode]=useState('incomplete'),[cut,setCut]=useState('lagging'),[count,setCount]=useState(''),[measurementBasis,setMeasurementBasis]=useState('unresolved'),[netMovement,setNetMovement]=useState('-2'),[lineage,setLineage]=useState(false),[stop,setStop]=useState('unconfirmed');

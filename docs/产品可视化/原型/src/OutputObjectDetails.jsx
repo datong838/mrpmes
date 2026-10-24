@@ -16,6 +16,6 @@ export function OutputObjectDetails({detail,page,model,product,source,initialSec
  {section==='delivery'&&<>{card(detail.job)}<div className="handoff-steps"><span>原创建回执queued</span><b>→</b><span>有限attempt / 暂存全片核</span><b>→</b><span>同job CAS获胜产物ready</span><b>→</b><span>当前权下载 / 真实设备执行</span></div>
  <div className="qualification-preview"><div><b>当前真实产物</b><strong>尚未读取</strong></div><div><b>当前真实打印结果</b><strong>尚未读取</strong></div><div><b>原unknown</b><strong>先原执行取证</strong></div></div>
  <p>ready不回写原queued创建响应，未知按原attempt核，租约到期不证明没文件。ready终态不换产物或原地重开，另新job；存储与DB分阶段，不永久URL，取消不追回在途打印。</p>
- <p className="notice">补打只经原对象/模板/份数/终端/打印机与独立批准生成queued补打任务；无executionPermitRequest实体不造ID，ready后原native.permit领真实artifact许可，成功另设备证据。不二次包装、库存、发货或造AI run。</p><button onClick={()=>navigate('reports','RPT-001')}>22输出与完整受控旅程</button><button onClick={()=>navigate('workspace','DOC-01')}>原件与受权逐段交付</button></>}
+ <p className="notice">补打只经原对象/模板/份数/终端/打印机与独立批准生成queued补打任务；无executionPermitRequest实体不造ID，ready后原native.permit领真实artifact许可，成功另设备证据。不二次包装、库存、发货或造AI run。</p><button onClick={()=>navigate('reports','RPT-001')} data-drilldown-kind="navigation">22输出与完整受控旅程</button><button onClick={()=>navigate('workspace','DOC-01')} data-drilldown-kind="navigation">原件与受权逐段交付</button></>}
  </section>;
 }

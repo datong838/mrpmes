@@ -23,7 +23,7 @@ export function FieldQualityReview({objectKey,actions,openAction}){
  </>:<><label className="stack-label">{kind==='missing'?'缺测原因说明':'不适用依据说明'}<textarea value={reason} onChange={e=>setReason(e.target.value)} placeholder="说明原因；真实证据仍在准确表单核对"/></label><p className="notice">不产生数值、文本或布尔测量；也不夹带本页先前隐藏的试填值。说明文字本身不证明NA获准。</p></>}
  <div className="field-count-value" role="status"><span>本次未保存原值</span><strong>{kind!=='measured'?(kind==='missing'?'缺测 · 无测量值':'不适用 · 依据另核'):value===null?'尚未填写':typeof value==='boolean'?String(value)+'（明确布尔值）':value}</strong><small>不判定合格，不直接放行</small></div>
  <p>实际检测人、报告人、时点与仪器/校准分别核对；预留不等启动，失败也可能损坏，unknown只取原尝试证据，不重发测量。</p>
- <button className="primary" disabled={!action} onClick={()=>openAction({...action,reviewObject:objectKey,reviewScenario:snapshot})}>进入准确检验结果准备</button>
+ <button className="primary" disabled={!action} onClick={()=>openAction({...action,reviewObject:objectKey,reviewScenario:snapshot})} data-drilldown-kind="task">进入准确检验结果准备</button>
  <p className="footnote">这里只准备三种值类型；证据附件及完整结果选择仍在原准确表单。原值摘要不自动填入原生正文，也不创建use/attempt占位。同对象已有原评审时先恢复原记录，当前试填不覆盖原摘要。</p>
  </section>;
 }

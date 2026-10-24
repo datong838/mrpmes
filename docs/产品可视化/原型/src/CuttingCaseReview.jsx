@@ -20,6 +20,6 @@ export function CuttingCaseReview({examples,inputReference,resultReference,sourc
    <p className="notice">守恒核对：头部＋成品＋锯缝＋尾部＋余料＝{trial.normalized.stockLengthMm} mm。余料 {trial.output.remainingLengthMm} mm 与当前阈值 {trial.normalized.minimumReusableRemnantMm} mm 比较；分类不生成库存余料。</p>
   </>}
   <details><summary>原手工预期与当前试算的关系</summary><p>{same?'当前输入与原手工例同值，可并列比较。':'当前参数已调整，原手工预期不能自动套给新输入。'}</p><p>原例{selected}人工预期：{original.expected.pieceCount}件、{original.expected.kerfCount}处锯缝、余料{original.expected.remainingLengthMm} mm、{original.expected.remnantKind==='reusable'?'可复用':'废料'}。这是原方案独立手工预期，不是已运行的业务回执。</p></details>
-  <div className="chips"><button onClick={()=>source({title:'切割原手工案例',reference:examples.source,content:original})}>原案例与手工预期</button><button onClick={()=>source({title:'切割固定输入',reference:inputReference.source,content:inputReference.schema})}>八项原输入依据</button><button onClick={()=>source({title:'切割固定结果',reference:resultReference.source,content:resultReference.schema})}>四项原结果依据</button></div>
+  <div className="chips"><button onClick={()=>source({title:'切割原手工案例',reference:examples.source,content:original})} data-drilldown-kind="source">原案例与手工预期</button><button onClick={()=>source({title:'切割固定输入',reference:inputReference.source,content:inputReference.schema})} data-drilldown-kind="source">八项原输入依据</button><button onClick={()=>source({title:'切割固定结果',reference:resultReference.source,content:resultReference.schema})} data-drilldown-kind="source">四项原结果依据</button></div>
  </details>;
 }

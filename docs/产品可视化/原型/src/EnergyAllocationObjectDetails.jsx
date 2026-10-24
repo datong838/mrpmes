@@ -17,6 +17,6 @@ export function EnergyAllocationObjectDetails({detail,page,model,product,source,
  {section==='economic'&&<><div className="two-column">{card(detail.charge)}{card(detail.chargeEvent)}</div><div className="qualification-preview"><div><b>独立原费用预算</b><strong>{e.budget}</strong></div><div><b>直接＋派生净占用</b><strong>{e.direct}＋{e.energy}＝{e.direct+e.energy}</strong></div><div><b>同经济根余量</b><strong>{e.budget-e.direct-e.energy}</strong></div></div>
  <p className={e.direct+e.energy>e.budget?'notice error':'notice'}>同真实expense唯一经济根，不因新估值号、政策或期初再生预算。负余量保异常先限制并列影响，不归0继续发布；费用面额与实际成本占用不同，不叠原源与派生第二份。</p>
  <div className="handoff-steps"><span>物理源与真实分摊</span><b>→</b><span>原费用 / 净估值及期间</span><b>→</b><span>独立成本冻结发布</span></div><p>能源用量、承接量、未分摊、费用、已计成本是不同口径。输出多窗保全集，不用min/max伪连续；能源停机秒数不适用，不填0秒。AI解释缺源，不猜回卷或默认均分。</p>
- <button onClick={()=>navigate('workspace','FIN-05')}>独立成本结果与原经济根</button><button onClick={()=>navigate('reports','RPT-020')}>能源两输出变体</button></>}
+ <button onClick={()=>navigate('workspace','FIN-05')} data-drilldown-kind="navigation">独立成本结果与原经济根</button><button onClick={()=>navigate('reports','RPT-020')} data-drilldown-kind="navigation">能源两输出变体</button></>}
  </section>;
 }

@@ -18,6 +18,6 @@ export function PeriodObjectDetails({detail,page,model,product,source,initialSec
  {section==='recovery'&&<>{card(detail.use)}<div className="handoff-steps"><span>导入 / 纠正 / 修复 / 正常写</span><b>→</b><span>同范围当前保护与来源水位</span><b>→</b><span>真实完成回执 / 后续再关</span></div>
  <p>同key已完成回放不再消耗许可次数或推进水位，只读/AI不冒正式写。迟到离线或银行事实与新经济效力分开核，不带旧批准跨期间。</p>
  <p className="notice">报表定义影响不等已发布报表字节；原快照保留，恢复不自动重算库存、工资、核销或付款。FIN02与本页各保准确AV但共用同一期间事实，不重复关闭。</p>
- <button onClick={()=>navigate('workspace','FIN-02')}>同一期间的会计责任页</button><button onClick={()=>navigate('database','period_reopen_use')}>许可使用与原回执关系</button></>}
+ <button onClick={()=>navigate('workspace','FIN-02')} data-drilldown-kind="navigation">同一期间的会计责任页</button><button onClick={()=>navigate('database','period_reopen_use')} data-drilldown-kind="navigation">许可使用与原回执关系</button></>}
  </section>;
 }

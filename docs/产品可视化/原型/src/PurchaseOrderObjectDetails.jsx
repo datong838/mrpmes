@@ -13,16 +13,16 @@ export function PurchaseOrderObjectDetails({detail,page,model,product,source,ini
  {detail.allocationExamples.length>0&&<div className="table-wrap" tabIndex="0" aria-label="采购双单位分配独立例"><table><thead><tr><th>来源示意</th><th>需求原数量</th><th>采购承接量</th><th>真实来源</th></tr></thead><tbody>{detail.allocationExamples.map(a=><tr key={a.label}><td>{a.label}</td><td>{a.requestQuantity} kg示意</td><td>{a.orderQuantity} kg示意</td><td>原申请行 / 换算 / 批准未读</td></tr>)}</tbody></table></div>}
  <p>原allocate不可改，部分调整同事务整段release再建立保留/新段；不是把原60就地改40。吨/公斤不能同数字搬，恒等换算也有固定解释，当前完整事件与需求余额未读。</p>
  <p className="notice">多来源request_line_id可为NULL仅单来源导航投影，不表示无计划。真实无需求需明确例外。主量、收货、金额在RPT010先按采购行归约，JOIN两个分配不能倍增100。</p>
- <button onClick={()=>navigate('database','purchase_demand_allocation')}>不可变承接与整段释放关系</button></>}
+ <button onClick={()=>navigate('database','purchase_demand_allocation')} data-drilldown-kind="navigation">不可变承接与整段释放关系</button></>}
  {section==='receipt'&&<><div className="stat-grid">{[['独立例批准采购',r.ordered],['实际收货例',r.received],['未交数量例',r.notReceived],['质量可用例',r.qualified]].map(([label,value])=><div className="stat" key={label}><span>{label} kg</span><strong>{value}</strong></div>)}</div>
  <div className="quantity-track"><span style={{width:'70%'}}>实收内合格70</span><span style={{width:'10%',background:'#fff0dd',color:'#7b4c12'}}>隔离10</span><span style={{width:'20%',background:'#edf0f5',color:'#596679'}}>未交20</span></div>
  <p className="notice">100−80=20未交，不能用100−70=30。实收80内的隔离10不重新变采购未交。实际实收/关闭/冻结责任全集未读，不能拿独立示例替真实余量。</p>
  <p>催交保原承诺、日期变化及责任，不造本页现行三入口之外的写命令。收货、质量用途和结算分别负责，供应商停用或报价到期不抹原在外物理事实。</p>
- <button onClick={()=>navigate('workspace','WH-01')}>真实实收与补来源</button><button onClick={()=>navigate('workspace','QLT-03')}>原质量用途与隔离处置</button></>}
+ <button onClick={()=>navigate('workspace','WH-01')} data-drilldown-kind="navigation">真实实收与补来源</button><button onClick={()=>navigate('workspace','QLT-03')} data-drilldown-kind="navigation">原质量用途与隔离处置</button></>}
  {section==='commercial'&&<><div className="qualification-preview"><div><b>本例价状态</b><strong>{p.state||'未知'}</strong></div><div><b>本例独立单价</b><strong>{p.unitPrice===null?'尚缺价格':p.unitPrice+' CNY/单位'}</strong></div><div><b>实际商业修订</b><strong>尚未读取</strong></div></div>
  <p>{p.state===null?'当前价格情境未识别，原字段保持未知。':p.state==='pending'?'真实pending的单价/税率为NULL，不用0消除待补任务。':p.free?'免费例是confirmed+0.0000，free只是界面情境，不新增数据库price_state=free。原免费/保修依据、真实税率与独立批准仍待核。':'价确认的独立例不等已经收货、验收、开票、结算或付款；实际税率、价单位/税基/政策仍未读。'}</p>
  <div className="handoff-steps"><span>阶梯基数100</span><b>→</b><span>旧实收80保原价</span><b>→</b><span>未来20另准新商业版</span></div>
  <p>原币、主量单位、计价单位、税基、舍入和价源各保固定版本。改价不改需求分配；旧实收缺价/更正走真实已收计价，不能借未来变价重算历史或重入库存。</p>
- <button onClick={()=>navigate('workspace','BUY-01')}>原来价许可与可比范围</button><button onClick={()=>navigate('workspace','FIN-02')}>原应付与发票期间核对</button></>}
+ <button onClick={()=>navigate('workspace','BUY-01')} data-drilldown-kind="navigation">原来价许可与可比范围</button><button onClick={()=>navigate('workspace','FIN-02')} data-drilldown-kind="navigation">原应付与发票期间核对</button></>}
  </section>;
 }

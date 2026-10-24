@@ -22,7 +22,7 @@ export function FieldProductionReview({objectKey,actions,openAction}){
  {route==='none'?<><label className="stack-label">无耗用原因说明<textarea aria-label="报工无耗用原因" value={reason} onChange={e=>setReason(e.target.value)} placeholder="真实原因和批准仍需分别核对"/></label><p>说明不等于批准；本次确无耗用时不夹带隐藏耗用分量。</p></>:<p className="muted">{route==='direct_issue'?'核直交的库存→保管→原生耗用同一链，不重复记领料和耗用。':route==='staged_use'?'核原保管及本次真实耗用分量；保管不等于已经使用。':route==='direct_remainder'?'沿原直交锚及真实现场余料证据，核本次实际耗用；不造新出库、假保管或未来耗用。':'未核实不默认路径或用量。'}</p>}</div>
  <details className="business-group"><summary>3 · 实际劳动与来源核对</summary><div className="group-content"><label className="stack-label">实际劳动分钟原文本<input aria-label="报工实际劳动分钟" inputMode="decimal" value={minutes} onChange={e=>setMinutes(e.target.value)} placeholder="真实发生后记录"/></label><p>人员、代录人、工序、设备、班组、班次与发生时点分别核。实际劳动和订单分摊分开，不由产出倒算工资。人工记录不强制伪造设备事件。</p></div></details>
  <div className="field-count-value" role="status"><span>本次未保存的产出原文本</span><strong>{quantity.trim()===''?'尚未填写':quantity}</strong><small>单位 {unit.trim()||'待核'} · 不自动计订单完成、不作质量放行</small></div>
- <button className="primary" disabled={!action} onClick={()=>openAction({...action,reviewObject:objectKey,reviewScenario:snapshot})}>进入准确人工报工准备</button>
+ <button className="primary" disabled={!action} onClick={()=>openAction({...action,reviewObject:objectKey,reviewScenario:snapshot})} data-drilldown-kind="task">进入准确人工报工准备</button>
  <details className="business-group"><summary>异常、更正与本次准备的边界</summary><div className="group-content"><p>结果未知保原键查询，不换键重报。劳动纠正和物理更正须回专业任务核原分量及后继责任；自动报工、输出计划发布和设备收件沿各自职责。</p><p>摘要不自动写入原生正文，不产生耗用、库存、订单完成或工资。格式、精度和真实单位仍核准确表单；已有原尝试优先恢复，不被本次试填覆盖。</p></div></details>
  </section>;
 }

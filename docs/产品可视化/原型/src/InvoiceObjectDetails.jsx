@@ -12,12 +12,12 @@ export function InvoiceObjectDetails({detail,page,model,product,source,initialSe
  {section==='allocation'&&<><div className="two-column">{card(detail.line)}{card(detail.allocation)}</div>{card(detail.voidRecord)}
  <div className="handoff-steps"><span>原票 / 红票真实原件</span><b>→</b><span>同票行与原债分量</span><b>→</b><span>原完成回执及当前效力</span></div>
  <p>金额型行不造数量/单位；红票逐行追原票，累计净税和原量有界，不能抄发货重量作计价量。净税总额从真实行归约，不取第一条来源。</p>
- <p className="notice">作废追加原票证据和真实状态，不能作废时走真实冲红。作废响应无金额不等0冲减，未知外部结果保unknown；不删原票、不撤发运、不自动退款或减债。</p><button onClick={()=>navigate('workspace','FIN-01')}>回原结算价税与来源</button></>}
+ <p className="notice">作废追加原票证据和真实状态，不能作废时走真实冲红。作废响应无金额不等0冲减，未知外部结果保unknown；不删原票、不撤发运、不自动退款或减债。</p><button onClick={()=>navigate('workspace','FIN-01')} data-drilldown-kind="navigation">回原结算价税与来源</button></>}
  {section==='aging'&&<>{card(detail.document)}<div className="qualification-preview"><div><b>独立到期日</b><strong>{e.dueOn}</strong></div><div><b>独立票面日</b><strong>{e.invoiceOn}</strong></div><div><b>独立截至日</b><strong>{e.asOf}</strong></div></div>
  <div className="compare-grid"><article className="order-grain-card"><h3>独立逾期日差：6天</h3><p>10月21日−10月15日=6天，仅日期日差例；票面16日不改为5天，不用创建时刻替到期日。真实账龄桶和企业日界仍按受控政策。</p></article><article className="order-grain-card"><h3>真实未清余额：尚待核</h3><p>原债/贷项、核销与反向分别先归约，再按主体/方向/币种及指定截点关联；缺完整来源不填0。预收预付、争议、冻结和未票单列。</p></article></div>
- <button onClick={()=>navigate('reports','RPT-015')}>查看原债粒度账龄输出</button><button onClick={()=>navigate('workspace','FIN-03')}>核原款与净核销</button></>}
+ <button onClick={()=>navigate('reports','RPT-015')} data-drilldown-kind="navigation">查看原债粒度账龄输出</button><button onClick={()=>navigate('workspace','FIN-03')} data-drilldown-kind="navigation">核原款与净核销</button></>}
  {section==='period'&&<><div className="handoff-steps"><span>会计核对原债 / 原票</span><b>→</b><span>跨域必要来源与阻断</span><b>→</b><span>同一期间受权关闭 / 限定重开</span></div>
  <div className="compare-grid"><article className="order-grain-card"><h3>同一事实，两种岗位视图</h3><p>FIN02与FIN06各保准确动作身份，指向同period/scope。税票无缺项不证明其它域无阻断，输入期望0不证明真实全集为0。</p></article><article className="order-grain-card"><h3>历史保留，当前写另核</h3><p>关期不删除历史，重开只限获准主体/原关闭范围/命令/窗口；不自动改账、退款或重算工资。真实关期准备度尚未读取。</p></article></div>
- <p className="notice">AI只用当前有权事实解释账龄与缺证；银行原件、个人工资、私有请求结果不直接进知识库，知道原件ID不授字节读取权。</p><button onClick={()=>navigate('workspace','FIN-06')}>完整期间范围与阻断核对</button></>}
+ <p className="notice">AI只用当前有权事实解释账龄与缺证；银行原件、个人工资、私有请求结果不直接进知识库，知道原件ID不授字节读取权。</p><button onClick={()=>navigate('workspace','FIN-06')} data-drilldown-kind="navigation">完整期间范围与阻断核对</button></>}
  </section>;
 }

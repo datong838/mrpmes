@@ -43,7 +43,7 @@ export function ActionDirectory({actions,rules=[],openAction,initialUnit='',stor
    <button onClick={reset}>重置任务筛选</button>
   </div>
   <p role="status">匹配 {result.total} / {entries.length} 项 · 第 {result.page+1} / {result.pages} 页 · 每页最多12项</p>
-  <div className="action-grid">{result.visible.map(e=><button key={e.action.unit} className="action-card" onClick={()=>openAction(e.action)}>
+  <div className="action-grid">{result.visible.map(e=><button key={e.action.unit} className="action-card" onClick={()=>openAction(e.action)} data-drilldown-kind="task">
    <small>{e.categoryLabel}</small><strong>{e.label}</strong><span>{e.description}</span><small>{e.action.code}</small><small>准确变体 {e.action.av} · 单元 {e.action.unit}</small>
   </button>)}</div>
   {!result.total&&<div className="empty-state">当前条件没有匹配任务；可重置筛选查看本工作区全部入口。</div>}

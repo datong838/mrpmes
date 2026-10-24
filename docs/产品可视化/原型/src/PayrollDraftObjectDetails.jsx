@@ -20,6 +20,6 @@ export function PayrollDraftObjectDetails({detail,page,model,product,client,sour
  <p className="notice">commission_run没有legal_entity_id，归属沿source_financial_line→document真实父核，不按同名销售员猜JOIN。原准确动作必需interestRun，不因模型列可NULL就删必填或造假日息；确不适用需受控新合同。预计兑现不自动工资义务、应付或付款。</p></>}
  {section==='handoff'&&<><div className="handoff-steps"><span>原来源 / 差异 / 异常</span><b>→</b><span>工资或提成独立草算</span><b>→</b><span>真实独立批准发布</span><b>→</b><span>实际款与清偿另核</span></div>
  <div className="compare-grid"><article className="order-grain-card"><h3>差异保持可解释</h3><p>缺工价、源未知或不守恒保对应异常，不补0或删员工。草算不创建正式statement/basis/payment；已更正源标影响待重算，原发布保留。</p></article><article className="order-grain-card"><h3>权限与私密计算档</h3><p>销售本人、HR、财务各按目的看投影；客户利润/他人工资/完整计算快照不入通用Wiki。AI解释缺项及政策，不猜单价、任职或替人签批。</p></article></div>
- <button onClick={()=>navigate('workspace','HR-03')}>正式责任与独立发布</button><button onClick={()=>navigate('workspace','FIN-05')}>同劳动的独立成本口径</button><button onClick={()=>navigate('workspace','FIN-07')}>原客户日息任务</button></>}
+ <button onClick={()=>navigate('workspace','HR-03')} data-drilldown-kind="navigation">正式责任与独立发布</button><button onClick={()=>navigate('workspace','FIN-05')} data-drilldown-kind="navigation">同劳动的独立成本口径</button><button onClick={()=>navigate('workspace','FIN-07')} data-drilldown-kind="navigation">原客户日息任务</button></>}
  </section>;
 }

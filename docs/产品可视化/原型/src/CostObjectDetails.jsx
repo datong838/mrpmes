@@ -20,7 +20,7 @@ export function CostObjectDetails({detail,page,model,product,source,initialSecti
  {section==='publication'&&<><div className="two-column">{card(detail.scope)}{card(detail.event)}</div><div className="handoff-steps"><span>完整草算固定结果</span><b>→</b><span>当前源 / 双侧预算 / 独立批准</span><b>→</b><span>替本scope头并保历史</span></div>
  <p>发布只登记固定成本结果，不自动总账、库存估值或付款。不可变context/event不造row_version，真实可变scope/root版本仍核。新产品按cost_native.2候选，不因历史NULL分支开放新正式旁路。</p>
  <div className="compare-grid"><article className="order-grain-card"><h3>数量用途重归</h3><p>独立A100→B60再B→C40，A40/B20/C40。反原A→B30还受B当前20限制；先真实有据回转才另核，不用原未反60冒可逆30。</p></article><article className="order-grain-card"><h3>估值与物理分别负责</h3><p>用途重归不改原耗料、库存、质量、劳动或已发布成本。金额待独立估值/新计算/受权发布，不能用将来重算承诺清已占来源。</p></article></div>
- <button onClick={()=>navigate('workspace','FIN-06')}>核期间范围与受限恢复</button><button onClick={()=>navigate('workspace','ENE-02')}>能源分摊与独立估值</button></>}
+ <button onClick={()=>navigate('workspace','FIN-06')} data-drilldown-kind="navigation">核期间范围与受限恢复</button><button onClick={()=>navigate('workspace','ENE-02')} data-drilldown-kind="navigation">能源分摊与独立估值</button></>}
  {section==='exercise'&&<><p className="eyebrow">独立任务教案 · 与当前合成对象分开</p><CostPublishTaskReview product={product} model={model} source={source}/></>}
  </section>;
 }

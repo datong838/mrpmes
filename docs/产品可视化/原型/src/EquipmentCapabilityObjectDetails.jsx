@@ -12,9 +12,9 @@ export function EquipmentCapabilityObjectDetails({detail,page,model,product,sour
  <p className="notice">小时产能与并发容量不是同一量纲，不能直接互抄。真实预约/占用全集、UOM、单位换算、当前头/批准未读，算术3不授当前可用或开工。</p></>}
  {section==='calendar'&&<><div className="two-column">{card(detail.resource)}{card(detail.calendar)}</div><div className="handoff-steps"><span>真实资源与同父能力版</span><b>→</b><span>时区 / 半开覆盖 / 工作与保留</span><b>→</b><span>预约承诺与实际占用另核</span></div>
  <p>exclusive的工作/hold量均NULL，共享量按真实正容量和单位。未覆盖时间不补工作窗，未知时区不取浏览器时区。真实manual文档生命周期可有行版，不编常数1或一概抹版本。</p>
- <p className="notice">发布日历不抹原预约或清现场hold，注册资源也不自动有有效容量。变更须核完整承诺影响、当前资格与真实批准；维修人员不能改产能备注消除冲突。</p><button onClick={()=>navigate('workspace','PLN-03')}>派工材料与资源承诺</button><button onClick={()=>navigate('workspace','SHOP-03')}>当前现场认知与占用</button></>}
+ <p className="notice">发布日历不抹原预约或清现场hold，注册资源也不自动有有效容量。变更须核完整承诺影响、当前资格与真实批准；维修人员不能改产能备注消除冲突。</p><button onClick={()=>navigate('workspace','PLN-03')} data-drilldown-kind="navigation">派工材料与资源承诺</button><button onClick={()=>navigate('workspace','SHOP-03')} data-drilldown-kind="navigation">当前现场认知与占用</button></>}
  {section==='commission'&&<><div className="two-column">{card(detail.commissioning)}{card(detail.qualification)}</div><div className="handoff-steps"><span>定义已发布</span><b>→</b><span>真实投用核验</span><b>→</b><span>同依据两类验收</span><b>→</b><span>有限技术恢复</span></div>
  <p>初次投用不造维修单；new_install/relocation/requalification/legacy_verified各有真实范围及时间。记录投用不自动ready，也不伪造过去批准或现场已开机。</p>
- <p className="notice">保养到期形成责任任务及适用限制，不伪造已保养。资格初生unknown；新故障/失效按原范围限制，旧恢复保历史。具体保养周期和独立验收采用企业受准政策。</p><button onClick={()=>navigate('workspace','EQ-02')}>真实维修责任与完成</button><button onClick={()=>navigate('workspace','EQ-03')}>双验收与有限恢复</button></>}
+ <p className="notice">保养到期形成责任任务及适用限制，不伪造已保养。资格初生unknown；新故障/失效按原范围限制，旧恢复保历史。具体保养周期和独立验收采用企业受准政策。</p><button onClick={()=>navigate('workspace','EQ-02')} data-drilldown-kind="navigation">真实维修责任与完成</button><button onClick={()=>navigate('workspace','EQ-03')} data-drilldown-kind="navigation">双验收与有限恢复</button></>}
  </section>;
 }

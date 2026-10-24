@@ -25,18 +25,18 @@ export function ActionReviewRecords({records,counts,source,coverageSource}){
 
   <div className="table-wrap" tabIndex={0} aria-label="逐动作专项核查记录"><table><thead><tr><th>准确动作</th><th>职责与位置</th><th>具体专项范围</th><th>原记录</th></tr></thead><tbody>{rows.slice(current*12,current*12+12).map(row=><tr key={row.unit}><td><strong>{row.code}</strong><small className="block-code">{row.unit}</small><small className="block-code">{row.av}</small></td>
 
-   <td>{callers[row.caller]||row.caller}{row.pageIds.map(id=><button className="text-button" key={id} onClick={()=>navigate('workspace',id)}>{id}</button>)}</td>
+   <td>{callers[row.caller]||row.caller}{row.pageIds.map(id=><button className="text-button" key={id} onClick={()=>navigate('workspace',id)} data-drilldown-kind="navigation">{id}</button>)}</td>
 
    <td>{row.scopedReviews.length?<details><summary>{row.scopedReviews.length}条局部记录 · 完整动作尚未据此验收</summary>
 {row.scopedReviews.map(review=><article className="action-review-evidence" key={review.id}><h4>{actionReviewTypeLabels[review.type]||review.type} · {review.label}</h4><p>{review.scope}</p>
 <p>{review.browserScope}</p>
 {review.fieldPaths.length>0&&<details><summary>所列{review.fieldPaths.length}个字段路径</summary>
 <ul>{review.fieldPaths.map(path=><li key={path}><code>{path}</code></li>)}</ul></details>
-}<a href={'/新MES方案导航.html#doc='+encodeURIComponent(review.docId)} target="_blank" rel="noreferrer">阅读本专项说明 ↗</a><button className="text-button" onClick={()=>source?.({title:row.code+' · '+review.label,reference:{...coverageSource,pointer:review.recordPointer},content:review})}>查看专项准确记录</button></article>)}</details>
+}<a href={'/新MES方案导航.html#doc='+encodeURIComponent(review.docId)} target="_blank" rel="noreferrer">阅读本专项说明 ↗</a><button className="text-button" onClick={()=>source?.({title:row.code+' · '+review.label,reference:{...coverageSource,pointer:review.recordPointer},content:review})} data-drilldown-kind="source">查看专项准确记录</button></article>)}</details>
 :<p>当前专项索引未纳入此单元。基础阅读和原表单范围仍读原记录，不补成完成或未读。</p>
 }</td>
 
-   <td><button onClick={()=>source?.({title:row.code+' · 单元建设范围',reference:{...coverageSource,pointer:row.recordPointer},content:row})}>准确单元记录</button></td>
+   <td><button onClick={()=>source?.({title:row.code+' · 单元建设范围',reference:{...coverageSource,pointer:row.recordPointer},content:row})} data-drilldown-kind="source">准确单元记录</button></td>
 </tr>)}</tbody></table></div>
   {!rows.length&&<p>当前筛选没有记录；可切换全部领域单元或清空搜索。</p>
 }
