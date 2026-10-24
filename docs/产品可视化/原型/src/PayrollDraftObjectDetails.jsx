@@ -1,11 +1,13 @@
 import React,{useState} from 'react';
 import {NativeRecordCard} from './NativeRecordCard';
 import {navigate} from './router';
-export function PayrollDraftObjectDetails({detail,page,model,product,source,initialSection='sources'}){
+import {PayrollCalculationTaskReview} from './PayrollCalculationTaskReview';
+export function PayrollDraftObjectDetails({detail,page,model,product,client,source,initialSection='sources'}){
  const [section,setSection]=useState(initialSection),s=detail.sharingExample,c=detail.componentSignExample;
  const card=record=><NativeRecordCard record={record} page={page} model={model} product={product} source={source}/>;
  return <section className="card"><div className="section-head"><div><p className="eyebrow">劳动原量 / 分配分钟 / 项目方向 / 独立提成草算</p><h2>工资来源与提成分项草算</h2></div><span className="pill">{detail.objectKey} · 部分合成读取</span></div>
- <div className="tabs">{[['sources','原劳动与共享分摊'],['component','工资项目与方向'],['commission','提成来源与费用归属'],['handoff','草算差异与独立发布']].map(([id,label])=><button key={id} className={section===id?'active':''} onClick={()=>setSection(id)}>{label}</button>)}</div>
+ <div className="tabs">{[['sources','原劳动与共享分摊'],['component','工资项目与方向'],['commission','提成来源与费用归属'],['handoff','草算差异与独立发布'],...(page.pageId==='HR-02'?[['calculation','同次草算依据与结果']]:[])].map(([id,label])=><button key={id} className={section===id?'active':''} onClick={()=>setSection(id)}>{label}</button>)}</div>
+ {section==='calculation'&&page.pageId==='HR-02'&&<PayrollCalculationTaskReview product={product} model={model} page={page} client={client} source={source}/>}
  {section==='sources'&&<>{card(detail.run)}<div className="qualification-preview"><div><b>独立原实际分钟</b><strong>{s.actualMinutes}</strong></div><div><b>员工A分配分钟</b><strong>{s.allocatedA}</strong></div><div><b>员工B分配分钟</b><strong>{s.allocatedB}</strong></div></div>
  <p className={s.conserved?'notice':'notice error'}>{s.conserved?'40＋20=60守恒，原实际60不再加一次变120。':'40＋30=70超过原60，不能删人或补0凑齐，仍保原实际劳动。'}</p>
  <p>劳动锚与月载荷按完整时间身份读取，原任职时窗/考勤/规则/计价/舍入各有来源。今天离职不抹原劳动及历史尾薪；当前操作者仍须有权，不对所有固定项强求今天作业资格。</p>

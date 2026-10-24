@@ -84,8 +84,10 @@ registry=[
  ('complete_task_lesson','field_presentation','工程组包与排程采纳完整独立教案','完整任务演练公共接线有限验证.json','建设方案.md','rows',set()),
  ('inspection_cost_touch_complete_task','field_presentation','检验成本触摸完整独立教案','检验成本触摸完整任务公共接线有限验证.json','建设方案.md','rows',set()),
  ('source_definition_summary','field_presentation','原定义易读摘要三准确代表','原定义速读公共有限验证.json','建设方案.md','rows',set()),
- ('wiki_submission_complete_task','field_presentation','Wiki完整送审独立教学','Wiki与字段外键公共接线有限验证.json','建设方案.md','rows',set())]
+ ('wiki_submission_complete_task','field_presentation','Wiki完整送审独立教学','Wiki与字段外键公共接线有限验证.json','建设方案.md','rows',set()),
+ ('payroll_mobile_import_views','terminal_presentation','同次草算移动维修与导入分支图','工资移动维修导入图公共接线有限验证.json','建设方案.md','rows',set())]
 scopes={
+ 'payroll_mobile_import_views':'仅HR02一次草算/移动EQ02三准确责任/平台两导入动作职责图，6+6+15截点/76源窗含重复/7跨页导航；不代全原B/61目标/全链路或正式业务验收。',
  'source_definition_summary':'仅3准确任务所选原Schema摘要/原始JSON及窄屏代表，不推全部字段深读或业务执行。',
  'wiki_submission_complete_task':'仅DOC02准确送审独立教学5情境/3错关联/8源窗/2导航，非真实送审发布/全动作验收；数据库结构证据单列。',
  'inspection_cost_touch_complete_task':'仅3准确任务固定教案的完整HTML路径/所列7-8-6情境/38出处窗/8导航；不代全原B、全部分支或正式业务/认证/设备/原unknown验收。',
