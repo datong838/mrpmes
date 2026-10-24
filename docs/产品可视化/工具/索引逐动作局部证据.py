@@ -81,8 +81,10 @@ registry=[
  ('route_report_commercial_input','field_presentation','路线报工商业当前原行关联','路线报工商业输入关联公共接线有限验证.json','建设方案.md','rows',set()),
  ('order_story_upstream_task_location','navigation_labels','上游教学准确职责定位返回','订单教学上游准确任务定位有限验证.json','建设方案.md','rows',set()),
  ('shipment_depth_input','field_presentation','实际发运八深层原节点控件','发运深层原字段公共接线有限验证.json','建设方案.md','rows',set()),
- ('complete_task_lesson','field_presentation','工程组包与排程采纳完整独立教案','完整任务演练公共接线有限验证.json','建设方案.md','rows',set())]
+ ('complete_task_lesson','field_presentation','工程组包与排程采纳完整独立教案','完整任务演练公共接线有限验证.json','建设方案.md','rows',set()),
+ ('inspection_cost_touch_complete_task','field_presentation','检验成本触摸完整独立教案','检验成本触摸完整任务公共接线有限验证.json','建设方案.md','rows',set())]
 scopes={
+ 'inspection_cost_touch_complete_task':'仅3准确任务固定教案的完整HTML路径/所列7-8-6情境/38出处窗/8导航；不代全原B、全部分支或正式业务/认证/设备/原unknown验收。',
  'complete_task_lesson':'仅2准确任务的完整独立教学路径/所列场景/24源窗/7导航；不代原完整业务、当前源/批准/原unknown或正式服务验收。',
  'order_story_upstream_task_location':'仅7教学截点20职责到14准确任务的100定位返回；不传业务/金额/批准，不代完整办理。',
  'shipment_depth_input':'仅准确发运8深层节点12原叶的有限控件及23出处窗；10可编辑/2const只定义，非全B、全发运或其它172占位完成。',
