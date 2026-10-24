@@ -82,8 +82,12 @@ registry=[
  ('order_story_upstream_task_location','navigation_labels','上游教学准确职责定位返回','订单教学上游准确任务定位有限验证.json','建设方案.md','rows',set()),
  ('shipment_depth_input','field_presentation','实际发运八深层原节点控件','发运深层原字段公共接线有限验证.json','建设方案.md','rows',set()),
  ('complete_task_lesson','field_presentation','工程组包与排程采纳完整独立教案','完整任务演练公共接线有限验证.json','建设方案.md','rows',set()),
- ('inspection_cost_touch_complete_task','field_presentation','检验成本触摸完整独立教案','检验成本触摸完整任务公共接线有限验证.json','建设方案.md','rows',set())]
+ ('inspection_cost_touch_complete_task','field_presentation','检验成本触摸完整独立教案','检验成本触摸完整任务公共接线有限验证.json','建设方案.md','rows',set()),
+ ('source_definition_summary','field_presentation','原定义易读摘要三准确代表','原定义速读公共有限验证.json','建设方案.md','rows',set()),
+ ('wiki_submission_complete_task','field_presentation','Wiki完整送审独立教学','Wiki与字段外键公共接线有限验证.json','建设方案.md','rows',set())]
 scopes={
+ 'source_definition_summary':'仅3准确任务所选原Schema摘要/原始JSON及窄屏代表，不推全部字段深读或业务执行。',
+ 'wiki_submission_complete_task':'仅DOC02准确送审独立教学5情境/3错关联/8源窗/2导航，非真实送审发布/全动作验收；数据库结构证据单列。',
  'inspection_cost_touch_complete_task':'仅3准确任务固定教案的完整HTML路径/所列7-8-6情境/38出处窗/8导航；不代全原B、全部分支或正式业务/认证/设备/原unknown验收。',
  'complete_task_lesson':'仅2准确任务的完整独立教学路径/所列场景/24源窗/7导航；不代原完整业务、当前源/批准/原unknown或正式服务验收。',
  'order_story_upstream_task_location':'仅7教学截点20职责到14准确任务的100定位返回；不传业务/金额/批准，不代完整办理。',

@@ -30,5 +30,10 @@ for key,path in [('measurements','/properties/business/properties/payload/proper
 prose=[]
 for name,scope in [('271-U21现代检验结果提交人工来源缺样与选择完整契约.md','full sections1-6 and closing source/kind/eligibility, read in330 audit'),('全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/生产计划现场质量63入口详细设计收口515.md','sections2/6-7/10-11; no whole63 task validation claim')]:
  path='docs/system/新MES系统设计/'+name;prose.append({'path':path,'sha256':sha(path),'actualReading':scope});refs.append({'key':'prose'+str(len(prose)),'title':name,'reference':{'path':path,'sha256':sha(path),'pointer':''}})
+schema_keys={'business','result','measurements','missing','na','choices','correction'}
+for ref in refs:
+ if ref['key'] in schema_keys:
+  node=checked(ref['reference']);req(isinstance(node,dict),'original schema object '+ref['key']);ref['schema']=node
+req(sum('schema' in x for x in refs)==7,'seven exact schema snapshots; no prose or surface schema')
 teaching=load('docs/产品可视化/原型/src/inspection-result-task-review-teaching-data.json');req(len(teaching['cases'])==7 and len({x['id'] for x in teaching['cases']})==7,'seven independent fixed cases')
 out={'teachingCases':teaching['cases'],'modelSource':s['working_model'],'guard':{'action':a,'surface':surface,'pageId':'QLT-02','handoffPageId':'QLT-03'},'B':f['rootSource'],'R':r['rootSource'],'refs':refs,'positions':[{'path':x['path'],'source':x['source']} for x in positions],'actualReading':prose,'lessonOnly':True,'noRuntimePermissionIssued':True};O.write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n');E.write_text(json.dumps({'status':'FINITE_SOURCE_PINNING_NOT_LESSON_BROWSER_OR_BUSINESS_VALIDATION','finiteChecks':len(checks),'checks':checks,'units':1,'baseFields':len(f['fields']),'recursivePositions':len(positions),'source':{'B':out['B'],'R':out['R']},'actualReading':prose,'output':{'path':str(O.relative_to(R)),'sha256':sha(str(O.relative_to(R)))},'sharedOrSchemaChanged':False,'browserExecuted':False},ensure_ascii=False,indent=2)+'\n');print(json.dumps({'finiteChecks':len(checks),'positions':len(positions)}))

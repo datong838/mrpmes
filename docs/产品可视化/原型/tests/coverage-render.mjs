@@ -1749,7 +1749,7 @@ try{
   assert.equal(snapshot.actionRecords.length,613);assert.equal(snapshot.actionRecordCounts.withScopedRecords,613);
   const engineering=snapshot.actionRecords.find(a=>a.code==='rule.engineeringSpec.createDraft');assert.equal(engineering.scopedReviews.find(r=>r.id==='labor').label,'客户权源与有效性配置');
   const archive=JSON.parse(fs.readFileSync('../核查/检查点精简前原字节元信息.json','utf8'));assert.equal(createHash('sha256').update(fs.readFileSync('../../../'+archive.path)).digest('hex'),archive.sha256);assert.equal(fs.statSync('../../../'+archive.path).size,archive.bytes);
-  const reviewCount=snapshot.actionRecords.reduce((n,row)=>n+row.scopedReviews.length,0);assert.equal(reviewCount,1508);
+  const reviewCount=snapshot.actionRecords.reduce((n,row)=>n+row.scopedReviews.length,0);assert.equal(reviewCount,1512);
   for(const row of snapshot.actionRecords)for(const review of row.scopedReviews){
    assert.equal(review.fullActionValidated,false);assert.match(review.docId,/^MDOC-[0-9]+$/);
    assert.ok(fs.existsSync('../../../'+review.evidence));assert.equal(createHash('sha256').update(fs.readFileSync('../../../'+review.evidence)).digest('hex'),review.evidenceSha256);
