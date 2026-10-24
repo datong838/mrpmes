@@ -1,0 +1,314 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "tables": [
+      {
+        "table": "customer_quote_revision",
+        "pointer": "/tables/388",
+        "columnsRead": [
+          "id",
+          "tenant_id",
+          "created_at",
+          "created_by",
+          "quote_id",
+          "revision_no",
+          "source_draft_revision_id",
+          "previous_revision_id",
+          "currency_code",
+          "quoted_at",
+          "valid_from",
+          "valid_until",
+          "policy_revision_id",
+          "approval_id",
+          "actual_author_employee_id",
+          "receipt_id",
+          "source_digest",
+          "note"
+        ],
+        "checksRead": [
+          "revision_no>0",
+          "valid_until>valid_from",
+          "currency_code ~ '^[A-Z]{3}$'"
+        ],
+        "fkComparison": "原161与副本逐值相同；不冒全部FK语义人工深读"
+      },
+      {
+        "table": "customer_quote_line",
+        "pointer": "/tables/390",
+        "columnsRead": [
+          "id",
+          "tenant_id",
+          "created_at",
+          "created_by",
+          "quote_id",
+          "revision_id",
+          "stable_line_id",
+          "previous_line_id",
+          "line_no",
+          "item_id",
+          "spec_revision_id",
+          "price_mode",
+          "price_basis",
+          "price_uom_id",
+          "unit_price",
+          "total_amount",
+          "raw_price",
+          "quantity_scope_kind",
+          "quantity_limit",
+          "quantity_uom_id",
+          "service_scope_policy_id",
+          "tax_basis",
+          "tax_rate",
+          "price_policy_revision_id",
+          "amount_policy_revision_id",
+          "rounding_policy_revision_id",
+          "algorithm_revision_id"
+        ],
+        "checksRead": [
+          "line_no>0",
+          "raw_price>=0 AND raw_price<>'NaN'::numeric",
+          "(price_mode IN ('market_formula','fixed_unit') AND price_basis IN ('per_uom','per_piece','per_weight','per_length') AND price_uom_id IS NOT NULL AND unit_price IS NOT NULL AND unit_price>=0 AND unit_price<>'NaN'::numeric AND total_amount IS NULL AND price_policy_revision_id IS NOT NULL AND amount_policy_revision_id IS NULL) OR (price_mode='manual_total' AND price_basis='fixed_total' AND price_uom_id IS NULL AND unit_price IS NULL AND total_amount IS NOT NULL AND total_amount>=0 AND total_amount<>'NaN'::numeric AND price_policy_revision_id IS NULL AND amount_policy_revision_id IS NOT NULL)",
+          "(quantity_scope_kind='unbounded' AND quantity_limit IS NULL AND quantity_uom_id IS NULL AND service_scope_policy_id IS NULL) OR (quantity_scope_kind='bounded' AND quantity_limit IS NOT NULL AND quantity_limit>0 AND quantity_limit<>'NaN'::numeric AND quantity_uom_id IS NOT NULL AND service_scope_policy_id IS NULL) OR (quantity_scope_kind='service' AND quantity_limit IS NULL AND quantity_uom_id IS NULL AND service_scope_policy_id IS NOT NULL)",
+          "price_mode<>'manual_total' OR quantity_scope_kind IN ('bounded','service')",
+          "tax_basis IN ('inclusive','exclusive') AND tax_rate BETWEEN 0 AND 1 AND tax_rate<>'NaN'::numeric",
+          "quantity_scope_kind<>'service' OR price_mode='manual_total'"
+        ],
+        "fkComparison": "原161与副本逐值相同；不冒全部FK语义人工深读"
+      },
+      {
+        "table": "quote_revision_scope_state",
+        "pointer": "/tables/399",
+        "columnsRead": [
+          "id",
+          "tenant_id",
+          "created_at",
+          "created_by",
+          "quote_id",
+          "quote_revision_id",
+          "state",
+          "version",
+          "replacement_revision_id",
+          "last_event_id"
+        ],
+        "checksRead": [
+          "version>0",
+          "(state IN ('active','retired') AND replacement_revision_id IS NULL) OR (state='superseded' AND replacement_revision_id IS NOT NULL)",
+          "replacement_revision_id IS NULL OR replacement_revision_id<>quote_revision_id"
+        ],
+        "fkComparison": "原161与副本逐值相同；不冒全部FK语义人工深读"
+      },
+      {
+        "table": "quote_acceptance_capacity",
+        "pointer": "/tables/404",
+        "columnsRead": [
+          "id",
+          "tenant_id",
+          "created_at",
+          "created_by",
+          "quote_line_id",
+          "version",
+          "used_quantity",
+          "quantity_uom_id",
+          "used_quote_basis_amount"
+        ],
+        "checksRead": [
+          "version>0",
+          "(used_quantity IS NULL AND quantity_uom_id IS NULL) OR (used_quantity IS NOT NULL AND used_quantity>=0 AND used_quantity<>'NaN'::numeric AND quantity_uom_id IS NOT NULL)",
+          "used_quote_basis_amount IS NULL OR (used_quote_basis_amount>=0 AND used_quote_basis_amount<>'NaN'::numeric)"
+        ],
+        "fkComparison": "原161与副本逐值相同；不冒全部FK语义人工深读"
+      },
+      {
+        "table": "quote_order_acceptance",
+        "pointer": "/tables/395",
+        "columnsRead": [
+          "id",
+          "tenant_id",
+          "created_at",
+          "created_by",
+          "quote_revision_id",
+          "quote_line_id",
+          "target_kind",
+          "sales_order_line_id",
+          "financial_line_id",
+          "quantity",
+          "uom_id",
+          "amount",
+          "accepted_at",
+          "evidence_revision_id",
+          "policy_revision_id",
+          "receipt_id",
+          "capacity_id",
+          "state",
+          "version"
+        ],
+        "checksRead": [
+          "(target_kind='order' AND sales_order_line_id IS NOT NULL AND financial_line_id IS NULL AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL AND amount IS NULL) OR (target_kind='service_debt' AND sales_order_line_id IS NULL AND financial_line_id IS NOT NULL AND quantity IS NULL AND uom_id IS NULL AND amount IS NOT NULL AND amount>=0 AND amount<>'NaN'::numeric)",
+          "state IN ('active','partially_reversed','fully_reversed')",
+          "version>0"
+        ],
+        "fkComparison": "原161与副本逐值相同；不冒全部FK语义人工深读"
+      },
+      {
+        "table": "quote_acceptance_reversal",
+        "pointer": "/tables/406",
+        "columnsRead": [
+          "id",
+          "tenant_id",
+          "created_at",
+          "created_by",
+          "acceptance_id",
+          "price_snapshot_id",
+          "target_kind",
+          "quantity",
+          "uom_id",
+          "amount",
+          "restored_quote_basis_amount",
+          "net_amount",
+          "tax_amount",
+          "gross_amount",
+          "policy_revision_id",
+          "approval_id",
+          "impact_snapshot_id",
+          "evidence_revision_id",
+          "receipt_id"
+        ],
+        "checksRead": [
+          "(target_kind='order' AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL AND amount IS NULL) OR (target_kind='service_debt' AND quantity IS NULL AND uom_id IS NULL AND amount IS NOT NULL AND amount>=0 AND amount<>'NaN'::numeric)",
+          "net_amount>=0 AND net_amount<>'NaN'::numeric",
+          "tax_amount>=0 AND tax_amount<>'NaN'::numeric",
+          "gross_amount>=0 AND gross_amount<>'NaN'::numeric",
+          "gross_amount=net_amount+tax_amount",
+          "restored_quote_basis_amount IS NULL OR (restored_quote_basis_amount>=0 AND restored_quote_basis_amount<>'NaN'::numeric)"
+        ],
+        "fkComparison": "原161与副本逐值相同；不冒全部FK语义人工深读"
+      }
+    ]
+  },
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/112-U21报价编辑草稿与受控送审发布详细契约.md",
+      "sha256": "968c1dce8da1a09b3b4cc272f29959e7b387aaa163aa8a39aa73bfc33efa44df",
+      "readingScope": "本波全文复读；原历史模型/接口统计不覆盖10现行选择"
+    },
+    {
+      "path": "docs/system/新MES系统设计/113-U21报价版本停用替代与整份报价批量重定价详细契约.md",
+      "sha256": "6ed1c367f3c94c3a97e200d415bcf3b3fe9c284a1cc845f196126a21c7a65d2f",
+      "readingScope": "本波全文复读；原历史模型/接口统计不覆盖10现行选择"
+    },
+    {
+      "path": "docs/system/新MES系统设计/114-U21订单商业条款与客户报价采纳部分撤销详细设计.md",
+      "sha256": "3a0e8440d812e85ce886c0bd66839bb474ba79246516457156c4dc7e4a9ca57f",
+      "readingScope": "本波全文复读；原历史模型/接口统计不覆盖10现行选择"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P1-需求订单工程75/需求订单客户工程75入口收口方案515.md",
+      "sha256": "3a2d22839380967c6e6be8e03d80cd90420ea9c360093639cafd7e6353399d98",
+      "readingScope": "第2职责表quote九项及102—126行当前源/锁/事务/岗位段定点；未冒整75深读"
+    }
+  ],
+  "readBindings": [
+    {
+      "fieldId": "F426-5235f47ca4e5",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/9"
+      }
+    },
+    {
+      "fieldId": "F426-73174261a46e",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/10"
+      }
+    },
+    {
+      "fieldId": "F426-0afe22c29f68",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/11"
+      }
+    },
+    {
+      "fieldId": "F426-ec409c9b9c56",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/12"
+      }
+    },
+    {
+      "fieldId": "F426-96b4f8799242",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/13"
+      }
+    },
+    {
+      "fieldId": "F426-d48344c45c87",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/14"
+      }
+    },
+    {
+      "fieldId": "F426-1a4d1c33e254",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/15"
+      }
+    },
+    {
+      "fieldId": "F426-c11ec07324fe",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/16"
+      }
+    },
+    {
+      "fieldId": "F426-790e3b73f470",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/17"
+      }
+    }
+  ],
+  "browser": {
+    "object": "DEMO-SAL-02-002",
+    "viewport": "1280x720",
+    "cases": [
+      "pending不造正式NULL行",
+      "零单位价0.00000000与无固定总额NULL",
+      "固定总额2500.0000与无单位价NULL",
+      "独立源余60/目标余10拒拟20，实际容量仍未读"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/报价002缺价pending不造正式NULL价-浏览器.png",
+      "docs/产品可视化/核查/报价002有据零单价与无总额NULL分开-浏览器.png",
+      "docs/产品可视化/核查/报价002源余60目标余10拟20不可采用-浏览器.png"
+    ]
+  },
+  "limits": "非10准确动作/全部市场公式与币税/批次尾差/全端、真实客户证据或SQL运行验收",
+  "currentModelChanged": false,
+  "progressBrowser": {
+    "counts": {
+      "partialNative": 19,
+      "scenarioSummary": 37,
+      "fullObjectValidated": 0,
+      "finiteChecks": 98
+    },
+    "filter": "SAL-02",
+    "result": "1/56工作区，部分原生详情、完整对象尚未验证",
+    "screenshot": "docs/产品可视化/核查/建设页19原生37摘要与SAL02有限记录-浏览器.png"
+  }
+}

@@ -1,0 +1,58 @@
+import definitions from './platform-control-result-definitions.json';
+const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+const labels={schemaVersion:'原结果格式修订',receiptId:'本次真实签收',completedAt:'实际完成时刻',result:'准确业务结果',status:'本次响应状态',receipt:'真实原签收信息',holdId:'准确原应用占用',previousRegistryVersion:'原占用登记版本',outcome:'实际释放结果',sourceUsed:'本次实际已用来源',domainFactsChanged:'是否改变正式业务事实',originalCommandResent:'是否重发原业务命令',created:'本次实际新建对象',changedControls:'本次实际变化控制',eventIds:'真实权限事件',invalidationTaskIds:'实际异步失效任务',decisionUsed:'本次实际权源决定原件',businessFactsReversed:'是否反转既有业务事实',externalEffectsExecuted:'是否执行外部动作',kind:'准确阶段或分支',id:'真实对象或原件身份',committedVersion:'真实提交后版本',revisionId:'准确真实修订',sha256:'原件字节摘要',schemaRevisionId:'真实Schema修订',authorityEffect:'本次真实权限效力',readAuthorizationEvidence:'本次真实读取授权依据',admissible:'实际预览可行性结论',report:'准确校验或评估报告',approvalRequestId:'真实审批申请',approvalId:'真实批准身份或空值',resolutionEventId:'真实审批处置事件',draftId:'原真实草稿',draftType:'准确注册草稿类型',draftRevisionId:'准确冻结草稿修订',draftVersion:'草稿真实版本',contentDigest:'实际冻结正文摘要',dependencySnapshotId:'真实同父依赖快照',validationReportId:'真实校验报告',conclusion:'实际校验结论',freezeState:'真实冻结状态',approvalRequestVersion:'审批申请实际版本',approvalStepId:'实际责任审批步骤',approvalStepVersion:'步骤真实版本',decision:'真实批准退回或拒绝',state:'本层实际状态',approvalBindingId:'真实独立批准绑定或空值',approvalBindingVersion:'批准绑定真实版本或空值',resolutionId:'本次真实处置记录',withdrawMode:'本次准确撤回方式',commandCode:'原准确命令',idempotencyKey:'原请求键',resultKind:'本次准确结果种类',replayed:'原结果回放标志',affectedObjects:'本次真实影响对象',objectType:'真实对象类型',objectId:'实际业务实体身份',revisionRef:'真实修订或版本引用',previewBatchId:'真实导入预览批次',inputSetId:'真实固定输入集合',inputSetDigest:'原固定输入集合摘要',sourceWatermarkDigest:'原来源水位摘要',targetContract:'准确目标合同分支',selectedRowCount:'真实选中行数',validRowCount:'真实校验通过行数',invalidRowCount:'真实不通过行数',rowResults:'逐原行真实结果',batchId:'实际导入批次',batchState:'实际导入批次状态',sourceRowKey:'原稳定来源行键',rowId:'真实原规范行',rowRevisionId:'准确原规范行修订',normalizedRequestDigest:'原规范目标请求摘要',errorCode:'真实安全错误码',reconciliationTaskId:'旧原响应任务字段（仅历史）',hasMore:'原完整结果是否还有后页',nextCursor:'同一冻结结果游标',targetKind:'原准确目标种类',targetId:'真实目标身份',targetVersion:'真实目标版本',deviceId:'真实来源设备身份',deviceVersion:'设备身份实际版本',deviceBindingId:'真实来源绑定',bindingVersion:'来源绑定实际版本',terminalId:'真实客户端终端身份',terminalVersion:'终端真实版本',revokedBindingCount:'真实撤销绑定数',publishedRevisionId:'真实发布内容修订',objectVersion:'对象真实版本',changeKind:'本次主资料变更类型',retirementRequestId:'真实停用申请',subjectId:'真实typed业务主体',approvedOpeningBatchId:'真实期初批次批准身份',noticeBatchId:'实际通知结果身份',planId:'准确原纠正计划',planVersion:'原纠正计划真实版本',scopeApplications:'本次真实范围应用记录',nativeReceiptId:'原生准确阶段真实签收',nativeResponseDocument:'原生实际响应原件',nativeEffectStage:'原生本次实际阶段',receiptBridge:'真实签收关联原件',planActionExecuted:'计划动作是否真实执行',economicEffectMustFollowNativeStage:'经济效力是否必须沿原生阶段',secondDomainEffect:'是否出现第二领域效力',applicationOuterReceiptId:'应用外层真实签收',nativeInvocationCountThisRequest:'本请求原生实际调用次数',nativeInvocationAttempted:'本次是否尝试原生调用',planState:'计划真实状态',sourceRowKey:'真实稳定来源行键',fullSchemaDigest:'原完整Schema摘要',branchPointer:'准确目标分支指针',branchDigest:'原分支摘要',manifestItemId:'真实清单目标项',requestSchemaRevisionId:'原请求Schema修订',commandRevisionId:'原真实命令修订',reasonCodes:'有权安全原因码',governanceOperation:'本次准确治理操作',followup:'真实独立复核后续',reviewId:'真实紧急使用复核',expiresAt:'真实有效截止',contentSchemaRevisionId:'原件真实内容Schema',contentDigest:'原件实际字节摘要'};
+export const platformControlResultLabel=field=>labels[typeof field==='string'?field:field?.name]||'';
+const cfg=(title,role,text)=>({title,role,text});
+const configs={
+ 'delegation.grantLimited':cfg('有限代理：原正常权源与当前条款共同限定','委托申请责任人与独立授权复核岗','代理只能来自委托人的正常assignment，不能转授代理或紧急grant；“本人/员工”含义不随受托人改。实际已授仍须读原结果和今天当前上限。'),
+ 'delegation.revoke':cfg('撤回代理：权威先拒，异步清理后续完成','获授代理收窄责任岗','撤回立即阻新准入，不等待会话/缓存清理ACK。旧已提交事实不倒销，已披露字节不能假装收回。'),
+ 'access.role.createDraft':cfg('角色草稿：保存候选，不授实际权限','权限角色编制岗','角色内容草稿不等已发布，不因复制管理员名称或user_role旧关系取得操作、工资或银行读取权。'),
+ 'access.role.reviseDraft':cfg('修改角色草稿：旧发布权源另行保留','权限角色编制岗','修改待审内容不自动切当前角色头；范围、字段、目的和期限需在同一完整合法路径内求交，不拼接两角色放大权限。'),
+ 'access.role.previewCopy':cfg('角色复制预览：只出报告，不授目标权限','获授角色复制评估岗','完整逐规则差异、当前上限和正反例核，admissible仍无授权效力；预览不预造未来角色/策略/任职ID。'),
+ 'access.role.publish':cfg('发布角色：准确冻结内容与当前可授上限一起核','角色发布与独立批准岗','真实角色控制头及修订、完整影响/批准匹配才发布。显式deny、对象ACL、内容目的和平台不变量始终优先，不由前端管理员角色推授权。'),
+ 'access.role.assign':cfg('建立角色任职：真实assignment不借旧关联表直接授权','获授角色任职经办与复核岗','核真实任职、条款、当前角色版和范围，不把同名人员/角色或一张关系表当当前权威。'),
+ 'access.assignment.publishTerms':cfg('发布任职条款：真实当前条款独立有版','任职条款发布与独立批准岗','同assignment真实控制头、原上限和有效窗共同核；角色修订与任职条款版本不能冒一版。'),
+ 'access.role.suspendAssignment':cfg('暂停任职：停未来准入，保原事实','任职限制责任岗','立即停新用途，保原历史与真实授权决定；不删除业务回执，不等待异步消费者处理完才生效。'),
+ 'access.role.resumeAssignment':cfg('恢复任职：重核当前可授图，不复用过期权','任职恢复与独立复核岗','恢复需要当前完整上限、deny、组织/对象关系与批准；旧active或原回执不是今天的许可证。'),
+ 'access.role.revokeAssignment':cfg('撤销任职：权威收窄与异步清理分开','任职撤销责任岗','真实任职控制版与事件同提交，后续session/cursor/download/job/AI/index/cache/lease各按真实代次清理。'),
+ 'access.role.suspend':cfg('暂停角色：当前新准入先拒绝','角色安全限制岗','停角色不会撤回已发生的正式库存/付款事实；下游缓存清理任务不构成新的权源。'),
+ 'access.role.resume':cfg('恢复角色：必须重新核当前范围和独立批准','角色恢复与独立复核岗','不可用旧角色版、静态名单或旧案例通过来跳当前deny和期限；恢复不是自授超级管理员权。'),
+ 'access.role.retire':cfg('退役角色：保历史，阻未来新用途','角色退役责任岗','真实退役控制头、事件与原回执保存；不删除旧授权审计，不把退役误作业务数据删除。'),
+ 'access.principal.suspend':cfg('暂停身份：用户与服务权限交集立即收窄','身份安全限制岗','会话/游标/下载/AI每次继续披露都重核当前身份和目的；拒绝不泄露无权对象存在性。'),
+ 'access.principal.resume':cfg('恢复身份：当前信任链与授权图重新核','身份恢复与独立复核岗','全部管理员丢失沿受准provisioning/genesis恢复链，不能因当前没人管理就给请求人全权。恢复也不授工资/资金超级权。'),
+ 'access.policy.createDraft':cfg('字段策略草稿：规则描述不等当前授权','内容与字段策略编制岗','规则可配置角色/范围/目的/字段/期限，但不开放自由SQL或脚本，不先读敏感原值再遮蔽。'),
+ 'access.policy.reviseDraft':cfg('修改策略草稿：精确内容与目标入口绑定','内容策略修订岗','command/query/export/AI检索各用途独立，Schema形状和同名policy文档不自证已发布或有效。'),
+ 'policy.publish':cfg('发布策略：完整评估和独立批准，不覆盖deny','内容策略发布与独立复核岗','对象、内容ACL、字段上限和目的求交。metadata_only也不能泄露无权对象存在性，空名单不等tenant_all。'),
+ 'access.policy.suspend':cfg('暂停策略：当前收窄先于缓存清理','策略安全限制岗','新用途立即拒绝；已披露内容不伪回收，缓存ACK只证明指定消费者处理到指定代次。'),
+ 'access.policy.retire':cfg('退役策略：保旧决定和读取审计','策略退役责任岗','不能由退役删除原授权决定、回执或历史回答。历史存在不意味着今天还能披露原私密字段。'),
+ 'access.emergency.request':cfg('紧急权限申请：报告陈述没有授权效力','具名紧急申请责任人','真实incident与请求scope/time只是申请，不能代已证事件或未来grant，不绕正常可授上限。'),
+ 'access.emergency.approve':cfg('紧急批准：限范围、限时、限次数仍受硬门约束','与受益人自然人独立的批准岗','当前deny、质量、期间、资金守恒和责任分离不被豁免。实际每次use可信登记，失败/未知不自动退回次数。'),
+ 'access.emergency.revoke':cfg('撤销紧急授权：停新使用，保真实use','紧急授权撤销责任岗','原use/outcome含unknown完整保留，向量没变也核grant排他配额；不换use_key抹掉未知重用。'),
+ 'access.emergency.reviewUses':cfg('复核紧急使用：完整真实use，不自动撤权重做','自然人独立的紧急使用复核岗','全部use及真实结果/未决共同核，incomplete不能满意。review的authorityEffect=none不虚构撤权event或新任务，要收窄仍另走准确命令。'),
+ 'import.preview':cfg('导入预览：冻结固定输入和逐行结论，尚未正式写','导入编制与预检责任岗','当前设计采用oneOf/1固定inputSet/rowRevision/manifestItem/targetContract；旧宽分支只历史。预览通过和总批准都不代目标领域的真实批准或提交成功。'),
+ 'import.commitValidated':cfg('提交受控导入：逐真实业务单元核结果，不拿首屏冒整批','导入执行与目标领域独立责任岗','whole_batch同实际分片完整原子；per_row按完整领域单元，不拆开守恒。unknown保原inputSet/rowRevision/目标原键查回执，不虚构任务UUID、不换键补交。'),
+ 'correction.executeApproved':cfg('执行获准纠正：原生阶段效力，不再做第二领域动作','获授纠正计划执行与独立复核岗','plan_action真实调用原生writer一次；若原生只申请/草算/治理中间态，不冒库存、工资、资金已生效。回放只读原响应，权限失败不泄露原对象存在性。'),
+ 'businessLock.release':cfg('释放应用占用：受控登记表CAS，不解数据库锁','应用占用受控恢复责任岗','仅interactive_edit_session/orphaned_application_operation；owner ended_verified且原命令完成或确定拒绝。到期/重启/查不到/unknown都不够，不kill PG、不清质量或期间fence、不重发原命令。'),
+ 'device.bindAuthorized':cfg('绑定真实来源：scope、方向与native Schema精确核','终端设备绑定及复核岗','scheduled不是active，到期立即停止准入。绑定不等真实capture，也不替后续库存/质量/工资确认；重装换绑不能清同源唯一。'),
+ 'terminal.enrollAuthorized':cfg('登记终端：验证材料不自证可信会话','终端登记与受准身份复核岗','真实verifier、purpose/scope/public identity digest、有效窗和未消费共同核。离线仅允许原始来源/草稿，恢复后重核当前用户/终端，不能缓存离线批准。'),
+ 'sourceDevice.registerAuthorized':cfg('登记来源设备：真实身份不靠namespace字符串冒充','来源设备登记与复核岗','同租户真实设备、origin_system/sourceCode和受准profile核。登记不产生capture或消费，同事件原键换值仍是冲突。'),
+ 'sourceIdentity.revokeAuthorized':cfg('撤销来源身份：保过去真实采集，不授今天承接','来源身份安全收窄岗','terminal/device/binding按准确分支和完整受影响集合撤销；历史capture/consumption不删，历史签收也不代今天业务准入。'),
+ 'masterData.requestRetirement':cfg('申请停用主资料：完整引用待核，不直接删数据','主资料停用申请岗','真实typed subject、当前版及全部引用/continuation scope核；首500条或客户端无引用不自证完整，不自动改replacement。'),
+ 'masterData.approveRetirement':cfg('批准主资料停用：绑定准确影响与范围','主资料停用独立复核岗','批准不等实际apply；新增引用writer与停用共保护真实主根和缺行谓词，未知引用集合不放行。'),
+ 'masterData.applyRetirement':cfg('应用主资料停用：保历史与余额，不当资产报废','获授主资料停用执行岗','当前批准、引用全集和continuation scopes再次核；不物理删历史、不清余额或退款，不等期间关账。'),
+ 'notification.publishScoped':cfg('发布内部通知：最小有权摘要，不代阅读或签名','内部通知范围发布岗','消费真实已提交businessEvent、模板/purpose/受众和截止，实际载体outbox_event/business_notice。notice完成不等审批/生产/阅读完成，不隐式发外部短信微信或银行。'),
+ 'opening.approveBatch':cfg('批准期初批次：只是批准，不生成另一份资金或库存','期初核对与独立批准岗','实际批次预览/版本、openingKinds/asOf/scope/来源摘要和已存在对账报告完整核。approvedOpeningBatchId不是新表或正式入账，目标领域再沿真实自然源一次claim。'),
+};
+const draftText={validateCurrent:['校验当前草稿：真实passed/failed/incomplete分别保存','草稿校验责任岗','历史passed保真，但今天依赖新增/hold/消费/权限政策变化可使其不可用。验证报告不授正式转换或领域终结效力。'],submitForApproval:['提交草稿审批：冻结准确内容和目标命令','草稿提交责任岗','实际草稿/工程包/依赖同父冻结，审批申请只绑定限定用途，不预造正式业务对象。'],reviewApproval:['审批草稿：步骤、中间态与终结批准分别读取','独立审批责任岗','step_approved不冒整路线终结批准；approve/return/reject与真实binding有条件对应，不凭一步通过自动执行领域动作。'],withdrawApproval:['撤回未决草稿审批：不撤已消费正式事实','原申请人或受控代理','只处理准确pending与未消费资格，和approve/convert竞争先完成者为准；保失效事件，不把已过账领域事实退回草稿。'],cancelEditable:['取消可编辑草稿：保历史，不抹正式转换','草稿编制取消责任岗','仅可编辑、未转换条件；工程包统一策略核，不保留一半有效批准，不删已提交回执或正式业务。']};
+export function platformControlResultPlan(guide){
+ const v=definitions.variants.find(v=>v.unit===guide?.unit&&v.av===guide.av&&v.code===guide.code);if(!v||guide.selection!==v.selection||stable(guide.businessSection||null)!==stable(v.businessSection)||stable(guide.actionSource)!==stable(v.actionSource)||stable(guide.rootSource)!==stable(v.rootSource)||stable(guide.fields)!==stable(v.fields)||stable(guide.branches||[])!==stable(v.branches))return null;
+ let c=configs[v.code];if(v.code.startsWith('draft.')){const [title,role,text]=draftText[v.code.split('.')[1]]||[];if(title)c=cfg(title,role,text);}
+ if(v.code.startsWith('master.legalEntity.')||v.code.startsWith('master.site.')){const entity=v.code.startsWith('master.site.')?'厂区':'法人',verb=v.code.split('.').at(-1);c=cfg(entity+(verb==='publishDraft'?'发布：真实实体和内容修订，不改租户路由':'草稿：真实编制不预造正式实体'),entity+'主资料经办与独立复核岗',verb==='publishDraft'?'发布核完整来源/校验/批准、唯一和作用域；不通过主资料PATCH变tenant、切数据库路由或重写历史法人/交易币。':'法人固定code/name/taxId/functionalCurrency、厂区固定code/name/timezone；新建草稿不索未来正式target ID，保存不自动生效。');}
+ if(!c)return null;
+ const nodes=v.nodes.map(n=>({...n,historicalOnly:v.code.startsWith('import.')&&n.path.startsWith(' · oneOf[0]'),fields:n.fields.map(f=>({...f,schema:definitions.schemas[f.schemaRef],historicalOnly:v.code==='import.commitValidated'&&f.name==='reconciliationTaskId'}))})),conditions=v.conditions.map(n=>({...n,schema:definitions.schemas[n.schemaRef],historicalOnly:v.code.startsWith('import.')}));
+ // 当前固定输入分支优先阅读；只调整显示顺序，原path/source/字段约束保持。
+ if(v.code.startsWith('import.'))nodes.sort((a,b)=>Number(a.historicalOnly)-Number(b.historicalOnly));
+ return {...c,page:v.pageId,surface:v.exposedAsButton?'interactive':'readonly_definition',topFields:v.fields,businessFields:v.businessSection?.fields||[],nodes,conditions,vocabularies:v.sharedVocabularies,currentDelta:v.code==='import.commitValidated'?definitions.currentDeltas[0]:null,actualResultRead:false,variantLabel:v.code.startsWith('draft.')?(v.fields.length===0?'普通注册草稿准确变体':'质量义务/豁免范围草稿准确变体'):''};
+}
+export function platformControlResultEvidence(field){return {title:'平台结果定义：'+(platformControlResultLabel(field)||field.name||field.path),reference:field.source,content:{definitionOnly:true,field}};}
+export const platformControlResultVariantIdentities=definitions.variants.map(({unit,av,code,rootSource,actionSource})=>({unit,av,code,rootSource,actionSource}));

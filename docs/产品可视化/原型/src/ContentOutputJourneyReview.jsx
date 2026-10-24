@@ -1,0 +1,33 @@
+import React,{useState,useId} from 'react';
+import refs from './content-output-journey-sources.json';
+import {actionName} from './design';
+export function contentJourneyActionName(action){return ({'file.completeUpload':'校核全部原字节（尚不等于安全合格）','file.commitCleanRevision':'提交安全合格文件修订','formula.publishApproved':'按限定绑定发布公式','formula.compileDraft':'编译公式草稿并形成检查报告'})[action.code]||actionName(action);}
+import {contentOutputLanes,contentOutputJourney,contentOutputSceneList,contentOutputJourneyMatches,contentOutputNodeAnchors,contentOutputLocalLookup} from './content-output-journey';
+import './content-output-journey.css';
+const types={handoff:'责任交接',evidence:'证据前提',current_gate:'当前准入',async:'异步处理',reference:'引用关系',external_effect:'外部效果'};
+const point=n=>({x:190+n.col*254,y:90+contentOutputLanes.findIndex(l=>l.id===n.lane)*248});
+export function ContentOutputJourneyDiagram({journey,selected,onSelect,markerId='content-arrow'}){
+ const byId=Object.fromEntries(journey.nodes.map(n=>[n.id,n]));
+ return <div className="coj-map"><svg className="coj-connectors" width="1450" height="1260" aria-label="职责有向交接线"><defs><marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="context-stroke"/></marker></defs>{journey.edges.map((e,i)=>{const a=point(byId[e.from]),b=point(byId[e.to]),same=a.y===b.y;const d=same?(b.x-a.x>254?`M${a.x+111},${a.y} L${a.x+111},${a.y-30} L${b.x+111},${b.y-30} L${b.x+111},${b.y}`:`M${a.x+222},${a.y+78} C${a.x+238},${a.y+78} ${b.x-12},${b.y+78} ${b.x},${b.y+78}`):`M${a.x+111},${a.y+158} C${a.x+111},${a.y+204} ${b.x+111},${b.y-42} ${b.x+111},${b.y}`;return <path key={i} data-edge={`${e.from}:${e.to}`} className={`coj-edge coj-edge-${e.type}`} d={d} markerEnd={`url(#${markerId})`}><title>{`${byId[e.from].title} → ${byId[e.to].title}：${types[e.type]} · ${e.label}`}</title></path>;})}</svg>
+ {contentOutputLanes.map((lane,row)=><section className="coj-lane" key={lane.id} style={{'--row':row}} aria-label={lane.title}><header><h4>{lane.title}</h4><p>{lane.role}</p></header>{journey.nodes.filter(n=>n.lane===lane.id).map(n=><div className="coj-node-wrap" key={n.id} style={{'--col':n.col}}><button type="button" className={`coj-node coj-tone-${n.tone}`} data-journey-node={n.id} aria-pressed={selected===n.id} onClick={()=>onSelect(n.id)}><strong>{n.title}</strong><span>{n.text}</span><small>{n.observation}</small></button><ul className="coj-mobile-edges">{journey.edges.filter(e=>e.from===n.id).map(e=><li key={e.to}><button type="button" onClick={()=>onSelect(e.to)}><span aria-hidden="true">↓</span><b>{types[e.type]}</b> · {e.label}<br/>交至：{byId[e.to].title}</button></li>)}</ul></div>)}</section>)}
+ </div>;
+}
+export function ContentOutputJourneyReview({product,source,onNavigate}){
+ const [scene,setScene]=useState('normal'),[selected,setSelected]=useState('upload'),[reads,setReads]=useState({});const markerId='coj-'+useId().replace(/:/g,'');
+ if(!contentOutputJourneyMatches(product))return null;
+ const journey=contentOutputJourney(scene),node=journey.nodes.find(n=>n.id===selected)||journey.nodes.find(n=>n.id===journey.focus),anchors=contentOutputNodeAnchors(node);
+ const open=(title,reference,content={})=>source?.({title,reference,content:{definitionOnly:true,...content}});
+ const change=id=>{const next=contentOutputJourney(id);setScene(id);setSelected(next.focus);};
+ const lookup=()=>{const r=contentOutputLocalLookup(scene,journey.originalKey,reads[journey.originalKey]||0);if(r)setReads({...reads,[r.originalKey]:r.readingCount});};
+ return <section className="content-output-journey" data-content-output-journey="platform" aria-label="文件知识输出业务全链路"><header className="coj-intro"><small>业务链路评审 · 方案定义</small><h3>文件、知识与输出：每一步凭什么交给下一岗</h3><p>沿箭头读职责，点节点看依据。文件原件、正式制度、检索投影、当前读取权、输出产物与设备尝试分别核实。</p><p>覆盖现行三工作区的职责连接；三十九知识库、二十二输出是设计范围，本页不生成任何企业实例。</p></header>
+ <nav className="coj-scenes" aria-label="独立合成截点">{contentOutputSceneList.map(([id,title])=><button type="button" key={id} aria-pressed={scene===id} onClick={()=>change(id)}>{title}</button>)}</nav>
+ <aside className="coj-cut" role="status"><strong>独立合成截点 · 真实响应未读</strong><p>{journey.summary}</p><span>没有真实文件、权限判断、模型调用、任务、产物或打印。</span></aside>
+ <div className="coj-legend">{Object.entries(types).map(([id,title])=><span key={id} className={'coj-key-'+id}>→ {title}</span>)}</div><p className="coj-help">桌面可横向查看五泳道；窄屏逐节点向下读箭头。跨泳道引用不等于允许执行。</p>
+ <div className="coj-scroll"><ContentOutputJourneyDiagram journey={journey} selected={node.id} onSelect={setSelected} markerId={markerId}/></div>
+ <section className="coj-detail" aria-label="当前节点责任" data-selected-journey-node={node.id}><small>当前阅读节点</small><h4>{node.title}</h4><p>{node.text}</p><p className={'coj-observation coj-tone-'+node.tone}>{node.observation}</p><p>{node.kind==='protected_stage'?'这是受保护服务阶段的职责说明，不增加人工办理入口。':node.kind==='reference_only'?'知识只能提供来源解释，实时业务事实须回原领域受权读取。':'这里只阅读现行办理定义；实际批准、版本与权限均没有代入。'}</p>
+ <ul className="coj-selected-handoffs">{journey.edges.filter(e=>e.from===node.id||e.to===node.id).map(e=><li key={e.from+e.to}><strong>{types[e.type]}</strong>：{journey.nodes.find(n=>n.id===e.from).title} → {journey.nodes.find(n=>n.id===e.to).title}<br/>{e.label}</li>)}</ul><div className="coj-actions"><button type="button" onClick={()=>onNavigate?.('workspace',node.page)}>查看对应真实工作区</button><button type="button" onClick={()=>open('本节点业务责任正文',refs.prose[node.authority],{node:node.id})}>查业务责任正文</button></div>
+ {anchors.length>0&&<div className="coj-evidence">{anchors.map(a=><article key={a.unit} data-content-journey-anchor={a.unit}><h5>{contentJourneyActionName(product.actions.find(x=>x.unit===a.unit))}</h5><strong>{a.pageAction?.exposedAsButton===true&&['interactive_main','interactive_subtask'].includes(a.caller)?'现行办理定义':'后台或内部只读职责'}</strong><p>职责定义有准确原件；本图不调用它。</p><button type="button" onClick={()=>open('本节点准确动作定义',a.source,{unit:a.unit,av:a.av})}>查准确动作依据</button><button type="button" onClick={()=>open('本节点准确结果定义',a.resultSource,{unit:a.unit,av:a.av})}>查准确结果依据</button></article>)}</div>}
+ <details><summary>准确身份、原值和定位</summary><p>业务中文不替换原状态分支；完整原值与条件见准确来源。</p>{anchors.map(a=><p key={a.unit}>{a.code} · {a.unit} · {a.av}<br/>{a.source.path} {a.source.pointer}</p>)}{!anchors.length&&<p>本阶段没有独立人工单元，不补造单元或业务按钮。</p>}</details></section>
+ {journey.queryKind&&<aside className="coj-lookup"><h4>原键对账的只读教学</h4><p>下方仅增加本例阅读次数，真实结果始终未知，不另建任务、不重打，也不读取或改变现有未知记录。</p><button type="button" onClick={lookup}>核对本例原键（只读教学）</button><p>本例核对次数：{reads[journey.originalKey]||0}；实际结果：未读取。</p><details><summary>本例固定教学身份</summary><code>{journey.originalKey}</code></details></aside>}
+ <footer><p>本图说明二十五职责节点的连接，不能代替全部输入、批准和运行验收。未读、明确空值、失败及未知各保原义；设备完成不代替库存、发货或其他领域完成。</p></footer></section>;
+}

@@ -1,0 +1,294 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "resource_execution",
+        "pointer": "/tables/449",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "state",
+              "version"
+            ],
+            "expression": "state IN ('running','ended') AND version>0",
+            "meaning": "真实运行不由计划end结束"
+          },
+          {
+            "columns": [
+              "state",
+              "current_phase_id"
+            ],
+            "expression": "state<>'running' OR current_phase_id IS NOT NULL",
+            "meaning": "运行有真实阶段"
+          }
+        ]
+      },
+      {
+        "table": "resource_execution_end",
+        "pointer": "/tables/450",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "kind"
+            ],
+            "expression": "kind IN ('finished','interrupted','aborted')",
+            "meaning": "实际终结分类"
+          }
+        ]
+      },
+      {
+        "table": "resource_live_hold",
+        "pointer": "/tables/451",
+        "columns": 22,
+        "checks": [
+          {
+            "columns": [
+              "origin_kind",
+              "assignment_id",
+              "assignment_resource_id",
+              "booking_id",
+              "execution_id",
+              "observation_id"
+            ],
+            "expression": "(origin_kind='planned_execution' AND assignment_id IS NOT NULL AND assignment_resource_id IS NOT NULL AND booking_id IS NOT NULL AND execution_id IS NOT NULL AND observation_id IS NULL) OR (origin_kind='unattributed_observation' AND assignment_id IS NULL AND assignment_resource_id IS NULL AND booking_id IS NULL AND execution_id IS NULL AND observation_id IS NOT NULL)",
+            "meaning": "未归属不能伪任务/预约"
+          },
+          {
+            "columns": [
+              "mode",
+              "demand_qty",
+              "uom_id"
+            ],
+            "expression": "(mode='exclusive' AND demand_qty IS NULL AND uom_id IS NULL) OR (mode='shared_quantity' AND demand_qty IS NOT NULL AND demand_qty>0 AND demand_qty<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "实际共享真量或独占无伪量"
+          },
+          {
+            "columns": [
+              "is_active",
+              "started_at",
+              "cleared_at",
+              "version"
+            ],
+            "expression": "version>0 AND ((is_active=true AND cleared_at IS NULL) OR (is_active=false AND cleared_at IS NOT NULL AND cleared_at>=started_at))",
+            "meaning": "时钟不自动清空，实际终结才有时刻"
+          },
+          {
+            "columns": [
+              "purpose"
+            ],
+            "expression": "purpose IN ('setup','production','hold')",
+            "meaning": "实际保留用途"
+          },
+          {
+            "columns": [
+              "origin_kind",
+              "observation_detail_id"
+            ],
+            "expression": "(origin_kind='planned_execution' AND observation_detail_id IS NULL) OR (origin_kind='unattributed_observation' AND observation_detail_id IS NOT NULL)",
+            "meaning": "真正未归属原观察细节"
+          },
+          {
+            "columns": [
+              "origin_kind",
+              "current_phase_fact_id"
+            ],
+            "expression": "(origin_kind='planned_execution' AND current_phase_fact_id IS NOT NULL) OR (origin_kind='unattributed_observation' AND current_phase_fact_id IS NULL)",
+            "meaning": "计划执行当前真phase事实，未归属不伪阶段"
+          }
+        ]
+      },
+      {
+        "table": "resource_execution_phase",
+        "pointer": "/tables/456",
+        "columns": 12,
+        "checks": [
+          {
+            "columns": [
+              "kind",
+              "phase_no"
+            ],
+            "expression": "kind IN ('setup','production','hold') AND phase_no>0",
+            "meaning": "真实阶段非计划钟推"
+          },
+          {
+            "columns": [
+              "phase_no",
+              "previous_phase_id"
+            ],
+            "expression": "(phase_no=1 AND previous_phase_id IS NULL) OR (phase_no>1 AND previous_phase_id IS NOT NULL)",
+            "meaning": "第一阶段及后续实际来源"
+          },
+          {
+            "columns": [
+              "id",
+              "previous_phase_id"
+            ],
+            "expression": "previous_phase_id IS NULL OR previous_phase_id<>id",
+            "meaning": "阶段上一指针不能自环"
+          }
+        ]
+      },
+      {
+        "table": "resource_execution_phase_end",
+        "pointer": "/tables/457",
+        "columns": 11,
+        "checks": [
+          {
+            "columns": [
+              "kind",
+              "next_phase_id",
+              "execution_end_id"
+            ],
+            "expression": "(kind='transition' AND next_phase_id IS NOT NULL AND execution_end_id IS NULL) OR (kind='execution_end' AND next_phase_id IS NULL AND execution_end_id IS NOT NULL)",
+            "meaning": "真实下一阶段或执行终结恰一"
+          },
+          {
+            "columns": [
+              "phase_id",
+              "next_phase_id"
+            ],
+            "expression": "next_phase_id IS NULL OR next_phase_id<>phase_id",
+            "meaning": "结束不把原同阶段当下一"
+          }
+        ]
+      },
+      {
+        "table": "resource_hold_phase_fact",
+        "pointer": "/tables/458",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "fact_kind",
+              "clear_resolution_id"
+            ],
+            "expression": "(fact_kind IN ('acquire','retain','resize') AND clear_resolution_id IS NULL) OR (fact_kind='clear' AND clear_resolution_id IS NOT NULL)",
+            "meaning": "清空有真实来源，不把qty0作清"
+          },
+          {
+            "columns": [
+              "hold_version",
+              "purpose"
+            ],
+            "expression": "hold_version>0 AND purpose IN ('setup','production','hold')",
+            "meaning": "真实投影版及用途"
+          },
+          {
+            "columns": [
+              "mode",
+              "demand_qty",
+              "uom_id"
+            ],
+            "expression": "(mode='exclusive' AND demand_qty IS NULL AND uom_id IS NULL) OR (mode='shared_quantity' AND demand_qty IS NOT NULL AND demand_qty>0 AND demand_qty<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "原真实量或独占无假量"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F426-2ef8bd6b4cfb",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/111"
+      }
+    },
+    {
+      "fieldId": "F426-22ca3d6e95ad",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/112"
+      }
+    },
+    {
+      "fieldId": "F426-3c53ec5d8d07",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/113"
+      }
+    },
+    {
+      "fieldId": "F426-3bfeb5ec4bb6",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/114"
+      }
+    },
+    {
+      "fieldId": "F426-2f0f484abce6",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/115"
+      }
+    },
+    {
+      "fieldId": "F426-9968ecf7a032",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/116"
+      }
+    },
+    {
+      "fieldId": "F426-1fc214815ef3",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/117"
+      }
+    },
+    {
+      "fieldId": "F426-47965c44e9a7",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/118"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/121-U21实际执行阶段占用量历史与资源转换详细设计.md",
+      "sha256": "1adbcb48fe6795f40337e8ede32e8cf6fbb326d72ba4a1826b39de0cf17718ca",
+      "readingScope": "全文复读；历史待项不覆盖10当前采用"
+    },
+    {
+      "path": "docs/system/新MES系统设计/316-U22工程计划与现场十类页面详细设计.md",
+      "sha256": "026c473d4cf5cd2a9f54b2598142badbffd2b388ea76d7c9a9c2e9123071a1a4",
+      "readingScope": "SHOP01扫码及实际执行两段定点"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/生产计划现场质量63入口详细设计收口515.md",
+      "sha256": "cfe54dfc5139828a6f21a587538fcc1b9be9f4b483295f024d143c1bcccc52ef",
+      "readingScope": "第5节执行占用与报工边界定点"
+    }
+  ],
+  "modelReadingScope": "六表列与CHECK定点，非全部复合FK/历史读取/并发writer语义",
+  "browser": {
+    "object": "DEMO-SHOP-01-002",
+    "viewport": "1280x720",
+    "cases": [
+      "未知码UNKNOWN-TASK解析后仍未定位，选ready也不启用开工",
+      "共享新7总11，阶段转换禁且详情同步超容量10",
+      "本例ended复选后详情hold仍true无清空时刻",
+      "production语义与企业阶段名次序分责，当前fact子任务读取待设计（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/执行002共享剔旧加新4加7总11超10-浏览器.png",
+      "docs/产品可视化/核查/执行002本例已结束占用仍true无清空时刻-浏览器.png"
+    ]
+  },
+  "limits": "未真实执行三动作/全部占用及现场时间顺序/六端验收；新阶段类别不授物量/工资或PLC指令",
+  "currentModelChanged": false
+}

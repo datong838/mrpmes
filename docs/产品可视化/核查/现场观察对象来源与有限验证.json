@@ -1,0 +1,340 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "resource_actual_state",
+        "pointer": "/tables/447",
+        "columns": 9,
+        "checks": [
+          {
+            "columns": [
+              "state",
+              "version"
+            ],
+            "expression": "state IN ('unknown','idle','occupied') AND version>0",
+            "meaning": "初始unknown非默认idle"
+          },
+          {
+            "columns": [
+              "latest_observation_id",
+              "observed_at",
+              "state"
+            ],
+            "expression": "(latest_observation_id IS NULL AND observed_at IS NULL AND state='unknown') OR (latest_observation_id IS NOT NULL AND observed_at IS NOT NULL)",
+            "meaning": "没有观察不能凭空证明idle"
+          }
+        ]
+      },
+      {
+        "table": "resource_actual_observation",
+        "pointer": "/tables/448",
+        "columns": 11,
+        "checks": [
+          {
+            "columns": [
+              "observed_state"
+            ],
+            "expression": "observed_state IN ('unknown','idle','occupied')",
+            "meaning": "真实当前认知分类"
+          }
+        ]
+      },
+      {
+        "table": "resource_observation_hold_detail",
+        "pointer": "/tables/454",
+        "columns": 15,
+        "checks": [
+          {
+            "columns": [
+              "source_kind",
+              "existing_hold_id",
+              "source_hold_version",
+              "client_hold_key"
+            ],
+            "expression": "(source_kind='existing' AND existing_hold_id IS NOT NULL AND source_hold_version IS NOT NULL AND source_hold_version>0 AND client_hold_key IS NULL) OR (source_kind='unattributed' AND existing_hold_id IS NULL AND source_hold_version IS NULL AND client_hold_key IS NOT NULL)",
+            "meaning": "当时实际来源，不造当前持有"
+          },
+          {
+            "columns": [
+              "mode",
+              "demand_qty",
+              "uom_id"
+            ],
+            "expression": "(mode='exclusive' AND demand_qty IS NULL AND uom_id IS NULL) OR (mode='shared_quantity' AND demand_qty IS NOT NULL AND demand_qty>0 AND demand_qty<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "原量保真"
+          },
+          {
+            "columns": [
+              "purpose"
+            ],
+            "expression": "purpose IN ('setup','production','hold')",
+            "meaning": "真实描述用途"
+          }
+        ]
+      },
+      {
+        "table": "physical_occurrence_case",
+        "pointer": "/tables/709",
+        "columns": 24,
+        "checks": [
+          {
+            "columns": [
+              "lifecycle_version"
+            ],
+            "expression": "lifecycle_version >= 1",
+            "meaning": "正数CAS"
+          },
+          {
+            "columns": [
+              "canonical_case_id",
+              "id"
+            ],
+            "expression": "canonical_case_id IS NULL OR canonical_case_id <> id",
+            "meaning": "跨行无链/环与已有效果冲突仍事务核"
+          },
+          {
+            "columns": [
+              "identity_state",
+              "identity_namespace",
+              "identity_digest",
+              "identity_policy_revision_id"
+            ],
+            "expression": "identity_state <> 'verified' OR (identity_namespace IS NOT NULL AND identity_digest IS NOT NULL AND identity_policy_revision_id IS NOT NULL)",
+            "meaning": "verified身份必须真实规范来源"
+          },
+          {
+            "columns": [
+              "management_state",
+              "canonical_case_id"
+            ],
+            "expression": "(management_state='merged' AND canonical_case_id IS NOT NULL) OR (management_state<>'merged' AND canonical_case_id IS NULL)",
+            "meaning": "根和已归并case明确"
+          },
+          {
+            "columns": [
+              "occurrence_kind"
+            ],
+            "expression": "occurrence_kind IN ('execution','shipment')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "assurance_state"
+            ],
+            "expression": "assurance_state IN ('reported','confirmed','disputed','incomplete')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "posting_state"
+            ],
+            "expression": "posting_state IN ('not_requested','pending','partial','materialized','no_post')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "management_state"
+            ],
+            "expression": "management_state IN ('open','under_review','closed','merged')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "identity_state"
+            ],
+            "expression": "identity_state IN ('unknown','verified','collision')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "assurance_state",
+              "current_verification_id"
+            ],
+            "expression": "(assurance_state='reported' AND current_verification_id IS NULL) OR (assurance_state IN ('confirmed','disputed','incomplete') AND current_verification_id IS NOT NULL)",
+            "meaning": "已接受发生认定必须真实相应报告，新增原观察可保原confirmed并标待复核"
+          },
+          {
+            "columns": [
+              "identity_state",
+              "current_identity_verification_id"
+            ],
+            "expression": "identity_state<>'verified' OR current_identity_verification_id IS NOT NULL",
+            "meaning": "身份verified保真实身份报告；确认结果与政策仍领域守卫"
+          },
+          {
+            "columns": [
+              "identity_digest"
+            ],
+            "expression": "identity_digest IS NULL OR identity_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "身份摘要形式，不代物理身份真核实"
+          },
+          {
+            "columns": [
+              "lifecycle_version",
+              "last_resolution_id"
+            ],
+            "expression": "last_resolution_id IS NOT NULL OR lifecycle_version=1",
+            "meaning": "无处置仅初版；每次观察/管理变化需真实resolution进版"
+          }
+        ]
+      },
+      {
+        "table": "physical_restriction",
+        "pointer": "/tables/714",
+        "columns": 22,
+        "checks": [
+          {
+            "columns": [
+              "scope_kind",
+              "resource_id",
+              "inventory_balance_id",
+              "material_lot_id",
+              "warehouse_id"
+            ],
+            "expression": "(scope_kind='resource' AND resource_id IS NOT NULL AND inventory_balance_id IS NULL AND material_lot_id IS NULL AND warehouse_id IS NULL) OR (scope_kind='inventory_balance' AND resource_id IS NULL AND inventory_balance_id IS NOT NULL AND material_lot_id IS NULL AND warehouse_id IS NULL) OR (scope_kind='material_lot' AND resource_id IS NULL AND inventory_balance_id IS NULL AND material_lot_id IS NOT NULL AND warehouse_id IS NULL) OR (scope_kind='warehouse' AND resource_id IS NULL AND inventory_balance_id IS NULL AND material_lot_id IS NULL AND warehouse_id IS NOT NULL)",
+            "meaning": "恰一真实typed分支，kind与目标对应"
+          },
+          {
+            "columns": [
+              "verification_id",
+              "approval_binding_id"
+            ],
+            "expression": "verification_id IS NOT NULL OR approval_binding_id IS NOT NULL",
+            "meaning": "引用存在不够，核真实核验目的/独立批准和有据范围"
+          },
+          {
+            "columns": [
+              "state",
+              "closed_resolution_id",
+              "closed_at"
+            ],
+            "expression": "(state='active' AND closed_resolution_id IS NULL AND closed_at IS NULL) OR (state='released' AND closed_resolution_id IS NOT NULL AND closed_at IS NOT NULL)",
+            "meaning": "review_due时钟不直接release"
+          },
+          {
+            "columns": [
+              "lifecycle_version"
+            ],
+            "expression": "lifecycle_version>=1",
+            "meaning": "实际限制CAS"
+          },
+          {
+            "columns": [
+              "opened_at",
+              "closed_at"
+            ],
+            "expression": "closed_at IS NULL OR closed_at>=opened_at",
+            "meaning": "真实解除不能早于生效，review_due不授自动解除"
+          },
+          {
+            "columns": [
+              "opened_resolution_id",
+              "closed_resolution_id"
+            ],
+            "expression": "opened_resolution_id<>closed_resolution_id OR closed_resolution_id IS NULL",
+            "meaning": "一次处置不能同时冒开和关"
+          },
+          {
+            "columns": [
+              "reason"
+            ],
+            "expression": "length(btrim(reason))>0",
+            "meaning": "具名原因不能为空白"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F426-cd7dcdc7f3da",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/132"
+      }
+    },
+    {
+      "fieldId": "F426-508c6b7493ef",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/133"
+      }
+    },
+    {
+      "fieldId": "F426-43bcbc345630",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/134"
+      }
+    },
+    {
+      "fieldId": "F426-f6110e964c73",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/135"
+      }
+    },
+    {
+      "fieldId": "F426-f566067a4db3",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/136"
+      }
+    },
+    {
+      "fieldId": "F426-abc80074efe0",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/137"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/120-U21正式派工材料预约现场开工与实际占用闭环设计.md",
+      "sha256": "a3394e18c7bda433a2b9190ab88da3db4106d27759a1f99ded92790ee80ac2b9",
+      "readingScope": "全文复读，重点2/4/8；旧待项不覆盖10"
+    },
+    {
+      "path": "docs/system/新MES系统设计/403-U22工程计划现场十页当前读取固定版本与实际效力详细设计.md",
+      "sha256": "dbeb929e4fe77ca0f0f9c35fddf69ce37b4efd5037b283eb76a20395740a9f06",
+      "readingScope": "第11节SHOP03三层/交接/physical现行边界"
+    },
+    {
+      "path": "docs/system/新MES系统设计/399-U21已发生事实六对象模型121三核验与真实效果整合设计.md",
+      "sha256": "0c7bae0d642585cd141f6c735b902a90f9f5aa6570d54afab09a79227b58b4e4",
+      "readingScope": "第1—2节三轴/三目的与前32行定点"
+    },
+    {
+      "path": "docs/system/新MES系统设计/442-U22生产排程资源工资二十二入口任职来源与时态守卫设计.md",
+      "sha256": "c0667aee171b5eaab8cf868574593f5eae2d35f3fa999ccf4d498c5c1b655ca7",
+      "readingScope": "第39行事实登记与人员资格分责定点"
+    }
+  ],
+  "modelReadingScope": "五表列/CHECK定点；不冒全部FK、物理处置/三核验writer、所有读取语义",
+  "browser": {
+    "object": "DEMO-SHOP-03-002",
+    "viewport": "1280x720",
+    "cases": [
+      "historical occupied/adopted false保真，完整observedAt未读",
+      "idle选择后清H1当前unknown，不沿旧idle",
+      "未归属occupied不造任务/资格（AX）",
+      "case确信/入账及restriction仍未读，三核验/交接分责（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/观察002历史occupied采纳false不造当前占用-浏览器.png",
+      "docs/产品可视化/核查/观察002清最后已知H1后unknown不沿旧idle-浏览器.png"
+    ]
+  },
+  "limits": "未真实执行两动作/观察新鲜度及全hold/物理发生三核验或六端验收；没有新增正式观察/清空/应用",
+  "currentModelChanged": false
+}

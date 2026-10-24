@@ -1,0 +1,14 @@
+import React,{useState} from 'react';
+import {orderChangeReferenceCandidates,orderChangeReferenceReview,orderChangeReferenceChanges,clearOrderChangeReference,fixedReferenceFields} from './order-change-reference';
+export function OrderChangeReferencePicker({field,prefix='',label,values,onChange}){
+ const [open,setOpen]=useState(false),[query,setQuery]=useState(''),review=orderChangeReferenceReview(field,values,prefix),rows=orderChangeReferenceCandidates(field),selected=review.selected;
+ const choose=key=>{for(const c of orderChangeReferenceChanges(field,prefix,key))onChange(c.key,c.value);setOpen(false)};
+ return <div className="typed-field reference-field" data-fixed-reference-path={field.path} data-fixed-reference-prefix={prefix}>
+  <span>{label}</span><small>{field.required?'必填':'按用途核对'}</small>
+  <div className="reference-selection"><div><strong>{selected?'已选'+selected.title+' · '+selected.revision:review.hasLegacy||review.hasPartial?'既有引用试填待核':'尚未选择固定内容'}</strong><small>身份、内容结构修订与原内容摘要一起保留；不自动推进新版。</small></div><button type="button" onClick={()=>setOpen(!open)}>{open?'收起固定稿候选':selected?'更换固定稿示例':'选择固定稿示例'}</button>{(selected||review.hasLegacy||review.hasPartial)&&<button type="button" onClick={()=>{for(const c of clearOrderChangeReference(field,prefix))onChange(c.key,c.value)}}>清除此固定引用试填</button>}</div>
+  {(review.hasLegacy||review.hasPartial)&&!selected&&<p role="status">既有值尚不能对应完整本地固定稿，已保留原值；选择新示例会明确替换本处引用，不凭一个标识补造正文或摘要。</p>}
+  {selected&&<details><summary>回看已选固定稿</summary><p>{selected.content.explanation}</p><p>这是独立合成内容，尚未核实与本订单、原系列、批准或真实政策的对应关系。</p><p>固定版本：{selected.revision}。此处保存所选原稿，不随另一稿存在而更新。</p><details><summary>查看引用三项与合成正文</summary><pre>{JSON.stringify(selected.content,null,2)}</pre><dl>{fixedReferenceFields.map(k=><React.Fragment key={k}><dt>{({id:'固定内容标识',contentSchemaRevisionId:'内容结构修订标识',contentDigest:'原内容摘要'})[k]}</dt><dd><code>{selected[k]}</code></dd></React.Fragment>)}</dl></details></details>}
+  {open&&<section className="reference-candidates" aria-label={label+'固定稿候选'}><p>全部是本地教学样例，未查询文件库或企业政策。R03、R04是不同固定内容；另一稿存在不替换原选择，也不证明哪个是本订单的原稿。</p><label>筛选固定稿示例<input value={query} onChange={e=>setQuery(e.target.value)}/></label>{rows.filter(r=>(r.title+r.revision).includes(query.trim())).map(r=><article className="reference-option" key={r.key}><div><strong>{r.title}</strong><span className="pill">{r.revision} · {r.available?'可试选':'缺项不可选'}</span></div>{r.available?<details><summary>查看本示例固定内容</summary><p>{r.content.explanation}</p><p>固定版本：{r.revision}</p><small>摘要仅对应这份合成正文，不代表真实来源已采齐。</small></details>:<p>{r.note}</p>}<button type="button" disabled={!r.available} onClick={()=>choose(r.key)}>{r.available?'采用'+r.title+'固定引用':'来源缺项，不能试选'}</button></article>)}{!rows.some(r=>(r.title+r.revision).includes(query.trim()))&&<p role="status">没有匹配的本地固定稿示例，不代表真实来源为空。</p>}</section>}
+  <small>这里只准备本次引用试填；真实服务须核原固定内容、用途、当前权限及业务关系。选择不签发批准或改变现行承诺。</small>
+ </div>;
+}

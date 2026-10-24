@@ -1,0 +1,262 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "sales_order_action",
+        "pointer": "/tables/329",
+        "columns": 11,
+        "checks": [
+          {
+            "columns": [
+              "action_kind"
+            ],
+            "expression": "action_kind IN ('pause','close','reopen')",
+            "meaning": "实际余量动作"
+          }
+        ]
+      },
+      {
+        "table": "physical_occurrence_case",
+        "pointer": "/tables/709",
+        "columns": 24,
+        "checks": [
+          {
+            "columns": [
+              "lifecycle_version"
+            ],
+            "expression": "lifecycle_version >= 1",
+            "meaning": "正数CAS"
+          },
+          {
+            "columns": [
+              "canonical_case_id",
+              "id"
+            ],
+            "expression": "canonical_case_id IS NULL OR canonical_case_id <> id",
+            "meaning": "跨行无链/环与已有效果冲突仍事务核"
+          },
+          {
+            "columns": [
+              "identity_state",
+              "identity_namespace",
+              "identity_digest",
+              "identity_policy_revision_id"
+            ],
+            "expression": "identity_state <> 'verified' OR (identity_namespace IS NOT NULL AND identity_digest IS NOT NULL AND identity_policy_revision_id IS NOT NULL)",
+            "meaning": "verified身份必须真实规范来源"
+          },
+          {
+            "columns": [
+              "management_state",
+              "canonical_case_id"
+            ],
+            "expression": "(management_state='merged' AND canonical_case_id IS NOT NULL) OR (management_state<>'merged' AND canonical_case_id IS NULL)",
+            "meaning": "根和已归并case明确"
+          },
+          {
+            "columns": [
+              "occurrence_kind"
+            ],
+            "expression": "occurrence_kind IN ('execution','shipment')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "assurance_state"
+            ],
+            "expression": "assurance_state IN ('reported','confirmed','disputed','incomplete')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "posting_state"
+            ],
+            "expression": "posting_state IN ('not_requested','pending','partial','materialized','no_post')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "management_state"
+            ],
+            "expression": "management_state IN ('open','under_review','closed','merged')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "identity_state"
+            ],
+            "expression": "identity_state IN ('unknown','verified','collision')",
+            "meaning": "有限产品状态/动作码，不接受任意toState；具体迁移守卫另核"
+          },
+          {
+            "columns": [
+              "assurance_state",
+              "current_verification_id"
+            ],
+            "expression": "(assurance_state='reported' AND current_verification_id IS NULL) OR (assurance_state IN ('confirmed','disputed','incomplete') AND current_verification_id IS NOT NULL)",
+            "meaning": "已接受发生认定必须真实相应报告，新增原观察可保原confirmed并标待复核"
+          },
+          {
+            "columns": [
+              "identity_state",
+              "current_identity_verification_id"
+            ],
+            "expression": "identity_state<>'verified' OR current_identity_verification_id IS NOT NULL",
+            "meaning": "身份verified保真实身份报告；确认结果与政策仍领域守卫"
+          },
+          {
+            "columns": [
+              "identity_digest"
+            ],
+            "expression": "identity_digest IS NULL OR identity_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "身份摘要形式，不代物理身份真核实"
+          },
+          {
+            "columns": [
+              "lifecycle_version",
+              "last_resolution_id"
+            ],
+            "expression": "last_resolution_id IS NOT NULL OR lifecycle_version=1",
+            "meaning": "无处置仅初版；每次观察/管理变化需真实resolution进版"
+          }
+        ]
+      },
+      {
+        "table": "physical_application",
+        "pointer": "/tables/713",
+        "columns": 30,
+        "checks": [
+          {
+            "columns": [
+              "effect_kind",
+              "resource_execution_id",
+              "resource_observation_id",
+              "resource_live_hold_id",
+              "delivery_id",
+              "inventory_txn_id"
+            ],
+            "expression": "(effect_kind='execution' AND resource_execution_id IS NOT NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NULL AND delivery_id IS NULL AND inventory_txn_id IS NULL) OR (effect_kind='resource_observation' AND resource_execution_id IS NULL AND resource_observation_id IS NOT NULL AND resource_live_hold_id IS NULL AND delivery_id IS NULL AND inventory_txn_id IS NULL) OR (effect_kind='live_hold' AND resource_execution_id IS NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NOT NULL AND delivery_id IS NULL AND inventory_txn_id IS NULL) OR (effect_kind='delivery' AND resource_execution_id IS NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NULL AND delivery_id IS NOT NULL AND inventory_txn_id IS NULL) OR (effect_kind='inventory_txn' AND resource_execution_id IS NULL AND resource_observation_id IS NULL AND resource_live_hold_id IS NULL AND delivery_id IS NULL AND inventory_txn_id IS NOT NULL)",
+            "meaning": "恰一真实typed分支，kind与目标对应"
+          },
+          {
+            "columns": [
+              "origin_kind"
+            ],
+            "expression": "origin_kind='observed_exception'",
+            "meaning": "不冒正常授权出生"
+          },
+          {
+            "columns": [
+              "delivery_inventory_effect",
+              "effect_kind",
+              "delivery_inventory_txn_id"
+            ],
+            "expression": "(delivery_inventory_effect IS NULL AND ((effect_kind='delivery' AND delivery_inventory_txn_id IS NOT NULL) OR (effect_kind<>'delivery' AND delivery_inventory_txn_id IS NULL))) OR (delivery_inventory_effect IS NOT NULL AND effect_kind='delivery' AND ((delivery_inventory_effect IN ('stock_debit','mixed') AND delivery_inventory_txn_id IS NOT NULL) OR (delivery_inventory_effect='custody_only' AND delivery_inventory_txn_id IS NULL)))",
+            "meaning": "旧NULL保121库存规则；新三来源准确，纯在手不假库存，真实来源全集仍固定codec核"
+          },
+          {
+            "columns": [
+              "effect_digest"
+            ],
+            "expression": "effect_digest IS NULL OR effect_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "原摘要形式，不代可信签发或源完整性"
+          },
+          {
+            "columns": [
+              "effect_document_digest"
+            ],
+            "expression": "effect_document_digest IS NULL OR effect_document_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "原摘要形式，不代可信签发或源完整性"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F426-402ddc0a8c17",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/44"
+      }
+    },
+    {
+      "fieldId": "F426-a374ec3d71be",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/45"
+      }
+    },
+    {
+      "fieldId": "F426-b35bf5607aad",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/46"
+      }
+    },
+    {
+      "fieldId": "F426-b2a96a8d6422",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/47"
+      }
+    },
+    {
+      "fieldId": "F426-7df5bc579bda",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/48"
+      }
+    },
+    {
+      "fieldId": "F426-531bf843f5a4",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/49"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P1-需求订单工程75/需求订单客户工程75入口收口方案515.md",
+      "sha256": "3a2d22839380967c6e6be8e03d80cd90420ea9c360093639cafd7e6353399d98",
+      "readingScope": "第1节、生命周期表22—24行和第5节122—125行；其它截断部分不计全文"
+    },
+    {
+      "path": "docs/system/新MES系统设计/399-U21已发生事实六对象模型121三核验与真实效果整合设计.md",
+      "sha256": "0c7bae0d642585cd141f6c735b902a90f9f5aa6570d54afab09a79227b58b4e4",
+      "readingScope": "第3—4节28—59行复读；第1—2节复用SHOP03，121交付txn历史规则须让位于现行161三来源约束"
+    },
+    {
+      "path": "docs/system/新MES系统设计/501-运输责任发货许可与三类原生来源整合设计.md",
+      "sha256": "1aa94cc9f6a42f83857df7fbe5ceb6413658f64860141f198454c2f312c299b5",
+      "readingScope": "第3节52—74行库存/在手/四路径定点；第4—7节复用WH05，不计超长全文"
+    }
+  ],
+  "modelReadingScope": "action/application列与CHECK本波；case列CHECK复用SHOP03；非全部FK/领域writer",
+  "browser": {
+    "object": "DEMO-SAL-06-002",
+    "viewport": "1280x720",
+    "cases": [
+      "实际发运关注四责任卡",
+      "交接发出/接受/实际完成三卡实屏",
+      "承诺100减60减20余20（AX）",
+      "case/application为空及三来源不重发（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/履约002发运关注与四责任域来源未读-浏览器.png",
+      "docs/产品可视化/核查/履约002交接发出接受实际解决不互代-浏览器.png"
+    ]
+  },
+  "limits": "没有逐个跨域跳转/六字段展开/全部情境与六端；本页actions为空，无新业务事实",
+  "currentModelChanged": false
+}

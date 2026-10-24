@@ -1,0 +1,328 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "equipment",
+        "pointer": "/tables/22",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "equipment_kind"
+            ],
+            "expression": "equipment_kind IN ('press', 'furnace', 'cnc', 'line', 'other')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "capacity_per_hour"
+            ],
+            "expression": "capacity_per_hour <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "max_billet_length_mm"
+            ],
+            "expression": "max_billet_length_mm <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('active', 'maintenance', 'inactive')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "capacity_per_hour",
+              "capacity_uom_id"
+            ],
+            "expression": "(capacity_per_hour IS NULL AND capacity_uom_id IS NULL) OR (capacity_per_hour IS NOT NULL AND capacity_per_hour >= 0 AND capacity_uom_id IS NOT NULL)",
+            "meaning": "标准小时产能值与单位同有同无；未知不是0；不是并发资源容量",
+            "design_constraint_id": "EQ482-C02"
+          }
+        ]
+      },
+      {
+        "table": "equipment_operation",
+        "pointer": "/tables/23",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "rate_per_hour"
+            ],
+            "expression": "rate_per_hour <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          }
+        ]
+      },
+      {
+        "table": "production_resource",
+        "pointer": "/tables/419",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "equipment_id",
+              "mold_id",
+              "employee_id",
+              "team_id",
+              "pool_id"
+            ],
+            "expression": "num_nonnulls(equipment_id,mold_id,employee_id,team_id,pool_id)=1",
+            "meaning": "五种实际目标恰一"
+          },
+          {
+            "columns": [
+              "kind",
+              "equipment_id",
+              "mold_id",
+              "employee_id",
+              "team_id",
+              "pool_id"
+            ],
+            "expression": "(kind='equipment' AND equipment_id IS NOT NULL) OR (kind='mold' AND mold_id IS NOT NULL) OR (kind='person' AND employee_id IS NOT NULL) OR (kind='team' AND team_id IS NOT NULL) OR (kind='pool' AND pool_id IS NOT NULL)",
+            "meaning": "类型目标一致"
+          },
+          {
+            "columns": [
+              "state",
+              "version",
+              "constraints_epoch"
+            ],
+            "expression": "state IN ('registered','active','suspended') AND version>0 AND constraints_epoch>0",
+            "meaning": "就绪与真实版本"
+          }
+        ]
+      },
+      {
+        "table": "resource_capacity_revision",
+        "pointer": "/tables/420",
+        "columns": 15,
+        "checks": [
+          {
+            "columns": [
+              "revision_no",
+              "effective_from",
+              "valid_until"
+            ],
+            "expression": "revision_no>0 AND valid_until>effective_from",
+            "meaning": "实际版/有效区间"
+          },
+          {
+            "columns": [
+              "mode",
+              "capacity_qty",
+              "uom_id"
+            ],
+            "expression": "(mode='exclusive' AND capacity_qty IS NULL AND uom_id IS NULL) OR (mode='shared_quantity' AND capacity_qty IS NOT NULL AND capacity_qty>0 AND capacity_qty<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "真实并发量或独占无假量"
+          }
+        ]
+      },
+      {
+        "table": "resource_calendar_revision",
+        "pointer": "/tables/422",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "revision_no",
+              "covers_from",
+              "covers_until"
+            ],
+            "expression": "revision_no>0 AND covers_until>covers_from",
+            "meaning": "真实覆盖区间"
+          },
+          {
+            "columns": [
+              "capacity_mode"
+            ],
+            "expression": "capacity_mode IN ('exclusive','shared_quantity')",
+            "meaning": "实际并发模式"
+          }
+        ]
+      },
+      {
+        "table": "resource_calendar_interval",
+        "pointer": "/tables/423",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "starts_at",
+              "ends_at"
+            ],
+            "expression": "ends_at>starts_at",
+            "meaning": "非空半开区间"
+          },
+          {
+            "columns": [
+              "kind"
+            ],
+            "expression": "kind IN ('working','break','maintenance','unavailable')",
+            "meaning": "真实日历类型"
+          },
+          {
+            "columns": [
+              "capacity_mode",
+              "kind",
+              "work_capacity_qty",
+              "hold_allowed",
+              "hold_capacity_qty",
+              "uom_id"
+            ],
+            "expression": "(capacity_mode='exclusive' AND work_capacity_qty IS NULL AND hold_capacity_qty IS NULL AND uom_id IS NULL) OR (capacity_mode='shared_quantity' AND uom_id IS NOT NULL AND ((kind='working' AND work_capacity_qty IS NOT NULL AND work_capacity_qty>0 AND work_capacity_qty<>'NaN'::numeric) OR (kind<>'working' AND work_capacity_qty IS NULL)) AND ((hold_allowed=true AND hold_capacity_qty IS NOT NULL AND hold_capacity_qty>0 AND hold_capacity_qty<>'NaN'::numeric) OR (hold_allowed=false AND hold_capacity_qty IS NULL)))",
+            "meaning": "真实工作/物理hold分开"
+          }
+        ]
+      },
+      {
+        "table": "equipment_qualification_control",
+        "pointer": "/tables/802",
+        "columns": 9,
+        "checks": [
+          {
+            "expression": "version>0 AND state IN ('unknown','restricted','limited_ready','ready','retired') AND ((state IN ('ready','limited_ready') AND current_restoration_id IS NOT NULL) OR (state NOT IN ('ready','limited_ready') AND current_restoration_id IS NULL))",
+            "meaning": "台账active不等现代资格ready；无头unknown不自动初始化合格"
+          }
+        ]
+      },
+      {
+        "table": "equipment_commissioning",
+        "pointer": "/tables/805",
+        "columns": 14,
+        "checks": [
+          {
+            "expression": "commissioning_no>0 AND kind IN ('new_install','relocation','requalification','legacy_verified')",
+            "meaning": "有据登记不自动ready，不造过去批准"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-070",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/438"
+      }
+    },
+    {
+      "fieldId": "F405-071",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/439"
+      }
+    },
+    {
+      "fieldId": "F426-684cf013d787",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/440"
+      }
+    },
+    {
+      "fieldId": "F426-839b63c44571",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/441"
+      }
+    },
+    {
+      "fieldId": "F426-827302c95b8e",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/442"
+      }
+    },
+    {
+      "fieldId": "F426-70c0d40717a7",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/443"
+      }
+    },
+    {
+      "fieldId": "F426-260423bf84ef",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/444"
+      }
+    },
+    {
+      "fieldId": "F426-af5aa1c8b695",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/445"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "EQ01段，复用EQ03波"
+    },
+    {
+      "path": "docs/system/新MES系统设计/421-BP405设备维修独立验收恢复与能源来源详细方案.md",
+      "sha256": "b532d7f1c606042767d9c1a8e6cc0067a3b52d57e849c97831657a69763b3e35",
+      "readingScope": "第2节四层状态及MEM0484/0483，复用EQ03波"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/equipment487/设备25完整接口原键导入与岗位输出联合采用设计.md",
+      "sha256": "0f1ca36e856810b11e93185652fb8739249cb50675c353de8e18ec16e8f18e67",
+      "readingScope": "第5—6节定义/DTO/输出知识，复用上波全文阅读"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/equipment487/设备定义真实T转换原回执十五步读取程序487.json",
+      "sha256": "ecb3440e470887ccc7488afa6e815598a3189b5eb7254b4469a6a03a3ba93d70",
+      "readingScope": "M01—M15/phaseReadMap/字段映射/旧151模型头实际全JSON阅读；不当现行模型选择"
+    }
+  ],
+  "modelReadingScope": "设备/工序/资源/能力/日历/interval/投用七表列CHECK，qualification复用EQ03，共八表；非完整T链十表/FK/全部能力参数",
+  "browser": {
+    "object": "DEMO-EQ-01-002",
+    "viewport": "1280x720",
+    "cases": [
+      "未知标准小时率与共享2低3实屏",
+      "切独占NULL及原定义不可用（AX）",
+      "日历/投用保养与资格（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/设备能力002标准率未知与并发2低于3-浏览器.png"
+    ]
+  },
+  "limits": "未九动作提交/八字段逐一展开/真实T十表全读/完整预约占用或六端；无新定义日历投用或开机",
+  "currentModelChanged": false,
+  "buildNote": "构建主chunk521.95kB提示，未性能验收"
+}

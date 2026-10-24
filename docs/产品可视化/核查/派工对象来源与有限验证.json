@@ -1,0 +1,239 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "schedule_assignment",
+        "pointer": "/tables/36",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "planned_qty"
+            ],
+            "expression": "planned_qty <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('planned', 'dispatched', 'cancelled')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "starts_at",
+              "ends_at"
+            ],
+            "expression": "starts_at < ends_at",
+            "meaning": "时间区间；可空终点不限制无期限"
+          },
+          {
+            "columns": [
+              "starts_at",
+              "ends_at"
+            ],
+            "expression": "ends_at IS NULL OR starts_at<ends_at",
+            "meaning": "时刻半开区间；允许空终点由nullable决定"
+          }
+        ]
+      },
+      {
+        "table": "production_resource",
+        "pointer": "/tables/419",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "equipment_id",
+              "mold_id",
+              "employee_id",
+              "team_id",
+              "pool_id"
+            ],
+            "expression": "num_nonnulls(equipment_id,mold_id,employee_id,team_id,pool_id)=1",
+            "meaning": "五种实际目标恰一"
+          },
+          {
+            "columns": [
+              "kind",
+              "equipment_id",
+              "mold_id",
+              "employee_id",
+              "team_id",
+              "pool_id"
+            ],
+            "expression": "(kind='equipment' AND equipment_id IS NOT NULL) OR (kind='mold' AND mold_id IS NOT NULL) OR (kind='person' AND employee_id IS NOT NULL) OR (kind='team' AND team_id IS NOT NULL) OR (kind='pool' AND pool_id IS NOT NULL)",
+            "meaning": "类型目标一致"
+          },
+          {
+            "columns": [
+              "state",
+              "version",
+              "constraints_epoch"
+            ],
+            "expression": "state IN ('registered','active','suspended') AND version>0 AND constraints_epoch>0",
+            "meaning": "就绪与真实版本"
+          }
+        ]
+      },
+      {
+        "table": "resource_booking",
+        "pointer": "/tables/427",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "starts_at",
+              "ends_at",
+              "version",
+              "constraints_epoch"
+            ],
+            "expression": "ends_at>starts_at AND version>0 AND constraints_epoch>0",
+            "meaning": "非空区间/真实版本"
+          },
+          {
+            "columns": [
+              "mode",
+              "demand_qty",
+              "uom_id"
+            ],
+            "expression": "(mode='exclusive' AND demand_qty IS NULL AND uom_id IS NULL) OR (mode='shared_quantity' AND demand_qty IS NOT NULL AND demand_qty>0 AND demand_qty<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "真实需求或独占无假量"
+          },
+          {
+            "columns": [
+              "purpose"
+            ],
+            "expression": "purpose IN ('setup','production','hold')",
+            "meaning": "实际占用用途"
+          }
+        ]
+      },
+      {
+        "table": "schedule_assignment_material",
+        "pointer": "/tables/446",
+        "columns": 13,
+        "checks": [
+          {
+            "columns": [
+              "reserved_qty"
+            ],
+            "expression": "reserved_qty>0 AND reserved_qty<>'NaN'::numeric",
+            "meaning": "预留真量不是领料"
+          }
+        ]
+      }
+    ]
+  },
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/316-U22工程计划与现场十类页面详细设计.md",
+      "sha256": "026c473d4cf5cd2a9f54b2598142badbffd2b388ea76d7c9a9c2e9123071a1a4",
+      "readingScope": "PLN03第48—52行定点"
+    },
+    {
+      "path": "docs/system/新MES系统设计/119-U21排程真实输入冻结仿真来源与候选分配详细设计.md",
+      "sha256": "60d530d4ca2412c5c6827e74df40b3986d5a4ec7ea7638e42f440a3669d703be",
+      "readingScope": "预约、完整谓词、候选资源与材料段定点，非全文"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/生产计划现场质量63入口详细设计收口515.md",
+      "sha256": "cfe54dfc5139828a6f21a587538fcc1b9be9f4b483295f024d143c1bcccc52ef",
+      "readingScope": "第3节工单/冻结仿真/正式派工定点"
+    }
+  ],
+  "readBindings": [
+    {
+      "fieldId": "F426-8103ddad87a7",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/97"
+      }
+    },
+    {
+      "fieldId": "F426-021a16938a35",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/98"
+      }
+    },
+    {
+      "fieldId": "F426-506aa55c1440",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/99"
+      }
+    },
+    {
+      "fieldId": "F426-ed622edf6164",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/100"
+      }
+    },
+    {
+      "fieldId": "F426-d88aee5375c9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/101"
+      }
+    },
+    {
+      "fieldId": "F426-fa89321979bb",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/102"
+      }
+    },
+    {
+      "fieldId": "F426-7259e27d35ab",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/103"
+      }
+    },
+    {
+      "fieldId": "F426-176d1c2e6139",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/104"
+      }
+    }
+  ],
+  "modelReadingScope": "四表列及CHECK定点；未冒全部FK/派工reader/真实writer语义",
+  "browser": {
+    "object": "DEMO-PLN-03-002",
+    "viewport": "1280x720",
+    "cases": [
+      "80现存/30预留/50数量差额，实际可用未读",
+      "纯人工专业表改人员/班组，详情同步无假设备",
+      "接收/作业令/现场开工分责"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/派工002预留30实物80差额50不授用途-浏览器.png",
+      "docs/产品可视化/核查/派工002纯人工与独占共享预约分责-浏览器.png",
+      "docs/产品可视化/核查/派工002接收作业令与现场开工分责-浏览器.png"
+    ]
+  },
+  "limits": "无新增人工动作；全部预约/材料/开工条件集读取未齐，不以首屏放行；非真实派工/六端运行验收",
+  "currentModelChanged": false
+}

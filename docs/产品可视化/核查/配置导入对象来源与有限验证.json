@@ -1,0 +1,525 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "business_rule_definition",
+        "pointer": "/tables/153",
+        "columns": 17,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "rule_kind"
+            ],
+            "expression": "rule_kind IN ('cutting', 'wage', 'price', 'receivable_interest', 'commission', 'progress_allocation', 'approval', 'inventory', 'procurement', 'quality', 'cost', 'energy_allocation', 'engineering_spec', 'quality_obligation', 'quality_exemption_scope', 'exposure_risk', 'account_security', 'cash_account')",
+            "meaning": "保全部旧值，精确增加独立现金族/可信本次准入时基；不代实际签发；仅存储描述许可，完整参数作者/Schema/profile/算法IO/签发/采纳及准确consumer未自动建立",
+            "design_constraint_id": "CASH511-rule_kind"
+          },
+          {
+            "columns": [
+              "matching_date_basis"
+            ],
+            "expression": "matching_date_basis IN ('order_confirmed', 'order_released', 'event_date', 'payroll_period', 'engineering_effective_at', 'security_admission_at', 'cash_admission_at')",
+            "meaning": "保全部旧值，精确增加独立现金族/可信本次准入时基；不代实际签发；仅存储描述许可，完整参数作者/Schema/profile/算法IO/签发/采纳及准确consumer未自动建立",
+            "design_constraint_id": "CASH511-matching_date_basis"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('active', 'inactive')",
+            "meaning": "受限状态或类别值"
+          }
+        ]
+      },
+      {
+        "table": "business_rule_revision",
+        "pointer": "/tables/154",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'validated', 'approved', 'released', 'retired')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "status",
+              "validated_at"
+            ],
+            "expression": "status = 'draft' OR validated_at IS NOT NULL",
+            "meaning": "非草稿须已有校验时刻"
+          },
+          {
+            "columns": [
+              "status",
+              "approved_by",
+              "approved_at",
+              "content_digest"
+            ],
+            "expression": "status IN ('draft', 'validated') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND content_digest IS NOT NULL)",
+            "meaning": "批准后须有批准主体和摘要"
+          },
+          {
+            "columns": [
+              "status",
+              "released_at"
+            ],
+            "expression": "status IN ('draft', 'validated', 'approved') OR released_at IS NOT NULL",
+            "meaning": "发布后须有发布时刻"
+          }
+        ]
+      },
+      {
+        "table": "data_exchange_batch",
+        "pointer": "/tables/162",
+        "columns": 21,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "direction"
+            ],
+            "expression": "direction IN ('inbound', 'outbound')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('received', 'validated', 'approved', 'processing', 'completed', 'failed')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "direction",
+              "status",
+              "approved_by",
+              "approved_at"
+            ],
+            "expression": "direction <> 'inbound' OR status NOT IN ('approved', 'processing', 'completed') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)",
+            "meaning": "入站执行前必须批准"
+          },
+          {
+            "columns": [
+              "status",
+              "file_revision_id",
+              "file_digest",
+              "completed_at"
+            ],
+            "expression": "status <> 'completed' OR (file_revision_id IS NOT NULL AND file_digest IS NOT NULL AND completed_at IS NOT NULL)",
+            "meaning": "完成批次须有文件证据和时间"
+          }
+        ]
+      },
+      {
+        "table": "domain_draft",
+        "pointer": "/tables/276",
+        "columns": 11,
+        "checks": [
+          {
+            "columns": [
+              "version"
+            ],
+            "expression": "version>0",
+            "meaning": "草稿身份正版本"
+          },
+          {
+            "columns": [
+              "state"
+            ],
+            "expression": "state IN ('draft','submitted','approved','rejected','withdrawn','cancelled','converted')",
+            "meaning": "受控注册状态，不接受自由值"
+          }
+        ]
+      },
+      {
+        "table": "domain_draft_revision",
+        "pointer": "/tables/277",
+        "columns": 13,
+        "checks": [
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no>0",
+            "meaning": "修订正数"
+          },
+          {
+            "columns": [
+              "previous_revision_id",
+              "id"
+            ],
+            "expression": "previous_revision_id IS NULL OR previous_revision_id<>id",
+            "meaning": "禁止自替代"
+          },
+          {
+            "columns": [
+              "payload"
+            ],
+            "expression": "jsonb_typeof(payload)='object'",
+            "meaning": "严格对象快照；完整Shape由受控Schema守卫，不代表PG运行JSON Schema"
+          },
+          {
+            "columns": [
+              "content_digest"
+            ],
+            "expression": "content_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "固定规范sha256摘要，不接收表达式"
+          }
+        ]
+      },
+      {
+        "table": "terminal_identity",
+        "pointer": "/tables/492",
+        "columns": 12,
+        "checks": [
+          {
+            "columns": [
+              "version",
+              "state"
+            ],
+            "expression": "version>0 AND state IN ('active','revoked')",
+            "meaning": "撤销不释放稳定实例键"
+          }
+        ]
+      },
+      {
+        "table": "source_device_binding",
+        "pointer": "/tables/494",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "state",
+              "version",
+              "direction",
+              "native_schema_id",
+              "starts_at",
+              "expires_at"
+            ],
+            "expression": "version>0 AND state IN ('scheduled','active','revoked') AND expires_at>starts_at AND ((direction IN ('capture','replay') AND native_schema_id IS NOT NULL) OR (direction='output' AND native_schema_id IS NULL))",
+            "meaning": "scope/schema固定原版，撤销只状态/版本"
+          }
+        ]
+      },
+      {
+        "table": "source_event_capture",
+        "pointer": "/tables/497",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "state",
+              "version"
+            ],
+            "expression": "version>0 AND state IN ('received','admitted','needs_review','rejected')",
+            "meaning": "只原事件收件/受理，不业务posted"
+          },
+          {
+            "columns": [
+              "binding_version"
+            ],
+            "expression": "binding_version>0",
+            "meaning": "原实际授权版本，未知不冒1"
+          }
+        ]
+      },
+      {
+        "table": "source_event_consumption",
+        "pointer": "/tables/498",
+        "columns": 9,
+        "checks": []
+      },
+      {
+        "table": "draft_materialization_claim",
+        "pointer": "/tables/517",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "conversion_kind",
+              "ordinary_conversion_id",
+              "bundle_conversion_id",
+              "bundle_revision_id",
+              "bundle_member_id"
+            ],
+            "expression": "(conversion_kind='ordinary' AND ordinary_conversion_id IS NOT NULL AND bundle_conversion_id IS NULL AND bundle_revision_id IS NULL AND bundle_member_id IS NULL) OR (conversion_kind='bundle' AND ordinary_conversion_id IS NULL AND bundle_conversion_id IS NOT NULL AND bundle_revision_id IS NOT NULL AND bundle_member_id IS NOT NULL)",
+            "meaning": "全部NULL分支明确，不能UNKNOWN绕过"
+          }
+        ]
+      },
+      {
+        "table": "rule_revision_control",
+        "pointer": "/tables/523",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "lifecycle_version"
+            ],
+            "expression": "lifecycle_version>0",
+            "meaning": "流程真实正版本"
+          },
+          {
+            "columns": [
+              "phase"
+            ],
+            "expression": "phase IN ('draft','validated','submitted','approved','released','returned','withdrawn','rejected','cancelled','retired')",
+            "meaning": "流程受控有限状态"
+          },
+          {
+            "columns": [
+              "current_retirement_resolution_id",
+              "current_retirement_action"
+            ],
+            "expression": "(current_retirement_resolution_id IS NULL AND current_retirement_action IS NULL) OR (current_retirement_resolution_id IS NOT NULL AND current_retirement_action IS NOT NULL AND current_retirement_action='retire_schedule')",
+            "meaning": "原预约导航与真实动作同有或同无"
+          },
+          {
+            "columns": [
+              "current_retirement_resolution_id",
+              "phase"
+            ],
+            "expression": "current_retirement_resolution_id IS NULL OR phase IN ('released','retired')",
+            "meaning": "当前预约只属于真实已释放或已退役流程"
+          }
+        ]
+      },
+      {
+        "table": "import_target_manifest_item",
+        "pointer": "/tables/566",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "allow_whole_batch",
+              "allow_per_row"
+            ],
+            "expression": "allow_whole_batch OR allow_per_row",
+            "meaning": "至少一个本地允许模式"
+          },
+          {
+            "columns": [
+              "request_schema_digest",
+              "branch_digest"
+            ],
+            "expression": "request_schema_digest ~ '^[0-9a-f]{64}$' AND branch_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "规范SHA256摘要"
+          }
+        ]
+      },
+      {
+        "table": "import_template_revision",
+        "pointer": "/tables/567",
+        "columns": 15,
+        "checks": [
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('active','retired','revoked')",
+            "meaning": "固定正文与可用性分开"
+          },
+          {
+            "columns": [
+              "lifecycle_version"
+            ],
+            "expression": "lifecycle_version>0",
+            "meaning": "生命周期正CAS"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no>0",
+            "meaning": "正模板修订"
+          },
+          {
+            "columns": [
+              "content_digest"
+            ],
+            "expression": "content_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "规范SHA256摘要"
+          },
+          {
+            "columns": [
+              "mapping_body"
+            ],
+            "expression": "jsonb_typeof(mapping_body)='object'",
+            "meaning": "正文为对象，具体固定合同二次验证"
+          }
+        ]
+      },
+      {
+        "table": "data_exchange_input_set",
+        "pointer": "/tables/568",
+        "columns": 17,
+        "checks": [
+          {
+            "columns": [
+              "atomicity_mode"
+            ],
+            "expression": "atomicity_mode IN ('whole_batch','per_row')",
+            "meaning": "两种事务语义"
+          },
+          {
+            "columns": [
+              "row_count"
+            ],
+            "expression": "row_count BETWEEN 1 AND 500",
+            "meaning": "本次冻结选择有界"
+          },
+          {
+            "columns": [
+              "file_digest",
+              "source_watermark_digest",
+              "scope_digest",
+              "row_set_digest",
+              "content_digest"
+            ],
+            "expression": "file_digest ~ '^[0-9a-f]{64}$' AND source_watermark_digest ~ '^[0-9a-f]{64}$' AND scope_digest ~ '^[0-9a-f]{64}$' AND row_set_digest ~ '^[0-9a-f]{64}$' AND content_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "规范SHA256摘要"
+          },
+          {
+            "columns": [
+              "normalization_capture_document_revision_id",
+              "normalization_capture_digest"
+            ],
+            "expression": "(normalization_capture_document_revision_id IS NULL AND normalization_capture_digest IS NULL) OR (normalization_capture_document_revision_id IS NOT NULL AND normalization_capture_digest IS NOT NULL AND normalization_capture_digest ~ '^[0-9a-f]{64}$')",
+            "meaning": "归档指针与真摘要一起，旧未知NULL分支明确"
+          }
+        ]
+      },
+      {
+        "table": "data_exchange_row_revision",
+        "pointer": "/tables/569",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "revision_no",
+              "previous_revision_id",
+              "previous_revision_no"
+            ],
+            "expression": "(revision_no=1 AND previous_revision_id IS NULL AND previous_revision_no IS NULL) OR (revision_no>1 AND previous_revision_id IS NOT NULL AND previous_revision_no IS NOT NULL AND previous_revision_no::numeric=revision_no::numeric-1)",
+            "meaning": "首版无前版，后版连续并显式非NULL"
+          },
+          {
+            "columns": [
+              "source_row_digest",
+              "normalized_request_digest"
+            ],
+            "expression": "source_row_digest ~ '^[0-9a-f]{64}$' AND normalized_request_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "规范SHA256摘要"
+          },
+          {
+            "columns": [
+              "normalized_request"
+            ],
+            "expression": "jsonb_typeof(normalized_request)='object'",
+            "meaning": "正文为对象，具体固定合同二次验证"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-083",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/537"
+      }
+    },
+    {
+      "fieldId": "F405-084",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/538"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P3-平台身份导入纠正139/平台身份导入纠正与临时占用139入口收束设计516.md",
+      "sha256": "c89f91f489b3c6865bcb073dddecd74af0217a73fc08d5f8e5f164899348ad93",
+      "readingScope": "第4–6节本波完整，第7–8节复用ADM03波"
+    },
+    {
+      "path": "docs/system/新MES系统设计/214-U21导入固定合同输入集合与不可变行修订设计.md",
+      "sha256": "d5699faff38493b7d0328f098763367aea6cfdd07c03643acd7d800d5c3b8824",
+      "readingScope": "全文6节及接续；68/60历史不覆盖161及61准确路由"
+    },
+    {
+      "path": "docs/system/新MES系统设计/215-U21导入预览提交与固定输入读取同版契约设计.md",
+      "sha256": "8a2074c79eb21bf3ac8ff3e4b00082482d363bb8b56272ba2ef99dd1b79db044",
+      "readingScope": "全文5节及接续；unknown强制任务按当前516删除建议已选"
+    },
+    {
+      "path": "docs/system/新MES系统设计/512-完整写路径导入范围与能源工作流重复入口修正设计.md",
+      "sha256": "515c92a85f1e94852b5dc9869524da4ca2f2cc90377d2b81c1bdb1124999a26f",
+      "readingScope": "全文6节及后续附录，历史592不覆盖当前613；采用导入业务unit及能源分流语义"
+    },
+    {
+      "path": "docs/system/新MES系统设计/455-U23二十六族企业规则配置生效业务模式与岗位输出总设计.md",
+      "sha256": "c9fe752b9062f4d65a895dd997e0854df2082b5b4dea0e6585dbdbfcb56d0404",
+      "readingScope": "第2、4、5节完整；非26族算法全审"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "ADM02段定点"
+    }
+  ],
+  "modelReadingScope": "十五表列名/类型/nullable/CHECK；非全部列描述/FK及规则binding/模拟/通知/期初全子对象",
+  "browser": {
+    "object": "DEMO-ADM-02-002",
+    "viewport": "1280x720",
+    "cases": [
+      "3物理行2业务unit有坏项不冻结实屏",
+      "原捕获/当前绑定和三路主效力一次实屏",
+      "规则治理与草稿物化（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/配置002三物理行两业务单元有坏项不冻结-浏览器.png",
+      "docs/产品可视化/核查/配置002原捕获当前绑定分责与三路同源一次效力-浏览器.png"
+    ]
+  },
+  "limits": "未115动作/两字段全展开/61目标准入算法/全部模拟及安全状态/六端；未真实导入规则发布设备注册或物化",
+  "currentModelChanged": false,
+  "buildNote": "主chunk568.54kB提示，待性能布局波，非性能验收"
+}

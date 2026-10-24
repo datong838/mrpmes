@@ -1,0 +1,307 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "cost_calculation",
+        "pointer": "/tables/117",
+        "columns": 21,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "material_cost"
+            ],
+            "expression": "material_cost <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "labor_cost"
+            ],
+            "expression": "labor_cost <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "energy_cost"
+            ],
+            "expression": "energy_cost <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "subcontract_cost"
+            ],
+            "expression": "subcontract_cost <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "overhead_cost"
+            ],
+            "expression": "overhead_cost <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'reviewed', 'posted')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "expression": "(calculation_protocol IS NULL AND native_context_id IS NULL) OR (calculation_protocol IS NOT NULL AND calculation_protocol='cost_native.2' AND native_context_id IS NOT NULL AND policy_revision_id IS NOT NULL AND source_schema_revision_id IS NOT NULL AND source_document_revision_id IS NOT NULL AND source_digest IS NOT NULL)",
+            "meaning": "旧NULL不冒现代成本；现代必有真实固定上下文及完整policy/source；双向FK防标志孤儿"
+          }
+        ]
+      },
+      {
+        "table": "cost_calculation_context",
+        "pointer": "/tables/682",
+        "columns": 27,
+        "checks": [
+          {
+            "expression": "currency_code ~ '^[A-Z]{3}$' AND purpose_code IN ('management_cost','inventory_valuation_proposal')",
+            "meaning": "真实受准币/用途；currency_code形式不是企业已启用货币证明，本模型无独立currency表不虚构FK"
+          },
+          {
+            "expression": "denominator_quantity>=0 AND denominator_quantity<>'NaN'::numeric",
+            "meaning": "完整分母0合法，单位成本另标undefined；不拿计划/未知充0"
+          },
+          {
+            "expression": "denominator_quantity<>'NaN'::numeric",
+            "meaning": "拒NaN；定精度numeric范围有限，业务精度/舍入及溢出另核"
+          },
+          {
+            "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "真实原字节SHA256形式，不以形状代实际原档校验"
+          },
+          {
+            "expression": "result_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "真实原字节SHA256形式，不以形状代实际原档校验"
+          },
+          {
+            "expression": "source_set_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "真实原字节SHA256形式，不以形状代实际原档校验"
+          }
+        ]
+      },
+      {
+        "table": "cost_source_allocation",
+        "pointer": "/tables/683",
+        "columns": 29,
+        "checks": [
+          {
+            "expression": "(source_origin='material_valuation' AND flow_role='current_input' AND valuation_entry_id IS NOT NULL AND labor_entry_id IS NULL AND energy_allocation_line_id IS NULL AND subcontract_order_id IS NULL AND expense_document_id IS NULL AND previous_context_id IS NULL AND previous_component_key IS NULL) OR (source_origin='labor_costing' AND flow_role='current_input' AND valuation_entry_id IS NULL AND labor_entry_id IS NOT NULL AND energy_allocation_line_id IS NULL AND subcontract_order_id IS NULL AND expense_document_id IS NULL AND previous_context_id IS NULL AND previous_component_key IS NULL) OR (source_origin='energy_costing' AND flow_role='current_input' AND valuation_entry_id IS NULL AND labor_entry_id IS NULL AND energy_allocation_line_id IS NOT NULL AND subcontract_order_id IS NULL AND expense_document_id IS NULL AND previous_context_id IS NULL AND previous_component_key IS NULL) OR (source_origin='subcontract_costing' AND flow_role='current_input' AND valuation_entry_id IS NULL AND labor_entry_id IS NULL AND energy_allocation_line_id IS NULL AND subcontract_order_id IS NOT NULL AND expense_document_id IS NULL AND previous_context_id IS NULL AND previous_component_key IS NULL) OR (source_origin='expense_costing' AND flow_role='current_input' AND valuation_entry_id IS NULL AND labor_entry_id IS NULL AND energy_allocation_line_id IS NULL AND subcontract_order_id IS NULL AND expense_document_id IS NOT NULL AND previous_context_id IS NULL AND previous_component_key IS NULL) OR (source_origin='opening_wip' AND flow_role='opening_wip' AND valuation_entry_id IS NULL AND labor_entry_id IS NULL AND energy_allocation_line_id IS NULL AND subcontract_order_id IS NULL AND expense_document_id IS NULL AND previous_context_id IS NOT NULL AND previous_component_key IS NOT NULL AND previous_context_id<>context_id)",
+            "meaning": "五当前来源恰一或真实前版closing分量；不凭当前父造期初，不自引用context"
+          },
+          {
+            "expression": "source_family IN ('material','labor','energy','subcontract','overhead') AND line_no>0 AND length(component_key)>0 AND length(economic_source_key)>0 AND length(source_component_key)>0",
+            "meaning": "五成本类别由固定classification政策核；关键身份非空，不任意拆键绕防重"
+          },
+          {
+            "expression": "original_currency_code ~ '^[A-Z]{3}$' AND cost_currency_code ~ '^[A-Z]{3}$' AND ((original_currency_code=cost_currency_code AND original_amount=cost_amount) OR (original_currency_code<>cost_currency_code AND conversion_document_revision_id IS NOT NULL))",
+            "meaning": "同币金额一致，异币必须真实转换档，不读当前汇率猜"
+          },
+          {
+            "expression": "original_amount<>'NaN'::numeric",
+            "meaning": "拒NaN；定精度numeric范围有限，业务精度/舍入及溢出另核"
+          },
+          {
+            "expression": "cost_amount<>'NaN'::numeric",
+            "meaning": "拒NaN；定精度numeric范围有限，业务精度/舍入及溢出另核"
+          },
+          {
+            "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "真实原字节SHA256形式，不以形状代实际原档校验"
+          },
+          {
+            "columns": [
+              "source_origin",
+              "subcontract_receipt_pricing_revision_id",
+              "subcontract_pricing_source_amount",
+              "original_amount"
+            ],
+            "expression": "(source_origin='subcontract_costing' AND subcontract_receipt_pricing_revision_id IS NOT NULL AND subcontract_pricing_source_amount IS NOT NULL AND subcontract_pricing_source_amount>=0 AND subcontract_pricing_source_amount<>'NaN'::numeric AND original_amount>=0 AND original_amount<=subcontract_pricing_source_amount) OR (source_origin<>'subcontract_costing' AND subcontract_receipt_pricing_revision_id IS NULL AND subcontract_pricing_source_amount IS NULL)",
+            "meaning": "474明确计价/普通工序分支，不代跨行批准"
+          }
+        ]
+      },
+      {
+        "table": "cost_publication_scope",
+        "pointer": "/tables/684",
+        "columns": 13,
+        "checks": [
+          {
+            "expression": "row_version>0",
+            "meaning": "真实可变scope CAS，不对immutable event/context伪加版本"
+          },
+          {
+            "expression": "currency_code ~ '^[A-Z]{3}$' AND purpose_code IN ('management_cost','inventory_valuation_proposal')",
+            "meaning": "真实受准币/用途；currency_code形式不是企业已启用货币证明，本模型无独立currency表不虚构FK"
+          }
+        ]
+      },
+      {
+        "table": "cost_publication_event",
+        "pointer": "/tables/685",
+        "columns": 20,
+        "checks": [
+          {
+            "expression": "previous_publication_id IS NULL OR previous_publication_id<>id",
+            "meaning": "同scope不可自指/无叉；时序/真实head/业务准入锁内核"
+          },
+          {
+            "expression": "currency_code ~ '^[A-Z]{3}$' AND purpose_code IN ('management_cost','inventory_valuation_proposal')",
+            "meaning": "真实受准币/用途；currency_code形式不是企业已启用货币证明，本模型无独立currency表不虚构FK"
+          },
+          {
+            "expression": "result_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "真实原字节SHA256形式，不以形状代实际原档校验"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-019",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/348"
+      }
+    },
+    {
+      "fieldId": "F405-020",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/349"
+      }
+    },
+    {
+      "fieldId": "F405-021",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/350"
+      }
+    },
+    {
+      "fieldId": "F405-022",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/351"
+      }
+    },
+    {
+      "fieldId": "F405-023",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/352"
+      }
+    },
+    {
+      "fieldId": "F405-024",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/353"
+      }
+    },
+    {
+      "fieldId": "F426-253785145f0c",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/354"
+      }
+    },
+    {
+      "fieldId": "F426-eeecb06fa2f3",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/355"
+      }
+    },
+    {
+      "fieldId": "F426-51d6fd046814",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/356"
+      }
+    },
+    {
+      "fieldId": "F426-0af02b4cc149",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/357"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/500-成本分母五源归属原计算档案与冻结发布设计.md",
+      "sha256": "cea779a002032bf4bf6cd317e2b8811dc044356dfcb7dc29d4f41d9c78ce6d21",
+      "readingScope": "第1—8节首100行及MEM0455/0500/0503尾段补读，全文"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "FIN05段"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeContracts510/P2-计划成本期间费用契约/服务职责与多状态结果510.md",
+      "sha256": "a1b95024a8ec9c5ab7e57450612f99c6f184e5597cb3d3a69cd026c0a5fcddc3",
+      "readingScope": "成本两入口第61—88行"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeSources511/P2-计划成本期间费用来源/来源生产治理与事务职责511.md",
+      "sha256": "d33a7230b6cb902c656b4fbefe4d6bbda652c8aaa494da4d60ae28dafdf1425c",
+      "readingScope": "成本五源与冻结档第21—29行"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/costPurpose455/成本用途重归反向预算事务估值与岗位消费详细设计.md",
+      "sha256": "30863c6e7821a3bc3e6254a5b5aa4f346ceda744be5c98b0383b5d23b3c52da2",
+      "readingScope": "53行全文，两个数量用途入口；不冒19表全模型语义"
+    }
+  ],
+  "modelReadingScope": "成本五表列/CHECK；聚合截断context单表补读，不冒能源/用途19表全语义或FK",
+  "browser": {
+    "object": "DEMO-FIN-05-002",
+    "viewport": "1280x720",
+    "cases": [
+      "六量三列40加70贡献110预算100余负10",
+      "五源/缺源与完整零分母对照实屏",
+      "原档今日比较与发布/用途反向（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/成本002其它40新70贡献110余负10拒发布-浏览器.png",
+      "docs/产品可视化/核查/成本002缺源未知与完整100分母0单位未定义-浏览器.png"
+    ]
+  },
+  "limits": "未四动作提交/十字段逐一展开/五源真实全writer/金额算法/用途19表全集或六端；独立整数预算例非正式金额引擎",
+  "currentModelChanged": false
+}

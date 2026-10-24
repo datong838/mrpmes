@@ -1,0 +1,295 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "delivery_line",
+        "pointer": "/tables/70",
+        "columns": 16,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "line_no"
+            ],
+            "expression": "line_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "quantity"
+            ],
+            "expression": "quantity <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "weight_kg"
+            ],
+            "expression": "weight_kg <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "source_kind",
+              "sales_order_line_id",
+              "stock_purpose"
+            ],
+            "expression": "(source_kind='order' AND sales_order_line_id IS NOT NULL AND stock_purpose IS NULL) OR (source_kind='stock' AND sales_order_line_id IS NULL AND stock_purpose IS NOT NULL AND stock_purpose IN ('stock_sale','sample','trial_mold'))",
+            "meaning": "不假造原订单"
+          },
+          {
+            "expression": "quantity_basis IS NULL OR quantity_basis IN ('native','piece')",
+            "columns": [
+              "quantity_basis"
+            ]
+          },
+          {
+            "expression": "quantity_basis IS NULL OR quantity_basis<>'piece' OR (piece_count IS NOT NULL AND piece_count BETWEEN 1 AND 99999999999999 AND quantity=piece_count::numeric)",
+            "columns": [
+              "quantity_basis",
+              "piece_count",
+              "quantity"
+            ]
+          }
+        ]
+      },
+      {
+        "table": "transport_trip",
+        "pointer": "/tables/74",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "freight_amount"
+            ],
+            "expression": "freight_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('planned', 'in_transit', 'completed', 'cancelled')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "expression": "num_nonnulls(legal_entity_id,site_id,current_route_revision_id) IN (0,3)",
+            "meaning": "原历史全NULL；现代三齐，禁止半空指针/法人"
+          }
+        ]
+      },
+      {
+        "table": "transport_consignment",
+        "pointer": "/tables/741",
+        "columns": 10,
+        "checks": [
+          {
+            "expression": "version>0",
+            "meaning": "责任根正版本"
+          }
+        ]
+      },
+      {
+        "table": "transport_event",
+        "pointer": "/tables/744",
+        "columns": 19,
+        "checks": [
+          {
+            "expression": "kind IN ('arrive','load','unload','handover','receipt','depart','cancel','reconcile','close') AND ((occurred_time_state='known' AND occurred_at IS NOT NULL) OR (occurred_time_state='unknown' AND occurred_at IS NULL))",
+            "meaning": "未知时间不填系统当前时间冒发生"
+          },
+          {
+            "expression": "((kind IN ('close','cancel') AND evidence_kind='decision') OR (kind NOT IN ('close','cancel') AND evidence_kind='physical_observation')) AND actor_role IN ('driver','warehouse','customer','carrier','observer')",
+            "meaning": "关闭/取消是受准决定，不能冒客户/实物已发生"
+          },
+          {
+            "expression": "previous_event_id IS NULL OR previous_event_id<>id",
+            "meaning": "纠正原件不能自指；多步环由守卫核"
+          },
+          {
+            "expression": "source_digest ~ '^[0-9a-f]{64}$' AND length(btrim(source_namespace))>0 AND length(btrim(source_event_key))>0",
+            "meaning": "规范真实原件摘要和业务来源防重"
+          }
+        ]
+      },
+      {
+        "table": "transport_freight_assessment",
+        "pointer": "/tables/747",
+        "columns": 23,
+        "checks": [
+          {
+            "expression": "revision_no>0 AND ((cost_scope='external_carrier' AND payee_id IS NOT NULL) OR (cost_scope='internal_cost' AND payee_id IS NULL))",
+            "meaning": "内部成本不虚造收款人"
+          },
+          {
+            "expression": "net_amount>=0 AND tax_amount>=0 AND total_amount>=0 AND net_amount+tax_amount=total_amount AND net_amount<>'NaN'::numeric AND tax_amount<>'NaN'::numeric AND total_amount<>'NaN'::numeric",
+            "meaning": "正式账单非负，贷项走真实原费用更正，明细折扣可credit"
+          },
+          {
+            "expression": "previous_assessment_id IS NULL OR previous_assessment_id<>id",
+            "meaning": "前费用不可自指；同范围根与线性链由trip锁核"
+          }
+        ]
+      },
+      {
+        "table": "transport_freight_component",
+        "pointer": "/tables/748",
+        "columns": 16,
+        "checks": [
+          {
+            "expression": "sign_kind IN ('charge','credit') AND net_amount>=0 AND tax_amount>=0 AND net_amount<>'NaN'::numeric AND tax_amount<>'NaN'::numeric",
+            "meaning": "明细符号不隐去折扣；头与带符号明细守恒"
+          },
+          {
+            "expression": "component_kind IN ('base','stop','wait','toll','insurance','discount','other')",
+            "meaning": "固定费用类别；企业参数不执行自由SQL"
+          }
+        ]
+      },
+      {
+        "table": "transport_freight_allocation",
+        "pointer": "/tables/749",
+        "columns": 20,
+        "checks": [
+          {
+            "expression": "((target_kind='consignment_line' AND consignment_line_id IS NOT NULL) OR (target_kind='trip_overhead' AND consignment_line_id IS NULL)) AND basis_value>=0 AND basis_value<>'NaN'::numeric AND allocated_net_amount>=0 AND allocated_tax_amount>=0 AND allocated_net_amount<>'NaN'::numeric AND allocated_tax_amount<>'NaN'::numeric AND rounding_residual<>'NaN'::numeric",
+            "meaning": "公摊不能放假发货行，折扣沿component sign解释"
+          },
+          {
+            "expression": "(target_kind='consignment_line' AND leg_allocation_id IS NOT NULL) OR (target_kind='trip_overhead' AND leg_allocation_id IS NULL)",
+            "meaning": "货物归属必须同路线真实分量"
+          },
+          {
+            "expression": "sign_kind IN ('charge','credit') AND tax_rounding_residual<>'NaN'::numeric",
+            "meaning": "税尾差有限与原符号"
+          }
+        ]
+      },
+      {
+        "table": "transport_freight_expense_application",
+        "pointer": "/tables/750",
+        "columns": 19,
+        "checks": [
+          {
+            "expression": "amount>0 AND amount<>'NaN'::numeric AND ((kind='apply' AND original_application_id IS NULL AND original_kind IS NULL) OR (kind='reverse' AND original_application_id IS NOT NULL AND original_kind IS NOT NULL AND original_kind='apply' AND original_application_id<>id))",
+            "meaning": "原额有界反向，不负数清空历史"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F426-420e584d6176",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/276"
+      }
+    },
+    {
+      "fieldId": "F426-f7a562639d11",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/277"
+      }
+    },
+    {
+      "fieldId": "F426-dc1977e1e551",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/278"
+      }
+    },
+    {
+      "fieldId": "F426-7883e2a8583f",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/279"
+      }
+    },
+    {
+      "fieldId": "F426-5b8305953cc4",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/280"
+      }
+    },
+    {
+      "fieldId": "F426-87cf80fa355d",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/281"
+      }
+    },
+    {
+      "fieldId": "F426-57bd849a03fa",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/282"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/501-运输责任发货许可与三类原生来源整合设计.md",
+      "sha256": "1aa94cc9f6a42f83857df7fbe5ceb6413658f64860141f198454c2f312c299b5",
+      "readingScope": "第4—7节77—122行实际复读；首次全文输出被截断不计全文/全部后附MEM历史"
+    },
+    {
+      "path": "docs/system/新MES系统设计/412-QS404运输十七操作完整契约来源与模型整合设计.md",
+      "sha256": "76d38ff744a6ed86345545190bc7e1eeb1fe3a407da55862ae7b3876c7428a82",
+      "readingScope": "第3—6节19—56行定点"
+    },
+    {
+      "path": "docs/system/新MES系统设计/317-U22质量模具采购委外与仓储物流十六页详细设计.md",
+      "sha256": "be426223d2e7e97c2de480c5d24f6ac55380c14b372bee39bdf3291f246160cb",
+      "readingScope": "WH05业务段定点；旧G07待项不覆盖10"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/warehouse478/仓储交付业务链与收货退货分支恢复详细设计.md",
+      "sha256": "1c4acaf5f751177450a61998d15f2e7a7e258ef25603874780c03ceaa7b2b9b8",
+      "readingScope": "前一WH01波全文实际阅读，本波复用第5/7节运输退回费用责任"
+    }
+  ],
+  "modelReadingScope": "八表列/CHECK定点，非全部FK/分量DAG/采用判定/费用与财务共同writer语义",
+  "browser": {
+    "object": "DEMO-WH-05-002",
+    "viewport": "1280x720",
+    "cases": [
+      "部分签收独立100件卸90，接受60/拒30/短10不冒重量",
+      "核费charge150-credit50净100整组且未付款",
+      "record/assessment/admit/revoke分责",
+      "刷新未知不显示实际60/30/10分类（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/运输002卸90接受60拒30短10非称重-浏览器.png",
+      "docs/产品可视化/核查/运输002运费150折扣50净100不代付款-浏览器.png",
+      "docs/产品可视化/核查/运输002原件登记核验采用与撤销分层-浏览器.png"
+    ]
+  },
+  "limits": "未20动作/真实全DAG/签署核验/原费用或六端验收；无新签收/实退/费用采用/付款",
+  "currentModelChanged": false
+}

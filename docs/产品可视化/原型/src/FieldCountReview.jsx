@@ -1,0 +1,13 @@
+import React,{useState} from 'react';
+import {reviewPresentationRevision} from './ReviewScenario';
+import {stockCountTrial} from './stock-count-review';
+export function fieldCountScenario(objectKey,{quantity='',basis='unresolved',visibility='blind'}={}){
+ const trial=stockCountTrial({mode:'physical',countText:quantity,measurementBasis:basis});
+ return {prototypeOnly:true,advisoryOnly:true,presentationRevision:reviewPresentationRevision,pageId:'WH-03',objectKey,title:'现场盘点试填',groups:[{title:'本次现场计量准备',rows:[['对象',objectKey],['主量试填（kg，未保存）',trial.count],['测量依据示例',basis==='cutoff_consistent'?'本例有证归于截点，原证另核':'未核基准，待补证'],['展示范围示例',visibility==='blind'?'盲盘，不展示账量/差额':'本例可见账量'],['实际测量员工/时刻','尚未采集，不用登录人或收件时间补'],['已保存观察','尚未形成']]},...(visibility==='book'?[{title:'本例可见账面，非运行授权',rows:[['截点账量示例（kg）',80]]}]:[])],limitations:['本地展示范围示例不签发权限；真实盲盘/字段权由受准企业政策与当前任务控制。','仅携带试填摘要，不生成原生测量正文、measurement proof、批准或库存变化。']};
+}
+export function FieldCountReview({objectKey,actions,openAction}){
+ const [quantity,setQuantity]=useState(''),[basis,setBasis]=useState('unresolved'),[visibility,setVisibility]=useState('blind');
+ const trial=stockCountTrial({mode:'physical',countText:quantity,measurementBasis:basis});
+ const action=actions.find(a=>a.code==='inventory.recordPhysicalCount');
+ return <section className="field-count-review"><h3>现场计量准备</h3><label className="stack-label">受准展示范围示例<select value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="blind">盲盘示例：只看实测输入</option><option value="book">可见账量示例：另核原账面</option></select></label><p className="muted">此选择只评审展示方式；真实范围由任务/字段权及受准政策核定，不能由现场切换自授读取权。</p>{visibility==='book'&&<div className="notice">本例截点账量80 kg；实际账面时刻、完整维度与当前源仍待核。</div>}<label className="stack-label">现场主量试填（kg）<input inputMode="decimal" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="未测保持空白，真实0明确填0"/></label><label className="stack-label">测量依据示例<select value={basis} onChange={e=>setBasis(e.target.value)}><option value="unresolved">未核基准：留待核，不批准差额</option><option value="cutoff_consistent">本例有证归于截点，原证另核</option></select></label><div className="field-count-value" role="status"><span>本次输入</span><strong>{trial.count===null?'未形成有效非负数值':trial.count+' kg'}</strong><small>仅准备，尚未保存原观察</small></div><p>实际计量者、真实测量时点、原件与向量尚未采集；不拿当前登录人、服务器时间或本地选项补成真实证明。</p>{visibility==='blind'&&<p className="notice">盲盘示例不显示账量、差额或拟余额；办理摘要也不夹带这些隐藏值。</p>}<button className="primary" disabled={!action} onClick={()=>openAction({...action,reviewObject:objectKey,reviewScenario:fieldCountScenario(objectKey,{quantity,basis,visibility})})}>携本次试填准备初盘</button><p className="footnote">下一步仍按准确契约核原count/revision/line与真实测量依据；试填摘要不自动转成可提交正文。新发现、复盘、批准保各自任务，不调用库存过账。</p></section>;
+}

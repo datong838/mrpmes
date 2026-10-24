@@ -1,0 +1,236 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "document_revision",
+        "pointer": "/tables/105",
+        "columns": 12,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'reviewing', 'approved', 'published', 'retired')",
+            "meaning": "受限状态或类别值"
+          }
+        ]
+      },
+      {
+        "table": "file_transfer",
+        "pointer": "/tables/160",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('staged', 'verified', 'committed', 'failed', 'expired')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "byte_size"
+            ],
+            "expression": "byte_size IS NULL OR byte_size >= 0",
+            "meaning": "文件长度非负"
+          },
+          {
+            "columns": [
+              "status",
+              "verified_sha256",
+              "byte_size"
+            ],
+            "expression": "status NOT IN ('verified', 'committed') OR (verified_sha256 IS NOT NULL AND byte_size IS NOT NULL)",
+            "meaning": "核验后须有摘要与长度"
+          },
+          {
+            "columns": [
+              "status",
+              "revision_id",
+              "committed_at"
+            ],
+            "expression": "status <> 'committed' OR (revision_id IS NOT NULL AND committed_at IS NOT NULL)",
+            "meaning": "完成确认须有版本及时间"
+          },
+          {
+            "expression": "current_scan_result_id IS NULL OR (verified_sha256 IS NOT NULL AND byte_size IS NOT NULL)",
+            "meaning": "现代scan指针不能通过可空字节/大小跳过复合强父"
+          },
+          {
+            "expression": "num_nonnulls(upload_context_revision_id,upload_context_digest) IN (0,2)",
+            "meaning": "历史两NULL未采用；现代全阶段必须同一固定上下文"
+          }
+        ]
+      },
+      {
+        "table": "content_release_control",
+        "pointer": "/tables/785",
+        "columns": 11,
+        "checks": [
+          {
+            "expression": "num_nonnulls(document_revision_id,article_revision_id)=1 AND ((owner_kind='document_revision' AND document_revision_id IS NOT NULL) OR (owner_kind='article_revision' AND article_revision_id IS NOT NULL)) AND version>0 AND state IN ('pending','published','withdrawn','expired','quarantined','superseded') AND (state<>'published' OR current_publication_id IS NOT NULL)",
+            "meaning": "内容版恰一，不把文章和源文件混为一个owner"
+          }
+        ]
+      },
+      {
+        "table": "content_release_event",
+        "pointer": "/tables/786",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "event_no>0 AND ((event_no=1 AND previous_event_id IS NULL AND from_state IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL AND from_state IS NOT NULL)) AND num_nonnulls(approval_binding_id,approval_id) IN (0,2) AND (operation<>'publish' OR approval_id IS NOT NULL)",
+            "meaning": "发布/重新发布须真实批准，限制不等业务回滚"
+          },
+          {
+            "expression": "(operation='initialize' AND to_state='pending' AND publication_id IS NULL) OR (operation='publish' AND to_state='published' AND publication_id IS NOT NULL) OR (operation='withdraw' AND to_state='withdrawn') OR (operation='expire' AND to_state='expired') OR (operation='quarantine' AND to_state='quarantined') OR (operation='supersede' AND to_state='superseded')",
+            "meaning": "具体发布与限制到状态固定，不让initialize偷变published"
+          }
+        ]
+      },
+      {
+        "table": "content_access_control",
+        "pointer": "/tables/789",
+        "columns": 13,
+        "checks": [
+          {
+            "expression": "num_nonnulls(document_id,library_id,view_id,article_id)=1 AND ((owner_kind='document' AND document_id IS NOT NULL) OR (owner_kind='library' AND library_id IS NOT NULL) OR (owner_kind='view' AND view_id IS NOT NULL) OR (owner_kind='article' AND article_id IS NOT NULL)) AND version>0 AND state IN ('pending','active','restricted','retired') AND (state<>'pending' OR current_revision_id IS NULL) AND (state<>'active' OR current_revision_id IS NOT NULL)",
+            "meaning": "组织ACL不是内容发布，当前IAM/源ACL/有效性还须交集"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-053",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/515"
+      }
+    },
+    {
+      "fieldId": "F405-054",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/516"
+      }
+    },
+    {
+      "fieldId": "F405-055",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/517"
+      }
+    },
+    {
+      "fieldId": "F405-056",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/518"
+      }
+    },
+    {
+      "fieldId": "F405-057",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/519"
+      }
+    },
+    {
+      "fieldId": "F426-9835aa981b22",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/520"
+      }
+    },
+    {
+      "fieldId": "F426-d8e654958122",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/521"
+      }
+    },
+    {
+      "fieldId": "F426-0547291836a3",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/522"
+      }
+    },
+    {
+      "fieldId": "F426-cc6ffa396b62",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/523"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "DOC01—03第113—131行"
+    },
+    {
+      "path": "docs/system/新MES系统设计/420-BP405文档知识完整合同当前源与模型整合设计.md",
+      "sha256": "5289850e4d7692e32ca7553ae33e3007aa58112985009c8aca7c3aac5f198a51",
+      "readingScope": "全文8节；旧131统计不覆盖161"
+    },
+    {
+      "path": "docs/system/新MES系统设计/506-规则改进文件知识与临时占用释放成组契约设计.md",
+      "sha256": "39de9453d85158c344014eee0ac8ba7fda1be6ff7d7d24939836ebdfa623add7",
+      "readingScope": "实际全文7节，第4节文件/Wiki用于本页；其余规则/改进/临时占用非本页实现"
+    }
+  ],
+  "modelReadingScope": "五表列/CHECK；非扫描签发/实际ticket与字节协议全模型/FK或真实存储",
+  "browser": {
+    "object": "DEMO-DOC-01-002",
+    "viewport": "1280x720",
+    "cases": [
+      "五阶段和4片仅3片实屏",
+      "票据/单段准入/实际送达/阅读三责任实屏",
+      "原修订发布和权限交集撤权（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/文件002五阶段4片仅3片不冒clean发布-浏览器.png",
+      "docs/产品可视化/核查/文件002票据准入送达阅读三分责-浏览器.png"
+    ]
+  },
+  "limits": "未14动作提交/九字段展开/实际扫描存储/完整字节交付/六端；未上传或传输文件",
+  "currentModelChanged": false,
+  "buildNote": "主chunk533.32kB提示，未性能验收"
+}

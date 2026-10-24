@@ -1,0 +1,22 @@
+import {ActionReviewRecords} from './ActionReviewRecords';
+import React,{useEffect,useState} from 'react';
+import {navigate} from './router';
+const labels={native_partial:'部分原生详情',selected_scenario_summary:'所选情境摘要',not_classified:'范围尚未分类'};
+export function ReviewProgress({source,client='desktop',initialReview=null}){
+ const [review,setReview]=useState(initialReview),[error,setError]=useState(false),[query,setQuery]=useState(''),[kind,setKind]=useState('all'),[page,setPage]=useState(0);
+ useEffect(()=>{if(initialReview)return;let active=true;fetch('./data/review-progress.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('snapshot unavailable');return r.json()}).then(d=>{if(active)setReview(d)}).catch(()=>{if(active)setError(true)});return()=>{active=false}},[initialReview]);
+ if(!review)return <section className="card"><h2>当前制作与有限验证</h2><p>{error?'建设快照暂不可读，请查看原细粒度台账；不以空白当0或已完成。':'正在读取本地建设台账快照…'}</p></section>;
+ const rows=review.workspaces.filter(r=>(kind==='all'||r.presentation===kind)&&(r.pageId+' '+r.name+' '+r.reading).toLowerCase().includes(query.toLowerCase()));
+ const pages=Math.max(1,Math.ceil(rows.length/14)),current=Math.min(page,pages-1),coverageSource=review.sources.find(s=>s.path.endsWith('细粒度覆盖台账.json'));
+ return <section className="card"><div className="section-head"><h2>当前制作与有限验证</h2><span className="pill">建设中 · {review.revision}</span></div><p className="notice">{review.phase}</p>
+ <div className="stat-grid">{[[review.workspaceCounts.partialNative,'部分原生详情'],[review.workspaceCounts.scenarioSummary,'所选情境摘要'],[review.workspaceCounts.fullValidated,'完整对象验证记录'],[review.finiteChecks?.count??'待核','有限结构/组件检查']].map(([value,label])=><div className="stat" key={label}><span>{label}</span><strong>{value}</strong><small>各自口径，不折算完成率</small></div>)}</div>
+ <p>部分原生详情仍有未读字段和未验证分支；摘要不等完整对象页。有限检查不能替代业务评审、完整权限/端岗或产品运行验收。</p>
+ <div className="filterbar"><input aria-label="搜索实际建设记录" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}} placeholder="工作区、名称或实际阅读范围…"/><select aria-label="详情制作范围" value={kind} onChange={e=>{setKind(e.target.value);setPage(0)}}><option value="all">全部制作范围</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><span className="pill">{rows.length} / {review.workspaces.length} 工作区</span></div>
+ <div className="table-wrap" tabIndex="0" aria-label="可横向滚动的实际建设记录"><table><thead><tr><th>工作区</th><th>详情范围</th><th>实际阅读与制作</th><th>已记录的实屏范围</th><th>阅读入口</th></tr></thead><tbody>{rows.slice(current*14,current*14+14).map(row=><tr key={row.pageId}><td><strong>{row.pageId}</strong><small className="block-code">{row.name}</small></td><td>{labels[row.presentation]||row.presentation}<small className="block-code">{row.fullObjectValidated?'有完整验证记录':'完整对象尚未验证'}</small></td><td><details><summary>阅读与制作记录</summary><p>{row.reading}</p><p>{row.implementation}</p></details></td><td><details><summary>本页有限实屏记录</summary><p>{row.browserQA}</p><p>具体证据：{row.browserEvidence||'未单列当前对象证据'}</p></details></td><td><button onClick={()=>navigate('workspace',row.pageId,['desktop','web'].includes(client)?{panel:'details'}:{})}>{['desktop','web'].includes(client)?'进入详情':'进入该端面'}</button><button className="text-button" onClick={()=>source?.({title:row.pageId+' · 当前台账及实际范围',reference:{...coverageSource,pointer:row.recordPointer},content:row})}>准确记录依据</button></td></tr>)}</tbody></table></div>
+ {!rows.length&&<p className="notice">当前条件没有匹配记录，不表示该业务不存在。</p>}
+ <div className="pagination"><button disabled={current===0} onClick={()=>setPage(current-1)}>上一页记录</button><span>第{current+1} / {pages}页</span><button disabled={current+1>=pages} onClick={()=>setPage(current+1)}>下一页记录</button></div>
+ <details className="business-group"><summary>继续建设与已登记差异</summary>{review.remaining.map(x=><p key={x}>{x}</p>)}{review.knownModelIssues.map(issue=><p key={issue.id}>{issue.id} · 待用户评审，尚未采纳。<a href={'/'+(issue.htmlProposal||issue.proposal).replace(/^docs\//,'')} target="_blank" rel="noreferrer">查看准确差异提案</a></p>)}</details>
+ <ActionReviewRecords records={review.actionRecords} counts={review.actionRecordCounts} source={source} coverageSource={coverageSource}/>
+ <details className="business-group"><summary>建设快照的来源与时间</summary><p>{review.kind}</p><p>派生时间（UTC）：{review.generatedAtUTC}</p>{review.sources.map(s=><p key={s.path}><code>{s.path}</code><small className="block-code">{s.sha256}</small></p>)}<p>此页按维护工具刷新本地JSON。页面可见与哈希一致不证明正文全部读透；业务基线{review.businessBaseline}，产品运行仍未实现/验收。</p></details>
+ </section>;
+}

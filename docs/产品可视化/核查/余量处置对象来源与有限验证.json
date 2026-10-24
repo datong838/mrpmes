@@ -1,0 +1,226 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "schedule_remaining_balance",
+        "pointer": "/tables/460",
+        "columns": 16,
+        "checks": [
+          {
+            "columns": [
+              "state",
+              "version",
+              "planned_qty"
+            ],
+            "expression": "state IN ('known','unknown') AND version>0 AND planned_qty>0 AND planned_qty<>'NaN'::numeric",
+            "meaning": "真原主量/版本"
+          },
+          {
+            "columns": [
+              "state",
+              "fulfilled_qty",
+              "closed_qty",
+              "transferred_qty",
+              "remaining_qty"
+            ],
+            "expression": "(state='unknown' AND fulfilled_qty IS NULL AND closed_qty IS NULL AND transferred_qty IS NULL AND remaining_qty IS NULL) OR (state='known' AND fulfilled_qty IS NOT NULL AND fulfilled_qty>=0 AND fulfilled_qty<>'NaN'::numeric AND closed_qty IS NOT NULL AND closed_qty>=0 AND closed_qty<>'NaN'::numeric AND transferred_qty IS NOT NULL AND transferred_qty>=0 AND transferred_qty<>'NaN'::numeric AND remaining_qty IS NOT NULL AND remaining_qty>=0 AND remaining_qty<>'NaN'::numeric)",
+            "meaning": "未知不假0；实际超产可超过plan"
+          },
+          {
+            "columns": [
+              "state",
+              "planned_qty",
+              "fulfilled_qty",
+              "closed_qty",
+              "transferred_qty",
+              "remaining_qty"
+            ],
+            "expression": "state='unknown' OR remaining_qty=greatest(planned_qty-fulfilled_qty-closed_qty-transferred_qty,0)",
+            "meaning": "同canonical量纲原余量算术，未知不参与"
+          }
+        ]
+      },
+      {
+        "table": "schedule_action_snapshot",
+        "pointer": "/tables/461",
+        "columns": 13,
+        "checks": [
+          {
+            "columns": [
+              "purpose",
+              "state"
+            ],
+            "expression": "purpose IN ('change','close','reopen') AND state IN ('ready','incomplete')",
+            "meaning": "真实范围用途及完整性"
+          },
+          {
+            "columns": [
+              "created_at",
+              "expires_at"
+            ],
+            "expression": "expires_at>created_at",
+            "meaning": "捕获作用scope有真实正有效窗口"
+          },
+          {
+            "columns": [
+              "state",
+              "failure_code"
+            ],
+            "expression": "(state='ready' AND failure_code IS NULL) OR (state='incomplete' AND failure_code IS NOT NULL)",
+            "meaning": "作用scope自己ready/失败来源，不假原输入ready就全部可操作"
+          }
+        ]
+      },
+      {
+        "table": "schedule_closure_item",
+        "pointer": "/tables/466",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "closed_qty"
+            ],
+            "expression": "closed_qty>0 AND closed_qty<>'NaN'::numeric",
+            "meaning": "原关闭真量"
+          }
+        ]
+      },
+      {
+        "table": "schedule_closure_capacity",
+        "pointer": "/tables/467",
+        "columns": 8,
+        "checks": [
+          {
+            "columns": [
+              "closed_qty",
+              "reopened_qty",
+              "version"
+            ],
+            "expression": "closed_qty>0 AND reopened_qty>=0 AND reopened_qty<=closed_qty AND closed_qty<>'NaN'::numeric AND reopened_qty<>'NaN'::numeric AND version>0",
+            "meaning": "全时间恢复不超原关闭，NULL未知不创建quota"
+          }
+        ]
+      },
+      {
+        "table": "schedule_reopen_capacity",
+        "pointer": "/tables/470",
+        "columns": 8,
+        "checks": [
+          {
+            "columns": [
+              "quantity",
+              "used_qty",
+              "version"
+            ],
+            "expression": "quantity>0 AND used_qty>=0 AND used_qty<=quantity AND quantity<>'NaN'::numeric AND used_qty<>'NaN'::numeric AND version>0",
+            "meaning": "跨候选/跨命令键不超派"
+          }
+        ]
+      },
+      {
+        "table": "schedule_reopen_consumption",
+        "pointer": "/tables/471",
+        "columns": 16,
+        "checks": [
+          {
+            "columns": [
+              "quantity"
+            ],
+            "expression": "quantity>0 AND quantity<>'NaN'::numeric",
+            "meaning": "实际恢复派工真量"
+          },
+          {
+            "columns": [
+              "capacity_version_before",
+              "capacity_version_after"
+            ],
+            "expression": "capacity_version_before>0 AND capacity_version_after=capacity_version_before+1",
+            "meaning": "同命令额度更新一次；各消耗留同before/after"
+          }
+        ]
+      }
+    ]
+  },
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/122-U21排程变更余量关闭与受控重开详细设计.md",
+      "sha256": "c30e32aab5e418ae19b8b97b6ee18ef5a3127eb3c9a35c6fae0ab16f85a73754",
+      "readingScope": "全文复读；历史待项/模型不覆盖10现行选择"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/生产计划现场质量63入口详细设计收口515.md",
+      "sha256": "cfe54dfc5139828a6f21a587538fcc1b9be9f4b483295f024d143c1bcccc52ef",
+      "readingScope": "第4节变更关闭与恢复额度定点"
+    }
+  ],
+  "readBindings": [
+    {
+      "fieldId": "F426-1ac1bcf435b1",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/105"
+      }
+    },
+    {
+      "fieldId": "F426-8030bb14e133",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/106"
+      }
+    },
+    {
+      "fieldId": "F426-04b0a1f22846",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/107"
+      }
+    },
+    {
+      "fieldId": "F426-88fa1686cdb2",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/108"
+      }
+    },
+    {
+      "fieldId": "F426-67f4d5a1b811",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/109"
+      }
+    },
+    {
+      "fieldId": "F426-8c5e042490ae",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/110"
+      }
+    }
+  ],
+  "modelReadingScope": "六表列及CHECK定点；未冒全部FK/捕获reader/真实writer语义",
+  "browser": {
+    "object": "DEMO-PLN-04-002",
+    "viewport": "1280x720",
+    "cases": [
+      "原关闭20、拟恢复5、拟有效取消15分卡",
+      "独立耗尽5已采纳3+2，再1拒绝",
+      "缺归属四量NULL，专业区亦未知且关闭/重开禁"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/余量002原关闭20拟恢复5有效取消15-浏览器.png",
+      "docs/产品可视化/核查/余量002独立意图5拆3加2后再1拒绝-浏览器.png",
+      "docs/产品可视化/核查/余量002归属不完整四量NULL不补0-浏览器.png"
+    ]
+  },
+  "limits": "未全4动作/拆合变更/跨键并发/真实数量分配或六端运行验收；本例范围完整不证明实际ready",
+  "currentModelChanged": false
+}

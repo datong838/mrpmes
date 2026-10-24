@@ -1,0 +1,347 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "purchase_request",
+        "pointer": "/tables/60",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'submitted', 'approved', 'closed', 'cancelled')",
+            "meaning": "受限状态或类别值"
+          }
+        ]
+      },
+      {
+        "table": "supplier_quote",
+        "pointer": "/tables/723",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "origin_kind",
+              "inquiry_revision_id",
+              "unsolicited_reason",
+              "inquiry_id"
+            ],
+            "expression": "(origin_kind='invited' AND inquiry_id IS NOT NULL AND inquiry_revision_id IS NOT NULL AND unsolicited_reason IS NULL) OR (origin_kind='unsolicited' AND inquiry_id IS NULL AND inquiry_revision_id IS NULL AND unsolicited_reason IS NOT NULL AND length(btrim(unsolicited_reason))>0)",
+            "meaning": "无正式询价时明示独立来价，不造邀请ID"
+          },
+          {
+            "columns": [
+              "row_version",
+              "state",
+              "head_decision_id",
+              "active_revision_id",
+              "active_approval_decision_id"
+            ],
+            "expression": "row_version>0 AND ((row_version=1 AND state='unreviewed' AND head_decision_id IS NULL AND active_revision_id IS NULL AND active_approval_decision_id IS NULL) OR (row_version>1 AND head_decision_id IS NOT NULL AND ((state='active' AND active_revision_id IS NOT NULL AND active_approval_decision_id IS NOT NULL) OR (state IN ('unreviewed','revoked') AND active_revision_id IS NULL AND active_approval_decision_id IS NULL))))",
+            "meaning": "未审不授采用；当前批准两指针必须全组"
+          }
+        ]
+      },
+      {
+        "table": "supplier_quote_revision",
+        "pointer": "/tables/724",
+        "columns": 16,
+        "checks": [
+          {
+            "columns": [
+              "revision_no",
+              "source_namespace",
+              "source_event_key",
+              "terms_digest"
+            ],
+            "expression": "revision_no>0 AND length(btrim(source_namespace))>0 AND length(btrim(source_event_key))>0 AND terms_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "供应商实际版本事件防重，不用随机key重生报价"
+          }
+        ]
+      },
+      {
+        "table": "supplier_quote_scope",
+        "pointer": "/tables/725",
+        "columns": 29,
+        "checks": [
+          {
+            "columns": [
+              "spec_match",
+              "spec_revision_id"
+            ],
+            "expression": "(spec_match='item_only' AND spec_revision_id IS NULL) OR (spec_match='exact_revision' AND spec_revision_id IS NOT NULL)",
+            "meaning": "明示适用任一规格或固定版，NULL不冒未知通配"
+          },
+          {
+            "columns": [
+              "purpose"
+            ],
+            "expression": "purpose IN ('general','production','nonproduction')",
+            "meaning": "企业用途经固定政策解析，非自由忽略"
+          },
+          {
+            "columns": [
+              "line_no",
+              "min_quantity",
+              "max_quantity",
+              "valid_from",
+              "valid_until",
+              "tier_basis",
+              "unit_price",
+              "tax_rate",
+              "currency_code",
+              "price_basis",
+              "tax_basis"
+            ],
+            "expression": "line_no>0 AND min_quantity>=0 AND min_quantity<>'NaN'::numeric AND (max_quantity IS NULL OR (max_quantity>min_quantity AND max_quantity<>'NaN'::numeric)) AND (valid_until IS NULL OR valid_until>valid_from) AND tier_basis IN ('order_line_quantity','order_item_total') AND unit_price>=0 AND unit_price<>'NaN'::numeric AND tax_rate BETWEEN 0 AND 1 AND tax_rate<>'NaN'::numeric AND currency_code ~ '^[A-Z]{3}$' AND price_basis IN ('per_uom','per_piece','per_weight','per_length') AND tax_basis IN ('inclusive','exclusive')",
+            "meaning": "半开数量窗/时间窗，零价必须真实免费证据由事务核"
+          },
+          {
+            "columns": [
+              "quote_origin_kind",
+              "inquiry_revision_id",
+              "inquiry_line_id"
+            ],
+            "expression": "(quote_origin_kind='invited' AND inquiry_revision_id IS NOT NULL AND inquiry_line_id IS NOT NULL) OR (quote_origin_kind='unsolicited' AND inquiry_revision_id IS NULL AND inquiry_line_id IS NULL)",
+            "meaning": "邀请必须同正式询价真实行，独立来价不造询价ID"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F426-94bd9cd1e466",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/201"
+      }
+    },
+    {
+      "fieldId": "F426-2739ca9a520f",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/202"
+      }
+    },
+    {
+      "fieldId": "F426-b434b3681541",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/203"
+      }
+    },
+    {
+      "fieldId": "F426-98844de95a01",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/204"
+      }
+    },
+    {
+      "fieldId": "F426-73efc86746a1",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/205"
+      }
+    },
+    {
+      "fieldId": "F426-2c6d04e93263",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/206"
+      }
+    },
+    {
+      "fieldId": "F426-4da04261c096",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/207"
+      }
+    },
+    {
+      "fieldId": "F426-eaecce62af52",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/208"
+      }
+    },
+    {
+      "fieldId": "F426-820de5b0bdf5",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/209"
+      }
+    },
+    {
+      "fieldId": "F426-601b71d6a180",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/210"
+      }
+    },
+    {
+      "fieldId": "F426-5414caff8483",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/211"
+      }
+    },
+    {
+      "fieldId": "F426-ca6188853e43",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/212"
+      }
+    },
+    {
+      "fieldId": "F426-012585f218b1",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/213"
+      }
+    },
+    {
+      "fieldId": "F426-cc16a70909a5",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/214"
+      }
+    },
+    {
+      "fieldId": "F426-c554a834aff3",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/215"
+      }
+    },
+    {
+      "fieldId": "F426-a285a80f03bf",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/216"
+      }
+    },
+    {
+      "fieldId": "F426-58ec5fcb0e49",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/217"
+      }
+    },
+    {
+      "fieldId": "F426-dd430f5760a3",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/218"
+      }
+    },
+    {
+      "fieldId": "F426-7231dda9763d",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/219"
+      }
+    },
+    {
+      "fieldId": "F426-fd265e409435",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/220"
+      }
+    },
+    {
+      "fieldId": "F426-201dbcdcedf7",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/221"
+      }
+    },
+    {
+      "fieldId": "F426-1304d2229e82",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/222"
+      }
+    },
+    {
+      "fieldId": "F426-16f95d68c8f9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/223"
+      }
+    },
+    {
+      "fieldId": "F426-987649d2bb79",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/224"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/408-QS404供应商询报价批准阶梯价与采购采用详细设计.md",
+      "sha256": "eeb9b3a7c48b2fdebd9ba8f4446c556387f54a22aeced615236d8a613a9a9478",
+      "readingScope": "MEM0477/0475当前补充及第2—7节定点；首次输出中段截断处已用85—114行补读，不冒全部历史已读透"
+    },
+    {
+      "path": "docs/system/新MES系统设计/317-U22质量模具采购委外与仓储物流十六页详细设计.md",
+      "sha256": "be426223d2e7e97c2de480c5d24f6ac55380c14b372bee39bdf3291f246160cb",
+      "readingScope": "BUY01与BUY02第326—337行来源/数量商业责任定点"
+    }
+  ],
+  "modelReadingScope": "四表列/CHECK定点，非全部FK/477治理/原始来价与商业writer语义",
+  "browser": {
+    "object": "DEMO-BUY-01-002",
+    "viewport": "1280x720",
+    "cases": [
+      "明示无上界/无期NULL与未知区别，24字段本页中文标签",
+      "拒R2原R1许可保留，实际head/UUID不补",
+      "25 CNY/kg对24000 CNY/t独立换算24，不借任务异币件价",
+      "基数100与未来20/已收80分开"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/供方来价002明示无上界无期NULL及中文标签-浏览器.png",
+      "docs/产品可视化/核查/供方来价002拒R2保R1实际许可指针未读-浏览器.png",
+      "docs/产品可视化/核查/供方来价002独立吨价比较与基数100未来20-浏览器.png"
+    ]
+  },
+  "limits": "未11动作/所有报价情境与完整阶梯/真实current批准比较或六端验收；无新价/采购/供应商消息",
+  "currentModelChanged": false
+}

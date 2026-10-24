@@ -1,0 +1,382 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "energy_allocation_run",
+        "pointer": "/tables/185",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "version"
+            ],
+            "expression": "version>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "columns": [
+              "source_quantity"
+            ],
+            "expression": "source_quantity <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "columns": [
+              "source_amount"
+            ],
+            "expression": "source_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "expression": "(valuation_mode='quantity_only' AND uom_id IS NOT NULL AND currency_code IS NULL AND source_amount IS NULL) OR (valuation_mode='priced' AND uom_id IS NOT NULL AND currency_code IS NOT NULL AND source_amount IS NOT NULL)",
+            "meaning": "正式run明确量价模式；quantity_only金额/币种NULL，priced真实原币金额；未知不走NULL模式"
+          },
+          {
+            "expression": "source_quantity > 0 AND (source_amount IS NULL OR source_amount >= 0)",
+            "meaning": "正式分摊源至少一正量use，总量正；真实0价合法，负价差走独立调价；不把异常/缺源写成正常run",
+            "design_constraint_id": "MEM0497-4",
+            "columns": [
+              "source_quantity",
+              "source_amount"
+            ]
+          }
+        ]
+      },
+      {
+        "table": "energy_allocation_line",
+        "pointer": "/tables/186",
+        "columns": 12,
+        "checks": [
+          {
+            "columns": [
+              "version"
+            ],
+            "expression": "version>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "columns": [
+              "basis_value"
+            ],
+            "expression": "basis_value <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "columns": [
+              "quantity"
+            ],
+            "expression": "quantity <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "columns": [
+              "amount"
+            ],
+            "expression": "amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "columns": [
+              "department_id",
+              "equipment_id"
+            ],
+            "expression": "num_nonnulls(department_id,equipment_id)>=1",
+            "meaning": "至少一个实际分摊范围"
+          }
+        ]
+      },
+      {
+        "table": "energy_allocation_source_use",
+        "pointer": "/tables/818",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "quantity>0 AND quantity<>'NaN'::numeric AND ((valuation_mode='quantity_only' AND valuation_id IS NULL AND amount IS NULL AND currency_code IS NULL) OR (valuation_mode='priced' AND valuation_id IS NOT NULL AND amount IS NOT NULL AND amount>=0 AND amount<>'NaN'::numeric AND currency_code IS NOT NULL))",
+            "meaning": "同根跨版本累计；金额真实归属和价源预算另核"
+          }
+        ]
+      },
+      {
+        "table": "energy_allocation_valuation_adjustment",
+        "pointer": "/tables/821",
+        "columns": 18,
+        "checks": [
+          {
+            "expression": "adjustment_no>0 AND kind IN ('first_price','reprice') AND amount_delta<>'NaN'::numeric AND quantity_delta=0 AND currency_code ~ '^[A-Z]{3}$'",
+            "meaning": "每份量只首次计价一次，后续按前真实净金额求差，累计不负及原费源预算另核"
+          }
+        ]
+      },
+      {
+        "table": "energy_boundary_control",
+        "pointer": "/tables/822",
+        "columns": 11,
+        "checks": [
+          {
+            "expression": "coverage_from<coverage_until AND version>0 AND state IN ('unknown','confirmed','restricted')",
+            "meaning": "同边界历史窗口全时不重叠；全site拓扑别名/上下边界重复formal源由共同发布锁核"
+          }
+        ]
+      },
+      {
+        "table": "energy_boundary_revision",
+        "pointer": "/tables/823",
+        "columns": 14,
+        "checks": [
+          {
+            "expression": "version>0 AND mode IN ('parent_direct','children_direct','disjoint_components') AND ((state='confirmed' AND quantity IS NOT NULL AND quantity>=0 AND quantity<>'NaN'::numeric AND approval_binding_id IS NOT NULL) OR (state IN ('unknown','restricted') AND quantity IS NULL))",
+            "meaning": "有净占用禁止换模式/含义；同键额度跨版累计不重置"
+          }
+        ]
+      },
+      {
+        "table": "energy_boundary_component",
+        "pointer": "/tables/824",
+        "columns": 12,
+        "checks": [
+          {
+            "expression": "kind IN ('physical','residual') AND length(component_key)>0 AND quantity>=0 AND quantity<>'NaN'::numeric",
+            "meaning": "同control/component_key跨版累计；负残差不合法，不以abs伪用量"
+          }
+        ]
+      },
+      {
+        "table": "energy_charge_source",
+        "pointer": "/tables/825",
+        "columns": 9,
+        "checks": [
+          {
+            "expression": "version>0 AND state IN ('unknown','confirmed','restricted') AND currency_code ~ '^[A-Z]{3}$'",
+            "meaning": "未有真实费用单只quantity_only；企业报价/预测不冒实际priced"
+          }
+        ]
+      },
+      {
+        "table": "energy_charge_event",
+        "pointer": "/tables/826",
+        "columns": 15,
+        "checks": [
+          {
+            "expression": "event_no>0 AND expense_version>0 AND ((event_no=1 AND previous_event_id IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL)) AND ((state='confirmed' AND amount IS NOT NULL AND amount>=0 AND amount<>'NaN'::numeric AND approval_binding_id IS NOT NULL) OR (state IN ('unknown','restricted') AND amount IS NULL))",
+            "meaning": "改额不回写原确认；新额低于净归属先限制并列影响"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-074",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/493"
+      }
+    },
+    {
+      "fieldId": "F405-075",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/494"
+      }
+    },
+    {
+      "fieldId": "F405-076",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/495"
+      }
+    },
+    {
+      "fieldId": "F426-5a8f0efb84ad",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/496"
+      }
+    },
+    {
+      "fieldId": "F426-19165d0655ef",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/497"
+      }
+    },
+    {
+      "fieldId": "F426-57e6762a9a99",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/498"
+      }
+    },
+    {
+      "fieldId": "F426-920831bc1690",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/499"
+      }
+    },
+    {
+      "fieldId": "F426-56e2561d8333",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/500"
+      }
+    },
+    {
+      "fieldId": "F426-8ed91ed90351",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/501"
+      }
+    },
+    {
+      "fieldId": "F426-97daf42fc15e",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/502"
+      }
+    },
+    {
+      "fieldId": "F426-523731ce7db9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/503"
+      }
+    },
+    {
+      "fieldId": "F426-0badb081eeba",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/504"
+      }
+    },
+    {
+      "fieldId": "F426-f1964f0150bd",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/505"
+      }
+    },
+    {
+      "fieldId": "F426-2b1ee6e24d45",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/506"
+      }
+    },
+    {
+      "fieldId": "F426-30f1e5a50c66",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/507"
+      }
+    },
+    {
+      "fieldId": "F426-d8fdce896e0f",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/508"
+      }
+    },
+    {
+      "fieldId": "F426-9d6a2b0c0663",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/509"
+      }
+    },
+    {
+      "fieldId": "F426-8e1e98da1f29",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/510"
+      }
+    },
+    {
+      "fieldId": "F426-8ed70a6b240d",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/511"
+      }
+    },
+    {
+      "fieldId": "F426-57bd04343f27",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/512"
+      }
+    },
+    {
+      "fieldId": "F426-b379b0f9243a",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/513"
+      }
+    },
+    {
+      "fieldId": "F426-93ffa20704d2",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/514"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/423-BP405能源确认时序标准用量共同预算与反向详细设计.md",
+      "sha256": "4871500b6bbc5454da46053e76507d4bdd3aaf2f144760c2148b4ede4470e709",
+      "readingScope": "全文10节，旧132统计不覆盖10"
+    },
+    {
+      "path": "docs/system/新MES系统设计/424-BP405能源完整契约来源互斥预算与模型整合设计.md",
+      "sha256": "2fbd7837b62bacab1084360e1434430a1bfe7448049aeca798fad39441576d24",
+      "readingScope": "全文8节，旧133统计不覆盖161"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/energy499/能源21完整接口原key岗位输出联合设计.md",
+      "sha256": "f13231a9bc08cf0efaa4ab8b0172f6bdfda87bc81350953ab604b60f453229c6",
+      "readingScope": "全文含后三补强段，ENE02原量净量/13读取/输出重点"
+    }
+  ],
+  "modelReadingScope": "九表列名/类型/nullable/CHECK；usage_interval复用ENE01，不冒逐列描述/FK/全line_source/反向writer",
+  "browser": {
+    "object": "DEMO-ENE-02-002",
+    "viewport": "1280x720",
+    "cases": [
+      "任务释放保留10后源100净占90余10，真实未知六卡实屏",
+      "原NULL与独立净价200至220量变0实屏",
+      "三互斥源与费用根60加50超10（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/能源分摊002释放保留10净占90余10真未知-浏览器.png",
+      "docs/产品可视化/核查/能源分摊002原NULL净价200至220量变0-浏览器.png"
+    ]
+  },
+  "limits": "未八动作提交/22字段展开/全部四预算来源与line_source/真实反向调价/六端；无新分摊或资金事实",
+  "currentModelChanged": false,
+  "buildNote": "主chunk527.50kB提示，未性能验收"
+}

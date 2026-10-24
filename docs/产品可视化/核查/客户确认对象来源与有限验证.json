@@ -1,0 +1,210 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "customer_engineering_response_observation",
+        "pointer": "/tables/633",
+        "columns": 23,
+        "checks": [
+          "channel_kind IN ('portal','signed_file','email','paper','api','registered_manual')",
+          "claimed_decision IN ('accepted','conditional','rejected','revoked','unknown')",
+          "raw_document_digest ~ '^[0-9a-f]{64}$'",
+          "capture_document_digest ~ '^[0-9a-f]{64}$'",
+          "payload_digest ~ '^[0-9a-f]{64}$'"
+        ],
+        "fkScope": "副本逐值比较，不冒全FK/全部12对象语义深读"
+      },
+      {
+        "table": "customer_engineering_confirmation_fact",
+        "pointer": "/tables/635",
+        "columns": 26,
+        "checks": [
+          "decision IN ('accepted','conditional','rejected','revoked')",
+          "verification_kind='response_binding' AND verification_result='passed'",
+          "(sequence_no=1 AND previous_fact_id IS NULL AND previous_sequence_no IS NULL) OR (sequence_no>1 AND previous_fact_id IS NOT NULL AND previous_sequence_no IS NOT NULL AND previous_sequence_no=sequence_no-1)",
+          "(decision='conditional' AND condition_count>0) OR (decision IN ('accepted','rejected','revoked') AND condition_count=0)",
+          "customer_review_digest ~ '^[0-9a-f]{64}$'",
+          "payload_digest ~ '^[0-9a-f]{64}$'"
+        ],
+        "fkScope": "副本逐值比较，不冒全FK/全部12对象语义深读"
+      },
+      {
+        "table": "customer_engineering_confirmation_case",
+        "pointer": "/tables/632",
+        "columns": 15,
+        "checks": [
+          "resolution_root_kind='case'",
+          "(lifecycle_version=1 AND last_resolution_id IS NULL) OR (lifecycle_version>1 AND last_resolution_id IS NOT NULL)",
+          "state IN ('awaiting_response','verification_pending','confirmed','condition_pending','rejected','suspended','revoked','superseded','expired')",
+          "(current_fact_id IS NULL AND current_sequence_no IS NULL AND current_decision IS NULL) OR (current_fact_id IS NOT NULL AND current_sequence_no IS NOT NULL AND current_decision IS NOT NULL AND current_sequence_no>0)",
+          "(current_decision IS NULL OR current_decision IN ('accepted','conditional','rejected','revoked'))",
+          "(state NOT IN ('confirmed','condition_pending','rejected','revoked')) OR (current_fact_id IS NOT NULL AND ((state='confirmed' AND current_decision IN ('accepted','conditional')) OR (state='condition_pending' AND current_decision='conditional') OR (state='rejected' AND current_decision='rejected') OR (state='revoked' AND current_decision='revoked')))"
+        ],
+        "fkScope": "副本逐值比较，不冒全FK/全部12对象语义深读"
+      },
+      {
+        "table": "customer_engineering_verification",
+        "pointer": "/tables/634",
+        "columns": 27,
+        "checks": [
+          "verification_kind IN ('authority_qualification','response_binding')",
+          "result IN ('passed','failed','incomplete')",
+          "(interpreted_decision IS NULL OR interpreted_decision IN ('accepted','conditional','rejected','revoked'))",
+          "(verification_kind='authority_qualification' AND case_id IS NULL AND observation_id IS NULL AND package_id IS NULL AND interpreted_decision IS NULL AND verified_responded_at IS NULL AND referenced_fact_id IS NULL) OR (verification_kind='response_binding' AND case_id IS NOT NULL AND observation_id IS NOT NULL AND package_id IS NOT NULL)",
+          "verification_kind<>'response_binding' OR ((result='passed' AND interpreted_decision IS NOT NULL AND verified_responded_at IS NOT NULL AND ((interpreted_decision='revoked' AND referenced_fact_id IS NOT NULL) OR (interpreted_decision<>'revoked'))) OR (result IN ('failed','incomplete') AND interpreted_decision IS NULL AND verified_responded_at IS NULL AND referenced_fact_id IS NULL))",
+          "expires_at>created_at",
+          "capture_document_digest ~ '^[0-9a-f]{64}$'",
+          "comparison_digest ~ '^[0-9a-f]{64}$'",
+          "payload_digest ~ '^[0-9a-f]{64}$'"
+        ],
+        "fkScope": "副本逐值比较，不冒全FK/全部12对象语义深读"
+      },
+      {
+        "table": "customer_engineering_condition_evaluation",
+        "pointer": "/tables/637",
+        "columns": 23,
+        "checks": [
+          "discharge_mode IN ('customer_followup','verified_object_predicate')",
+          "result IN ('satisfied','failed','incomplete')",
+          "(discharge_mode='customer_followup' AND source_customer_followup_fact_id IS NOT NULL) OR (discharge_mode='verified_object_predicate' AND source_customer_followup_fact_id IS NULL)",
+          "expires_at>created_at",
+          "capture_document_digest ~ '^[0-9a-f]{64}$'",
+          "comparison_digest ~ '^[0-9a-f]{64}$'",
+          "payload_digest ~ '^[0-9a-f]{64}$'"
+        ],
+        "fkScope": "副本逐值比较，不冒全FK/全部12对象语义深读"
+      },
+      {
+        "table": "customer_engineering_confirmation_application",
+        "pointer": "/tables/639",
+        "columns": 34,
+        "checks": [
+          "application_kind IN ('direct_formal','conversion_equivalent')",
+          "source_package_kind IN ('spec_formal','spec_draft','engineering_bundle')",
+          "source_fact_decision IN ('accepted','conditional')",
+          "(application_kind='direct_formal' AND source_package_kind='spec_formal' AND confirmed_formal_revision_id IS NOT NULL AND confirmed_formal_revision_id=target_spec_revision_id AND confirmed_spec_draft_revision_id IS NULL AND confirmed_bundle_revision_id IS NULL AND bundle_conversion_id IS NULL AND bundle_revision_id IS NULL AND spec_member_id IS NULL AND spec_member_role IS NULL AND spec_member_draft_revision_id IS NULL) OR (application_kind='conversion_equivalent' AND confirmed_formal_revision_id IS NULL AND bundle_conversion_id IS NOT NULL AND bundle_revision_id IS NOT NULL AND spec_member_id IS NOT NULL AND spec_member_role IS NOT NULL AND spec_member_draft_revision_id IS NOT NULL AND spec_member_role='spec' AND ((source_package_kind='spec_draft' AND confirmed_spec_draft_revision_id IS NOT NULL AND confirmed_spec_draft_revision_id=spec_member_draft_revision_id AND confirmed_bundle_revision_id IS NULL) OR (source_package_kind='engineering_bundle' AND confirmed_bundle_revision_id IS NOT NULL AND confirmed_bundle_revision_id=bundle_revision_id AND confirmed_spec_draft_revision_id IS NULL)))",
+          "source_case_version>0",
+          "customer_review_digest ~ '^[0-9a-f]{64}$'",
+          "condition_result_digest ~ '^[0-9a-f]{64}$'",
+          "equivalence_document_digest ~ '^[0-9a-f]{64}$'",
+          "payload_digest ~ '^[0-9a-f]{64}$'"
+        ],
+        "fkScope": "副本逐值比较，不冒全FK/全部12对象语义深读"
+      },
+      {
+        "table": "customer_engineering_authority_control",
+        "pointer": "/tables/629",
+        "columns": 14,
+        "checks": [
+          "resolution_root_kind='authority'",
+          "(lifecycle_version=1 AND last_resolution_id IS NULL) OR (lifecycle_version>1 AND last_resolution_id IS NOT NULL)",
+          "state IN ('pending','active','rejected','suspended','revoked','superseded','expired')",
+          "(accepted_verification_id IS NULL AND accepted_verification_kind IS NULL AND accepted_verification_result IS NULL AND activation_approval_id IS NULL) OR (accepted_verification_id IS NOT NULL AND accepted_verification_kind IS NOT NULL AND accepted_verification_result IS NOT NULL AND activation_approval_id IS NOT NULL AND accepted_verification_kind='authority_qualification' AND accepted_verification_result='passed')",
+          "state<>'active' OR (accepted_verification_id IS NOT NULL AND accepted_verification_kind IS NOT NULL AND accepted_verification_result IS NOT NULL AND activation_approval_id IS NOT NULL)",
+          "(state='revoked' AND effective_revoked_at IS NOT NULL) OR (state<>'revoked' AND effective_revoked_at IS NULL)"
+        ],
+        "fkScope": "副本逐值比较，不冒全FK/全部12对象语义深读"
+      }
+    ]
+  },
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/303-U21客户工程确认授权证据条件与正式应用完整产品方案.md",
+      "sha256": "ad666d95aed68a66c9d358b9a5f7f5822bce4909e0e6e21c2bc31de78e41e1c9",
+      "readingScope": "本波全文复读；历史model96/12对象提案状态不覆盖10现行161"
+    },
+    {
+      "path": "docs/system/新MES系统设计/304-U21客户工程确认状态事务与跨域适用详细设计.md",
+      "sha256": "9deadf1efbdf2c76e56a88768ab20f8797b2a7017454b1148b039dd39a51fc81",
+      "readingScope": "本波全文复读；历史model96/12对象提案状态不覆盖10现行161"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P1-需求订单工程75/需求订单客户工程75入口收口方案515.md",
+      "sha256": "3a2d22839380967c6e6be8e03d80cd90420ea9c360093639cafd7e6353399d98",
+      "readingScope": "客户十职责、时点权源、条件、当前信号/锁事务及岗位段定点"
+    }
+  ],
+  "readBindings": [
+    {
+      "fieldId": "F426-a4365b91b048",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/40"
+      }
+    },
+    {
+      "fieldId": "F426-2679ad5a1d68",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/41"
+      }
+    },
+    {
+      "fieldId": "F426-db5f6f7ebf70",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/42"
+      }
+    },
+    {
+      "fieldId": "F426-3c4fe3af7ecc",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/43"
+      }
+    }
+  ],
+  "selectedResultBoundary": {
+    "unit": "UNIT515-c465da0912b3f24fb6d1e817",
+    "av": "AV458-fb2c506e1d8c7b71a7d9",
+    "resultMetadata": {
+      "projectionUri": "urn:mrpmes:envelope428:domain-response-AV458-fb2c506e1d8c7b71a7d9#/properties/nativeResult",
+      "unwrapPath": [
+        "nativeResponse",
+        "result"
+      ],
+      "fields": [
+        "factId",
+        "sequenceNo",
+        "decision",
+        "conditionCount",
+        "case",
+        "closedHold",
+        "resolutionId"
+      ],
+      "required": [
+        "factId",
+        "sequenceNo",
+        "decision",
+        "conditionCount",
+        "case",
+        "closedHold",
+        "resolutionId"
+      ],
+      "wholeShapeRetained": true
+    },
+    "scope": "现行细化目录结果为fact/sequence/conditionCount/case/hold/resolution；不冒全部准确Schema或正式应用reader验证"
+  },
+  "browser": {
+    "object": "DEMO-SAL-05-002",
+    "viewport": "1280x720",
+    "cases": [
+      "原conditional和已知接收时刻，不补客户respondedAt或核证事实",
+      "adverse双信号，勾仅处置A，B仍待，摘要true及接受按钮仍禁",
+      "satisfied仍实际fact/条件/用途未知，不造passed或application"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/客户002附条件原话与接收时间不代核证响应-浏览器.png",
+      "docs/产品可视化/核查/客户002处置A仍有B信号摘要true不清空-浏览器.png"
+    ]
+  },
+  "limits": "未全10动作/全部权源条件/真实发送核验/各消费域或六端运行验收",
+  "currentModelChanged": false
+}

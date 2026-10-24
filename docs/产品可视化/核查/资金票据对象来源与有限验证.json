@@ -1,0 +1,863 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "bank_account",
+        "pointer": "/tables/83",
+        "columns": 15,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "expression": "status IN ('draft','active','suspended','closed')",
+            "meaning": "真实生命周期；默认草稿不能绕核验直接active"
+          },
+          {
+            "expression": "status <> 'active' OR ownership_verification_revision_id IS NOT NULL",
+            "meaning": "active有真实核验；verified/独立批准/时效由最终程序核"
+          },
+          {
+            "columns": [
+              "account_code"
+            ],
+            "expression": "char_length(account_code) BETWEEN 1 AND 64 AND account_code=btrim(account_code,' ') AND account_code !~ U&'[\\0001-\\001F\\007F-\\009F]'",
+            "meaning": "U+0000由PG文本类型本身拒绝；其余C0/C1控制和首尾ASCII空格拒绝，不静默规范化；SQL语法待实施DDL验证"
+          }
+        ]
+      },
+      {
+        "table": "payment",
+        "pointer": "/tables/84",
+        "columns": 22,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "direction"
+            ],
+            "expression": "direction IN ('incoming', 'outgoing')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "amount"
+            ],
+            "expression": "amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "method"
+            ],
+            "expression": "method IN ('bank', 'cash', 'bill', 'other')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'posted', 'reversed')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "expression": "cash_vault_id IS NULL OR (bank_account_id IS NULL AND method='cash')",
+            "meaning": "旧NULL不猜现金箱，现代cash支付必须有真实cash根；bank/bill不以账户UUID冒现金"
+          },
+          {
+            "expression": "length(btrim(source_namespace))>0 AND length(btrim(source_event_key))>0",
+            "meaning": "真实源键非空；实际来源规范化/所有权由固定publisher核"
+          },
+          {
+            "expression": "((counterparty_kind='business_partner' AND partner_id IS NOT NULL AND employee_id IS NULL AND payroll_run_id IS NULL) OR (counterparty_kind='employee' AND partner_id IS NULL AND employee_id IS NOT NULL AND payroll_run_id IS NULL) OR (counterparty_kind='payroll_batch' AND partner_id IS NULL AND employee_id IS NULL AND payroll_run_id IS NOT NULL AND direction='outgoing'))",
+            "meaning": "恰一实际对手方，工资批次只实际支出；退款走真实employee incoming"
+          }
+        ]
+      },
+      {
+        "table": "commercial_bill",
+        "pointer": "/tables/86",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "face_amount"
+            ],
+            "expression": "face_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('held','endorsed','discounted','split','redeemed','dishonoured','returned','restricted')",
+            "meaning": "439明确新产品受限状态/种类；旧原版保历史"
+          },
+          {
+            "expression": "face_amount>0 AND face_amount<>'NaN'::numeric",
+            "meaning": "真实票据票面正量；非现金余额"
+          }
+        ]
+      },
+      {
+        "table": "fund_plan_revision",
+        "pointer": "/tables/236",
+        "columns": 22,
+        "checks": [
+          {
+            "columns": [
+              "starts_on",
+              "ends_on"
+            ],
+            "expression": "starts_on <= ends_on",
+            "meaning": "计划含首尾业务日期"
+          },
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft','pending','approved','published','superseded','closed','cancelled')",
+            "meaning": "替代原tracking，准确状态不猜映射"
+          },
+          {
+            "columns": [
+              "status",
+              "frozen_at",
+              "approval_id"
+            ],
+            "expression": "status NOT IN ('pending','approved','published','superseded','closed') OR (frozen_at IS NOT NULL AND approval_id IS NOT NULL)",
+            "meaning": "真实已冻结及审批instance；pending存原申请身份，不造第二批准ID"
+          },
+          {
+            "columns": [
+              "status",
+              "effective_at"
+            ],
+            "expression": "status NOT IN ('published','superseded','closed') OR effective_at IS NOT NULL",
+            "meaning": "发布过有实际生效"
+          },
+          {
+            "columns": [
+              "supersedes_id"
+            ],
+            "expression": "supersedes_id IS NULL OR supersedes_id<>id",
+            "meaning": "无自指；全链无环由固定前链guard"
+          },
+          {
+            "columns": [
+              "last_resolution_kind",
+              "last_resolution_receipt_id",
+              "resolution_reason"
+            ],
+            "expression": "(last_resolution_kind IS NULL AND last_resolution_receipt_id IS NULL) OR (last_resolution_kind IS NOT NULL AND last_resolution_receipt_id IS NOT NULL AND last_resolution_kind IN ('withdraw','return','revoke','cancel') AND resolution_reason IS NOT NULL AND length(btrim(resolution_reason))>0)",
+            "meaning": "NULL分支完整，真实回执不是假事件"
+          },
+          {
+            "columns": [
+              "payload_digest"
+            ],
+            "expression": "payload_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "固定规范sha256，不接受任意表达式"
+          }
+        ]
+      },
+      {
+        "table": "fund_plan_line",
+        "pointer": "/tables/237",
+        "columns": 17,
+        "checks": [
+          {
+            "columns": [
+              "direction"
+            ],
+            "expression": "direction IN ('in','out')",
+            "meaning": "收支分开"
+          },
+          {
+            "columns": [
+              "expected_amount"
+            ],
+            "expression": "expected_amount > 0",
+            "meaning": "预计正金额；方向另列"
+          },
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "columns": [
+              "expected_amount"
+            ],
+            "expression": "expected_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "columns": [
+              "expected_amount"
+            ],
+            "expression": "expected_amount > 0 AND expected_amount NOT IN ('NaN'::numeric,'Infinity'::numeric,'-Infinity'::numeric)",
+            "meaning": "严格正/非负、有限准确十进制，方向另列"
+          },
+          {
+            "columns": [
+              "currency"
+            ],
+            "expression": "currency ~ '^[A-Z]{3}$'",
+            "meaning": "形式约束；是否企业启用另核当前受准货币"
+          }
+        ]
+      },
+      {
+        "table": "fund_plan_allocation",
+        "pointer": "/tables/239",
+        "columns": 17,
+        "checks": [
+          {
+            "columns": [
+              "amount"
+            ],
+            "expression": "amount > 0",
+            "meaning": "反向通过reverses_id，金额仍为正"
+          },
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "columns": [
+              "amount"
+            ],
+            "expression": "amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；可空表示不适用，不表示零"
+          },
+          {
+            "columns": [
+              "allocation_kind",
+              "reverses_id",
+              "original_allocation_kind"
+            ],
+            "expression": "(allocation_kind='match' AND reverses_id IS NULL AND original_allocation_kind IS NULL) OR (allocation_kind='reverse' AND reverses_id IS NOT NULL AND original_allocation_kind IS NOT NULL AND original_allocation_kind='match' AND reverses_id<>id)",
+            "meaning": "MATCH SIMPLE缺列不能绕原match父；不反向反向"
+          },
+          {
+            "columns": [
+              "currency_code"
+            ],
+            "expression": "currency_code ~ '^[A-Z]{3}$'",
+            "meaning": "形式约束；是否企业启用另核当前受准货币"
+          }
+        ]
+      },
+      {
+        "table": "cash_vault",
+        "pointer": "/tables/680",
+        "columns": 18,
+        "checks": [
+          {
+            "expression": "row_version>0 AND status IN ('draft','active','suspended','closed') AND currency_code ~ '^[A-Z]{3}$'",
+            "meaning": "开户不等已有期初或自动发款，状态与当前准入另核"
+          },
+          {
+            "columns": [
+              "account_code"
+            ],
+            "expression": "char_length(account_code) BETWEEN 1 AND 64 AND account_code=btrim(account_code,' ') AND account_code !~ U&'[\\0001-\\001F\\007F-\\009F]'",
+            "meaning": "U+0000由PG文本类型本身拒绝；其余C0/C1控制和首尾ASCII空格拒绝，不静默规范化；SQL语法待实施DDL验证"
+          }
+        ]
+      },
+      {
+        "table": "cash_vault_custody_event",
+        "pointer": "/tables/681",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "(event_kind='initial' AND from_user_id IS NULL AND previous_event_id IS NULL AND old_confirmation_revision_id IS NULL) OR (event_kind='transfer' AND from_user_id IS NOT NULL AND previous_event_id IS NOT NULL AND old_confirmation_revision_id IS NOT NULL AND from_user_id<>to_user_id)",
+            "meaning": "initial真实受领，transfer旧新双确认/计数/水位；真实变化不是记录余额增减"
+          },
+          {
+            "expression": "previous_event_id IS NULL OR previous_event_id<>id",
+            "meaning": "同根连续不分叉、旧保管人及计数与水位锁内核"
+          }
+        ]
+      },
+      {
+        "table": "commercial_bill_control",
+        "pointer": "/tables/831",
+        "columns": 14,
+        "checks": [
+          {
+            "expression": "version>0",
+            "meaning": "真实正CAS"
+          },
+          {
+            "expression": "holder_kind IN ('own_legal_entity','external_partner') AND ((holder_kind='external_partner' AND current_holder_partner_id IS NOT NULL) OR (holder_kind='own_legal_entity' AND current_holder_partner_id IS NULL))",
+            "meaning": "恰一持票方"
+          },
+          {
+            "expression": "status IN ('held','endorsed','discounted','split','redeemed','dishonoured','returned','restricted')",
+            "meaning": "法律/流程状态"
+          },
+          {
+            "expression": "remaining_face_amount>=0 AND remaining_face_amount<>'NaN'::numeric",
+            "meaning": "剩余不是银行余额"
+          }
+        ]
+      },
+      {
+        "table": "commercial_bill_maturity_record",
+        "pointer": "/tables/835",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "outcome IN ('received','dishonoured') AND actual_received_amount>=0 AND actual_received_amount<>'NaN'::numeric AND (outcome<>'dishonoured' OR actual_received_amount=0)",
+            "meaning": "拒付零是已知观察，不是未知银行结果"
+          }
+        ]
+      },
+      {
+        "table": "commercial_bill_maturity_admission",
+        "pointer": "/tables/842",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "outcome IN ('received','dishonoured') AND admitted_amount>=0 AND admitted_amount<>'NaN'::numeric AND (outcome<>'dishonoured' OR admitted_amount=0)",
+            "meaning": "真实已准结果恰同观察，不等自动全部兑清"
+          },
+          {
+            "expression": "(outcome='received' AND transition_kind='maturity_received') OR (outcome='dishonoured' AND transition_kind='maturity_dishonoured')",
+            "meaning": "不以正确同父UUID绑定错误实际结果种类"
+          }
+        ]
+      },
+      {
+        "table": "commercial_bill_identity",
+        "pointer": "/tables/888",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "identity_evidence_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "字节摘要只定位，不自证真实性/权限"
+          },
+          {
+            "expression": "identity_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "字节摘要只定位，不自证真实性/权限"
+          },
+          {
+            "expression": "(identity_kind='instrument' AND parent_identity_id IS NULL AND external_fragment_key IS NULL) OR (identity_kind='fragment' AND parent_identity_id IS NOT NULL AND external_fragment_key IS NOT NULL AND char_length(external_fragment_key)>0)",
+            "meaning": "严格二分支，不宽NULL绕身份"
+          },
+          {
+            "expression": "parent_identity_id IS NULL OR parent_identity_id<>id",
+            "meaning": "非自父；完整祖先环守卫另核"
+          },
+          {
+            "expression": "char_length(canonical_bill_number)>0 AND char_length(raw_bill_number)>0",
+            "meaning": "完整非空号码"
+          }
+        ]
+      },
+      {
+        "table": "fund_plan_control",
+        "pointer": "/tables/901",
+        "columns": 9,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version>0",
+            "meaning": "真实正BIGINT CAS"
+          },
+          {
+            "columns": [
+              "current_revision_id",
+              "current_publication_event_id"
+            ],
+            "expression": "(current_revision_id IS NULL AND current_publication_event_id IS NULL) OR (current_revision_id IS NOT NULL AND current_publication_event_id IS NOT NULL)",
+            "meaning": "新头先双NULL，插事件后同事务切头，非未来先证"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-015",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/301"
+      }
+    },
+    {
+      "fieldId": "F405-016",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/302"
+      }
+    },
+    {
+      "fieldId": "F405-017",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/303"
+      }
+    },
+    {
+      "fieldId": "F405-018",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/304"
+      }
+    },
+    {
+      "fieldId": "F405-063",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/305"
+      }
+    },
+    {
+      "fieldId": "F405-064",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/306"
+      }
+    },
+    {
+      "fieldId": "F441-032c69a745f5",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/307"
+      }
+    },
+    {
+      "fieldId": "F441-e66f83854770",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/308"
+      }
+    },
+    {
+      "fieldId": "F441-64f56704c61f",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/309"
+      }
+    },
+    {
+      "fieldId": "F441-5d2960b2043d",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/310"
+      }
+    },
+    {
+      "fieldId": "F441-c61e663b10ed",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/311"
+      }
+    },
+    {
+      "fieldId": "F441-02a9897ca7c5",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/312"
+      }
+    },
+    {
+      "fieldId": "F441-8b4b6ea4e932",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/313"
+      }
+    },
+    {
+      "fieldId": "F441-bac1b87543f0",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/314"
+      }
+    },
+    {
+      "fieldId": "F441-b58f71ad62ca",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/315"
+      }
+    },
+    {
+      "fieldId": "F441-1f75b474393f",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/316"
+      }
+    },
+    {
+      "fieldId": "F441-97b37bd9e618",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/317"
+      }
+    },
+    {
+      "fieldId": "F441-ca24c5f408a5",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/318"
+      }
+    },
+    {
+      "fieldId": "F441-30b9fcbcfd0c",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/319"
+      }
+    },
+    {
+      "fieldId": "F441-c09c0aefe2bc",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/320"
+      }
+    },
+    {
+      "fieldId": "F441-b5ffb1b03a27",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/321"
+      }
+    },
+    {
+      "fieldId": "F441-afd3fc7c31b9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/322"
+      }
+    },
+    {
+      "fieldId": "F441-3388b79ad073",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/323"
+      }
+    },
+    {
+      "fieldId": "F441-fa652c9c31ba",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/324"
+      }
+    },
+    {
+      "fieldId": "F441-840901be5ca1",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/325"
+      }
+    },
+    {
+      "fieldId": "F441-9a161fe4975f",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/326"
+      }
+    },
+    {
+      "fieldId": "F441-d9b17d493098",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/327"
+      }
+    },
+    {
+      "fieldId": "F441-37fcebc8028c",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/328"
+      }
+    },
+    {
+      "fieldId": "F441-7c3a466f10b8",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/329"
+      }
+    },
+    {
+      "fieldId": "F441-b92365f6485a",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/330"
+      }
+    },
+    {
+      "fieldId": "F441-17a2c15e8551",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/331"
+      }
+    },
+    {
+      "fieldId": "F441-9e0d1bc8700e",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/332"
+      }
+    },
+    {
+      "fieldId": "F441-9c559b780930",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/333"
+      }
+    },
+    {
+      "fieldId": "F441-68ea73d65378",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/334"
+      }
+    },
+    {
+      "fieldId": "F454-51071fce8818",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/335"
+      }
+    },
+    {
+      "fieldId": "F454-b1b016695ac6",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/336"
+      }
+    },
+    {
+      "fieldId": "F454-5093d60062b0",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/337"
+      }
+    },
+    {
+      "fieldId": "F454-e2f92d18efaa",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/338"
+      }
+    },
+    {
+      "fieldId": "F454-6b3d518700ef",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/339"
+      }
+    },
+    {
+      "fieldId": "F454-7459cf9ab8a9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/340"
+      }
+    },
+    {
+      "fieldId": "F454-63a872c31969",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/341"
+      }
+    },
+    {
+      "fieldId": "F454-2fe31614e5ff",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/342"
+      }
+    },
+    {
+      "fieldId": "F454-3596b4513831",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/343"
+      }
+    },
+    {
+      "fieldId": "F454-f631b95ec0a1",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/344"
+      }
+    },
+    {
+      "fieldId": "F454-1af56dc0e9ab",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/345"
+      }
+    },
+    {
+      "fieldId": "F454-83d8b477fcaa",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/346"
+      }
+    },
+    {
+      "fieldId": "F454-d4de5ffdde52",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/347"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeRoles514/P1-结算票据日息端云岗位/19入口端云事件与FIN岗位联合设计514.md",
+      "sha256": "043cb18b2519e1a84491577b736ecd72ea7f8d38fe22b562dcff764a189b682e",
+      "readingScope": "§3第8–17入口及§4票据段定点；非19全入口本波重读"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeRoles514/P2-计划成本费用端云岗位/计划成本费用端云岗位与事件输出接合514.md",
+      "sha256": "f55796bc52bfc0ca85bad4833da05cf48c2e5e7cc368d8b74082f6f8d5ccc8f8",
+      "readingScope": "全文6节，本页计划当前head/稳定行重点"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeRoles514/P3-账户现金端云岗位/账户现金七入口端云事件与出纳岗位收束设计514.md",
+      "sha256": "c6561007d93fc0af51412c7e269d2ac6a9d13581ecec50c62c473479f321b66e",
+      "readingScope": "全文7节，现行创建含获准期初，安全producer及20技术职责边界"
+    },
+    {
+      "path": "docs/system/新MES系统设计/364-U24D2真实现金保管账户两类资金根与双腿模型设计.md",
+      "sha256": "c30c216bc10338e560dd1d759c0d6fae9d71959803ada2929e8f0be13f639046",
+      "readingScope": "全文，110历史结构不覆盖161/514"
+    },
+    {
+      "path": "docs/system/新MES系统设计/365-U24D2资金四操作现金交接生命周期与安全余额完整契约.md",
+      "sha256": "a422d699d1532886f4f097ac315c1b07149bdfac71ea636cfaa4ede2ff4cc11d",
+      "readingScope": "全文含自审；历史创建需另开账由当前514准确创建覆盖，非当前全部四资金入口已采用"
+    },
+    {
+      "path": "docs/system/新MES系统设计/441-U22票据人员正式根产生岗位读取与135语义投影设计.md",
+      "sha256": "a63f65724d502998dae0ee6da23e9e3483628c90ecef15191548a5e8628d9c63",
+      "readingScope": "全文7节；135/旧cipher绑定保历史，当前517安全派生读取"
+    },
+    {
+      "path": "docs/system/新MES系统设计/494-资金身份成功收款计划与运输费用当事方设计.md",
+      "sha256": "cf73f755193a208d8aed48043dde1c8b68998ef6ea47ca764e80becc3d547854",
+      "readingScope": "§4–5及§3后段定点；非全文"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "FIN04段定点"
+    }
+  ],
+  "modelReadingScope": "十三表列名/类型/nullable/CHECK；非全部列描述/FK或成功行/计划close/reopen物理全表；无bound现金逐字段自动露出",
+  "browser": {
+    "object": "DEMO-FIN-04-002",
+    "viewport": "1280x720",
+    "cases": [
+      "票面/观察/准入未知与有效叶100实屏",
+      "预测100匹配60关闭20余20实屏",
+      "安全账户/责任/择一账源70实屏",
+      "原款成功行更正（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/资金002观察准入未知与拆票有效叶100-浏览器.png",
+      "docs/产品可视化/核查/资金002预测100匹配60关闭20余20不再支用现金-浏览器.png",
+      "docs/产品可视化/核查/资金002安全账户现金责任与择一账源余额70-浏览器.png"
+    ]
+  },
+  "limits": "未31动作执行/47字段全展开/已知零浏览器切换/实际银行现金或全部安全20状态/六端；未新付款票据准入匹配交接",
+  "currentModelChanged": false,
+  "buildNote": "主chunk561.82kB提示，待性能布局波，非性能验收"
+}

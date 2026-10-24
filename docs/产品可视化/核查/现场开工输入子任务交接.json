@@ -1,0 +1,893 @@
+{
+  "status": "frozen_for_root_integration",
+  "revision": "VIS322",
+  "scope": "准确production.startExecution当前实际试填关联图，不扩生产报工或新业务动作。",
+  "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+  "av": "AV458-466ccbcacbfbfad6022f",
+  "code": "production.startExecution",
+  "caller": "interactive_main",
+  "pageId": "SHOP-01",
+  "selection": "exactBusinessContent",
+  "rootSource": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+    "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+    "pointer": ""
+  },
+  "modelSource": {
+    "version": "161-integrated516",
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "definitions": 911,
+    "columns": 13852,
+    "foreign_keys": 7835,
+    "monthly_payloads": 13,
+    "status": "DESIGN_CANDIDATE_NOT_IMPLEMENTED",
+    "entityExistenceResponsibility": "6列目录到390领域存在由同事务真实writer核，不冒动态DB FK"
+  },
+  "files": [
+    {
+      "path": "docs/产品可视化/原型/src/ExecutionStartSourceInputReview.jsx",
+      "sha256": "4b6e1f150ba8acac381ea9ae6b171b7e4fd666a50b165fd9afd3802f27dfb589"
+    },
+    {
+      "path": "docs/产品可视化/原型/src/execution-start-source-input.js",
+      "sha256": "a15550577056c59995ddaad67cf38642ce8a72c3b312bfa783b6542e779f7983"
+    },
+    {
+      "path": "docs/产品可视化/原型/src/execution-start-source-input.css",
+      "sha256": "14a0d938c09cf57e4695d693e0ab1eaca54b8ac17bbc006ffde2960266259047"
+    },
+    {
+      "path": "docs/产品可视化/原型/src/execution-start-source-input-sources.json",
+      "sha256": "9ca61eeb571faa8869370422ba8a1cbb0e8d64b988a1d356e9007ba28319b446"
+    },
+    {
+      "path": "docs/产品可视化/工具/生成现场开工输入来源.py",
+      "sha256": "29db351a3b2a82ce944602b37e2d9a2ee1c96fc6c7809082cc9220ed41da8cb7"
+    },
+    {
+      "path": "docs/产品可视化/原型/tests/execution-start-source-input-review.mjs",
+      "sha256": "4d8d49f4b4de405592107a6769a374448a0db2c2944b58d1dc7c5eddaaa4238a"
+    },
+    {
+      "path": "docs/产品可视化/核查/现场开工输入来源验证.json",
+      "sha256": "257505c58cf7109e3c060d59f66449482cc305b21ac095da3dc5f39b1b6e5b82"
+    },
+    {
+      "path": "docs/产品可视化/核查/现场开工输入有限验证.json",
+      "sha256": "5d829f955a2f2ecaee7cdbd583bd6808a0fa9437ae5b50f38251fa84b9006389"
+    }
+  ],
+  "componentContract": {
+    "export": "ExecutionStartSourceInputReview",
+    "file": "src/ExecutionStartSourceInputReview.jsx",
+    "props": [
+      "form",
+      "modelSource",
+      "values",
+      "source"
+    ],
+    "renderNullUnless": "whole current 20-position form deep equal + exact current modelSource",
+    "callbacks": "仅source({title,reference,content:{definitionOnly:true,unit,av,node,actualReferencesRead:false,actualCompleteness:null,canStart:false}})。无onChange/onReviewSummary。",
+    "integration": "root在BusinessForm内其它只读准确任务补充相邻接入，key建议form.unit+\":execution-start\"；传现有form/modelSource/values/source。组件自带独立CSS，不修改原FieldTree/Shop过滤/ActionDialog。",
+    "stableModules": [
+      "ExecutionStartSourceNode",
+      "ExecutionStartRows",
+      "ExecutionStartReadingCell"
+    ],
+    "inputRowEncoding": "标量计划片 payload.initialAssignmentResourceIds[N]；对象状态行 rowN:payload.actualStates[].resourceId / actualStateRef.id / actualStateRef.expectedVersion。只读准确直接前缀，不遍历其它数组/嵌套row前缀。"
+  },
+  "implemented": [
+    "六职责层：派工引用、首阶段计划片、原件映射缺口、按声明资源归并、原状态行/CAS、实际人员时点/政策证据。",
+    "原计划片行数与不同试填标识数分开；状态原行数、声明资源组数和未能归并行数分开。",
+    "格式合格的计划片/资源/状态UUID只在比较键转小写；原大小写与全部原行保留、不trim。状态ID相同且版本文本相同不假报冲突，真实不同版本仍只显示声明冲突线索。",
+    "计划片→物理资源原映射B未携带；两层间始终明确原件映射未读，不按序号/计数匹配。",
+    "无记录、空数组声明、NULL、容器/原子并存、未齐、格式待核分别呈现；min0不自动判缺也不判已齐。",
+    "原值仅在准确派工/计划片/状态行技术折叠内读取，实际员工和时刻只显示试填存在，不回显私值。",
+    "10行分屏保现有真实flat原行号，稀疏不造空行；模块级稳定组件避免来源窗后详情/分页重挂。"
+  ],
+  "boundaries": [
+    "actualCompleteness/actualAvailability/actualCASValid/actualEmployee/actualStartedAt/actualApproval/actualResult均null，canStart恒false。",
+    "不读业务服务或储存，不生成请求键/UUID/CAS/员工/日期，不补NULL、空数组、政策/批准。",
+    "不接production.submitReport，不改自动报工过滤、原结果、原unknown、Schema/model或旧冻结模块。",
+    "匹配格式只是试填线索，不是完整契约验证，更不是当前权、资格、任务归属、真源完整性或服务CAS校验。"
+  ],
+  "actualReading": [
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/生产计划现场质量63入口详细设计收口515.md",
+        "sha256": "cfe54dfc5139828a6f21a587538fcc1b9be9f4b483295f024d143c1bcccc52ef",
+        "pointer": ""
+      },
+      "actualReadScope": "全文，重点开工、首阶段完整计划片、物理资源归并、全部计划桥与当前实际状态；未知不当空闲。"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/62-U7计划排程生产执行与纠正详细方案.md",
+        "sha256": "92893cb67934804a1f299605821c15a1566ee7504a1035a62d9a3b539278c470",
+        "pointer": ""
+      },
+      "actualReadScope": "现行主入口及§1–3；正式释放与开工不同，扫码/登录不代实际人员时点。"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": ""
+      },
+      "actualReadScope": "完整准确B，包括20展开位置、required、两个minItems0、计划片uniqueItems、首次阶段enum；B无oneOf分支。"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/63准确入口业务分支事务岗位与159承载目录515.json",
+        "sha256": "16d712d4131aa8a195186a1667e3b5984a3ff06abb74dd67c9fc727a96c542e7",
+        "pointer": "/entries/10"
+      },
+      "actualReadScope": "准确P2 entries10及exactBusinessContent/actual workflow职责。"
+    },
+    {
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/主代理集中合并/213准确采用及全613身份候选516.json",
+        "sha256": "85db1bcf7e3a1d33207c9c41d11dcfa29b3abba400b15846c0a8dca7fa4dd0ee",
+        "pointer": "/entries/59"
+      },
+      "actualReadScope": "当前516 entries59/rows59及base515继承身份。"
+    }
+  ],
+  "positions": [
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "businessDate",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/businessDate"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "reason",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/reason"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.assignmentRef",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/assignmentRef"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.assignmentRef.id",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/assignmentRef/properties/id"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.assignmentRef.expectedVersion",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/assignmentRef/properties/expectedVersion"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.actualStates",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.actualStates[]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.actualStates[].resourceId",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/resourceId"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.actualStates[].actualStateRef",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/actualStateRef"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.actualStates[].actualStateRef.id",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/actualStateRef/properties/id"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.actualStates[].actualStateRef.expectedVersion",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/actualStateRef/properties/expectedVersion"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.actualEmployeeId",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualEmployeeId"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.startedAt",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/startedAt"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.policyRevisionId",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/policyRevisionId"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.evidenceRevisionId",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/evidenceRevisionId"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.previousExecutionId",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/previousExecutionId"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.initialAssignmentResourceIds",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/initialAssignmentResourceIds"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.initialAssignmentResourceIds[]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/initialAssignmentResourceIds/items"
+      }
+    },
+    {
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "fieldPath": "payload.initialPhaseKind",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/initialPhaseKind"
+      }
+    }
+  ],
+  "validation": {
+    "sourceGenerator": {
+      "scope": "VIS322单准确开工输入来源，非服务或业务验收。",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "sourceChecks": 108,
+      "accurateFormPositions": 20,
+      "branchCount": 0,
+      "sourceOutputSHA256": "9ca61eeb571faa8869370422ba8a1cbb0e8d64b988a1d356e9007ba28319b446",
+      "originalSchemaChanged": false,
+      "browserVerified": false,
+      "generatedRequestKey": null,
+      "readOnlyUI": true,
+      "sourceGuard": {
+        "model": {
+          "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+          "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+          "pointer": ""
+        },
+        "business": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+          "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+          "pointer": ""
+        },
+        "action": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/63准确入口业务分支事务岗位与159承载目录515.json",
+          "sha256": "16d712d4131aa8a195186a1667e3b5984a3ff06abb74dd67c9fc727a96c542e7",
+          "pointer": "/entries/10"
+        },
+        "selection": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/主代理集中合并/213准确采用及全613身份候选516.json",
+          "sha256": "85db1bcf7e3a1d33207c9c41d11dcfa29b3abba400b15846c0a8dca7fa4dd0ee",
+          "pointer": "/entries/59"
+        }
+      },
+      "actualReading": [
+        {
+          "source": {
+            "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/生产计划现场质量63入口详细设计收口515.md",
+            "sha256": "cfe54dfc5139828a6f21a587538fcc1b9be9f4b483295f024d143c1bcccc52ef",
+            "pointer": ""
+          },
+          "actualReadScope": "全文，重点开工、首阶段完整计划片、物理资源归并、全部计划桥与当前实际状态；未知不当空闲。"
+        },
+        {
+          "source": {
+            "path": "docs/system/新MES系统设计/62-U7计划排程生产执行与纠正详细方案.md",
+            "sha256": "92893cb67934804a1f299605821c15a1566ee7504a1035a62d9a3b539278c470",
+            "pointer": ""
+          },
+          "actualReadScope": "现行主入口及§1–3；正式释放与开工不同，扫码/登录不代实际人员时点。"
+        }
+      ]
+    },
+    "finiteUIHelperChecks": {
+      "passed": true,
+      "finiteChecks": 104,
+      "accurateUnits": 1,
+      "positions": 20,
+      "nodes": 6,
+      "nodeSourceButtons": 18,
+      "sourceGuard": "whole current form + exact model; generator pins516/action/root byteSHA",
+      "uuidComparison": "case-insensitive only for format-accepted UUID; raw preserved; version remains decimal text",
+      "mappingRead": false,
+      "actualCompleteness": null,
+      "formalValuesChanged": false,
+      "generatedRequestKey": null,
+      "canStart": false,
+      "browserVerified": false,
+      "configFile": false,
+      "hmr": false,
+      "noDiscovery": true
+    },
+    "commands": [
+      {
+        "command": "python3 docs/产品可视化/工具/生成现场开工输入来源.py",
+        "output": "passed true; sourceChecks108; 1unit20positions"
+      },
+      {
+        "command": "python3 docs/产品可视化/工具/生成现场开工输入来源.py --check",
+        "output": "passed true; sourceChecks110含两产物同字节检查"
+      },
+      {
+        "command": "/Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node tests/execution-start-source-input-review.mjs",
+        "cwd": "docs/产品可视化/原型",
+        "output": {
+          "passed": true,
+          "finiteChecks": 104,
+          "accurateUnits": 1,
+          "positions": 20,
+          "nodes": 6,
+          "nodeSourceButtons": 18,
+          "sourceGuard": "whole current form + exact model; generator pins516/action/root byteSHA",
+          "uuidComparison": "case-insensitive only for format-accepted UUID; raw preserved; version remains decimal text",
+          "mappingRead": false,
+          "actualCompleteness": null,
+          "formalValuesChanged": false,
+          "generatedRequestKey": null,
+          "canStart": false,
+          "browserVerified": false,
+          "configFile": false,
+          "hmr": false,
+          "noDiscovery": true
+        }
+      }
+    ],
+    "initialExecutionAttempt": "首个测试写命令工作目录误设原型，未找到重复前缀路径，未写入或运行测试；已按仓库根修正并用上述最终独立有限测试通过。"
+  },
+  "browserVerified": false,
+  "browserChecks": [
+    {
+      "id": "empty",
+      "title": "无已记录试填原行",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": {},
+      "expected": "0原行、0声明资源组；不是缺资源或已齐判定，无开始/试选/写值按钮。"
+    },
+    {
+      "id": "declared_empty",
+      "title": "空集合的试填声明",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": {
+        "payload.actualStates": [],
+        "payload.initialAssignmentResourceIds": []
+      },
+      "expected": "只说明容器声明空数组，按实际任务和政策仍待核；不自动补空数组。"
+    },
+    {
+      "id": "multiple_same_resource",
+      "title": "同一声明物理资源有多条状态原行",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "仅新本地评审对象：手工填两条同resourceId/同actualStateRef/CAS，计划片独立两条，所有标识仅显式教学试填",
+      "expected": "2状态原行、1声明资源组，保每条原行；计划片与资源之间仍原件映射未读。"
+    },
+    {
+      "id": "conflicting_state_versions",
+      "title": "同一声明资源的状态/版本不同",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "仅新本地对象：将第二状态原行版本手工改为另一正整数文本，原键未知对象不改",
+      "expected": "资源组显示声明冲突线索，仍保两原行，不显示真实CAS冲突已被服务证实。"
+    },
+    {
+      "id": "split_rows",
+      "title": "一行有资源另一行只有状态",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "新本地对象：第1行只填resourceId，第2行只填actualStateRef/CAS",
+      "expected": "不得从第2行借状态补第1行；原行完整保留，不能成组读取。"
+    },
+    {
+      "id": "sparse",
+      "title": "已有原行号不连续",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "仅通过root独立有限渲染或新的本地评审数据，不清已有对象原行",
+      "expected": "只列现存原行号，不造中间空行；不以显示片段声明完整。"
+    },
+    {
+      "id": "root_null",
+      "title": "父根或父引用为真正NULL而子值仍在",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "独立helper/SSR已核；真实表单不支持此容器写入时不要为浏览器制造新DTO",
+      "expected": "标父容器冲突，保子值原行，不拼为可用关系；NULL不等空数组。"
+    },
+    {
+      "id": "duplicate_plan",
+      "title": "同一计划片被试填两次",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "仅新本地对象手工重复计划片标识",
+      "expected": "保两条原行并提示原uniqueItems约束；不自动去重，不按数量连到状态原行。"
+    },
+    {
+      "id": "paging",
+      "title": "超过10条状态原行",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "仅新本地对象新增12原行试填，不模拟开始",
+      "expected": "分组统计仍按全部已记录试填行；翻页10/2保原行编号，不因第一页说全集齐。"
+    },
+    {
+      "id": "uuid_case_identity",
+      "title": "相同UUID不同大小写",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "仅新的本地评审对象：计划片/物理资源/状态引用用同UUID大小写两种文本；版本先相同再改为另一正十进制文本",
+      "expected": "计划片保两原行且显示重复/1不同标识；状态保两原行同资源组，同状态同版本不假冲突，另一版本仍提示；原文本不改、不trim。"
+    },
+    {
+      "id": "original_unknown",
+      "title": "原unknown隔离",
+      "unit": "UNIT515-e5ae2e9df21b031514d8d730",
+      "av": "AV458-466ccbcacbfbfad6022f",
+      "code": "production.startExecution",
+      "pageId": "SHOP-01",
+      "pageName": "现场任务扫码与实际执行",
+      "readerSelector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"]",
+      "executed": false,
+      "setup": "只能只读打开已有unknown，不改任何原值、不模拟提交或生成新键",
+      "expected": "来源窗/展开/分页不修改原尝试；本组件无storage调用、无改值回调。"
+    }
+  ],
+  "sourceButtons": [
+    {
+      "node": "assignment",
+      "path": "payload.assignmentRef",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"assignment\"] [data-execution-start-source=\"payload.assignmentRef\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/assignmentRef"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "assignment",
+      "path": "payload.assignmentRef.id",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"assignment\"] [data-execution-start-source=\"payload.assignmentRef.id\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/assignmentRef/properties/id"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "assignment",
+      "path": "payload.assignmentRef.expectedVersion",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"assignment\"] [data-execution-start-source=\"payload.assignmentRef.expectedVersion\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/assignmentRef/properties/expectedVersion"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "plan",
+      "path": "payload.initialAssignmentResourceIds",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"plan\"] [data-execution-start-source=\"payload.initialAssignmentResourceIds\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/initialAssignmentResourceIds"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "plan",
+      "path": "payload.initialAssignmentResourceIds[]",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"plan\"] [data-execution-start-source=\"payload.initialAssignmentResourceIds[]\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/initialAssignmentResourceIds/items"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "plan",
+      "path": "payload.initialPhaseKind",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"plan\"] [data-execution-start-source=\"payload.initialPhaseKind\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/initialPhaseKind"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "mapping",
+      "path": "payload.initialAssignmentResourceIds",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"mapping\"] [data-execution-start-source=\"payload.initialAssignmentResourceIds\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/initialAssignmentResourceIds"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "mapping",
+      "path": "payload.actualStates",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"mapping\"] [data-execution-start-source=\"payload.actualStates\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "resources",
+      "path": "payload.actualStates[].resourceId",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"resources\"] [data-execution-start-source=\"payload.actualStates[].resourceId\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/resourceId"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "resources",
+      "path": "payload.actualStates[]",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"resources\"] [data-execution-start-source=\"payload.actualStates[]\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "states",
+      "path": "payload.actualStates[].actualStateRef",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"states\"] [data-execution-start-source=\"payload.actualStates[].actualStateRef\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/actualStateRef"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "states",
+      "path": "payload.actualStates[].actualStateRef.id",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"states\"] [data-execution-start-source=\"payload.actualStates[].actualStateRef.id\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/actualStateRef/properties/id"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "states",
+      "path": "payload.actualStates[].actualStateRef.expectedVersion",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"states\"] [data-execution-start-source=\"payload.actualStates[].actualStateRef.expectedVersion\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualStates/items/properties/actualStateRef/properties/expectedVersion"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "context",
+      "path": "payload.actualEmployeeId",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"context\"] [data-execution-start-source=\"payload.actualEmployeeId\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/actualEmployeeId"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "context",
+      "path": "payload.startedAt",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"context\"] [data-execution-start-source=\"payload.startedAt\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/startedAt"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "context",
+      "path": "payload.policyRevisionId",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"context\"] [data-execution-start-source=\"payload.policyRevisionId\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/policyRevisionId"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "context",
+      "path": "payload.evidenceRevisionId",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"context\"] [data-execution-start-source=\"payload.evidenceRevisionId\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/evidenceRevisionId"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "context",
+      "path": "payload.previousExecutionId",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-node=\"context\"] [data-execution-start-source=\"payload.previousExecutionId\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": "/properties/payload/properties/previousExecutionId"
+      },
+      "executed": false,
+      "operation": "先展开本层“查本层准确字段定义”，按此准确selector点击；来源窗关闭后本层展开及原行分页须保留。"
+    },
+    {
+      "node": "technical",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-source=\"business\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/consumers444/contracts/production.startExecution--one.business.schema.json",
+        "sha256": "dfc8128747dacc959c3ddac4c96ba942a197de310946ecd56814d5babf491d51",
+        "pointer": ""
+      },
+      "executed": false,
+      "operation": "先展开“准确职责、来源与试填派工原值”，按准确selector打开出处；关闭后保持原展开。"
+    },
+    {
+      "node": "technical",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-source=\"adoption\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/63准确入口业务分支事务岗位与159承载目录515.json",
+        "sha256": "16d712d4131aa8a195186a1667e3b5984a3ff06abb74dd67c9fc727a96c542e7",
+        "pointer": "/entries/10"
+      },
+      "executed": false,
+      "operation": "先展开“准确职责、来源与试填派工原值”，按准确selector打开出处；关闭后保持原展开。"
+    },
+    {
+      "node": "technical",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-source=\"prose-0\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview515/P2-生产现场质量63/生产计划现场质量63入口详细设计收口515.md",
+        "sha256": "cfe54dfc5139828a6f21a587538fcc1b9be9f4b483295f024d143c1bcccc52ef",
+        "pointer": ""
+      },
+      "executed": false,
+      "operation": "先展开“准确职责、来源与试填派工原值”，按准确selector打开出处；关闭后保持原展开。"
+    },
+    {
+      "node": "technical",
+      "selector": "[data-execution-start-source-input=\"UNIT515-e5ae2e9df21b031514d8d730\"] [data-execution-start-source=\"prose-1\"]",
+      "source": {
+        "path": "docs/system/新MES系统设计/62-U7计划排程生产执行与纠正详细方案.md",
+        "sha256": "92893cb67934804a1f299605821c15a1566ee7504a1035a62d9a3b539278c470",
+        "pointer": ""
+      },
+      "executed": false,
+      "operation": "先展开“准确职责、来源与试填派工原值”，按准确selector打开出处；关闭后保持原展开。"
+    }
+  ],
+  "rootBrowserSuggestions": [
+    "新本地评审对象从SHOP01本页事项检索准确production.startExecution进入；不在已有unknown对象试填。",
+    "默认空表单与两同资源原行/两个不同资源、同资源两版本、重复计划片、12行翻页优先；只打开表单与来源，不点模拟开始/提交。",
+    "准确来源至少核 assignmentRef.expectedVersion、mapping的initialAssignmentResourceIds、states的actualStateRef.expectedVersion及完整原B；关闭来源窗后检查detail与页码保持。",
+    "桌面及390核纵向有向箭头、原件映射断点、长原值技术折叠不横溢；不因结构SSR通过冒浏览器完成。"
+  ],
+  "notCovered": [
+    "浏览器/视觉布局由root接线后实点，本子任务未调用浏览器或构建。",
+    "没有实际派工/资源/计划桥原件读取，没有当前权限/完整性/并发/设备事实校验。",
+    "全部实际flat原行均解析，但当前表单未持久记录的空UI行不能被本组件推知；不能把原行数当正式明细数。",
+    "其它数组、非准确row前缀、原生嵌套对象/数组容器不猜解析；保原输入并待核。"
+  ],
+  "sharedFilesChanged": false,
+  "publicMemoryFeesNavigation": "root串行维护，本子任务没有修改。"
+}

@@ -1,0 +1,248 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "command_receipt",
+        "pointer": "/tables/221",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "columns": [
+              "outcome",
+              "completed_at"
+            ],
+            "expression": "outcome NOT IN ('posted','rejected') OR completed_at IS NOT NULL",
+            "meaning": "确定终态有完成时刻；未知不伪造完成"
+          }
+        ]
+      },
+      {
+        "table": "audit_event_data",
+        "pointer": "/tables/252",
+        "columns": 15,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          }
+        ]
+      },
+      {
+        "table": "correction_payload_revision",
+        "pointer": "/tables/313",
+        "columns": 8,
+        "checks": []
+      },
+      {
+        "table": "business_correction_plan",
+        "pointer": "/tables/314",
+        "columns": 14,
+        "checks": [
+          {
+            "columns": [
+              "state"
+            ],
+            "expression": "state IN ('approved','applied','revoked','expired')",
+            "meaning": "正式批准范围状态"
+          },
+          {
+            "columns": [
+              "version"
+            ],
+            "expression": "version>0",
+            "meaning": "正并发版本"
+          }
+        ]
+      },
+      {
+        "table": "correction_scope",
+        "pointer": "/tables/315",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "subject_version"
+            ],
+            "expression": "subject_version>0",
+            "meaning": "真实版本"
+          },
+          {
+            "columns": [
+              "allowed_action"
+            ],
+            "expression": "allowed_action IN ('reversal','replacement','delta')",
+            "meaning": "有限范围动作"
+          },
+          {
+            "columns": [
+              "quantity_limit",
+              "uom_id"
+            ],
+            "expression": "(quantity_limit IS NULL AND uom_id IS NULL) OR (quantity_limit IS NOT NULL AND quantity_limit>0 AND quantity_limit<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "有量限额与单位成对"
+          }
+        ]
+      },
+      {
+        "table": "correction_application",
+        "pointer": "/tables/316",
+        "columns": 10,
+        "checks": [
+          {
+            "columns": [
+              "application_kind"
+            ],
+            "expression": "application_kind IN ('reversal','replacement','delta')",
+            "meaning": "实际有界效果"
+          }
+        ]
+      },
+      {
+        "table": "command_receipt_snapshot",
+        "pointer": "/tables/641",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "receipt_outcome"
+            ],
+            "expression": "receipt_outcome='posted'",
+            "meaning": "只完整终态成功回执；报告failed/incomplete也可为命令posted，业务结果仍原样"
+          },
+          {
+            "columns": [
+              "canonicalization_code"
+            ],
+            "expression": "canonicalization_code='mes.command-envelope.1'",
+            "meaning": "固定规范JSON算法版本，不静默改变旧profile摘要"
+          },
+          {
+            "columns": [
+              "payload_digest",
+              "response_digest"
+            ],
+            "expression": "payload_digest ~ '^[0-9a-f]{64}$' AND response_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "摘要格式，真实计算与Schema语义另由可信producer负责"
+          },
+          {
+            "columns": [
+              "request_json",
+              "response_json"
+            ],
+            "expression": "jsonb_typeof(request_json)='object' AND jsonb_typeof(response_json)='object'",
+            "meaning": "完整原消息对象；具体结构按实际原合同二次校验"
+          },
+          {
+            "columns": [
+              "request_json",
+              "idempotency_key"
+            ],
+            "expression": "request_json->>'idempotencyKey' IS NOT NULL AND request_json->>'idempotencyKey'=idempotency_key",
+            "meaning": "请求原键与真实回执原键一致"
+          },
+          {
+            "columns": [
+              "response_json",
+              "receipt_id",
+              "command_code",
+              "idempotency_key"
+            ],
+            "expression": "response_json->>'status' IS NOT NULL AND response_json->>'status'='completed' AND response_json#>>'{receipt,receiptId}' IS NOT NULL AND response_json#>>'{receipt,receiptId}'=receipt_id::text AND response_json#>>'{receipt,commandCode}' IS NOT NULL AND response_json#>>'{receipt,commandCode}'=command_code AND response_json#>>'{receipt,idempotencyKey}' IS NOT NULL AND response_json#>>'{receipt,idempotencyKey}'=idempotency_key",
+            "meaning": "JSON原回执身份与真实行一致；显式非NULL避免CHECK UNKNOWN"
+          },
+          {
+            "columns": [
+              "response_json"
+            ],
+            "expression": "response_json#>'{receipt,replayed}' IS NOT NULL AND response_json#>'{receipt,replayed}'='false'::jsonb",
+            "meaning": "只存首次规范原响应，不把今天重试状态反写原件"
+          },
+          {
+            "columns": [
+              "response_json",
+              "completed_at"
+            ],
+            "expression": "response_json#>>'{receipt,completedAt}' IS NOT NULL AND response_json#>>'{receipt,completedAt}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{6}Z$' AND (response_json#>>'{receipt,completedAt}')::timestamptz=completed_at",
+            "meaning": "原响应完成时点格式明确UTC且等真实原回执，避免重放今天时间"
+          }
+        ]
+      },
+      {
+        "table": "correction_domain_execution_binding",
+        "pointer": "/tables/840",
+        "columns": 18,
+        "checks": []
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-085",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/539"
+      }
+    },
+    {
+      "fieldId": "F405-086",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/540"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/correction458/受准更正五类白名单两层审计与147真实事务设计.md",
+      "sha256": "522275af0b26ec869072888be38bf46496a2c5e00d58f7a89f1cdfed90778205",
+      "readingScope": "全文7节及同波自审；147/81根历史不覆盖当前161/515"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P3-平台身份导入纠正139/平台身份导入纠正与临时占用139入口收束设计516.md",
+      "sha256": "c89f91f489b3c6865bcb073dddecd74af0217a73fc08d5f8e5f164899348ad93",
+      "readingScope": "第7–9节定点；纠正邻接不属139，第9节简写单receipt不覆盖458/本页准确AV双层"
+    },
+    {
+      "path": "docs/system/新MES系统设计/506-规则改进文件知识与临时占用释放成组契约设计.md",
+      "sha256": "39de9453d85158c344014eee0ac8ba7fda1be6ff7d7d24939836ebdfa623add7",
+      "readingScope": "第5节完整，前后观察与跨系统未知"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "ADM03段定点"
+    }
+  ],
+  "modelReadingScope": "八表列名/类型/nullable/CHECK，binding全部外键另完整；非全部模型FK/列描述，外部hold不是物理表",
+  "browser": {
+    "object": "DEMO-ADM-03-002",
+    "viewport": "1280x720",
+    "cases": [
+      "双终止证据卡片实屏",
+      "两层审计一次效力与原结果恢复实屏",
+      "批准计划和审计缺口（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/恢复002有限占用双终止证据不冒数据库解锁-浏览器.png",
+      "docs/产品可视化/核查/恢复002两层审计一次领域效力与原结果未知-浏览器.png"
+    ]
+  },
+  "limits": "未两动作执行/两字段全展开、真实纠正/占用/完整审计链/六端；未新应用回执、释放或重发",
+  "currentModelChanged": false,
+  "buildNote": "主chunk555.31kB提示，待性能布局波，非性能验收"
+}

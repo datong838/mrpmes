@@ -1,0 +1,12 @@
+import React from 'react';
+import {actionName} from './design';
+import {fieldTaskReadingPlan,fieldTaskAction,fieldTaskSource,fieldTaskReadingSources} from './field-task-reading';
+import './field-task-reading.css';
+export function FieldTaskActionReading({action,plan,onAction,source}){
+ return <article className="field-task-action" data-field-task-unit={action.unit}><h4>{actionName(action)}</h4><p>先核本次任务、原对象及当前资格，再进入准确准备；本卡没有填写实际值或形成业务结果。</p><div className="field-task-buttons"><button data-field-task-input={action.unit} onClick={()=>fieldTaskAction(plan,action.unit,onAction,'input')}>准备本次任务</button><button data-field-task-result={action.unit} onClick={()=>fieldTaskAction(plan,action.unit,onAction,'result')}>阅读准确结果职责</button><button data-field-task-source={action.unit} onClick={()=>fieldTaskSource(plan,action.unit,source,'input')}>准确输入位置</button></div><details><summary>原身份与职责来源</summary><p>{action.code} · {action.unit} · {action.av}</p><button onClick={()=>fieldTaskSource(plan,action.unit,source,'action')}>查看原职责</button></details></article>;
+}
+export function FieldTaskReadingReview({page,client,actions,product,source,onAction}){
+ const plan=fieldTaskReadingPlan({page,client,actions,product});if(!plan)return null;
+ const {family}=plan;
+ return <section className="field-task-reading" aria-label="本端任务与交接阅读"><header><small>随当前可见任务阅读 · 不增加办理权限</small><h2>{family.title}</h2><p>本页展示候选 {plan.candidateCount} 项 · 与当前人工可见入口交集 {plan.allowed.length} 项。全端候选 {plan.terminalCandidateTotal} 项，不能当运行许可或完成率。</p></header><ol className="field-task-zones">{family.zones.map(([title,text],i)=><li key={title}><span>{i+1}</span><div><h3>{title}</h3><p>{text}</p></div></li>)}</ol><aside className="field-task-boundary">已有现场试填继续保留。本阅读区不把摘要自动写入原生正文，不补员工、时间、版本、0或批准。未知只核原对象、原输入和原请求键，不能凭未找到换键重做。</aside><details className="field-task-actions"><summary>展开本端准确任务入口 · {plan.allowed.length}项</summary>{plan.allowed.map(action=><FieldTaskActionReading key={action.unit} action={action} plan={plan} onAction={onAction} source={source}/>)}{!plan.allowed.length&&<p>本页当前没有通过交集守卫的办理入口；保留职责阅读，回专业岗位核对，不增后台按钮。</p>}</details><button data-field-task-design-source={family.id} onClick={()=>source?.({title:family.title+' · 页面设计依据',reference:fieldTaskReadingSources.sources[family.sourceIndex],content:{definitionOnly:true,scope:family.zones,offlineFormalAllowlist:[],runtimeAdmission:false}})}>任务布局依据</button></section>;
+}

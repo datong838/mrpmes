@@ -1,0 +1,300 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "goods_receipt",
+        "pointer": "/tables/64",
+        "columns": 15,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'inspected', 'posted', 'reversed')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "receipt_mode",
+              "exception_permission_id"
+            ],
+            "expression": "receipt_mode='planned' OR (receipt_mode='unplanned' AND exception_permission_id IS NOT NULL)",
+            "meaning": "无计划必须限定许可"
+          }
+        ]
+      },
+      {
+        "table": "goods_receipt_line",
+        "pointer": "/tables/65",
+        "columns": 21,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "line_no"
+            ],
+            "expression": "line_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "received_qty"
+            ],
+            "expression": "received_qty <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "received_weight_kg"
+            ],
+            "expression": "received_weight_kg <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "price_state"
+            ],
+            "expression": "price_state IN ('pending','confirmed')",
+            "meaning": "缺价与真确认区分"
+          },
+          {
+            "columns": [
+              "confirmation_state"
+            ],
+            "expression": "confirmation_state IN ('temporary','partially_confirmed','confirmed')",
+            "meaning": "数量不冒质量或价税"
+          }
+        ]
+      },
+      {
+        "table": "receipt_source_binding",
+        "pointer": "/tables/340",
+        "columns": 13,
+        "checks": [
+          {
+            "columns": [
+              "quantity"
+            ],
+            "expression": "quantity>0 AND quantity<>'NaN'::numeric",
+            "meaning": "真实正数量"
+          },
+          {
+            "columns": [
+              "binding_kind",
+              "exception_permission_id",
+              "impact_snapshot_id"
+            ],
+            "expression": "(binding_kind='planned' AND exception_permission_id IS NULL AND impact_snapshot_id IS NULL) OR (binding_kind='late_bound' AND exception_permission_id IS NOT NULL AND impact_snapshot_id IS NOT NULL)",
+            "meaning": "后补来源获准闭包明确"
+          }
+        ]
+      },
+      {
+        "table": "receipt_confirmation",
+        "pointer": "/tables/341",
+        "columns": 12,
+        "checks": [
+          {
+            "columns": [
+              "confirmed_quantity"
+            ],
+            "expression": "confirmed_quantity>0 AND confirmed_quantity<>'NaN'::numeric",
+            "meaning": "真实正数量"
+          }
+        ]
+      },
+      {
+        "table": "receipt_commercial_revision",
+        "pointer": "/tables/342",
+        "columns": 23,
+        "checks": [
+          {
+            "columns": [
+              "price_state",
+              "unit_price",
+              "tax_rate"
+            ],
+            "expression": "(price_state='pending' AND unit_price IS NULL AND tax_rate IS NULL) OR (price_state='confirmed' AND unit_price IS NOT NULL AND unit_price>=0 AND unit_price<>'NaN'::numeric AND tax_rate IS NOT NULL AND tax_rate BETWEEN 0 AND 1 AND tax_rate<>'NaN'::numeric)",
+            "meaning": "缺价不伪零价"
+          },
+          {
+            "columns": [
+              "currency_code"
+            ],
+            "expression": "currency_code ~ '^[A-Z]{3}$'",
+            "meaning": "启用币种还需领域镜像校验"
+          },
+          {
+            "columns": [
+              "price_basis"
+            ],
+            "expression": "price_basis IN ('per_uom','per_piece','per_weight','per_length')",
+            "meaning": "计价量纲明确"
+          },
+          {
+            "columns": [
+              "tax_basis"
+            ],
+            "expression": "tax_basis IN ('inclusive','exclusive')",
+            "meaning": "含税口径明确"
+          },
+          {
+            "columns": [
+              "priced_quantity"
+            ],
+            "expression": "priced_quantity>0 AND priced_quantity<>'NaN'::numeric",
+            "meaning": "真实正数量"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no>0",
+            "meaning": "正价版"
+          },
+          {
+            "expression": "inherited_from_revision_id IS NULL OR (inherited_from_revision_id<>id AND pricing_scope_id IS NOT NULL AND previous_id IS NULL)",
+            "meaning": "354复制父价形成子scope首版，真实来源与同scope替代链分开；同原receipt/祖先scope及无环另核"
+          }
+        ]
+      },
+      {
+        "table": "receipt_pricing_scope",
+        "pointer": "/tables/656",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "effective_at IS NOT NULL",
+            "meaning": "实际效力独立于登记时刻；是否可回溯按合同/期间另核"
+          },
+          {
+            "expression": "quantity > 0",
+            "meaning": "原native正量；反向通过原父腿/事件类型，不偷写负数"
+          },
+          {
+            "expression": "(scope_kind='physical_receipt' AND confirmation_id IS NULL) OR (scope_kind='confirmed_part' AND parent_scope_id IS NOT NULL AND confirmation_id IS NOT NULL AND source_binding_id IS NOT NULL)",
+            "meaning": "计价原分量可在暂收或确认阶段，不伪造确认"
+          },
+          {
+            "expression": "parent_scope_id IS NULL OR parent_scope_id <> id",
+            "meaning": "原反向/前版不能自指；多步环和原kind仍守卫核"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F426-b21f1648fcd1",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/246"
+      }
+    },
+    {
+      "fieldId": "F426-302793d52380",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/247"
+      }
+    },
+    {
+      "fieldId": "F426-a4cbe3c5e9d7",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/248"
+      }
+    },
+    {
+      "fieldId": "F426-e503bfe73788",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/249"
+      }
+    },
+    {
+      "fieldId": "F426-5087c2fac184",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/250"
+      }
+    },
+    {
+      "fieldId": "F426-5e87ffeca12c",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/251"
+      }
+    },
+    {
+      "fieldId": "F426-6df38363dcf9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/252"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/354-U24D3需求实收计价辅料模具五接口与真实计量设计.md",
+      "sha256": "770bec5202c403692140673a17d191a9c06d613404de61afd93ac4108f886545",
+      "readingScope": "全文复读，重点原确认/计价分量；旧待项不覆盖10"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/warehouse478/仓储交付业务链与收货退货分支恢复详细设计.md",
+      "sha256": "1c4acaf5f751177450a61998d15f2e7a7e258ef25603874780c03ceaa7b2b9b8",
+      "readingScope": "全文复读，重点第3/4节收货五项及已有scope约束"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/warehouse479/仓储39公众业务真实结果与批准责任详细设计.md",
+      "sha256": "029256abb245a0e09be125cc25b45fe952b96894f3c38bf905ce426375be743e",
+      "readingScope": "前91行实际读取，重点第3—6节重量NULL/真实ID/批准职责及第8岗位边界"
+    },
+    {
+      "path": "docs/system/新MES系统设计/317-U22质量模具采购委外与仓储物流十六页详细设计.md",
+      "sha256": "be426223d2e7e97c2de480c5d24f6ac55380c14b372bee39bdf3291f246160cb",
+      "readingScope": "WH01第352—356行五轴/补来源防重定点"
+    }
+  ],
+  "modelReadingScope": "六表列/CHECK定点，非全部复合FK/原确权/计价树完整reader或事务writer",
+  "browser": {
+    "object": "DEMO-WH-01-002",
+    "viewport": "1280x720",
+    "cases": [
+      "unplanned头/temporary行/未测NULL三轴分开",
+      "独立100原实物确认40新增库存0，与80例不串源",
+      "父残60+子40=100不140，显式继承/previous分责",
+      "原发生身份与命令回执/质量权限分责（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/收货002无计划模式暂收状态重量NULL分开-浏览器.png",
+      "docs/产品可视化/核查/收货002独立原100确认40新增库存0-浏览器.png",
+      "docs/产品可视化/核查/收货002父残60加子40不140及继承分责-浏览器.png"
+    ]
+  },
+  "limits": "未5动作/已测分支实屏/全部绑定确认计价树或六端验收；无新库存/补认/确认/价版",
+  "currentModelChanged": false
+}

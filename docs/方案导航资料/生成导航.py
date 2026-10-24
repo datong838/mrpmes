@@ -11,12 +11,13 @@ def csvrows(p):
  with p.open(encoding='utf-8-sig')as f:return list(csv.DictReader(f))
 def dump(p,v):p.write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n')
 def slug(s):return hashlib.sha256(s.encode()).hexdigest()[:14]
-GROUPS=[('overview','总体方案与阅读顺序','从产品范围、总架构和波次计划开始','#446be7'),('domains','各业务域与岗位','按业务职责找到领域首稿与详细方案','#009d85'),('platform','平台、AI与横向设计','端云、接口、规则、报表和知识能力','#9262d8'),('database','数据库模型与字段关系','新库总设计、域字段、约束及演进','#d49025'),('assurance','评审、验收与系统过渡','一致性、真实案例、并行和有序下线','#d46377'),('reference','原MES参考与理解资料','旧客户端、数据库和流程依据','#758795'),('memory','项目记忆与文档管理','当前状态、决定、关系与接续机制','#55758c'),('history','历史版本与派生资料','保留原时点，不自动当作现行入口','#8b8d99')]
+GROUPS=[('product','产品原型与业务读图','先看端面、对象详情和业务链，再追溯准确方案','#168d96'),('overview','总体方案与阅读顺序','从产品范围、总架构和波次计划开始','#446be7'),('domains','各业务域与岗位','按业务职责找到领域首稿与详细方案','#009d85'),('platform','平台、AI与横向设计','端云、接口、规则、报表和知识能力','#9262d8'),('database','数据库模型与字段关系','新库总设计、域字段、约束及演进','#d49025'),('assurance','评审、验收与系统过渡','一致性、真实案例、并行和有序下线','#d46377'),('reference','原MES参考与理解资料','旧客户端、数据库和流程依据','#758795'),('memory','项目记忆与文档管理','当前状态、决定、关系与接续机制','#55758c'),('history','历史版本与派生资料','保留原时点，不自动当作现行入口','#8b8d99')]
 TOPICS=[('sales','销售、客户与订单',r'订单|报价|客户实收|交付承诺|商业|信用|签收'),('engineering','工程、工艺与主数据',r'工程|工艺|BOM|规格|参数清单|路线|切料|等价|主数据'),('production','计划、排程与生产',r'生产|报工|排程|派工|现场|关单|重开|剩量|在制'),('quality','质量、检验与追溯',r'质量|检验|免检|采样|测量|判定|客诉|校准'),('mold','模具与工装',r'模具|工装|寿命'),('supply','采购、供应与委外',r'采购|委外|辅料|供应|收货|实退'),('inventory','库存、物流与实物',r'库存|仓储|发货|物流|盘点|耗用|材料|实物|退货|退料|群组'),('finance','财务、资金与经营',r'财务|资金|付款|收款|成本|核销|税票|票据|提成|利息|敞口|套保|现金|银行'),('people','人事、工时与薪资',r'工资|薪资|人事|员工|计薪|劳动|共享工时'),('equipment','设备、维修与能源',r'设备|维修|能源|表计'),('documents','文控、审批与输出',r'文控|文档审批|报表|标签|打印|模板|输出任务')]
 HORIZONTAL=[('architecture','总体技术与端云',r'架构|桌面|端云|客户端|云服务|离线|设备能力|原生能力'),('contracts','接口、事务与回执',r'接口|契约|回执|事务|导入|查询|校验|身份|治理|主体|来源捕获|信任'),('rules','企业规则与审批治理',r'规则|政策|参数族|签发|采纳|场景套件|审批|模拟|套件|批准'),('ai','AI与多知识库Wiki',r'AI|Wiki|知识|智能|模型用量'),('scale','分区、扩展与非功能',r'分区|分片|扩展|跨节点|容量|安全|恢复|非功能|迁移|冷热')]
 PIN={0:('overview','framework'),1:('reference','analysis'),2:('overview','framework'),3:('overview','framework'),4:('domains','sales'),5:('domains','engineering'),6:('domains','production'),7:('domains','quality'),8:('domains','mold'),9:('domains','supply'),10:('domains','inventory'),11:('domains','finance'),12:('domains','people'),13:('domains','equipment'),14:('domains','documents'),15:('platform','ai'),16:('platform','architecture'),17:('assurance','review'),27:('overview','framework'),29:('overview','journeys'),30:('overview','journeys'),31:('overview','journeys'),32:('platform','contracts'),34:('platform','ai'),35:('platform','ai'),36:('platform','architecture'),37:('platform','scale'),38:('assurance','transition'),39:('assurance','review'),40:('assurance','review'),41:('assurance','review'),42:('assurance','review'),43:('assurance','review'),44:('reference','analysis'),45:('reference','analysis'),46:('reference','analysis'),47:('assurance','cases'),48:('reference','analysis'),49:('reference','analysis'),50:('reference','analysis'),51:('overview','planning'),52:('overview','journeys'),53:('overview','journeys'),54:('assurance','cases'),55:('assurance','review'),56:('overview','planning'),57:('memory','mechanism'),58:('memory','mechanism'),59:('overview','planning'),60:('platform','contracts'),61:('domains','engineering'),62:('domains','production'),63:('domains','supply'),64:('domains','quality'),65:('domains','finance'),66:('domains','people'),67:('platform','ai'),68:('database','global'),69:('overview','journeys'),70:('platform','scale'),71:('assurance','transition'),72:('assurance','review'),73:('platform','architecture'),74:('platform','architecture'),75:('platform','architecture'),76:('platform','architecture'),77:('platform','architecture'),78:('overview','planning'),79:('database','global'),80:('platform','scale'),81:('platform','scale'),82:('platform','contracts'),83:('platform','contracts'),369:('memory','mechanism')}
 SUBNAMES={'framework':'总体范围与业务链','planning':'波次与阅读计划','journeys':'岗位与页面总设计','analysis':'旧系统理解与证据评审','mechanism':'导航与记忆机制','records':'现行检查点与决定','review':'评审与完整替代验收','transition':'双系统过渡与恢复','cases':'真实案例与设计推演','global':'数据库总方案与规范','models':'模型版本、字典与工作稿','evolution':'跨域字段与模型演进','client':'旧客户端资料','legacydb':'旧数据库资料','flow':'旧业务流程','other':'其他依据'}
 SUBNAMES.update({k:v for k,v,_ in TOPICS+HORIZONTAL})
+SUBNAMES.update({'visualStart':'开始阅读与建设范围','visualObject':'对象详情与业务事实','visualWorkspace':'各域专业端面','visualShared':'岗位端面与共同交互','visualAI':'AI、知识与受控输出','visualEvidence':'方案差异与有限核查'})
 RX=re.compile(r'\[[^\]]*\]\((<[^>]+>|[^)]+)\)')
 def redact(s):
  s=re.sub(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{2,5})?', '[地址已隐藏]',s)
@@ -32,6 +33,13 @@ def classify(path,title):
  if any(z in parts for z in ['历史快照','history','证据版本']) or re.search(r'(?:before\d|\.history\.|MEM\d.*before)',rel,re.I):return 'history','evolution','路径中的历史标记'
  if '旭德MES解析'in rel:return 'reference','legacydb','旧数据库资料路径'
  if '旭德MES客户端解析'in rel:return 'reference',('flow'if '业务流程'in rel else'client'),'旧客户端/流程资料路径'
+ if rel.startswith('docs/产品可视化/'):
+  if '方案差异/' in rel or '核查/' in rel:return 'product','visualEvidence','独立可视化目录中的方案差异/核查证据'
+  if path.name in ['README.md','建设方案.md','index.html']:return 'product','visualStart','独立可视化开始入口与授权范围'
+  if re.search(r'对象|原生|三基准',path.name):return 'product','visualObject','可视化对象事实与原生粒度阅读'
+  if re.search(r'AI|知识|输出',path.name):return 'product','visualAI','可视化AI/知识/输出阅读'
+  if re.search(r'专业|三页|两页|四页|七页|六页',path.name):return 'product','visualWorkspace','可视化业务域专业端面阅读'
+  return 'product','visualShared','独立可视化共同交互及岗位端面'
  if path.is_relative_to(M):return 'memory','records','项目记忆职责'
  if path.is_relative_to(E):return 'memory','mechanism','导航资料职责'
  if path.is_relative_to(N):
@@ -63,6 +71,7 @@ def paths():
  for p in D.rglob('*.md'):
   rel=p.relative_to(D).as_posix()
   if rel.startswith('project-memory/历史快照/'):continue
+  if rel.startswith('产品可视化/原型/') and any(x in p.parts for x in ['node_modules','dist','.vite','.git']):continue
   ps.append(p)
  state=json.loads((M/'10-当前设计状态.json').read_text())
  ps.append(P/state['working_model']['path'])
@@ -140,6 +149,6 @@ def main():
  with (E/'来源阅读与分类台账.jsonl').open('w')as f:
   for r in sources:f.write(json.dumps(r,ensure_ascii=False)+'\n')
  dump(E/'原文引用待核列表.json',unresolved)
- report=dict(revision=data['revision'],generated_at=datetime.datetime.now().astimezone().isoformat(),stats=data['stats'],source_fingerprint=data['source_fingerprint'],html_sha256=sha(OUTPUT),document_tree_primary_memberships=len(data['nodes']),all_current_primary_markdown_included=True,classification='人工主入口+标题主题编排，非实体继承',source_reading='导航抽取，不冒充全部正文业务深读',legacy_sources_modified=False,git_state='当前目录不是Git工作树；不声明提交覆盖未提交文档',visual_review='pending')
+ report=dict(revision=data['revision'],generated_at=datetime.datetime.now().astimezone().isoformat(),stats=data['stats'],source_fingerprint=data['source_fingerprint'],html_sha256=sha(OUTPUT),document_tree_primary_memberships=len(data['nodes']),all_current_primary_markdown_included=True,classification='人工主入口+标题主题编排，非实体继承',source_reading='导航抽取，不冒充全部正文业务深读',legacy_sources_modified=False,git_state='导航不执行Git提交；实际工作树及未提交状态另以Git核对，不由导航推定',visual_review='pending')
  dump(REPORT,report);refresh_registered_fingerprints();print(json.dumps(dict(ok=True,revision=data['revision'],stats=data['stats'],output=str(OUTPUT)),ensure_ascii=False));return 0
 if __name__=='__main__':sys.exit(main())

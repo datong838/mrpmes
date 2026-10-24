@@ -1,0 +1,177 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "authorization_delegation",
+        "pointer": "/tables/189",
+        "columns": 18,
+        "checks": [
+          {
+            "columns": [
+              "version"
+            ],
+            "expression": "version>0",
+            "meaning": "版本/序号正数"
+          },
+          {
+            "expression": "num_nonnulls(valid_from,scope_revision_id,source_assignment_id,source_assignment_revision_id,authority_control_id,source_authority_revision_id) IN (0,6)",
+            "meaning": "历史全NULL或现代六齐，任何半空不能跳同父"
+          },
+          {
+            "expression": "valid_from IS NULL OR valid_from<valid_until",
+            "meaning": "真实有限代理窗"
+          }
+        ]
+      },
+      {
+        "table": "access_authority_control",
+        "pointer": "/tables/760",
+        "columns": 18,
+        "checks": [
+          {
+            "expression": "num_nonnulls(domain_code,principal_user_id,role_id,policy_revision_id,assignment_id,delegation_id,emergency_request_id,emergency_grant_id)=1",
+            "meaning": "恰一真实owner，租户/领域控制不冒员工/角色身份"
+          },
+          {
+            "expression": "(owner_kind='tenant_domain' AND domain_code IS NOT NULL) OR (owner_kind='principal' AND principal_user_id IS NOT NULL) OR (owner_kind='role' AND role_id IS NOT NULL) OR (owner_kind='policy' AND policy_revision_id IS NOT NULL) OR (owner_kind='assignment' AND assignment_id IS NOT NULL) OR (owner_kind='delegation' AND delegation_id IS NOT NULL) OR (owner_kind='emergency_request' AND emergency_request_id IS NOT NULL) OR (owner_kind='emergency_grant' AND emergency_grant_id IS NOT NULL)",
+            "meaning": "owner_kind对应真实列"
+          },
+          {
+            "expression": "version>0 AND state IN ('pending','active','suspended','revoked','retired','expired') AND ((owner_kind='role' AND (state<>'active' OR current_role_revision_id IS NOT NULL)) OR (owner_kind<>'role' AND current_role_revision_id IS NULL))",
+            "meaning": "角色active必须真实当前版；非角色不充角色头"
+          },
+          {
+            "expression": "(owner_kind='assignment' AND (state<>'active' OR current_assignment_revision_id IS NOT NULL)) OR (owner_kind<>'assignment' AND current_assignment_revision_id IS NULL)",
+            "meaning": "活跃派任必须当前真实批准条款，不覆盖原期限"
+          }
+        ]
+      },
+      {
+        "table": "access_role_assignment",
+        "pointer": "/tables/766",
+        "columns": 15,
+        "checks": [
+          {
+            "expression": "(validity_mode='finite' AND valid_until IS NOT NULL AND valid_until>valid_from) OR (validity_mode IN ('until_revoked','unknown') AND valid_until IS NULL)",
+            "meaning": "unknown不冒无限期；执行每次判断now与全部路径期限"
+          }
+        ]
+      },
+      {
+        "table": "emergency_access_request",
+        "pointer": "/tables/767",
+        "columns": 14,
+        "checks": [
+          {
+            "expression": "requested_until>requested_from",
+            "meaning": "真实有限窗，不能调用者随意延长代替新审批"
+          }
+        ]
+      },
+      {
+        "table": "emergency_access_grant",
+        "pointer": "/tables/768",
+        "columns": 19,
+        "checks": [
+          {
+            "expression": "approver_employee_id<>beneficiary_employee_id AND valid_until>valid_from AND maximum_uses>0 AND post_review_due_at>=valid_until",
+            "meaning": "非本人自批，最大时长/动作上限由受准政策进一步收紧"
+          }
+        ]
+      },
+      {
+        "table": "emergency_access_use",
+        "pointer": "/tables/769",
+        "columns": 22,
+        "checks": [
+          {
+            "expression": "(use_kind='command' AND command_revision_id IS NOT NULL AND command_receipt_id IS NOT NULL AND read_scope_snapshot_id IS NULL) OR (use_kind IN ('query','export','ai_retrieval') AND command_revision_id IS NULL AND command_receipt_id IS NULL AND read_scope_snapshot_id IS NOT NULL)",
+            "meaning": "读/下载/AI检索也计使用，不假造命令回执"
+          },
+          {
+            "expression": "request_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "同key/同回执不能耗两次或换key重复实际命令"
+          },
+          {
+            "expression": "scope_digest ~ '^[0-9a-f]{64}$' AND authority_vector_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "实际范围和完整权威向量，不能引用别的员工读取scope或别的命令回执"
+          }
+        ]
+      },
+      {
+        "table": "access_assignment_revision",
+        "pointer": "/tables/773",
+        "columns": 18,
+        "checks": [
+          {
+            "expression": "revision_no>0 AND ((validity_mode='finite' AND valid_until IS NOT NULL AND valid_until>valid_from) OR (validity_mode IN ('until_revoked','unknown') AND valid_until IS NULL)) AND (previous_revision_id IS NULL OR previous_revision_id<>id)",
+            "meaning": "未知不无限，active另核；无自环不等全历史守卫"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-058",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/534"
+      }
+    },
+    {
+      "fieldId": "F426-f3ad1c18bf42",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/535"
+      }
+    },
+    {
+      "fieldId": "F426-8b8586cb3b52",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/536"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/416-BP405权限生命周期完整契约当前图与模型整合设计.md",
+      "sha256": "ac599ac90e803849bcd5784080f72dc20c6d3886b0dc7c72a3b87d7373557f3f",
+      "readingScope": "MEM0403 A–E及§2–4，§7–9定点；非全文"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P3-平台身份导入纠正139/平台身份导入纠正与临时占用139入口收束设计516.md",
+      "sha256": "c89f91f489b3c6865bcb073dddecd74af0217a73fc08d5f8e5f164899348ad93",
+      "readingScope": "第3节IAM25完整；非全139入口"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "ADM01段定点"
+    }
+  ],
+  "modelReadingScope": "七表列名/类型/nullable/CHECK；非全列描述/外键，employee根未做原生记录卡",
+  "browser": {
+    "object": "DEMO-ADM-01-002",
+    "viewport": "1280x720",
+    "cases": [
+      "四种范围语义两列卡片实屏",
+      "最大3已用和剩余未知实屏",
+      "正常派任与有限代理（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/权限002四种范围语义两列分卡-浏览器.png",
+      "docs/产品可视化/核查/权限002紧急已用与剩余未知不补0-浏览器.png"
+    ]
+  },
+  "limits": "未25动作执行/三字段全展开、真实当前图或全部use查询、授权/撤权/六端；未造任何派任及grant",
+  "currentModelChanged": false,
+  "buildNote": "主chunk549.71kB提示，待性能布局波，非性能验收"
+}

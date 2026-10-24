@@ -1,0 +1,286 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "improvement_task",
+        "pointer": "/tables/775",
+        "columns": 16,
+        "checks": [
+          {
+            "expression": "version>0 AND cycle_no>0 AND state IN ('registered','assigned','active','awaiting_verification','verified','closed','cancelled') AND (state NOT IN ('active','awaiting_verification','verified','closed') OR (current_plan_revision_id IS NOT NULL AND current_assignment_id IS NOT NULL))",
+            "meaning": "关闭也保真实当时主责和计划；cancelled不冒成功"
+          },
+          {
+            "expression": "current_assignment_id IS NULL OR current_plan_revision_id IS NOT NULL",
+            "meaning": "已接收责任必须有当前计划，不能可空复合FK绕过"
+          },
+          {
+            "expression": "(state IN ('verified','closed') AND current_verification_id IS NOT NULL) OR (state NOT IN ('verified','closed') AND current_verification_id IS NULL)",
+            "meaning": "verified/closed必须真实当前验证，其pass与全输入未变由受准守卫核"
+          },
+          {
+            "expression": "(review_required AND review_reason_revision_id IS NOT NULL) OR (NOT review_required AND review_reason_revision_id IS NULL)",
+            "meaning": "旧close保留但源失效阻后续合法性宣称；显式新周期重审"
+          }
+        ]
+      },
+      {
+        "table": "improvement_plan_revision",
+        "pointer": "/tables/776",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "cycle_no>0 AND revision_no>0 AND (previous_revision_id IS NULL OR previous_revision_id<>id)",
+            "meaning": "前计划同根；前周期/采用义务由固定转换守卫核"
+          }
+        ]
+      },
+      {
+        "table": "improvement_measure",
+        "pointer": "/tables/777",
+        "columns": 14,
+        "checks": [
+          {
+            "expression": "line_no>0 AND ((mode='domain_result' AND target_subject_id IS NOT NULL AND domain_profile_revision_id IS NOT NULL) OR (mode IN ('manual_evidence','analysis') AND target_subject_id IS NULL AND domain_profile_revision_id IS NULL))",
+            "meaning": "模式恰一；手工不能冒实际领域效力"
+          }
+        ]
+      },
+      {
+        "table": "improvement_assignment",
+        "pointer": "/tables/778",
+        "columns": 16,
+        "checks": [
+          {
+            "expression": "accept_before>offered_at AND due_at>=accept_before AND (replaces_assignment_id IS NULL OR replaces_assignment_id<>id)",
+            "meaning": "期限和主责切头同事务；期限不凭job"
+          }
+        ]
+      },
+      {
+        "table": "improvement_event",
+        "pointer": "/tables/779",
+        "columns": 21,
+        "checks": [
+          {
+            "expression": "event_no>0 AND cycle_no>0 AND ((event_no=1 AND previous_event_id IS NULL AND from_state IS NULL) OR (event_no>1 AND previous_event_id IS NOT NULL AND from_state IS NOT NULL)) AND num_nonnulls(approval_binding_id,approval_id) IN (0,2)",
+            "meaning": "状态迁移表/真实人独立/完整源由命令守卫另核"
+          },
+          {
+            "expression": "(actor_kind='human' AND actor_employee_id IS NOT NULL AND human_account_id IS NOT NULL AND human_account_id=created_by) OR (actor_kind='service' AND actor_employee_id IS NULL AND human_account_id IS NULL AND operation IN ('link_domain_result','record_metric','mark_stale'))",
+            "meaning": "人真实接责/验证/关闭；服务只关联已有原结果、固定比较或失效标记"
+          },
+          {
+            "expression": "to_state IN ('registered','assigned','active','awaiting_verification','verified','closed','cancelled') AND (from_state IS NULL OR from_state IN ('registered','assigned','active','awaiting_verification','verified','closed','cancelled'))",
+            "meaning": "固定状态；operation→state/当前已接收责任与verify守卫另核"
+          }
+        ]
+      },
+      {
+        "table": "improvement_measure_result",
+        "pointer": "/tables/780",
+        "columns": 17,
+        "checks": [
+          {
+            "expression": "result_no>0 AND claim IN ('claimed_complete','partial','blocked','unknown') AND (previous_result_id IS NULL OR previous_result_id<>id)",
+            "meaning": "申报不授领域成功"
+          }
+        ]
+      },
+      {
+        "table": "improvement_domain_result_link",
+        "pointer": "/tables/781",
+        "columns": 20,
+        "checks": [
+          {
+            "expression": "response_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "原response的实际摘要；不是计划或任意body摘要"
+          }
+        ]
+      },
+      {
+        "table": "improvement_verification",
+        "pointer": "/tables/782",
+        "columns": 16,
+        "checks": [
+          {
+            "expression": "verification_no>0 AND verdict IN ('pass','fail','inconclusive')",
+            "meaning": "独立性/输入未变/全部措施由同事务当前守卫核"
+          }
+        ]
+      },
+      {
+        "table": "improvement_metric_comparison",
+        "pointer": "/tables/783",
+        "columns": 20,
+        "checks": [
+          {
+            "expression": "comparison_kind IN ('quantity','money','ratio','duration','qualitative') AND conclusion IN ('comparable','incomparable','incomplete','qualitative') AND ((conclusion='comparable' AND comparison_kind<>'qualitative' AND before_value IS NOT NULL AND after_value IS NOT NULL) OR (conclusion<>'comparable' AND before_value IS NULL AND after_value IS NULL))",
+            "meaning": "不可比/不完整不假0；qualitative正文有真实结论"
+          },
+          {
+            "expression": "(comparison_kind='money' AND currency_code IS NOT NULL AND uom_id IS NULL) OR (comparison_kind IN ('quantity','duration') AND currency_code IS NULL AND uom_id IS NOT NULL) OR (comparison_kind IN ('ratio','qualitative') AND currency_code IS NULL AND uom_id IS NULL)",
+            "meaning": "量纲与币种恰正确，fixed profile明确率和持续时长定义"
+          },
+          {
+            "expression": "(comparison_kind='qualitative' AND conclusion='qualitative') OR (comparison_kind<>'qualitative' AND conclusion<>'qualitative')",
+            "meaning": "定性不能冒定量可比结论；量纲/数字仍依原两CHECK"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-089",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/543"
+      }
+    },
+    {
+      "fieldId": "F405-090",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/544"
+      }
+    },
+    {
+      "fieldId": "F426-4a4fa0bc84c2",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/545"
+      }
+    },
+    {
+      "fieldId": "F426-4ac312175743",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/546"
+      }
+    },
+    {
+      "fieldId": "F426-38e82f982b44",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/547"
+      }
+    },
+    {
+      "fieldId": "F426-c420a18e08ca",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/548"
+      }
+    },
+    {
+      "fieldId": "F426-b306d3a7912a",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/549"
+      }
+    },
+    {
+      "fieldId": "F426-b55392068468",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/550"
+      }
+    },
+    {
+      "fieldId": "F426-d41d90b851bc",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/551"
+      }
+    },
+    {
+      "fieldId": "F426-ce1112dfdd7c",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/552"
+      }
+    },
+    {
+      "fieldId": "F426-fb9258987303",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/553"
+      }
+    },
+    {
+      "fieldId": "F426-8ef022ddab97",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/554"
+      }
+    },
+    {
+      "fieldId": "F426-66ddcafed7c9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/555"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/P1-企业规则风险改进22/企业规则风险改进22入口收口方案516.md",
+      "sha256": "e92407721efbbdc81d2f23bf1416d16c83586a78c431e6b0851ebe112a979cfc",
+      "readingScope": "全文8节；本页§3/6/7重点；159待合商品候选以当前10/161覆盖"
+    },
+    {
+      "path": "docs/system/新MES系统设计/417-BP405跨域改进任务责任措施结果与独立验证详细方案.md",
+      "sha256": "dab077013b08511892e84b8833a4afbda9150597915b13943a80fd177db15f3f",
+      "readingScope": "全文9节；129历史不覆盖161"
+    },
+    {
+      "path": "docs/system/新MES系统设计/418-BP405改进任务完整合同领域原结果与模型整合设计.md",
+      "sha256": "07af64bc01babe55bdca727c90472dbe24b91def42971ea93bc537c320183cab",
+      "readingScope": "全文8节；旧设备07不准当前由425现代09显式接续"
+    },
+    {
+      "path": "docs/system/新MES系统设计/425-BP405八域原结果当前有效性与改进任务联合契约设计.md",
+      "sha256": "6d782d17369abd1c5159950acd89a79fa70ebe34054e709de2b4904b5dc4a1ce",
+      "readingScope": "全文7节；133源布局/早期隔离方案不覆盖515当前源选择，十profile语义保各版"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "MGT02段定点；早期无通用任务已由417/418承接"
+    }
+  ],
+  "modelReadingScope": "九improvement表列名/类型/nullable/CHECK；非全部列描述/FK、234/382全源codec及十profile全decoder实现",
+  "browser": {
+    "object": "DEMO-MGT-02-002",
+    "viewport": "1280x720",
+    "cases": [
+      "新计划staged/邀约期旧责任继续实屏",
+      "强度降12%/总耗升10%分列实屏",
+      "原领域效力与关闭重开历史（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/改进002新计划待采用邀约期间旧责任继续-浏览器.png",
+      "docs/产品可视化/核查/改进002单位能耗降12总耗升10不冒因果收益-浏览器.png"
+    ]
+  },
+  "limits": "未15动作/13字段全展开/真实本人接责或验证关闭/十profile解码/六端；未新任务领域命令或效力",
+  "currentModelChanged": false,
+  "buildNote": "主chunk581.46kB提示，待性能布局波，非性能验收"
+}

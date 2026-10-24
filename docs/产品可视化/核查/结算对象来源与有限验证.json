@@ -1,0 +1,691 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "financial_document",
+        "pointer": "/tables/80",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "direction"
+            ],
+            "expression": "direction IN ('receivable', 'payable')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "document_kind"
+            ],
+            "expression": "document_kind IN ('invoice', 'settlement', 'credit_note', 'opening')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "total_amount"
+            ],
+            "expression": "total_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'posted', 'part_settled', 'settled', 'reversed')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "net_amount",
+              "tax_amount",
+              "total_amount"
+            ],
+            "expression": "net_amount + tax_amount = total_amount",
+            "meaning": "净额加税额等于总额"
+          },
+          {
+            "expression": "((counterparty_kind='business_partner' AND partner_id IS NOT NULL AND employee_id IS NULL) OR (counterparty_kind='employee' AND partner_id IS NULL AND employee_id IS NOT NULL))",
+            "meaning": "财务对手方恰一真实身份，员工不造partner"
+          }
+        ]
+      },
+      {
+        "table": "financial_document_line",
+        "pointer": "/tables/81",
+        "columns": 16,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "line_no"
+            ],
+            "expression": "line_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "quantity"
+            ],
+            "expression": "quantity <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "unit_price"
+            ],
+            "expression": "unit_price <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "tax_rate"
+            ],
+            "expression": "tax_rate <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "billing_mode",
+              "quantity",
+              "uom_id"
+            ],
+            "expression": "(billing_mode='quantity' AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL) OR (billing_mode='amount_only' AND quantity IS NULL AND uom_id IS NULL)",
+            "meaning": "真实计量或金额恰一"
+          },
+          {
+            "columns": [
+              "billing_mode",
+              "unit_price"
+            ],
+            "expression": "(billing_mode='quantity' AND unit_price IS NOT NULL AND unit_price>=0 AND unit_price<>'NaN'::numeric) OR (billing_mode='amount_only' AND unit_price IS NULL)",
+            "meaning": "金额行不伪单价"
+          }
+        ]
+      },
+      {
+        "table": "billing_source",
+        "pointer": "/tables/82",
+        "columns": 27,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "allocated_qty"
+            ],
+            "expression": "allocated_qty <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "allocated_amount"
+            ],
+            "expression": "allocated_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "delivery_line_id",
+              "receipt_line_id",
+              "subcontract_receipt_id",
+              "source_financial_line_id",
+              "expense_document_id",
+              "transport_trip_id",
+              "sales_return_line_id",
+              "purchase_return_line_id",
+              "allowance_id"
+            ],
+            "expression": "num_nonnulls(delivery_line_id,receipt_line_id,subcontract_receipt_id,source_financial_line_id,expense_document_id,transport_trip_id,sales_return_line_id,purchase_return_line_id,allowance_id)=1",
+            "meaning": "九种真实来源恰一"
+          },
+          {
+            "columns": [
+              "source_kind",
+              "delivery_line_id",
+              "receipt_line_id",
+              "subcontract_receipt_id",
+              "source_financial_line_id",
+              "expense_document_id",
+              "transport_trip_id",
+              "sales_return_line_id",
+              "purchase_return_line_id",
+              "allowance_id"
+            ],
+            "expression": "(source_kind='delivery' AND delivery_line_id IS NOT NULL) OR (source_kind='receipt' AND receipt_line_id IS NOT NULL) OR (source_kind='subcontract' AND subcontract_receipt_id IS NOT NULL) OR (source_kind='financial_adjustment' AND source_financial_line_id IS NOT NULL) OR (source_kind='expense' AND expense_document_id IS NOT NULL) OR (source_kind='transport' AND transport_trip_id IS NOT NULL) OR (source_kind='sales_return' AND sales_return_line_id IS NOT NULL) OR (source_kind='purchase_return' AND purchase_return_line_id IS NOT NULL) OR (source_kind='allowance' AND allowance_id IS NOT NULL)",
+            "meaning": "来源类型真实目标匹配"
+          },
+          {
+            "columns": [
+              "source_measure_kind",
+              "allocated_qty",
+              "quantity_uom_id"
+            ],
+            "expression": "(source_measure_kind='quantity' AND allocated_qty IS NOT NULL AND allocated_qty>0 AND allocated_qty<>'NaN'::numeric AND quantity_uom_id IS NOT NULL) OR (source_measure_kind='amount' AND allocated_qty IS NULL AND quantity_uom_id IS NULL)",
+            "meaning": "实际来源计量独立于计价模式"
+          },
+          {
+            "columns": [
+              "allocated_amount"
+            ],
+            "expression": "allocated_amount>=0 AND allocated_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "source_kind",
+              "source_measure_kind",
+              "billing_mode",
+              "source_measure_proof_receipt_id"
+            ],
+            "expression": "(source_kind IN ('delivery','receipt','subcontract','sales_return','purchase_return') AND source_measure_kind='quantity' AND billing_mode IN ('quantity','amount_only')) OR (source_kind='allowance' AND source_measure_kind='amount' AND billing_mode='amount_only') OR (source_kind IN ('financial_adjustment','expense','transport') AND ((source_measure_kind='amount' AND billing_mode='amount_only') OR (source_measure_kind='quantity' AND source_measure_proof_receipt_id IS NOT NULL AND billing_mode IN ('quantity','amount_only'))))",
+            "meaning": "来源计量分支"
+          },
+          {
+            "columns": [
+              "financial_line_id",
+              "source_financial_line_id"
+            ],
+            "expression": "source_financial_line_id IS NULL OR source_financial_line_id<>financial_line_id",
+            "meaning": "禁止债务自引用"
+          },
+          {
+            "columns": [
+              "source_kind",
+              "source_version_kind",
+              "source_version",
+              "immutable_source_receipt_id"
+            ],
+            "expression": "(source_kind='allowance' AND source_version_kind='immutable_receipt' AND source_version IS NULL AND immutable_source_receipt_id IS NOT NULL) OR (source_kind<>'allowance' AND source_version_kind='mutable_row_version' AND source_version IS NOT NULL AND source_version>0 AND immutable_source_receipt_id IS NULL)",
+            "meaning": "真实可变版本与不可变批准回执互斥，显式NULL守卫；九来源恰一及来源类型目标匹配仍独立保留"
+          }
+        ]
+      },
+      {
+        "table": "billing_price_snapshot",
+        "pointer": "/tables/357",
+        "columns": 28,
+        "checks": [
+          {
+            "columns": [
+              "billing_mode",
+              "quantity",
+              "uom_id"
+            ],
+            "expression": "(billing_mode='quantity' AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL) OR (billing_mode='amount_only' AND quantity IS NULL AND uom_id IS NULL)",
+            "meaning": "真实计量或金额恰一"
+          },
+          {
+            "columns": [
+              "raw_net_amount"
+            ],
+            "expression": "raw_net_amount>=0 AND raw_net_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "raw_tax_amount"
+            ],
+            "expression": "raw_tax_amount>=0 AND raw_tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount>=0 AND net_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount>=0 AND tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "gross_amount"
+            ],
+            "expression": "gross_amount>=0 AND gross_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "net_amount",
+              "tax_amount",
+              "gross_amount"
+            ],
+            "expression": "net_amount+tax_amount=gross_amount",
+            "meaning": "净税含税守恒"
+          },
+          {
+            "columns": [
+              "tax_rate"
+            ],
+            "expression": "tax_rate BETWEEN 0 AND 1 AND tax_rate<>'NaN'::numeric",
+            "meaning": "合法真实税率"
+          },
+          {
+            "columns": [
+              "billing_mode",
+              "unit_price",
+              "price_policy_revision_id",
+              "price_basis"
+            ],
+            "expression": "(billing_mode='quantity' AND unit_price IS NOT NULL AND unit_price>=0 AND unit_price<>'NaN'::numeric AND price_policy_revision_id IS NOT NULL AND price_basis IN ('per_uom','per_piece','per_weight','per_length','service')) OR (billing_mode='amount_only' AND unit_price IS NULL AND price_policy_revision_id IS NULL AND price_basis='fixed_amount')",
+            "meaning": "金额型不伪单价"
+          },
+          {
+            "columns": [
+              "tax_basis"
+            ],
+            "expression": "tax_basis IN ('inclusive','exclusive')",
+            "meaning": "明确含税口径"
+          },
+          {
+            "columns": [
+              "source_digest"
+            ],
+            "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "实际规范摘要"
+          },
+          {
+            "columns": [
+              "pricing_origin",
+              "order_line_id",
+              "order_terms_revision_id"
+            ],
+            "expression": "(pricing_origin='order_terms' AND order_line_id IS NOT NULL AND order_terms_revision_id IS NOT NULL) OR (pricing_origin IN ('source_policy','accepted_quote') AND order_line_id IS NULL AND order_terms_revision_id IS NULL)",
+            "meaning": "三种实际定价依据"
+          },
+          {
+            "columns": [
+              "billing_mode",
+              "raw_pricing_quantity"
+            ],
+            "expression": "(billing_mode='quantity' AND raw_pricing_quantity IS NOT NULL AND raw_pricing_quantity>0 AND raw_pricing_quantity<>'NaN'::numeric) OR (billing_mode='amount_only' AND raw_pricing_quantity IS NULL)",
+            "meaning": "金额计价无假量"
+          }
+        ]
+      },
+      {
+        "table": "quote_acceptance_billing_capacity",
+        "pointer": "/tables/408",
+        "columns": 13,
+        "checks": [
+          {
+            "columns": [
+              "version"
+            ],
+            "expression": "version>0",
+            "meaning": "实际正版本"
+          },
+          {
+            "columns": [
+              "used_quantity",
+              "uom_id"
+            ],
+            "expression": "(used_quantity IS NULL AND uom_id IS NULL) OR (used_quantity IS NOT NULL AND used_quantity>=0 AND used_quantity<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "实际量纲配对"
+          },
+          {
+            "columns": [
+              "used_net_amount"
+            ],
+            "expression": "used_net_amount>=0 AND used_net_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "used_tax_amount"
+            ],
+            "expression": "used_tax_amount>=0 AND used_tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "used_gross_amount"
+            ],
+            "expression": "used_gross_amount>=0 AND used_gross_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "used_service_basis_amount"
+            ],
+            "expression": "used_service_basis_amount IS NULL OR (used_service_basis_amount>=0 AND used_service_basis_amount<>'NaN'::numeric)",
+            "meaning": "可不适用但不冒未知"
+          },
+          {
+            "columns": [
+              "used_quote_basis_amount"
+            ],
+            "expression": "used_quote_basis_amount IS NULL OR (used_quote_basis_amount>=0 AND used_quote_basis_amount<>'NaN'::numeric)",
+            "meaning": "可不适用但不冒未知"
+          }
+        ]
+      },
+      {
+        "table": "billing_acceptance_allocation",
+        "pointer": "/tables/409",
+        "columns": 24,
+        "checks": [
+          {
+            "columns": [
+              "target_kind",
+              "accepted_financial_line_id",
+              "billing_financial_line_id",
+              "quantity",
+              "uom_id",
+              "service_basis_amount"
+            ],
+            "expression": "(target_kind='order' AND accepted_financial_line_id IS NULL AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL AND service_basis_amount IS NULL) OR (target_kind='service_debt' AND accepted_financial_line_id IS NOT NULL AND accepted_financial_line_id=billing_financial_line_id AND quantity IS NULL AND uom_id IS NULL AND service_basis_amount IS NOT NULL AND service_basis_amount>=0 AND service_basis_amount<>'NaN'::numeric)",
+            "meaning": "实际order或既有服务债恰一"
+          },
+          {
+            "columns": [
+              "state",
+              "version"
+            ],
+            "expression": "state IN ('active','partially_released','fully_released') AND version>0",
+            "meaning": "受控使用不改原价税"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount>=0 AND net_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount>=0 AND tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "gross_amount"
+            ],
+            "expression": "gross_amount>=0 AND gross_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "net_amount",
+              "tax_amount",
+              "gross_amount"
+            ],
+            "expression": "net_amount+tax_amount=gross_amount",
+            "meaning": "真实价税守恒"
+          },
+          {
+            "columns": [
+              "quote_basis_amount"
+            ],
+            "expression": "quote_basis_amount IS NULL OR (quote_basis_amount>=0 AND quote_basis_amount<>'NaN'::numeric)",
+            "meaning": "原basis真实分量"
+          }
+        ]
+      },
+      {
+        "table": "billing_credit_release_capacity",
+        "pointer": "/tables/410",
+        "columns": 12,
+        "checks": [
+          {
+            "columns": [
+              "version"
+            ],
+            "expression": "version>0",
+            "meaning": "实际正版本"
+          },
+          {
+            "columns": [
+              "used_quantity",
+              "uom_id"
+            ],
+            "expression": "(used_quantity IS NULL AND uom_id IS NULL) OR (used_quantity IS NOT NULL AND used_quantity>=0 AND used_quantity<>'NaN'::numeric AND uom_id IS NOT NULL)",
+            "meaning": "实际量纲不可伪造"
+          },
+          {
+            "columns": [
+              "used_net_amount"
+            ],
+            "expression": "used_net_amount>=0 AND used_net_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "used_tax_amount"
+            ],
+            "expression": "used_tax_amount>=0 AND used_tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "used_gross_amount"
+            ],
+            "expression": "used_gross_amount>=0 AND used_gross_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "used_service_basis_amount"
+            ],
+            "expression": "used_service_basis_amount IS NULL OR (used_service_basis_amount>=0 AND used_service_basis_amount<>'NaN'::numeric)",
+            "meaning": "实际可空服务basis"
+          }
+        ]
+      },
+      {
+        "table": "billing_acceptance_release",
+        "pointer": "/tables/411",
+        "columns": 21,
+        "checks": [
+          {
+            "columns": [
+              "target_kind",
+              "quantity",
+              "uom_id",
+              "service_basis_amount"
+            ],
+            "expression": "(target_kind='order' AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL AND service_basis_amount IS NULL) OR (target_kind='service_debt' AND quantity IS NULL AND uom_id IS NULL AND service_basis_amount IS NOT NULL AND service_basis_amount>=0 AND service_basis_amount<>'NaN'::numeric)",
+            "meaning": "真实商业量或无量金额"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount>=0 AND net_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount>=0 AND tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "gross_amount"
+            ],
+            "expression": "gross_amount>=0 AND gross_amount<>'NaN'::numeric",
+            "meaning": "真实非负分量"
+          },
+          {
+            "columns": [
+              "net_amount",
+              "tax_amount",
+              "gross_amount"
+            ],
+            "expression": "net_amount+tax_amount=gross_amount",
+            "meaning": "原价税守恒"
+          },
+          {
+            "columns": [
+              "quote_basis_amount"
+            ],
+            "expression": "quote_basis_amount IS NULL OR (quote_basis_amount>=0 AND quote_basis_amount<>'NaN'::numeric)",
+            "meaning": "原basis恢复"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-001",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/283"
+      }
+    },
+    {
+      "fieldId": "F405-002",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/284"
+      }
+    },
+    {
+      "fieldId": "F405-003",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/285"
+      }
+    },
+    {
+      "fieldId": "F405-004",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/286"
+      }
+    },
+    {
+      "fieldId": "F405-005",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/287"
+      }
+    },
+    {
+      "fieldId": "F405-006",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/288"
+      }
+    },
+    {
+      "fieldId": "F405-007",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/289"
+      }
+    },
+    {
+      "fieldId": "F405-008",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/290"
+      }
+    },
+    {
+      "fieldId": "F405-009",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/291"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/115-U21结算价税与客户采纳分量来源分配及释放详细设计.md",
+      "sha256": "a2ac7339e278359fc8d98683d30548fa240e435dd372473fb9dde168c959a4c6",
+      "readingScope": "第1—9节全文实际阅读，历史统计不覆盖10"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "FIN01/02业务段定点"
+    }
+  ],
+  "modelReadingScope": "八表列/CHECK，price初次聚合截断后单表补读；非全部FK/原下游writer/舍入算法验收",
+  "browser": {
+    "object": "DEMO-FIN-01-002",
+    "viewport": "1280x720",
+    "cases": [
+      "实发100接受60实际可结未知",
+      "固定金额NULL不倒算单价",
+      "独立20释5余15及非循环反向",
+      "双侧容量（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/结算002实发100接受60真实可结未知-浏览器.png",
+      "docs/产品可视化/核查/结算002固定金额NULL不倒算单价-浏览器.png",
+      "docs/产品可视化/核查/结算002独立20释5余15及非循环反向-浏览器.png"
+    ]
+  },
+  "limits": "未四动作提交/九字段逐一展开/真实双侧容量并发/全部价税算法/六端验收；无新债或释放退款",
+  "currentModelChanged": false
+}

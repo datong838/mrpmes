@@ -1,0 +1,279 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "financial_document",
+        "pointer": "/tables/80",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "direction"
+            ],
+            "expression": "direction IN ('receivable', 'payable')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "document_kind"
+            ],
+            "expression": "document_kind IN ('invoice', 'settlement', 'credit_note', 'opening')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "total_amount"
+            ],
+            "expression": "total_amount <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'posted', 'part_settled', 'settled', 'reversed')",
+            "meaning": "受限状态或类别值"
+          },
+          {
+            "columns": [
+              "net_amount",
+              "tax_amount",
+              "total_amount"
+            ],
+            "expression": "net_amount + tax_amount = total_amount",
+            "meaning": "净额加税额等于总额"
+          },
+          {
+            "expression": "((counterparty_kind='business_partner' AND partner_id IS NOT NULL AND employee_id IS NULL) OR (counterparty_kind='employee' AND partner_id IS NULL AND employee_id IS NOT NULL))",
+            "meaning": "财务对手方恰一真实身份，员工不造partner"
+          }
+        ]
+      },
+      {
+        "table": "tax_document",
+        "pointer": "/tables/359",
+        "columns": 21,
+        "checks": [
+          {
+            "columns": [
+              "invoice_kind",
+              "original_invoice_id"
+            ],
+            "expression": "(invoice_kind='normal' AND original_invoice_id IS NULL) OR (invoice_kind='credit' AND original_invoice_id IS NOT NULL)",
+            "meaning": "正票冲红恰一"
+          },
+          {
+            "columns": [
+              "direction"
+            ],
+            "expression": "direction IN ('sales','purchase')",
+            "meaning": "真实税票方向"
+          },
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version>0",
+            "meaning": "正版本"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('issued','part_credited','credited','voided')",
+            "meaning": "受控税票状态"
+          },
+          {
+            "columns": [
+              "source_digest",
+              "invoice_identity_digest",
+              "payload_digest"
+            ],
+            "expression": "source_digest ~ '^[0-9a-f]{64}$' AND invoice_identity_digest ~ '^[0-9a-f]{64}$' AND payload_digest ~ '^[0-9a-f]{64}$'",
+            "meaning": "原文保留规范摘要唯一"
+          }
+        ]
+      },
+      {
+        "table": "tax_document_line",
+        "pointer": "/tables/360",
+        "columns": 15,
+        "checks": [
+          {
+            "columns": [
+              "billing_mode",
+              "quantity",
+              "uom_id"
+            ],
+            "expression": "(billing_mode='quantity' AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL) OR (billing_mode='amount_only' AND quantity IS NULL AND uom_id IS NULL)",
+            "meaning": "真实计量或金额恰一"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount>=0 AND net_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount>=0 AND tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "gross_amount"
+            ],
+            "expression": "gross_amount>=0 AND gross_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "net_amount",
+              "tax_amount",
+              "gross_amount"
+            ],
+            "expression": "net_amount+tax_amount=gross_amount",
+            "meaning": "真实净税合计"
+          },
+          {
+            "columns": [
+              "line_no"
+            ],
+            "expression": "line_no>0",
+            "meaning": "正行号"
+          }
+        ]
+      },
+      {
+        "table": "tax_debt_allocation",
+        "pointer": "/tables/361",
+        "columns": 13,
+        "checks": [
+          {
+            "columns": [
+              "billing_mode",
+              "quantity",
+              "uom_id"
+            ],
+            "expression": "(billing_mode='quantity' AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL) OR (billing_mode='amount_only' AND quantity IS NULL AND uom_id IS NULL)",
+            "meaning": "真实计量或金额恰一"
+          },
+          {
+            "columns": [
+              "net_amount"
+            ],
+            "expression": "net_amount>=0 AND net_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          },
+          {
+            "columns": [
+              "tax_amount"
+            ],
+            "expression": "tax_amount>=0 AND tax_amount<>'NaN'::numeric",
+            "meaning": "真实非负金额量"
+          }
+        ]
+      },
+      {
+        "table": "tax_void_record",
+        "pointer": "/tables/363",
+        "columns": 10,
+        "checks": []
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F405-010",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/292"
+      }
+    },
+    {
+      "fieldId": "F405-011",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/293"
+      }
+    },
+    {
+      "fieldId": "F405-059",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/294"
+      }
+    },
+    {
+      "fieldId": "F405-060",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/295"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/90-U21新增资金计划实际资金与税票详细契约.md",
+      "sha256": "b9ba467c46a4a47e81d6a01b6f4c64dc098c404ad8fbd774f3561e2ed52f0cdf",
+      "readingScope": "NEW-FIN12/13及MEM0039单独补读，首次全篇截断不计全文"
+    },
+    {
+      "path": "docs/system/新MES系统设计/318-U22财务人事设备能源与平台经营二十三页详细设计.md",
+      "sha256": "bbd79745242455a7c75850506c02042722db2eaf13d783366a570257dbf17e39",
+      "readingScope": "FIN02段，复用FIN01波"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeRoles514/P1-结算票据日息端云岗位/19入口端云事件与FIN岗位联合设计514.md",
+      "sha256": "043cb18b2519e1a84491577b736ecd72ea7f8d38fe22b562dcff764a189b682e",
+      "readingScope": "第4/5准确税票入口及186—198输出/知识范围定点"
+    }
+  ],
+  "modelReadingScope": "税票四表列/CHECK，financial_document复用FIN01；非全部FK/红票累计writer/完整期间来源",
+  "browser": {
+    "object": "DEMO-FIN-02-002",
+    "viewport": "1280x720",
+    "cases": [
+      "原债100与票60两维度实屏",
+      "到期15/票面16/截至21日期与6天日差实屏",
+      "原票作废/红冲及同期间（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/税票002债100票60不加160不推未清40-浏览器.png",
+      "docs/产品可视化/核查/税票002到期15票面16截至21日差6-浏览器.png"
+    ]
+  },
+  "limits": "未四动作提交/四字段逐一展开/真实税票或账龄政策/完整blocker或六端；未税局开票/减债/退款",
+  "currentModelChanged": false
+}

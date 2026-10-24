@@ -1,0 +1,46 @@
+import refs from './people-payroll-journey-sources.json';
+const stable=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+export const peoplePayrollLanes=[{id:'identity',title:'身份、归属与原劳动',role:'人事／劳动来源岗位'},{id:'calculation',title:'工资草算与独立发布',role:'工资员／独立审核'},{id:'payment',title:'真实资金与清偿核实',role:'资金记录／工资对账'},{id:'self',title:'本人阅读与申诉补救',role:'本人／调查／独立复核'}];
+const n=(id,lane,col,title,text,page,codes,authority,kind='business')=>({id,lane,col,title,text,page,codes,authority,kind});
+export const peoplePayrollNodes=[
+n('identity','identity',0,'员工档案与当前操作者','账号、员工和行政归口分别成立；发布员工不授任职、资格、账号或工资读取权。','HR-01',['master.employee.createDraft','master.employee.reviseDraft','master.employee.publishDraft'],'people'),
+n('assignment','identity',1,'发生日任职与当前控制','新任职与原任职关闭更正分阶段；完整雇主、半开区段及知识截点保留。','HR-01',['employee.assignEffective'],'joined'),
+n('contract','identity',2,'合同与独立资格','真实签署续签不覆盖原合同；需要作业资格时核原日窗，不能强求所有尾薪今天在岗。','HR-01',['employee.renewContract','qualification.approve'],'people'),
+n('labor','identity',3,'原劳动与晚到纠正来源','真实人员、时段、原分钟及共享分配各保；工资只接有据来源，不重造报工或库存。','SHOP-02',[],'labor','boundary'),
+n('sources','calculation',0,'完整计薪来源与规则','劳动、考勤、固定项、受准手工项和尾差各有原件；缺源未知不补零或删人。','HR-02',[],'calculation','precondition'),
+n('calculate','calculation',1,'按固定来源草算','按原规则、任职档和截止形成工资批及项目；异常可保留，草算不生正式应付或付款。','HR-02',['payroll.calculateDraft'],'people'),
+n('check','calculation',2,'全批校验与独立结果批准','贡献、净项符号、责任身份与完整员工范围同核；一人申诉批准不放行整批。','HR-02',[],'liability','precondition'),
+n('publish','calculation',3,'发布同原责任的正式工资','正常与申诉版分别核；替代本金和独立差额不重加历史，发布仍不等实际已付。','HR-03',['payroll.publishApproved'],'people'),
+n('batch','payment',0,'工资支付批的真实范围','批次指真实已发布工资批及法人；只是付款来源范围，不是银行成功或发薪指令。','FIN-04',[],'batch','reference'),
+n('observation','payment',1,'真实银行或现金观察','真实资金根、受益人分量和失败未知分别保留；根已扣款不证明全体员工收到。','FIN-04',[],'batch','protected_stage'),
+n('register','payment',2,'登记实际款与受益人确认','只认真实原款及已证成功行；未知部分不造成功行，确认修订不重开额度。','FIN-04',['payment.registerActual'],'finance'),
+n('reconcile','payment',3,'同原款原责任实付核实','匹配、错误反向、真实退款分支独立；核原款及受益人跨域预算，不发送付款。','HR-03',['payroll.reconcilePayment'],'liability'),
+n('self','self',0,'本人读取与支付说明','只当前本人/有限代办有权的已发布项目、正式责任与清偿解释；已阅不等满意或已付。','HR-03',[],'appeal','read_only'),
+n('appeal','self',1,'申诉调查与独立复核','完整正文、具名调查和独立自然人复核；待补/部分支持不冒改薪或结案。','HR-03',[],'appealBusiness','private_workflow'),
+n('adjust','self',2,'登记正常或申诉更正草稿','正常不强制案件；申诉须当前真实授权，同源经济更正不因换批或换案重复补薪。','HR-03',['payroll.adjust'],'joined'),
+n('result','self',3,'关联实际处理后发布本人结果','关联已有草稿和正式发布产物，不再执行业务；必要处理齐再最终结果与结案。','HR-03',[],'appeal','private_workflow')];
+const e=(from,to,type,label)=>({from,to,type,label});
+export const peoplePayrollEdges=[e('identity','assignment','reference','档案身份不等岗位授权'),e('assignment','sources','source','真实发生日区段与原冻结依据'),e('contract','sources','source','按实际用途取合同及资格，不泛加今天在岗要求'),e('labor','sources','source','原锚与真实数据、共享来源全集'),e('sources','calculate','source','完整原件与受准固定算法'),e('calculate','check','approval','草算项目与完整贡献核对'),e('check','publish','approval','准确独立批准后才生正式责任'),e('publish','batch','reference','原支付批范围，不形成银行观察'),e('batch','register','reference','真实批次来源同法人/已发布批'),e('observation','register','evidence','真实资金及已证受益分量'),e('register','reconcile','budget','当前原款及成功行共享预算'),e('publish','reconcile','source','当前稳定责任及原币依据'),e('publish','self','current','已发布且当前本人可见'),e('reconcile','self','current','真实净清偿解释，缺源未知'),e('self','appeal','branch','本人可提出问题，不自行批准'),e('appeal','adjust','authority','仅当前有据更正授权；正常更正另可独立'),e('labor','adjust','source','晚到真实纠正仅给影响，不自动改薪'),e('adjust','check','loop','草稿仍须全批复核与独立发布'),e('publish','result','evidence','关联真实已发布产物，不重做工资'),e('appeal','result','authority','当前独立复核与必要实际处理齐'),e('result','self','current','本人白名单发布与反馈；不授内部原件')];
+export const peoplePayrollScenes=[['normal','正常责任路线'],['assignment_gap','发生区段有缺口'],['departed','离职尾薪与历史归属'],['source_incomplete','计薪来源不完整'],['net_sign','扣项与净额符号'],['adjustment_draft','更正草稿尚未发布'],['late_labor','晚到劳动纠正'],['partial_batch','支付批部分已证成功'],['bank_unknown','银行或提交结果未知'],['recipient_overallocated','成功行纠正后过配'],['shared_budget','跨域用途共享预算'],['refund_reverse','错误反向与真实退款'],['publish_unknown','工资发布结果未知'],['appeal_need_more','申诉待补与当前复核'],['appeal_link_pending','工资已处理但关联待补'],['privacy_denied','本人字段或当前权受限']];
+const cuts={
+normal:{focus:'identity',summary:'正常责任路线是方案定义，各层凭真实来源及当前权交接。本页没有任何员工记录、工资、批准、资金、付款或申诉结果。',marks:{}},
+assignment_gap:{focus:'assignment',summary:'独立区间例：劳动跨任职切换须逐段覆盖。首尾都命中仍可能中段缺口；原冻结帧与今天修订分开，不用当前部门追改历史工资。',marks:{assignment:['pending','本例发生区段存在缺口'],sources:['pending','相关归属证据待核'],check:['blocked','不能凭首尾命中发布']}},
+departed:{focus:'reconcile',summary:'合成截点：员工今天已离职。原劳动、尾薪和已发布债权保留；草算与实付核实按原发生日/雇主/责任取证，操作者仍须今天当前有权。停账号不等删除债权。',marks:{assignment:['definition','原任职与发生日保留'],reconcile:['conditional','尾薪可依法据原责任核实'],self:['conditional','历史交付另核当前身份与范围']}},
+source_incomplete:{focus:'sources',summary:'合成截点：原劳动载荷、共享分配、规则、任职或必要来源缺失。原锚不是完整数据；分页/首块不当全批，未读不补零或删除异常员工。固定项也不伪造劳动。',marks:{sources:['pending','本例来源不完整'],calculate:['conditional','可保异常草算'],publish:['blocked','不形成正式责任']}},
+net_sign:{focus:'check',summary:'独立原文例：扣项十在非负分支存十，再按项目扣减；不能先存负十后再减一次。非净项目不计净额，真实负责任或超付不裁零，也不自动扣薪。',marks:{check:['warning','项目符号与净项职责分别核'],publish:['conditional','完整贡献与独立批准齐才可发布']}},
+adjustment_draft:{focus:'adjust',summary:'独立原文例：原责任八十、已付七十，更正草稿八十五时仍欠十；同原责任正式独立发布八十五后才欠十五。草稿不改当前本金，更不代表已补发。',marks:{adjust:['pending','本例仅登记更正草稿'],publish:['pending','尚待真实独立发布'],reconcile:['definition','不由草稿改已付或余款']}},
+late_labor:{focus:'labor',summary:'合成截点：晚到劳动局部纠正只追加真实人员/分钟与共享分配及工资成本影响，不新生生产报工或库存。原已发布工资不覆盖；后续工资调整、独立发布分别办理。',marks:{labor:['warning','本例晚到劳动影响待处理'],adjust:['pending','需有据独立更正草稿'],result:['pending','影响不等实际补救完成']}},
+partial_batch:{focus:'observation',summary:'独立原文例：真实批次扣款一百、甲已证成功六十、乙四十未知。可登记已知根及甲的真实成功分量；不得造乙已付后再冲，也不把根已扣款当全员成功。',marks:{observation:['pending','本例根已知但受益覆盖部分'],register:['conditional','只登记真实已证行'],reconcile:['conditional','本行与原款双预算齐才可核实']}},
+bank_unknown:{focus:'observation',summary:'合成截点：银行观察或登记提交结果未知。保真实原观察、原对象和原请求键，只查原回执；未查到不授权重发付款、换键再登记或补造成功行。本图不生成或读取键。',marks:{observation:['unknown','本例银行结果待证'],register:['unknown','没有确定登记成功结论'],reconcile:['blocked','不凭未知分量认已付']}},
+recipient_overallocated:{focus:'register',summary:'独立原文例：同一成功行原确认一百、后核真额九十，旧已归属一百保留，明确过配十并限制新用途。新修订不重开九十额度，不裁零、不挪到别的员工。',marks:{register:['warning','本例确认纠正后过配'],reconcile:['blocked','新用途先限制并沿原匹配纠正']}},
+shared_budget:{focus:'reconcile',summary:'独立原文例：同一员工真实款一百，报销核销六十、工资三十，仅余十；不是两域各有余额。核销镜像不双扣，取消核销仍真实存在的用途须原子重绑，不假释放额度。',marks:{reconcile:['warning','原款及本受益人跨域预算同核'],register:['definition','真实原款不随页面小计改变']}},
+refund_reverse:{focus:'reconcile',summary:'独立分支：错误匹配反向沿原款原行有界恢复；员工真实退款是另一流入款，消耗新款而不释放旧支出额度。批次失败退回公司银行不是失败员工的工资退款。',marks:{reconcile:['conditional','三分支保原金额币种与估值'],observation:['definition','真实新流入仍需独立来源']}},
+publish_unknown:{focus:'publish',summary:'合成截点：工资发布提交结果未知。只沿真实原键、固定Schema与原响应核实，不换run、换case或换键再造同责任。本人界面不凭草稿或提示显示已发。',marks:{publish:['unknown','本例发布结果未知'],self:['pending','没有新的已发布工资可认'],batch:['blocked','不能凭未知建立假支付来源']}},
+appeal_need_more:{focus:'appeal',summary:'合成截点：申诉需补件或只部分支持。新完整正文使旧报告/复核当前适用资格失效；原正式工资不回滚，独立自然人复核不靠两个账号名证明。待补不冒已批准更正。',marks:{appeal:['pending','本例需补件并重新适用复核'],adjust:['blocked','缺当前更正授权'],result:['pending','不能最终结案']}},
+appeal_link_pending:{focus:'result',summary:'合成截点：真实工资处理已在原域完成，但案件关联尚待补。只对账并补原产物关联，不再执行调整或发布；关联成功也不自动最终结案，仍核当前完整实际处理和独立复核。',marks:{result:['pending','本例只补关联与当前复核'],adjust:['definition','不重跑原工资效力'],publish:['definition','原真实发布历史保留']}},
+privacy_denied:{focus:'self',summary:'合成截点：当前本人/代办权或字段目的不满足。不得交付内部调查、全批计算、同组工资、其他受益人和银行账号；历史截点不恢复已撤权限，个人个案不进通用知识库。',marks:{self:['blocked','本例当前受限字段不交付'],appeal:['conditional','worker只按当前派任取必要源'],result:['conditional','仅本人白名单与当前原件权交付']}}
+};
+export function peoplePayrollJourney(scene='normal'){const c=cuts[scene];if(!c)return null;return {scene,focus:c.focus,summary:c.summary,nodes:peoplePayrollNodes.map(n=>({...n,tone:c.marks[n.id]?.[0]||'definition',observation:c.marks[n.id]?.[1]||'职责定义 · 真实结果未读'})),edges:peoplePayrollEdges.map(e=>({...e})),localOnly:true,actualResultRead:false,actualEmployee:null,actualLiability:null,actualPaid:null,actualBankSuccess:null,actualCurrentAuthority:null,generatedKey:null,networkRequests:0,externalExecutions:0};}
+export function peoplePayrollMatches(product){const g=refs.guard;if(!product||product.revision!==g.revision||product.businessRevision!==g.businessRevision||stable(product.source)!==stable(g.source)||stable(product.model)!==stable(g.model))return false;if(!g.pages.every(p=>stable(product.pages?.find(x=>x.pageId===p.pageId))===stable(p)))return false;return refs.anchors.every(p=>{const a=product.actions?.find(x=>x.unit===p.unit);return a&&a.av===p.av&&a.code===p.code&&a.caller===p.caller&&stable(a.source)===stable(p.source)&&stable(a.detail)===stable(p.detail);});}
+export function peoplePayrollAnchors(node){return refs.anchors.filter(a=>a.pageId===node?.page&&node.codes?.includes(a.code));}
+export function peoplePayrollActionTitle(a){if(a.code==='employee.assignEffective')return a.detail.variantKey==='register_new_assignment'?'登记新的有效任职':'处理原任职的关闭、更正或开始前取消';if(a.code==='payroll.publishApproved')return a.detail.appealRemedyVariant?'申诉补救：独立发布工资责任':'正常工资：独立发布工资责任';if(a.code==='payroll.adjust')return a.detail.appealRemedyVariant?'申诉补救：登记更正草稿':'正常更正：登记调整草稿';return null;}

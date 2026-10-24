@@ -1,0 +1,257 @@
+{
+  "revision": "VIS-0001",
+  "sourceModel": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "positions": [
+      {
+        "table": "purchase_order",
+        "pointer": "/tables/62",
+        "columns": 12,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'approved', 'sent', 'part_received', 'received', 'closed', 'cancelled')",
+            "meaning": "受限状态或类别值"
+          }
+        ]
+      },
+      {
+        "table": "purchase_order_line",
+        "pointer": "/tables/63",
+        "columns": 20,
+        "checks": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "line_no"
+            ],
+            "expression": "line_no > 0",
+            "meaning": "序号正数"
+          },
+          {
+            "columns": [
+              "quantity"
+            ],
+            "expression": "quantity <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "unit_price"
+            ],
+            "expression": "unit_price <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "tax_rate"
+            ],
+            "expression": "tax_rate <> 'NaN'::numeric",
+            "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+          },
+          {
+            "columns": [
+              "price_state",
+              "unit_price",
+              "tax_rate"
+            ],
+            "expression": "(price_state='pending' AND unit_price IS NULL AND tax_rate IS NULL) OR (price_state='confirmed' AND unit_price IS NOT NULL AND unit_price>=0 AND unit_price<>'NaN'::numeric AND tax_rate IS NOT NULL AND tax_rate BETWEEN 0 AND 1 AND tax_rate<>'NaN'::numeric)",
+            "meaning": "缺价不伪零价"
+          },
+          {
+            "columns": [
+              "purpose"
+            ],
+            "expression": "purpose IN ('production','maintenance','office','other')",
+            "meaning": "企业细分可经版本规则映射，不增加随意文本"
+          },
+          {
+            "columns": [
+              "spec_match",
+              "spec_revision_id"
+            ],
+            "expression": "(spec_match='item_only' AND spec_revision_id IS NULL) OR (spec_match='exact_revision' AND spec_revision_id IS NOT NULL)",
+            "meaning": "NULL不冒未知通配"
+          }
+        ]
+      },
+      {
+        "table": "purchase_commercial_revision",
+        "pointer": "/tables/339",
+        "columns": 19,
+        "checks": [
+          {
+            "columns": [
+              "price_state",
+              "unit_price",
+              "tax_rate"
+            ],
+            "expression": "(price_state='pending' AND unit_price IS NULL AND tax_rate IS NULL) OR (price_state='confirmed' AND unit_price IS NOT NULL AND unit_price>=0 AND unit_price<>'NaN'::numeric AND tax_rate IS NOT NULL AND tax_rate BETWEEN 0 AND 1 AND tax_rate<>'NaN'::numeric)",
+            "meaning": "缺价不伪零价"
+          },
+          {
+            "columns": [
+              "currency_code"
+            ],
+            "expression": "currency_code ~ '^[A-Z]{3}$'",
+            "meaning": "启用币种还需领域镜像校验"
+          },
+          {
+            "columns": [
+              "price_basis"
+            ],
+            "expression": "price_basis IN ('per_uom','per_piece','per_weight','per_length')",
+            "meaning": "计价量纲明确"
+          },
+          {
+            "columns": [
+              "tax_basis"
+            ],
+            "expression": "tax_basis IN ('inclusive','exclusive')",
+            "meaning": "含税口径明确"
+          },
+          {
+            "columns": [
+              "revision_no"
+            ],
+            "expression": "revision_no>0",
+            "meaning": "正修订"
+          }
+        ]
+      },
+      {
+        "table": "purchase_demand_allocation",
+        "pointer": "/tables/860",
+        "columns": 19,
+        "checks": [
+          {
+            "columns": [
+              "kind",
+              "releases_allocation_id",
+              "expected_source_kind"
+            ],
+            "expression": "(kind='allocate' AND releases_allocation_id IS NULL AND expected_source_kind IS NULL) OR (kind='release' AND releases_allocation_id IS NOT NULL AND expected_source_kind IS NOT NULL AND expected_source_kind='allocate')",
+            "meaning": "正分配/整段释放真实形状，不代锁内源余额核"
+          },
+          {
+            "columns": [
+              "request_quantity",
+              "order_quantity"
+            ],
+            "expression": "request_quantity>0 AND request_quantity<>'NaN'::numeric AND order_quantity>0 AND order_quantity<>'NaN'::numeric",
+            "meaning": "正分配/整段释放真实形状，不代锁内源余额核"
+          }
+        ]
+      }
+    ]
+  },
+  "readBindings": [
+    {
+      "fieldId": "F426-f76af8baf1ef",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/225"
+      }
+    },
+    {
+      "fieldId": "F426-20fde80dd1fa",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/226"
+      }
+    },
+    {
+      "fieldId": "F426-7086d23deb07",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/227"
+      }
+    },
+    {
+      "fieldId": "F426-f6826da52114",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/228"
+      }
+    },
+    {
+      "fieldId": "F426-11b9d1fa74a9",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/229"
+      }
+    },
+    {
+      "fieldId": "F426-8dde6b35755b",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/230"
+      }
+    },
+    {
+      "fieldId": "F426-eb59127d0e12",
+      "position": {
+        "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/主代理集中采用/现行583字段374外键及3目录解析读取设计517.json",
+        "sha256": "a1927d58bc8cdffd4121e505f0c3a0ee320068754c0f8ac4f1b8dd0e9b2e8c9a",
+        "pointer": "/fields/231"
+      }
+    }
+  ],
+  "sourceReading": [
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/procurement471/采购申请商业语义多需求合单与报价未来范围设计.md",
+      "sha256": "e41c25fe85b6c4d8688a3e4efdab4090a88bf221041581bf215e44b3111a7a45",
+      "readingScope": "全文复读，旧待项不覆盖当前10"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/purchase475/二十一采购业务实际结果与阶段来源统一设计.md",
+      "sha256": "2a92b9779217b0531ae135b570ec412bc1ea6e0c411884cd0fa38a200b6535b5",
+      "readingScope": "全文复读，十九原身份与两价候选/双岗位发布不合并"
+    },
+    {
+      "path": "docs/system/新MES系统设计/317-U22质量模具采购委外与仓储物流十六页详细设计.md",
+      "sha256": "be426223d2e7e97c2de480c5d24f6ac55380c14b372bee39bdf3291f246160cb",
+      "readingScope": "BUY02第332—337行实收/合格/未交与商业责任定点，连上一波实际阅读"
+    }
+  ],
+  "modelReadingScope": "四表列/CHECK定点，非全部FK/477治理/完整分配来源writer与收货归约语义",
+  "browser": {
+    "object": "DEMO-BUY-02-002",
+    "viewport": "1280x720",
+    "cases": [
+      "free情境映射confirmed与0.0000，不造新状态",
+      "100采购实收80内70合格10隔离，未交20",
+      "双单位60+40下钻不倍增主行100",
+      "exception无伪需求分配（AX）"
+    ],
+    "screenshots": [
+      "docs/产品可视化/核查/采购002免费为confirmed零价未来20另版-浏览器.png",
+      "docs/产品可视化/核查/采购002实收80含70合格10隔离未交20-浏览器.png",
+      "docs/产品可视化/核查/采购002双单位60加40不倍增主行100-浏览器.png"
+    ]
+  },
+  "limits": "未3动作/冲突拆行/完整分配和已收商业历史/六端验收；无新实收/商业版/付款",
+  "currentModelChanged": false
+}
