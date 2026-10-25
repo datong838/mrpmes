@@ -54,3 +54,7 @@ final result: passed
 
 2026-10-26 WH01/QLT01局部集成：WH01接#warehouse，根已读README/脚本/组件/模型及五B/R定位节点（长输出局部截断，不冒深层全读）；浏览器暂收100piece重量NULL形成隔离流水，未绑定确认阻断，补认100→确认40父残60+子40→子40核价，未再入库/放行/应付。QLT01接#inspection-standards，根读README/脚本/模型、publishDraftPlan及openInspection准确B/R；实测标准create→revise下限0.95→独立视图发布PLANv4→另检验准备→open，旧PLANv3/0.88历史保留，不自动采样测量或放行。方法/字典/异常/全终端与窄屏仍待逐项浏览器核查。
 截图已存，不代全部动作/全部窄屏或真实业务验收。
+
+## FIN01有界浏览器核查
+
+2026-10-26 FIN01局部集成：销售结算子导航#sales-settlement接入。根读README/组件与核心预算计算，发现order源量六位与service金额四位共用releaseUsed，已要求返修按独立原allocation分账，旧归属不明阻断不清余额。浏览器确认200kg→净500/税65/总565USD，未开票收款核销；订单释放50kg、服务25USD后往返仍各保原已用与剩余（order余50kg，service余75USD），不混单位、不重置额度。其余固定总额/折让/零绑定/异常/窄屏及完整四B/R深层根复核仍待。
