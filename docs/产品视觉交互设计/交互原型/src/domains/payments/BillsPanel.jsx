@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { Info, ArrowRight, CaretRight, X, CheckCircle, Warning } from '@phosphor-icons/react';
 import { useWorkspaceState } from '../../shared/WorkspaceSession';
 const modes={actual_receive:'实际收票',verified_opening:'核验期初持有',verify_existing_custody:'核验已有保管'};
@@ -11,7 +11,7 @@ function Field({label,children}){return <label className="pay-field"><span>{labe
 export default function BillsPanel(){
  const[s,set]=useWorkspaceState('fin04-bills-v1',()=>({...start}));const[panel,setPanel]=useState(null);const[looked,setLooked]=useState(false);const[error,setError]=useState('');const box=useRef(null);const back=useRef(null);const trigger=useRef(null);
  const patch=v=>set(x=>({...x,...v}));const edit=(k,v)=>patch({[k]:v,read:false});const open=(kind,title)=>{trigger.current=document.activeElement;setPanel({kind,title});};const result=(title,text,extra={})=>{patch({...extra,result:{title,text}});open('result',title);};
- useEffect(()=>{set(x=>({...x,read:false}));},[]);
+ useLayoutEffect(()=>{set(x=>({...x,read:false}));},[]);
  const blocked=s.scene!=='ready'||!s.evidence;const face=units(s.face);const validInstrument=!!s.number&&s.number.length<=(s.mode==='verify_existing_custody'?2000:64)&&face!==null&&face>0n&&!!s.issued&&!!s.matures&&s.issued<=s.matures&&!!s.date;
  const existingMatches=s.mode!=='verify_existing_custody'||(s.number==='DEMO-BILL-EXIST-010'&&s.face==='10000.0000'&&s.issued==='2026-10-01'&&s.matures==='2026-10-31');
  const bodyChanged=!!s.draft&&(s.number!==s.draft.number||s.face!==s.draft.face||s.mode!==s.draft.mode||s.issued!==s.draft.issued||s.matures!==s.draft.matures);
