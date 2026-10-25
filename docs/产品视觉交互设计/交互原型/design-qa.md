@@ -49,3 +49,8 @@ final result: passed
 
 2026-10-26 FIN04局部集成：#payments已接资金子导航。根已读首段组件、PlansPanel与两资金动作B/R原节点；浏览器实测登记5000USD、收票草稿/发布、真0观察及独立零准入无payment、计划create/submit/approve保空head/publish/match2000/reverse500/close3000/reopen1000净余6500，跨路由保结果且查阅清空；账户草稿与独立核验角色激活已实测，普通页无原号输入。31身份仅各代表分支，根未逐31全部原B/R深层复核；票据背书换开、其它账户与全部异常/窄屏尚待。首段金额精度已要求agent改定点BigInt，超安全整数反例尚待根浏览器实测。
 布局已实际看计划结果截图；尚无FIN04窄屏或全部键盘验收。
+
+## WH01/QLT01有界浏览器核查
+
+2026-10-26 WH01/QLT01局部集成：WH01接#warehouse，根已读README/脚本/组件/模型及五B/R定位节点（长输出局部截断，不冒深层全读）；浏览器暂收100piece重量NULL形成隔离流水，未绑定确认阻断，补认100→确认40父残60+子40→子40核价，未再入库/放行/应付。QLT01接#inspection-standards，根读README/脚本/模型、publishDraftPlan及openInspection准确B/R；实测标准create→revise下限0.95→独立视图发布PLANv4→另检验准备→open，旧PLANv3/0.88历史保留，不自动采样测量或放行。方法/字典/异常/全终端与窄屏仍待逐项浏览器核查。
+截图已存，不代全部动作/全部窄屏或真实业务验收。
