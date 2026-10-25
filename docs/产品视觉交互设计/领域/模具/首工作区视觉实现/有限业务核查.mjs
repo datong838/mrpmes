@@ -10,3 +10,6 @@ s=initialToolingState();a('select',{id:'unknown'});const key=c().unknown.key,inp
 s=initialToolingState();a('select',{id:'maintenance'});a('read');a('confirm',{phase:'accept'});const publication=c().publication,form=c().acceptForm;a('begin_review_session');assert.equal(c().sourceRead,false);assert.equal(c().confirmation,null);assert.equal(c().publication,publication);assert.equal(c().acceptForm,form);assert.ok(issue(c(),'accept'));a('read');a('confirm',{phase:'accept'});s={...s,cases:{...s.cases,maintenance:{...c(),objectVersion:'4'}}};a('accept');assert.equal(c().acceptance,null,'原对象版本变化不能沿旧确认');
 a('select',{id:'unknown'});const unknown=c().unknown;a('begin_review_session');assert.equal(c().unknown,unknown,'重挂保原未知');
 console.log('MOLD01四身份有限核查通过：正腔数/NULL、定义与资格分离、负结论、maintenance复验不restore、Scope、unknown原键、重挂与版本确认。');
+
+s=initialToolingState();a('edit',{patch:{cavityCount:'2147483647'}});a('create');assert.equal(c().draft.content.cavityCount,'2147483647','原B正int32最大值可保存，十位不误拒');for(const invalid of ['2147483648','9999999999','2147483647.1','2e9','0002']){s=initialToolingState();a('edit',{patch:{cavityCount:invalid}});a('create');assert.equal(c().draft,null,invalid+'不可越界/舍入/非规范');}
+console.log('MOLD01腔数十进制int32边界核查通过。');
