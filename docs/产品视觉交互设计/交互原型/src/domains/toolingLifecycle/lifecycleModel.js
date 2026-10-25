@@ -36,8 +36,11 @@ export function decimal(v) {
   const [whole, fraction = ""] = v.split(".");
   return BigInt(whole) * 1000000n + BigInt(fraction.padEnd(6, "0"));
 }
+export function moneyDecimal(v) {if(!/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,4})?$/.test(v))return null;const[a,b='']=v.split('.');return BigInt(a)*10000n+BigInt(b.padEnd(4,'0'));}
 function validTime(x) {
-  return /(Z|[+-]\d{2}:\d{2})$/.test(x) && !Number.isNaN(Date.parse(x));
+  const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.exec(x);
+  if(!m)return false;const[y,mo,d,h,mi,se]=m.slice(1,7).map(v=>Number(v||0));
+  return y>=1&&mo>=1&&mo<=12&&d>=1&&d<=new Date(Date.UTC(y,mo,0)).getUTCDate()&&h<24&&mi<60&&se<60&&!Number.isNaN(Date.parse(x));
 }
 export function token(c, action) {
   return JSON.stringify({ action, mold: c.moldVersion, request: c.request, execution: c.execution, acceptance: c.externalAcceptance, position: c.position, hold: c.hold, form: c.form, retirement: c.retirement });
@@ -90,7 +93,7 @@ export function issue(c, a) {
   if (a === "expense") {
     if (!c.execution) return "须引用真实已存在maintenance，申请不冒维修经济源。";
     if (c.expense) return "本有限包费用basis已记，不另冒分配/反向。";
-    if (c.form.expenseBasis === "estimated" && (decimal(c.form.expenseAmount) === null || decimal(c.form.expenseAmount) <= 0n)) return "估计金额须真实正值；unknown用NULL，已证不收费用0。";
+    if (c.form.expenseBasis === "estimated" && (moneyDecimal(c.form.expenseAmount) === null)) return "估计金额须为原币非负规范金额，最多16位整数、4位小数；估计0不等已证不收费。unknown用NULL。";
   }
   if (c.confirmation?.action !== a || c.confirmation.token !== token(c, a)) return "本动作同原版本/输入/Scope的本轮资料需重核，不沿旧勾选。";
   return "";

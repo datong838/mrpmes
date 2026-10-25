@@ -19,7 +19,7 @@
 5. 退役与再评估：先有真实native退役，保原记录、残余责任、位置、寿命与费用，再用受准身份/实况/权属/Scope/评估政策资料办理reassessment_for_reuse；retirement_record_error另需预置原错误证据。结果仅pending_qualification/technicalReady=false，后继reactivation basis验收另办，不能直接ready或虚造维修。
 6. 缺源/UNKNOWN：在途且冲突hold案例可编制/批准申请，但start受阻，不能拿批准补到位。原complete UNKNOWN保DEMO-COMPLETE-UNKNOWN-606、原request/maintenance/head/input；仅查仍未知，不再完成、中止、恢复或换key；界面以原最后可证事实解释，不冒当前已完成。
 
-费用工作面在真实maintenance上仅实现set_basis：unknown/NULL、no_charge/真实0、estimated/真实正金额，法人/币种与原依据另核；估计不当实际分配，不生成付款。allocate/reverse不在本首版。费用0与缺源/无权不能合并。
+费用工作面在真实maintenance上仅实现set_basis：unknown/NULL、no_charge/真实0、estimated/非负估计金额（numeric20,4，16位整数4位小数，允许估计0），法人/币种与原依据另核；估计不当实际分配，不生成付款。allocate/reverse不在本首版。费用0与缺源/无权不能合并。
 
 ## 全程与各轴
 
@@ -33,4 +33,13 @@ sourceRead和confirmation(action+版本/request/execution/head/位置/hold/编�
 
 13项均仅有限分支，不计完整13动作、整模具域或六端完成。未覆盖外修真实接收/全材料/全部风险与责任声明、全部计划NULL窗、多维修周期/复杂更正、use既有复用/reversal/geometry、费用allocate/reverse/多币种源预算、legacy基线再评估、完整复验/当前资源/IAM/端渠道准入及服务器source/final。其它端可见不扩正式调用权限。
 
-`有限业务核查.mjs` 覆盖13项局部分支、草稿/批准/作业/资格分层，失败/中止与更正保原、NULL/真0与BigInt定点原量、恢复不清hold、再评估待资格、费用依据、缺源/UNKNOWN和重挂清确认。代码内存联编、冻结Provider首屏SSR、CSS解析通过；未浏览器/公共build/Git。协调者按操作脚本实际浏览器验收。
+`有限业务核查.mjs` 覆盖13项局部分支、草稿/批准/作业/资格分层，失败/中止与更正保原、NULL/真0与BigInt定点原量、恢复不清hold、再评估待资格、费用依据、缺源/UNKNOWN和重挂清确认。代码内存联编、冻结Provider首屏SSR、CSS解析通过；原交稿时未浏览器/公共build；根后续核查见下文，不据此扩大全部分支完成范围。
+
+
+## 2026-10-26 MOLD03协调者集成有限核查
+
+接入#tooling-lifecycle及模具子导航，现20个工作区的部分代表场景，不代表完整工作区或六端完成。根回读489维护/复验恢复分责及create/approve/complete/restore准确B/R，退役再评估R与费用estimated B；未声称13项全部深层writer读透。修正费用为numeric20,4非负16整数4小数，允许估计0但不变成no_charge或付款；数量仍6位，另阻止不存在的日历日期。提高小字号并加工作面箭头。
+
+实际浏览器：601申请draft→批准approved且execution=NULL→开工→failed结束，仍repair且恢复受阻；603已有同维修独立复验验收资料→仅技术ready，现实占用未知、寿命期初NULL保持；费用1.00001受阻、估计0可保存并保持估计/非已付；604退役→再评估仅pending_qualification。截图tooling-lifecycle-restored-estimated-zero.jpg。有限模型脚本及公共build exit0。未验证全部13分支、窄屏/键盘/完整DocRef/外修与全材料，不代真实业务验收。
+
+独立下一包快照：EQ01设备维修首包已交待根审；WH05运输9项阶段稿及费用/返仓继续中；FIN07费用代码继续中，均未接公共入口、未算本波完成。根继续SHOP02草稿兼容/更正、SHOP03、平台运营与统一跨域任务上下文。goal active；本地提交不自动push。

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { initialLifecycleState, lifecycleReducer as reduce, currentCase, actions, issue, decimal } from '../../../交互原型/src/domains/toolingLifecycle/lifecycleModel.js';
+import { initialLifecycleState, lifecycleReducer as reduce, currentCase, actions, issue, decimal, moneyDecimal } from '../../../交互原型/src/domains/toolingLifecycle/lifecycleModel.js';
 let s=initialLifecycleState();const a=(type,extra={})=>s=reduce(s,{type,...extra});const c=()=>currentCase(s);function ready(action){a('read');a('role',{id:actions[action].role});a('confirm',{action});}function run(action){ready(action);a(action);}
 run('create');assert.equal(c().execution,null);a('edit',{patch:{reason:'修订同计划范围与原说明'}});run('revise');assert.equal(c().request.version,'2');run('approve');assert.equal(c().request.state,'approved');assert.equal(c().execution,null,'批准不实际开工');run('start');assert.equal(c().execution.state,'open');assert.equal(c().assetState,'repair');run('cancel');assert.equal(c().execution.state,'open','开工后不取消抹事实');a('edit',{patch:{result:'failed'}});run('complete');assert.equal(c().execution.result,'failed');assert.equal(c().assetState,'repair','失败完工不ready');assert.equal(c().occupancy,'unknown','完工不清占用');run('restore');assert.equal(c().restored,false,'未有同维修复验不伪造accept');const oldEvent=c().execution.event;a('edit',{patch:{actualFinish:'2026-10-26T11:10:00+08:00'}});run('correct');assert.equal(c().execution.state,'completed');assert.equal(c().execution.eventKind,'corrected');assert.equal(c().execution.result,'failed');assert.ok(c().history.some(x=>x.event===oldEvent),'更正保原结束');
 s=initialLifecycleState();run('create');run('cancel');assert.equal(c().request.state,'cancelled');assert.equal(c().execution,null);
@@ -12,4 +12,11 @@ for(const kind of ['unknown','no_charge','estimated']){s=initialLifecycleState()
 s=initialLifecycleState();a('select',{id:'missing'});run('create');run('approve');run('start');assert.equal(c().execution,null);assert.equal(c().position,'return_in_transit');assert.equal(c().hold,'active');
 a('select',{id:'unknown'});const unknown=c().unknown,request=c().request,exec=c().execution;a('query');run('complete');a('edit',{patch:{result:'succeeded'}});assert.equal(c().unknown,unknown);assert.equal(c().request,request);assert.equal(c().execution,exec);assert.equal(c().history.length,0);
 s=initialLifecycleState();run('create');ready('approve');const requestBefore=c().request;a('begin_review_session');assert.equal(c().confirmation,null);assert.equal(c().sourceRead,false);assert.equal(c().request,requestBefore);assert.ok(issue(c(),'approve'));
+
+assert.equal(moneyDecimal('9999999999999999.9999'),99999999999999999999n);assert.equal(moneyDecimal('1.00001'),null);assert.equal(moneyDecimal('1e3'),null);
+s=initialLifecycleState();a('select',{id:'restore'});a('edit',{patch:{expenseBasis:'estimated',expenseAmount:'0'}});run('expense');assert.equal(c().expense.basis,'estimated');assert.equal(c().expense.amount,'0');
+s=initialLifecycleState();a('select',{id:'restore'});a('edit',{patch:{expenseBasis:'estimated',expenseAmount:'1.00001'}});run('expense');assert.equal(c().expense,null);
+
+
+s=initialLifecycleState();a('edit',{patch:{plannedStart:'2027-02-30T09:00:00+08:00',plannedFinish:'2027-03-03T11:00:00+08:00'}});run('create');assert.equal(c().request,null);
 console.log('MOLD03有限核查通过：13项局部分支、申请/作业/资格分层、失败和中止保真、更正不重开、NULL/真0、原量精度、hold不清、再评估待资格、费用依据与unknown。');
