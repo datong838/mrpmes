@@ -71,7 +71,7 @@ def paths():
  for p in D.rglob('*.md'):
   rel=p.relative_to(D).as_posix()
   if rel.startswith('project-memory/历史快照/'):continue
-  if rel.startswith('产品可视化/原型/') and any(x in p.parts for x in ['node_modules','dist','.vite','.git']):continue
+  if rel.startswith(('产品可视化/原型/','产品视觉交互设计/交互原型/')) and any(x in p.parts for x in ['node_modules','dist','.vite','.git']):continue
   ps.append(p)
  state=json.loads((M/'10-当前设计状态.json').read_text())
  ps.append(P/state['working_model']['path'])
