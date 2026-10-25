@@ -35,6 +35,7 @@ export function queueStatus(c) {
   if (c.reconciliationDone) return "原位置核对已记";
   if (c.correctionDone) return "原记录更正已记";
   if (c.id === "missing") return "接收责任缺证";
+  if (c.id === "correction") return "待核原记录与位置";
   return !c.transfer ? "待筹备" : c.transfer.state === "prepared" ? "已筹备 · 位置未动" : c.transfer.state === "dispatched" ? "实际在途 · 待受领" : c.transfer.state === "received" ? "实际接收已记" : "未发出已取消";
 }
 export function reviewToken(c, action) {
