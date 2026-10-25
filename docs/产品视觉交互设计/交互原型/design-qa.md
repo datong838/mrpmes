@@ -84,3 +84,8 @@ final result: passed
 ## 协调者WH04主线核查
 
 2026-10-26 WH04局部集成到#shipping及仓储子导航。根读README、组件、模型、close/reopen/change六原B/R节点；发货原B/R长输出部分截断，不冒全深层已读。浏览器完整草稿100→批准通知（库存/预约仍100）→原事件13:00实际出60（实物/预约40）→手动关闭40（旧待执行0但实物/预约不变）→新草稿20沿原manual closure承接成新notice（旧仍0、关闭余20）→独立新事件14:00实际出20，累计实发80/库存20/预约20；原两T、不可变行、事件键/实际时刻与历史保留。跨盘点导航往返数值保留、临时确认清空。协调返修补原通知本次提交版/新草稿链，关闭的新T/变更/原档为NULL；已关闭不假推进。完整customerEligibilityArchive原Schema/文档/SHA尚未实现，明确缺口不编摘要。日期控件onInput/onChange双同步；Playwright日期fill未奏效后按当前AX原生setValue成功，历史实际保存14:00。7主动作仅部分代表分支，3计件/原量子身份只有缺源阻断，不冒成功；替代/修订/unknown完整浏览器、custody/mixed、多行/允差/全部质量/真实权源及六端仍待。
+
+
+## FIN05协调者集成核查
+
+2026-10-26 FIN05局部接入#costing及财务子导航。根已读README/组件/模型、cost两B/R及用途465两B/R，不能以此冒全部DocRef/来源正文已读。发现并协调修复：空head不能作版本0；并发不能只增版本且丢外部publication前驱；当前headRecord/headKnown与本地发布史独立；原件未齐只重读版仍阻断，有据读回外部head后新算/独立批准，下一发布保外部前驱；unknown保存准确command/AV/unit，两用途身份分开；context行ID与上下文文档ID分开。浏览器首版完整12,000CNY（完工10,000/WIP2,000）→empty首次发布scope1→并发原件缺失阻断→独立读回外部scope101→新算版2发布scope102，previous为PUB-EXTERNAL而非NULL。用途A→B60、B→C40，反原A→B30因B仅20阻断；反20成功，A60/B0/C40，合计100kg且原事件不改。未重新估值、改库存/物量/质量、付款或结账。主面批准与当前head长文本分块，准确绑定放带父提示的下钻。完整DocRef/R、算法/多币/全部源及未知/缺项/零产出全浏览器、键盘/窄屏/六端仍待。
