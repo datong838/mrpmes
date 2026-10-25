@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle, Info, X, CaretRight, Warning, MagnifyingGlass } from '@phosphor-icons/react';
 import './finance.css';
+import { useWorkspaceState } from '../../shared/WorkspaceSession';
 
 const scenes = {
   normal: ['资料齐备', '核对真实资金，再选择同主体、同往来的债务。'],
@@ -23,20 +24,20 @@ function Hint({text,children}) {
 }
 
 export default function FinanceWorkspace() {
-  const [scene,setScene]=useState('normal');
+  const [scene,setScene]=useWorkspaceState('FIN03.scene','normal');
   const [detail,setDetail]=useState(null);
-  const [selected,setSelected]=useState('DEMO-DEBT-031');
+  const [selected,setSelected]=useWorkspaceState('FIN03.selected','DEMO-DEBT-031');
   const [debtDetail,setDebtDetail]=useState('DEMO-DEBT-031');
   const dialogRef=useRef(null);
   const resultButtonRef=useRef(null);
-  const [amount,setAmount]=useState('2000.0000');
-  const [reason,setReason]=useState('核对本期已确认的供应商结算债务');
-  const [date,setDate]=useState('2026-10-23');
+  const [amount,setAmount]=useWorkspaceState('FIN03.amount','2000.0000');
+  const [reason,setReason]=useWorkspaceState('FIN03.reason','核对本期已确认的供应商结算债务');
+  const [date,setDate]=useWorkspaceState('FIN03.date','2026-10-23');
   const [read,setRead]=useState(false);
-  const [result,setResult]=useState(false);
-  const [reversed,setReversed]=useState(false);
-  const [lookup,setLookup]=useState(false);
-  const [reread,setReread]=useState(false);
+  const [result,setResult]=useWorkspaceState('FIN03.result',false);
+  const [reversed,setReversed]=useWorkspaceState('FIN03.reversed',false);
+  const [lookup,setLookup]=useWorkspaceState('FIN03.lookup',false);
+  const [reread,setReread]=useWorkspaceState('FIN03.reread',false);
   const [error,setError]=useState('');
   useEffect(()=>{if(detail===null)return;const original=document.activeElement;const before=document.body.style.overflow;document.body.style.overflow='hidden';dialogRef.current?.querySelector('button')?.focus();const handler=e=>{if(e.key==='Escape'){setDetail(null);return;}if(e.key==='Tab'){const items=[...dialogRef.current.querySelectorAll('button,a,input,select')].filter(el=>!el.disabled);if(!items.length)return;if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus();}}};document.addEventListener('keydown',handler);return()=>{document.body.style.overflow=before;document.removeEventListener('keydown',handler);if(original?.isConnected)original.focus();else resultButtonRef.current?.focus();};},[detail]);
   const blocked=scene==='missing'||scene==='unknown'||(scene==='conflict'&&!reread);

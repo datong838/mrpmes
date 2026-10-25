@@ -2,6 +2,7 @@ import React, { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, Check, CheckCircle, Info, Warning, X, ShieldCheck, MagnifyingGlass, Users, Cube } from '@phosphor-icons/react';
 import { scenarios, personas, dispositions, route, createScenario, qualityReducer, draftIssue, scenarioIssue, approvalIssue, releaseIssue } from './qualityModel';
 import './quality.css';
+import { useWorkspaceReducer } from '../../shared/WorkspaceSession';
 
 let closeActiveQualityTip = null;
 function QHint({ text, children, className = '' }) {
@@ -43,7 +44,7 @@ function QDialog({ title, close, children }) {
 function Fact({ label, children }) { return <div className="qlt-fact"><span>{label}</span><strong>{children}</strong></div>; }
 
 export default function QualityWorkspace() {
-  const [state, dispatch] = useReducer(qualityReducer, undefined, () => createScenario());
+  const [state, dispatch] = useWorkspaceReducer('QLT03.case', qualityReducer, createScenario);
   const [panel, setPanel] = useState(null); const [step, setStep] = useState(0);
   const close = React.useCallback(() => setPanel(null), []);
   const current = scenarios.find(s => s.id === state.scenario);

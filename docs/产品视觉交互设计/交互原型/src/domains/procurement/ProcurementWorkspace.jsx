@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, CaretRight, CheckCircle, ClipboardText, Info, MagnifyingGlass, Package, Path, Warning, X } from '@phosphor-icons/react';
 import './procurement.css';
+import { useWorkspaceState } from '../../shared/WorkspaceSession';
 
 const stages = [
   { name:'说清需求', owner:'申请人与部门主管', input:'物料、用途、申请数量及单位、需要日和原需求版本。', output:'真实申请已提交；不等于数量获准。', next:'数量核准岗', boundary:'已买补登记不自动再采购；本例为生产用料。' },
@@ -20,7 +21,7 @@ function Panel({ title, close, children }) {
   return <div className="buy-layer"><button className="buy-scrim" aria-label="关闭采购详情" onClick={close}/><aside ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className="buy-panel"><header><div><small>采购任务 · 合成案例</small><h2 id={titleId}>{title}</h2></div><button className="buy-icon" aria-label="关闭详情" onClick={close}><X size={23}/></button></header><div className="buy-panel-body">{children}</div></aside></div>;
 }
 export default function ProcurementWorkspace() {
-  const [kind,setKind]=useState('request'); const [mode,setMode]=useState('normal'); const [panel,setPanel]=useState(null); const [step,setStep]=useState(0); const [query,setQuery]=useState(''); const [qty,setQty]=useState('60'); const [due,setDue]=useState('2026-10-30'); const [reason,setReason]=useState('满足挤压生产需要；B行原用途依据仍待补齐。'); const [priceState,setPriceState]=useState('pending'); const [price,setPrice]=useState('18.500000'); const [decision,setDecision]=useState('approve'); const [ack,setAck]=useState(false); const [error,setError]=useState(''); const [results,setResults]=useState({}); const [looked,setLooked]=useState(false);
+  const [kind,setKind]=useWorkspaceState('BUY01.kind','request'); const [mode,setMode]=useWorkspaceState('BUY01.mode','normal'); const [panel,setPanel]=useState(null); const [step,setStep]=useState(0); const [query,setQuery]=useWorkspaceState('BUY01.query',''); const [qty,setQty]=useWorkspaceState('BUY01.qty','60'); const [due,setDue]=useWorkspaceState('BUY01.due','2026-10-30'); const [reason,setReason]=useWorkspaceState('BUY01.reason','满足挤压生产需要；B行原用途依据仍待补齐。'); const [priceState,setPriceState]=useWorkspaceState('BUY01.priceState','pending'); const [price,setPrice]=useWorkspaceState('BUY01.price','18.500000'); const [decision,setDecision]=useWorkspaceState('BUY01.decision','approve'); const [ack,setAck]=useState(false); const [error,setError]=useState(''); const [results,setResults]=useWorkspaceState('BUY01.results',{}); const [looked,setLooked]=useWorkspaceState('BUY01.looked',false);
   const close=React.useCallback(()=>setPanel(null),[]);
   const result=mode==='normal'?results[kind]:null; const isRequest=kind==='request';
   const selectCase=value=>{setMode(value);setPanel(null);setError('');setAck(false);setLooked(false);};
