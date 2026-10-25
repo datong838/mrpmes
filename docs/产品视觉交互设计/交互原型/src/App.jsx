@@ -10,6 +10,7 @@ const PaymentsWorkspace = lazy(() => import('./domains/payments/PaymentsWorkspac
 const ReceivingWorkspace = lazy(() => import('./domains/receiving/ReceivingWorkspace'));
 const InspectionStandardsWorkspace = lazy(() => import('./domains/inspectionStandards/InspectionStandardsWorkspace'));
 const SalesSettlementWorkspace = lazy(() => import('./domains/salesSettlement/SalesSettlementWorkspace'));
+const ExecutionWorkspace = lazy(() => import('./domains/execution/ExecutionWorkspace'));
 
 const navigation = [
   { id:'workbench', name:'我的工作', short:'首页', icon:House, description:'从本人待办、异常和跨岗交接开始。' },
@@ -73,7 +74,7 @@ export function App() {
   const isPlanning=route==='planning';
   const parentRoute=route==='purchase-order'?'procurement':['inspection','inspection-standards'].includes(route)?'quality':['payments','sales-settlement'].includes(route)?'finance':route;
   const currentNav=navigation.find(x=>x.id===parentRoute) || navigation[0];
-  const DomainView={quality:QualityWorkspace,procurement:ProcurementWorkspace,finance:FinanceWorkspace,'purchase-order':PurchaseOrderWorkspace,inspection:InspectionWorkspace,payments:PaymentsWorkspace,warehouse:ReceivingWorkspace,'inspection-standards':InspectionStandardsWorkspace,'sales-settlement':SalesSettlementWorkspace}[route];
+  const DomainView={quality:QualityWorkspace,procurement:ProcurementWorkspace,finance:FinanceWorkspace,'purchase-order':PurchaseOrderWorkspace,inspection:InspectionWorkspace,payments:PaymentsWorkspace,warehouse:ReceivingWorkspace,'inspection-standards':InspectionStandardsWorkspace,'sales-settlement':SalesSettlementWorkspace,production:ExecutionWorkspace}[route];
   const visibleTasks=tasks.filter(x=>`${x.id} ${x.product} ${x.process} ${x.resource}`.toLowerCase().includes(search.toLowerCase()));
   const checkIcons={source:Buildings,customer:Users,quality:ShieldCheck,site:Warning};
   const readyAction=()=>open(released?'releaseResult':scenario==='unknown'?'unknown':'release',released?'本次合成释放结果':scenario==='unknown'?'核对原释放结果':'正式释放前的条件核对');
