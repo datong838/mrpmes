@@ -49,7 +49,8 @@ const registry=freeze({
       "author": "DATASET-AUTHOR",
       "scope": "OPS-FIELD-SCOPE",
       "from": "2026-10-26T08:00:00+08:00",
-      "until": "2026-11-26T18:00:00+08:00"
+      "until": "2026-11-26T18:00:00+08:00",
+      "resolverRevisionId": "RESOLVER-ALGORITHM-REV-1"
     }
   },
   "template": {
@@ -87,7 +88,8 @@ const registry=freeze({
       "author": "TEMPLATE-AUTHOR",
       "scope": "OPS-FIELD-SCOPE",
       "from": "2026-10-26T08:00:00+08:00",
-      "until": "2026-11-26T18:00:00+08:00"
+      "until": "2026-11-26T18:00:00+08:00",
+      "revisionNo": 2
     }
   },
   "reprint": {
@@ -201,7 +203,8 @@ const registry=freeze({
         }
       ]
     },
-    "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "resolverRevisionId": "RESOLVER-ALGORITHM-REV-1"
   },
   "templateConsumer": {
     "id": "REPORT-DEF-PUBLISHED",
@@ -222,7 +225,47 @@ const registry=freeze({
       "locale": "zh-CN",
       "fontPolicy": "FONT-CJK-FIXED-1"
     },
-    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "revisionNo": 1
+  },
+  "templateLabel": {
+    "identity": {
+      "command": "template.publish",
+      "av": "AV458-7dd9500d15fba4c706d8",
+      "unit": "UNIT515-efbc259a3c704ad7d7bf6703",
+      "caller": "interactive_main"
+    },
+    "target": {
+      "id": "REPORT-DEF-LABEL-READY",
+      "version": "4",
+      "status": "draft",
+      "draftId": "LABEL-DRAFT-READY",
+      "body": {
+        "code": "TPL-LABEL-APPROVED",
+        "name": "批次标签模板",
+        "templateKind": "label",
+        "datasetRevision": {
+          "id": "DS-PUBLISHED",
+          "version": "7"
+        },
+        "documentRevisionId": "TEMPLATE-BYTES-CLEAN",
+        "documentDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "layoutContractRevisionId": "LAYOUT-LABEL-60-1",
+        "renderer": "RENDERER-LABEL-1",
+        "locale": "zh-CN",
+        "fontPolicy": "FONT-CJK-FIXED-1"
+      },
+      "digest": "863c2ce3e265db0d278082a9e6a6ea7ea1e12357daed8a5df94d3f66cc48fcff",
+      "approval": "APPROVAL-LABEL-TEMPLATE-4",
+      "dependency": "DEPENDENCY-LABEL-TEMPLATE-4",
+      "validation": "VALIDATION-LABEL-TEMPLATE-4",
+      "reviewer": "INDEPENDENT-REVIEWER",
+      "author": "TEMPLATE-AUTHOR",
+      "scope": "OPS-FIELD-SCOPE",
+      "from": "2026-10-26T08:00:00+08:00",
+      "until": "2026-11-26T18:00:00+08:00",
+      "revisionNo": 1
+    }
   }
 });
 export const matches=(name,candidate)=>canonical(candidate)===canonical(registry[name]);

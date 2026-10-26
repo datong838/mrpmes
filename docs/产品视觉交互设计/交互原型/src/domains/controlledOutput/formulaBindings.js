@@ -17,38 +17,132 @@ const registry=freeze({
       "controlVersion": "8",
       "phase": "submitted",
       "content": {
+        "schemaVersion": "formula.content.3",
         "languageContractCode": "mes.formula.2",
         "expression": "quantity * factor",
         "inputBindings": {
+          "schemaVersion": "mes.formula.inputs.3",
           "symbols": [
             {
-              "symbol": "quantity",
-              "source": "COMMAND_QUANTITY",
-              "mappingCode": "OPS-REGISTERED-QUANTITY",
-              "type": "numeric",
-              "uom": "UOM-KG"
+              "inputCode": "quantity",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 1,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": [
+                  {
+                    "uomId": "UOM-KG",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "sourceKind": "COMMAND_QUANTITY",
+              "selector": {
+                "mappingCode": "OPS_REGISTERED_QUANTITY",
+                "commandRevisionId": "OPS-COMMAND-REVISION",
+                "requestSchemaRevisionId": "OPS-REQUEST-SCHEMA",
+                "jsonPointer": "/payload/quantity"
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             },
             {
-              "symbol": "factor",
-              "source": "CONTROLLED_PARAMETER",
-              "revision": "PARAMETER-FACTOR-3",
-              "type": "numeric",
-              "uom": "DIMENSIONLESS"
+              "inputCode": "factor",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 0,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": []
+              },
+              "sourceKind": "APPROVED_CONSTANT",
+              "selector": {
+                "literal": {
+                  "type": {
+                    "kind": "numeric",
+                    "dimensions": {
+                      "length": 0,
+                      "mass": 0,
+                      "time": 0,
+                      "count": 0,
+                      "temperature": 0,
+                      "current": 0,
+                      "amount": 0,
+                      "luminosity": 0
+                    },
+                    "unitTokens": []
+                  },
+                  "value": "3"
+                }
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             }
           ],
           "conversionBindings": [],
           "consumerMappingCodes": [
-            "OPS-REGISTERED-QUANTITY"
+            "OPS_REGISTERED_QUANTITY"
           ]
         },
         "output": {
           "kind": "quantity",
           "uomId": "UOM-KG",
-          "expectedType": "numeric",
-          "allowedDomain": "nonnegative"
+          "expectedType": {
+            "kind": "numeric",
+            "dimensions": {
+              "length": 0,
+              "mass": 1,
+              "time": 0,
+              "count": 0,
+              "temperature": 0,
+              "current": 0,
+              "amount": 0,
+              "luminosity": 0
+            },
+            "unitTokens": [
+              {
+                "uomId": "UOM-KG",
+                "exponent": 1
+              }
+            ]
+          },
+          "allowedDomain": {
+            "kind": "numeric",
+            "minimum": "0",
+            "maximum": null,
+            "minimumInclusive": true,
+            "maximumInclusive": true
+          }
         }
       },
-      "contentDigest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "contentDigest": "02a064a951b1fad340021a8c1f47dce04b836812b19a4ef3088e0361d40e79cd",
       "profile": "GOVERNANCE-FIXED-OPS-1",
       "author": "editor",
       "program": {
@@ -103,38 +197,132 @@ const registry=freeze({
       "controlVersion": "9",
       "phase": "submitted",
       "content": {
+        "schemaVersion": "formula.content.3",
         "languageContractCode": "mes.formula.2",
         "expression": "quantity * factor",
         "inputBindings": {
+          "schemaVersion": "mes.formula.inputs.3",
           "symbols": [
             {
-              "symbol": "quantity",
-              "source": "COMMAND_QUANTITY",
-              "mappingCode": "OPS-REGISTERED-QUANTITY",
-              "type": "numeric",
-              "uom": "UOM-KG"
+              "inputCode": "quantity",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 1,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": [
+                  {
+                    "uomId": "UOM-KG",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "sourceKind": "COMMAND_QUANTITY",
+              "selector": {
+                "mappingCode": "OPS_REGISTERED_QUANTITY",
+                "commandRevisionId": "OPS-COMMAND-REVISION",
+                "requestSchemaRevisionId": "OPS-REQUEST-SCHEMA",
+                "jsonPointer": "/payload/quantity"
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             },
             {
-              "symbol": "factor",
-              "source": "CONTROLLED_PARAMETER",
-              "revision": "PARAMETER-FACTOR-3",
-              "type": "numeric",
-              "uom": "DIMENSIONLESS"
+              "inputCode": "factor",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 0,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": []
+              },
+              "sourceKind": "APPROVED_CONSTANT",
+              "selector": {
+                "literal": {
+                  "type": {
+                    "kind": "numeric",
+                    "dimensions": {
+                      "length": 0,
+                      "mass": 0,
+                      "time": 0,
+                      "count": 0,
+                      "temperature": 0,
+                      "current": 0,
+                      "amount": 0,
+                      "luminosity": 0
+                    },
+                    "unitTokens": []
+                  },
+                  "value": "3"
+                }
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             }
           ],
           "conversionBindings": [],
           "consumerMappingCodes": [
-            "OPS-REGISTERED-QUANTITY"
+            "OPS_REGISTERED_QUANTITY"
           ]
         },
         "output": {
           "kind": "quantity",
           "uomId": "UOM-KG",
-          "expectedType": "numeric",
-          "allowedDomain": "nonnegative"
+          "expectedType": {
+            "kind": "numeric",
+            "dimensions": {
+              "length": 0,
+              "mass": 1,
+              "time": 0,
+              "count": 0,
+              "temperature": 0,
+              "current": 0,
+              "amount": 0,
+              "luminosity": 0
+            },
+            "unitTokens": [
+              {
+                "uomId": "UOM-KG",
+                "exponent": 1
+              }
+            ]
+          },
+          "allowedDomain": {
+            "kind": "numeric",
+            "minimum": "0",
+            "maximum": null,
+            "minimumInclusive": true,
+            "maximumInclusive": true
+          }
         }
       },
-      "contentDigest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "contentDigest": "02a064a951b1fad340021a8c1f47dce04b836812b19a4ef3088e0361d40e79cd",
       "profile": "GOVERNANCE-FIXED-OPS-1",
       "author": "editor",
       "program": {
@@ -189,38 +377,132 @@ const registry=freeze({
       "controlVersion": "10",
       "phase": "approved",
       "content": {
+        "schemaVersion": "formula.content.3",
         "languageContractCode": "mes.formula.2",
         "expression": "quantity * factor",
         "inputBindings": {
+          "schemaVersion": "mes.formula.inputs.3",
           "symbols": [
             {
-              "symbol": "quantity",
-              "source": "COMMAND_QUANTITY",
-              "mappingCode": "OPS-REGISTERED-QUANTITY",
-              "type": "numeric",
-              "uom": "UOM-KG"
+              "inputCode": "quantity",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 1,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": [
+                  {
+                    "uomId": "UOM-KG",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "sourceKind": "COMMAND_QUANTITY",
+              "selector": {
+                "mappingCode": "OPS_REGISTERED_QUANTITY",
+                "commandRevisionId": "OPS-COMMAND-REVISION",
+                "requestSchemaRevisionId": "OPS-REQUEST-SCHEMA",
+                "jsonPointer": "/payload/quantity"
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             },
             {
-              "symbol": "factor",
-              "source": "CONTROLLED_PARAMETER",
-              "revision": "PARAMETER-FACTOR-3",
-              "type": "numeric",
-              "uom": "DIMENSIONLESS"
+              "inputCode": "factor",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 0,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": []
+              },
+              "sourceKind": "APPROVED_CONSTANT",
+              "selector": {
+                "literal": {
+                  "type": {
+                    "kind": "numeric",
+                    "dimensions": {
+                      "length": 0,
+                      "mass": 0,
+                      "time": 0,
+                      "count": 0,
+                      "temperature": 0,
+                      "current": 0,
+                      "amount": 0,
+                      "luminosity": 0
+                    },
+                    "unitTokens": []
+                  },
+                  "value": "3"
+                }
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             }
           ],
           "conversionBindings": [],
           "consumerMappingCodes": [
-            "OPS-REGISTERED-QUANTITY"
+            "OPS_REGISTERED_QUANTITY"
           ]
         },
         "output": {
           "kind": "quantity",
           "uomId": "UOM-KG",
-          "expectedType": "numeric",
-          "allowedDomain": "nonnegative"
+          "expectedType": {
+            "kind": "numeric",
+            "dimensions": {
+              "length": 0,
+              "mass": 1,
+              "time": 0,
+              "count": 0,
+              "temperature": 0,
+              "current": 0,
+              "amount": 0,
+              "luminosity": 0
+            },
+            "unitTokens": [
+              {
+                "uomId": "UOM-KG",
+                "exponent": 1
+              }
+            ]
+          },
+          "allowedDomain": {
+            "kind": "numeric",
+            "minimum": "0",
+            "maximum": null,
+            "minimumInclusive": true,
+            "maximumInclusive": true
+          }
         }
       },
-      "contentDigest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "contentDigest": "02a064a951b1fad340021a8c1f47dce04b836812b19a4ef3088e0361d40e79cd",
       "profile": "GOVERNANCE-FIXED-OPS-1",
       "author": "editor",
       "program": {
@@ -277,38 +559,132 @@ const registry=freeze({
       "controlVersion": "10",
       "phase": "approved",
       "content": {
+        "schemaVersion": "formula.content.3",
         "languageContractCode": "mes.formula.2",
         "expression": "quantity * factor",
         "inputBindings": {
+          "schemaVersion": "mes.formula.inputs.3",
           "symbols": [
             {
-              "symbol": "quantity",
-              "source": "COMMAND_QUANTITY",
-              "mappingCode": "OPS-REGISTERED-QUANTITY",
-              "type": "numeric",
-              "uom": "UOM-KG"
+              "inputCode": "quantity",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 1,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": [
+                  {
+                    "uomId": "UOM-KG",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "sourceKind": "COMMAND_QUANTITY",
+              "selector": {
+                "mappingCode": "OPS_REGISTERED_QUANTITY",
+                "commandRevisionId": "OPS-COMMAND-REVISION",
+                "requestSchemaRevisionId": "OPS-REQUEST-SCHEMA",
+                "jsonPointer": "/payload/quantity"
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             },
             {
-              "symbol": "factor",
-              "source": "CONTROLLED_PARAMETER",
-              "revision": "PARAMETER-FACTOR-3",
-              "type": "numeric",
-              "uom": "DIMENSIONLESS"
+              "inputCode": "factor",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 0,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": []
+              },
+              "sourceKind": "APPROVED_CONSTANT",
+              "selector": {
+                "literal": {
+                  "type": {
+                    "kind": "numeric",
+                    "dimensions": {
+                      "length": 0,
+                      "mass": 0,
+                      "time": 0,
+                      "count": 0,
+                      "temperature": 0,
+                      "current": 0,
+                      "amount": 0,
+                      "luminosity": 0
+                    },
+                    "unitTokens": []
+                  },
+                  "value": "3"
+                }
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             }
           ],
           "conversionBindings": [],
           "consumerMappingCodes": [
-            "OPS-REGISTERED-QUANTITY"
+            "OPS_REGISTERED_QUANTITY"
           ]
         },
         "output": {
           "kind": "quantity",
           "uomId": "UOM-KG",
-          "expectedType": "numeric",
-          "allowedDomain": "nonnegative"
+          "expectedType": {
+            "kind": "numeric",
+            "dimensions": {
+              "length": 0,
+              "mass": 1,
+              "time": 0,
+              "count": 0,
+              "temperature": 0,
+              "current": 0,
+              "amount": 0,
+              "luminosity": 0
+            },
+            "unitTokens": [
+              {
+                "uomId": "UOM-KG",
+                "exponent": 1
+              }
+            ]
+          },
+          "allowedDomain": {
+            "kind": "numeric",
+            "minimum": "0",
+            "maximum": null,
+            "minimumInclusive": true,
+            "maximumInclusive": true
+          }
         }
       },
-      "contentDigest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "contentDigest": "02a064a951b1fad340021a8c1f47dce04b836812b19a4ef3088e0361d40e79cd",
       "profile": "GOVERNANCE-FIXED-OPS-1",
       "author": "editor",
       "program": {
@@ -365,38 +741,132 @@ const registry=freeze({
       "controlVersion": "10",
       "phase": "approved",
       "content": {
+        "schemaVersion": "formula.content.3",
         "languageContractCode": "mes.formula.2",
         "expression": "quantity * factor",
         "inputBindings": {
+          "schemaVersion": "mes.formula.inputs.3",
           "symbols": [
             {
-              "symbol": "quantity",
-              "source": "COMMAND_QUANTITY",
-              "mappingCode": "OPS-REGISTERED-QUANTITY",
-              "type": "numeric",
-              "uom": "UOM-KG"
+              "inputCode": "quantity",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 1,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": [
+                  {
+                    "uomId": "UOM-KG",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "sourceKind": "COMMAND_QUANTITY",
+              "selector": {
+                "mappingCode": "OPS_REGISTERED_QUANTITY",
+                "commandRevisionId": "OPS-COMMAND-REVISION",
+                "requestSchemaRevisionId": "OPS-REQUEST-SCHEMA",
+                "jsonPointer": "/payload/quantity"
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             },
             {
-              "symbol": "factor",
-              "source": "CONTROLLED_PARAMETER",
-              "revision": "PARAMETER-FACTOR-3",
-              "type": "numeric",
-              "uom": "DIMENSIONLESS"
+              "inputCode": "factor",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 0,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": []
+              },
+              "sourceKind": "APPROVED_CONSTANT",
+              "selector": {
+                "literal": {
+                  "type": {
+                    "kind": "numeric",
+                    "dimensions": {
+                      "length": 0,
+                      "mass": 0,
+                      "time": 0,
+                      "count": 0,
+                      "temperature": 0,
+                      "current": 0,
+                      "amount": 0,
+                      "luminosity": 0
+                    },
+                    "unitTokens": []
+                  },
+                  "value": "3"
+                }
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             }
           ],
           "conversionBindings": [],
           "consumerMappingCodes": [
-            "OPS-REGISTERED-QUANTITY"
+            "OPS_REGISTERED_QUANTITY"
           ]
         },
         "output": {
           "kind": "quantity",
           "uomId": "UOM-KG",
-          "expectedType": "numeric",
-          "allowedDomain": "nonnegative"
+          "expectedType": {
+            "kind": "numeric",
+            "dimensions": {
+              "length": 0,
+              "mass": 1,
+              "time": 0,
+              "count": 0,
+              "temperature": 0,
+              "current": 0,
+              "amount": 0,
+              "luminosity": 0
+            },
+            "unitTokens": [
+              {
+                "uomId": "UOM-KG",
+                "exponent": 1
+              }
+            ]
+          },
+          "allowedDomain": {
+            "kind": "numeric",
+            "minimum": "0",
+            "maximum": null,
+            "minimumInclusive": true,
+            "maximumInclusive": true
+          }
         }
       },
-      "contentDigest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "contentDigest": "02a064a951b1fad340021a8c1f47dce04b836812b19a4ef3088e0361d40e79cd",
       "profile": "GOVERNANCE-FIXED-OPS-1",
       "author": "editor",
       "program": {
@@ -459,38 +929,132 @@ const registry=freeze({
       "controlVersion": "11",
       "phase": "released",
       "content": {
+        "schemaVersion": "formula.content.3",
         "languageContractCode": "mes.formula.2",
         "expression": "quantity * factor",
         "inputBindings": {
+          "schemaVersion": "mes.formula.inputs.3",
           "symbols": [
             {
-              "symbol": "quantity",
-              "source": "COMMAND_QUANTITY",
-              "mappingCode": "OPS-REGISTERED-QUANTITY",
-              "type": "numeric",
-              "uom": "UOM-KG"
+              "inputCode": "quantity",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 1,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": [
+                  {
+                    "uomId": "UOM-KG",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "sourceKind": "COMMAND_QUANTITY",
+              "selector": {
+                "mappingCode": "OPS_REGISTERED_QUANTITY",
+                "commandRevisionId": "OPS-COMMAND-REVISION",
+                "requestSchemaRevisionId": "OPS-REQUEST-SCHEMA",
+                "jsonPointer": "/payload/quantity"
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             },
             {
-              "symbol": "factor",
-              "source": "CONTROLLED_PARAMETER",
-              "revision": "PARAMETER-FACTOR-3",
-              "type": "numeric",
-              "uom": "DIMENSIONLESS"
+              "inputCode": "factor",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 0,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": []
+              },
+              "sourceKind": "APPROVED_CONSTANT",
+              "selector": {
+                "literal": {
+                  "type": {
+                    "kind": "numeric",
+                    "dimensions": {
+                      "length": 0,
+                      "mass": 0,
+                      "time": 0,
+                      "count": 0,
+                      "temperature": 0,
+                      "current": 0,
+                      "amount": 0,
+                      "luminosity": 0
+                    },
+                    "unitTokens": []
+                  },
+                  "value": "3"
+                }
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             }
           ],
           "conversionBindings": [],
           "consumerMappingCodes": [
-            "OPS-REGISTERED-QUANTITY"
+            "OPS_REGISTERED_QUANTITY"
           ]
         },
         "output": {
           "kind": "quantity",
           "uomId": "UOM-KG",
-          "expectedType": "numeric",
-          "allowedDomain": "nonnegative"
+          "expectedType": {
+            "kind": "numeric",
+            "dimensions": {
+              "length": 0,
+              "mass": 1,
+              "time": 0,
+              "count": 0,
+              "temperature": 0,
+              "current": 0,
+              "amount": 0,
+              "luminosity": 0
+            },
+            "unitTokens": [
+              {
+                "uomId": "UOM-KG",
+                "exponent": 1
+              }
+            ]
+          },
+          "allowedDomain": {
+            "kind": "numeric",
+            "minimum": "0",
+            "maximum": null,
+            "minimumInclusive": true,
+            "maximumInclusive": true
+          }
         }
       },
-      "contentDigest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "contentDigest": "02a064a951b1fad340021a8c1f47dce04b836812b19a4ef3088e0361d40e79cd",
       "profile": "GOVERNANCE-FIXED-OPS-1",
       "author": "editor",
       "program": {
@@ -558,38 +1122,132 @@ const registry=freeze({
       "controlVersion": "12",
       "phase": "released",
       "content": {
+        "schemaVersion": "formula.content.3",
         "languageContractCode": "mes.formula.2",
         "expression": "quantity * factor",
         "inputBindings": {
+          "schemaVersion": "mes.formula.inputs.3",
           "symbols": [
             {
-              "symbol": "quantity",
-              "source": "COMMAND_QUANTITY",
-              "mappingCode": "OPS-REGISTERED-QUANTITY",
-              "type": "numeric",
-              "uom": "UOM-KG"
+              "inputCode": "quantity",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 1,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": [
+                  {
+                    "uomId": "UOM-KG",
+                    "exponent": 1
+                  }
+                ]
+              },
+              "sourceKind": "COMMAND_QUANTITY",
+              "selector": {
+                "mappingCode": "OPS_REGISTERED_QUANTITY",
+                "commandRevisionId": "OPS-COMMAND-REVISION",
+                "requestSchemaRevisionId": "OPS-REQUEST-SCHEMA",
+                "jsonPointer": "/payload/quantity"
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             },
             {
-              "symbol": "factor",
-              "source": "CONTROLLED_PARAMETER",
-              "revision": "PARAMETER-FACTOR-3",
-              "type": "numeric",
-              "uom": "DIMENSIONLESS"
+              "inputCode": "factor",
+              "type": {
+                "kind": "numeric",
+                "dimensions": {
+                  "length": 0,
+                  "mass": 0,
+                  "time": 0,
+                  "count": 0,
+                  "temperature": 0,
+                  "current": 0,
+                  "amount": 0,
+                  "luminosity": 0
+                },
+                "unitTokens": []
+              },
+              "sourceKind": "APPROVED_CONSTANT",
+              "selector": {
+                "literal": {
+                  "type": {
+                    "kind": "numeric",
+                    "dimensions": {
+                      "length": 0,
+                      "mass": 0,
+                      "time": 0,
+                      "count": 0,
+                      "temperature": 0,
+                      "current": 0,
+                      "amount": 0,
+                      "luminosity": 0
+                    },
+                    "unitTokens": []
+                  },
+                  "value": "3"
+                }
+              },
+              "allowedDomain": {
+                "kind": "numeric",
+                "minimum": "0",
+                "maximum": null,
+                "minimumInclusive": true,
+                "maximumInclusive": true
+              },
+              "missingPolicy": "reject"
             }
           ],
           "conversionBindings": [],
           "consumerMappingCodes": [
-            "OPS-REGISTERED-QUANTITY"
+            "OPS_REGISTERED_QUANTITY"
           ]
         },
         "output": {
           "kind": "quantity",
           "uomId": "UOM-KG",
-          "expectedType": "numeric",
-          "allowedDomain": "nonnegative"
+          "expectedType": {
+            "kind": "numeric",
+            "dimensions": {
+              "length": 0,
+              "mass": 1,
+              "time": 0,
+              "count": 0,
+              "temperature": 0,
+              "current": 0,
+              "amount": 0,
+              "luminosity": 0
+            },
+            "unitTokens": [
+              {
+                "uomId": "UOM-KG",
+                "exponent": 1
+              }
+            ]
+          },
+          "allowedDomain": {
+            "kind": "numeric",
+            "minimum": "0",
+            "maximum": null,
+            "minimumInclusive": true,
+            "maximumInclusive": true
+          }
         }
       },
-      "contentDigest": "5555555555555555555555555555555555555555555555555555555555555555",
+      "contentDigest": "02a064a951b1fad340021a8c1f47dce04b836812b19a4ef3088e0361d40e79cd",
       "profile": "GOVERNANCE-FIXED-OPS-1",
       "author": "editor",
       "program": {
