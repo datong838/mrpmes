@@ -18,10 +18,11 @@ export default function SalesHandoffWorkspace(){
  return <SalesHandoffView reading={reading} dispatch={dispatch}/>;
 }
 export function SalesHandoffView({reading,dispatch}){
- const s=getSnapshot(reading.scenario),sources=visibleSources(s,reading),graph=graphView(s,reading),totals=totalMeasures(s);
+ const sourcePanel=useRef(null),s=getSnapshot(reading.scenario);
+ if(!s)return <section className="surface handoff-workspace" role="alert"><h1>读取案例不可用</h1><p>未取得这个案例的准确读取快照，请重新选择具名案例。</p><button className="button" onClick={()=>dispatch({type:'scenario',value:'normal'})}>选择分批余量案例</button></section>;
+ const sources=visibleSources(s,reading),graph=graphView(s,reading),totals=totalMeasures(s);
  const selected=NODES.find(n=>n.id===reading.node)||NODES[4],selectedSource=s.sources.find(x=>x.node===selected.id);
  const target=safeTarget(s,selected),selectedRecord=s.records.find(x=>x.id===reading.record)||s.records[0];
- const sourcePanel=useRef(null);
  const select=(type,value)=>dispatch({type,value});
  const inspectNode=id=>{select('node',id);sourcePanel.current?.scrollIntoView({block:'start',behavior:'smooth'});sourcePanel.current?.focus({preventScroll:true});};
  const risks=s.sources.filter(x=>x.status==='blocked'||x.status==='unknown');
@@ -43,7 +44,8 @@ export function SalesHandoffView({reading,dispatch}){
     {graph.nodes.map(n=>{const source=s.sources.find(x=>x.node===n.id);return <div key={n.id} className={`handoff-node ${!n.matched?'handoff-dim-node':''}`} style={{left:`${n.col*25}%`,top:`${n.row*33.333}%`}}><Explain text={`${n.name}：${n.next} 当前：${STATUS[source.status]}。点击查看原来源、下一责任和连接关系。`}><button className={`handoff-node-button ${reading.node===n.id?'handoff-selected':''}`} aria-pressed={reading.node===n.id} onClick={()=>select('node',n.id)}><strong>{n.name}</strong><span className={`handoff-state handoff-${source.status}`}>{STATUS[source.status]}</span></button></Explain></div>;})}
    </div></div><p className="handoff-small">非匹配节点与原连线仍保留。不会把被筛掉的中间环节跳过后连成新捷径。</p>
    <div className="handoff-selected-source" aria-live="polite" ref={sourcePanel} tabIndex={-1}><header><h3>{selected.name}</h3><span className={`handoff-state handoff-${selectedSource.status}`}>{STATUS[selectedSource.status]}</span></header><p>{selectedSource.note}</p><dl className="handoff-meta"><div><dt>当前接力责任</dt><dd>{selectedSource.owner}</dd></div><div><dt>责任接收与完成</dt><dd>{selectedSource.handoff}</dd></div><div><dt>原来源时点</dt><dd>{when(selectedSource.asOf)}</dd></div><div><dt>当前缺项与下一步</dt><dd>{selected.next}</dd></div></dl>
-    {target?<Explain text={`进入现有${selected.name}工作区。当前为独立合成案例，不携带本订单身份或继承执行授权；必须在目标页重新核实对象和职责。`}><a href={target} className="button">打开{selected.name}工作区</a></Explain>:<p className="inline-note">{selectedSource.permission==='safe_summary'?'当前只有摘要读取权，不提供受限原件入口。':'当前原型尚无此专用办理入口；由协调者衔接，不借相似页面冒充正式处理。'}</p>}
+    {target?<Explain text={`进入现有${selected.name}工作区。当前为独立合成案例，不携带本订单身份或继承执行授权；必须在目标页重新核实对象和职责。`}><a href={target} className="button">打开{selected.routeLabel||selected.name}工作区</a></Explain>:<p className="inline-note">{selectedSource.permission==='safe_summary'?'当前只有摘要读取权，不提供受限原件入口。':'当前原型尚无此专用办理入口；由协调者衔接，不借相似页面冒充正式处理。'}</p>}
+    {target&&selected.relatedRoute&&<Explain text="技术资格与现场状态分别读取，当前入口使用独立案例，仍须重核原对象和权限。"><a href={selected.relatedRoute} className="button">打开{selected.relatedRouteLabel}工作区</a></Explain>}
     <details><summary>查看该节点的关系与来源定位</summary><ul>{EDGES.filter(e=>e.from===selected.id||e.to===selected.id).map(e=><li key={e.id}>{NODES.find(n=>n.id===e.from).name} → {NODES.find(n=>n.id===e.to).name}：{e.label}</li>)}</ul><pre>{JSON.stringify({sourceRecord:selectedSource.record,asOf:selectedSource.asOf,knowledgeCut:selectedSource.knowledgeCut,completeness:selectedSource.completeness,permission:selectedSource.permission,executionAuthorized:false},null,2)}</pre></details>
    </div>
   </section>

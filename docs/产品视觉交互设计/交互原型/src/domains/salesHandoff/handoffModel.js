@@ -28,7 +28,7 @@ export const NODES = [
  {id:'production',name:'现场执行与报工',group:'production',col:2,row:1,owner:'车间 · 赵强',route:'#production',next:'核真实执行和报工，完工不能代质量或出库。'},
  {id:'delivery',name:'实际发运与入账',group:'logistics',col:3,row:1,owner:'仓储 · 孙萍',route:'#shipping',next:'核实际发运、库存/在手来源与原入账，不重复出货。'},
  {id:'material',name:'材料与可用物量',group:'planning',col:0,row:2,owner:'材料 · 吴杰',route:'#inventory',next:'核实际可用量、领用与保管；预约不等耗用。'},
- {id:'resource',name:'设备与现实占用',group:'planning',col:1,row:2,owner:'设备 · 郑浩',route:'#equipment-qualification',next:'技术资格与现场占用分别核，维修完工不自动可开工。'},
+ {id:'resource',name:'设备与现实占用',group:'planning',col:1,row:2,owner:'设备 · 郑浩',route:'#actual-observation',routeLabel:'现场状态与未清占用',relatedRoute:'#equipment-qualification',relatedRouteLabel:'技术资格与验收',next:'技术资格与现场占用分别核，维修完工不自动可开工。'},
  {id:'handoff',name:'岗位责任接收',group:'sales',col:2,row:2,owner:'跟单 · 王芸',route:null,next:'核责任是否已接受及实际完成证据；本页不能登记交接完成。'},
  {id:'recognition',name:'运输与客户认可',group:'logistics',col:3,row:2,owner:'物流 · 林涛',route:'#transport-delivery',next:'运输回单、客户实收认可与可结算分别留依据。'},
 ];
@@ -131,7 +131,7 @@ export function publicSnapshot(input){
  s.sources=input.sources.map(x=>({node:x.node,status:x.status,note:x.note,owner:x.owner,record:x.permission==='safe_summary'?null:x.record,asOf:x.asOf,knowledgeCut:x.knowledgeCut,completeness:x.completeness,handoff:x.handoff,permission:x.permission,unit:x.unit}));
  return s;
 }
-export function getSnapshot(id){return publicSnapshot(SNAPSHOTS[id]||SNAPSHOTS.normal);}
+export function getSnapshot(id){return typeof id==='string'&&Object.hasOwn(SNAPSHOTS,id)?publicSnapshot(SNAPSHOTS[id]):null;}
 export function batchMeasures(b){
  if(b.status!=='active'||!b.complete||[b.q,b.shipment,b.reverse,b.returnReopen,b.close,b.reopen].some(v=>v===null))return {known:false,f:null,c:null,r:null};
  const f=b.shipment-b.reverse-b.returnReopen,c=b.close-b.reopen;
