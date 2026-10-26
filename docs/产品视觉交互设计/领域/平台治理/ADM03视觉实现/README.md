@@ -1,6 +1,6 @@
 # ADM03 · 受准更正与临时占用恢复
 
-2026-10-27。独立包已制作，**待根独立源核、浏览器复核和集成**。本包以memory10现行161-integrated516、516准确采用、517工作区/读取选择为准；旧原件与模型未修改。不是新MES后端、真实权限、数据库、银行或设备实现。
+2026-10-27。独立包已制作；独立A首审发现D01/D02/D03后已修复，**待A独立复核、根浏览器复核和集成**。本包以memory10现行161-integrated516、516准确采用、517工作区/读取选择为准；旧原件与模型未修改。不是新MES后端、真实权限、数据库、银行或设备实现。
 
 组件为 `交互原型/src/domains/correctionRecovery/CorrectionRecoveryWorkspace.jsx`，default无props，Provider键 `adm03-correction-recovery-v1`。重挂只清确认、弹窗和临时错误；原结果、历史及原未知尝试保持应用寿命内，不写localStorage或网络。刷新重建合成应用，不代表真实业务撤销。
 
@@ -62,14 +62,25 @@
 
 ## 可复跑的作者有限检查
 
-在仓库cwd执行bundled Node下三个脚本：
+在仓库cwd执行bundled Node下四个脚本：
 
 ```sh
 /Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-model.mjs
+/Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-integrity.mjs
 /Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-render.mjs
 /Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-source.mjs
 ```
 
-模型473断言；实际Provider默认SSR加注入状态SSR183断言；源核70形状例、18867次递归检查访问、16实际子引用文件及94项pin。次数不是唯一字段数或完成率。递归匹配检查required/额外字段/引用/分支/类型/有限字面量，DEMO标识明确豁免UUID格式；不是完整2020-12 Schema引擎，也不证明当前typed source语义、真实权限/服务或浏览器。`verify-source --write`只重建本包准确源记录；`buildFixtures.mjs`只在制作时生成具名合成原件，不能在运行时当重新批准按钮。
+当前模型473、完整性专项387断言；实际Provider默认SSR加注入状态SSR656断言（含全部11目标六出口审计用途裁剪）；源核70形状例、18867次递归检查访问、16实际子引用文件及94项pin。次数不是唯一字段数或完成率。递归匹配检查required/额外字段/引用/分支/类型/有限字面量，DEMO标识明确豁免UUID格式；不是完整2020-12 Schema引擎，也不证明当前typed source语义、真实权限/服务或浏览器。`verify-source --write`只重建本包准确源记录；`buildFixtures.mjs`只在制作时生成具名合成原件，不能在运行时当重新批准按钮。
+
+## 独立首审后的实质修复
+
+A首审保留在执行/独立复核/接班待审包，原14项中13红和原审计结果SSR未覆写。早先作者473/183/70绿只覆盖较窄范围，未能证明这些守卫。当前修复后作者回归证据单列于`修复后作者回归.json`；`作者交稿验证.json`仍是修复前首交稿历史，不冒新代码指纹。
+
+- **D01**：真实原结果核两层receipt不同且准确、plan/payload/native身份、scopeApplications/实际effectApplications、bridgeArchive双回执与scope关系、native/source/readAuthorization归档引用及真实本地字节SHA，另核首应用留存包SHA。hold核原request/key/hold观察版、registryOperation、释放前后取证与sourceArchive字节；不凭结果对象存在或scenario开关认完整。缺链只读not_applied/integrity_error，不补调native/CAS。原写批准/期间今天失效不抹历史。
+- **D02**：unknown提交独立保存原command、准确target、原key、内层key/registryOperation、完整原输入和冻结packet SHA；query重新核完整冻结包/实际链，不因completed回显直接receive。变异原计划/原报告/hold/key/operation/包保持unknown，原调用数不增加。读原结果不强求今天写权限或今天来源版仍相同。
+- **D03**：audit=false只返回显式标量业务摘要白名单；不返回request/nativeData/nativeResult原文、innerKey、各archive、readAuthorization、effectApplications或capture原件。result/original/payload及其余出口均核，pending原始定位展开也受audit用途限制；领域合法工资草稿/不退款等事实仍保可读摘要。
+
+新`recordIntegrity.js`的同步SHA与WebCrypto/Node标准UTF8字节结果对照；它用于本地留存一致性，不是服务端签名、权限许可、完整typed适配或防恶意客户端证明。
 
 本子agent未开浏览器、未启服务、未改App/公共组件、其它域、项目记忆/索引/费用/导航或Git。根负责实际集成、独立源审、宽窄窗操作、注册/导航和最后验收。

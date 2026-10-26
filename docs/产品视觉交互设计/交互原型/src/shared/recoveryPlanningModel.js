@@ -73,6 +73,10 @@ function checkActualRelease(s) {
   check(s,e.idempotencyKey==='DEMO-RECOVERY5-RELEASE-KEY'&&canonical(e.input)===canonical(s.release.business)&&canonical(e.result)===canonical(s.release.result)&&canonical(e.postReadProjection?.assignments)===canonical(s.release.assignments)&&canonical(e.postReadProjection?.consumptions)===canonical(s.release.consumptions)&&canonical(e.postReadProjection?.capacity)===canonical(capacityAtRelease),'原提交、原结果与实际writer明细不一致，保留原尝试核查。');
   if(s.unknown)check(s,s.unknown.command===e.command&&s.unknown.idempotencyKey===e.idempotencyKey&&canonical(s.unknown.input)===canonical(e.input),'未知提交的原编号或原冻结输入不同，不得冒原回执已核。');
 }
+export function readActualRecoveryAssignments(s) {
+  check(s,s?.current?.access&&s.assignmentsRead&&!s.unknown,'尚未有权读取本次实际新安排，不能跳过前岗或用计数补明细。');
+  checkActualRelease(s);return copy(s.release.assignments);
+}
 async function checkSnapshot(s) {
   check(s, await digest({business:s.freeze.business,sources:s.freeze.sources})===s.freeze.result.inputDigest,'原冻结档案内容或源已改变，不能仅沿原摘要字符串继续。');
   const h=s.handoff, expected={id:planIds.inputReopen,snapshot_id:planIds.snapshot,input_task_id:planIds.inputTask,work_operation_id:h.line.workOperationId,reopen_line_id:h.line.id,capacity_id:h.capacity.id,source_capacity_version:h.capacity.expectedVersion,quantity:h.capacity.quantity,used_qty:h.capacity.used,available_qty:(BigInt(h.capacity.quantity)-BigInt(h.capacity.used)).toString(),uom_id:h.line.uom};
