@@ -1,6 +1,9 @@
 // Named bounded business examples, not enterprise defaults, signed capabilities or live authority.
+import {digest} from './ruleHash.js';
+export const syntheticArtifacts={};
+function artifactDigest(name){const body={name,scope:'华星一厂规则编制合成原件',purpose:'只供草稿设计演示，不是签名或批准',revision:4};syntheticArtifacts[name]=body;return digest(body);}
 const references=new Map();export function I(name){if(!references.has(name))references.set(name,{id:`ad020000-0000-4000-8000-${String(references.size+1).padStart(12,'0')}`,name,version:'4'});return references.get(name).id;}
-export const R=name=>({id:I(name),expectedVersion:'4'}),Q=(v,u='千克')=>({value:v,uomId:I(u+'计量单位')}),D=name=>({documentRevisionId:I(name+'原件'),schemaRevisionId:I(name+'结构'),digest:'a'.repeat(64)});
+export const R=name=>({id:I(name),expectedVersion:'4'}),Q=(v,u='千克')=>({value:v,uomId:I(u+'计量单位')}),D=name=>({documentRevisionId:I(name+'原件'),schemaRevisionId:I(name+'结构'),digest:artifactDigest(name)});
 export const examples={
  approvalDelegation:{roleSeparation:'independent',delegationMaximumHours:8,limitKind:'amount',maximumAmount:'50000.0000',currencyCode:'CNY',scopePolicyRevision:R('本厂代理范围政策'),exceptionEvidencePolicyRevision:R('代理例外证据政策')},
  costAllocation:{includedSources:['material','labor','energy','overhead'],denominatorKind:'accepted_quantity',denominatorUom:R('千克计量单位'),wipTreatment:'carry_forward',jointProductAllocationRevision:R('联产品分配政策'),reworkPolicyRevision:R('返工成本政策'),roundingPolicyRevision:R('成本尾差政策')},
@@ -26,7 +29,7 @@ export const examples={
  sampling_sharing:{schemaVersion:'quality.sampling-sharing-policy.1',sharingMode:'independent',requiredEqual:['methodRevisionId','batchId','uomId','timeWindowKey','destructive'],mismatchHandling:'separate',minimumSizeMerge:'maximum',requiredMerge:'logical_or'},
  sharedAllocation:{method:'proportional',minimumUnit:Q('1.000000','支'),weightDefinitionRevision:R('共享产出权重定义'),remainder:'largest_remainder',orderTieBreak:'stable_source_id'},
  subcontractLoss:{maximumLossRate:'0.030000',absoluteMaximumLoss:Q('100.000000'),recognition:'measured',qualityResponsibility:'supplier',compensationPolicyRevision:R('委外损耗赔偿政策')},
- trustGovernance:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'register_key',publisherCode:'华星产品发行者',keyCode:'华星公开密钥2026',signatureAlgorithmCode:'Ed25519',sourceDocumentRevisionId:I('公开密钥原件'),publicKeyDigest:'b'.repeat(64),validFrom:'2026-11-01T00:00:00.000000Z',validUntil:'2027-11-01T00:00:00.000000Z',bootstrapAuthorityCode:'华星管理面根登记许可'},
+ trustGovernance:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'register_key',publisherCode:'华星产品发行者',keyCode:'华星公开密钥2026',signatureAlgorithmCode:'Ed25519',sourceDocumentRevisionId:I('公开密钥原件'),publicKeyDigest:artifactDigest('华星公开密钥演示原件'),validFrom:'2026-11-01T00:00:00.000000Z',validUntil:'2027-11-01T00:00:00.000000Z',bootstrapAuthorityCode:'华星管理面根登记许可'},
  wageSharing:{unitRate:'0.2500',currencyCode:'CNY',payUom:R('千克计量单位'),productionBasis:'first_accepted',sharing:'actual_minutes',minimumQualificationRevision:R('生产计薪资格政策'),roundingPolicyRevision:R('工资分摊舍入政策')},
  exposureRisk:{layout:'exposure.policy.v1',sourcePhases:['remaining_sales_obligation','remaining_purchase_obligation','owned_stock'],sourcePhaseDefinition:D('经济来源阶段定义'),directionDefinition:D('风险方向定义'),riskFactorDefinition:D('风险因子定义'),netting:'within_approved_factor_group',lineageRequired:true,incompleteAction:'preview_only_no_publish',positionTimeBasis:'proven_occurred_at_with_knowledge_cut',coverageDirection:'opposing_normalized_risk',normalizationRevision:D('风险归一化政策'),compatibilityAdjustments:[],rounding:{scale:6,mode:'half_even',residualDestination:'explicit_component'},policyDateBasis:'businessDate',coverageApproval:'bound_approval_required',quantitySummaryBasis:'gross_risk_tonnes'},
 };
@@ -37,7 +40,7 @@ export const variantExamples={
  'interestCommission.calculationKind':{interest:examples.interestCommission,commission:{calculationKind:'commission',commission:{basis:'collection',tiers:[{fromAmount:'0.0000',rate:'0.010000'},{fromAmount:'100000.0000',rate:'0.015000'}],capAmount:'10000.0000',currencyCode:'CNY',returnTreatment:'reverse_origin',roundingPolicyRevision:R('提成舍入政策')}}},
  'wageSharing.sharing':{equal:{sharing:'equal'},actual_minutes:{sharing:'actual_minutes'},approved_weights:{sharing:'approved_weights',weightPolicyRevision:R('计薪权重政策')}},
  'moldLife.lifeMeasure':{tonnage:{lifeMeasure:'tonnage',maximumMassKg:'500000.000000'},cycles:{lifeMeasure:'cycles',maximumCycles:10000},both:{lifeMeasure:'both',maximumMassKg:'500000.000000',maximumCycles:10000}},
- 'trustGovernance.payload':{register_key:examples.trustGovernance,revoke_key:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'revoke_key',keyRevisionId:I('原已登记公开密钥'),keyControl:R('原公开密钥控制'),resolutionReason:'拟停止新用途，保原签发历史',impactEvidenceRevisionIds:[I('密钥影响分析原件')]},register_profile:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'register_profile',sourceDocumentRevisionId:I('原已签配置包'),sourceByteDigest:'c'.repeat(64),publisherKeyRevisionId:I('原已登记公开密钥'),keyControl:R('原公开密钥控制')},revoke_profile:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'revoke_profile',profileRevisionId:I('原已登记能力配置'),profileControl:R('原能力配置控制'),resolutionReason:'拟停止新用途，保原采纳和业务事实',impactEvidenceRevisionIds:[I('配置影响分析原件')]}},
+ 'trustGovernance.payload':{register_key:examples.trustGovernance,revoke_key:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'revoke_key',keyRevisionId:I('原已登记公开密钥'),keyControl:R('原公开密钥控制'),resolutionReason:'拟停止新用途，保原签发历史',impactEvidenceRevisionIds:[I('密钥影响分析原件')]},register_profile:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'register_profile',sourceDocumentRevisionId:I('原已签配置包'),sourceByteDigest:artifactDigest('华星原已签配置包演示原件'),publisherKeyRevisionId:I('原已登记公开密钥'),keyControl:R('原公开密钥控制')},revoke_profile:{governancePolicyRevisionId:I('信任治理编制政策'),sourceEvidenceRevisionIds:[I('信任治理申请原件')],operation:'revoke_profile',profileRevisionId:I('原已登记能力配置'),profileControl:R('原能力配置控制'),resolutionReason:'拟停止新用途，保原采纳和业务事实',impactEvidenceRevisionIds:[I('配置影响分析原件')]}},
  'qualityObligation.requiredInspectionScope':{all_applicable_quality_set_members:{kind:'all_applicable_quality_set_members'},explicit_operation_types:{kind:'explicit_operation_types',operationTypeIds:[I('挤压工序类型')]}},
  'shipmentPolicy.parameters':{ordinary:{...shipmentBase,schemaVersion:'mes.inventory-shipment-policy-parameters.design.426.1',capabilityProfileCode:'inventory.shipment-admission.design.426.1'},piece:shipmentBase},
  'shipmentPolicy.noticeTolerance':{none:{mode:'none'},absolute:{mode:'absolute',quantity:Q('5.000000')},percentage:{mode:'percentage',percent:'0.020000'}},
@@ -56,7 +59,7 @@ export const familyInfo={
  interestCommission:['计息与提成','财务','本例按365日、年率6%、免息3日编制；提成分档为另一互斥模式。','利息和提成不同定义大类；退回和冲销沿原来源。','receivable_interest'],
  knowledgeAI:['知识与智能工具','知识','拟输入12000、输出3000预算，最多4步已注册工具，并要求引用。','知识文章不授权业务动作，不自动付款，不越字段权限。','approval'],
  moldLife:['模具寿命与保证费用','制造','拟重量50万千克和1万次双维阈值、365天保证；不是自动报废条件。','实际寿命、费用和恢复资格分别留事实。','cost'],
- partitionCapacity:['分区容量维护规划','平台','拟提前60天规划、热保留12月、512兆字节分析预算；保存不执行建表。','不授DDL或删历史，不能关闭唯一、外键或来源防重。','inventory'],
+ partitionCapacity:['分区容量维护规划','平台','拟提前60天规划、热保留12月、512兆字节分析预算；保存不执行建表。','不授数据库结构变更权或删除历史，不能关闭唯一、外键或来源防重。','inventory'],
  priceTax:['价税与舍入口径','财务','本例人民币、未税13%、金额四位、逐行后合计；非所有币种统一尺度。','缺价格不补0，市场价不等成本，原价税快照不改。','price'],
  productionTolerance:['生产超产容差','计划','拟比例2%、绝对50千克与额外审批；组合方式仍由原固定算法决定。','容差不绕实物、客户和质量守恒，不删除真实超产。','procurement'],
  qualityConcession:['质量让步条件','质量','拟指定客户让步最多200千克、7天且要客户证据；不是已放行。','强制义务不可豁免，内部批准不代客户证据。','quality'],
@@ -64,7 +67,7 @@ export const familyInfo={
  qualityObligation:['强制质量义务','质量','将客户表面验收原件形成指定工序必检义务，不由优先级删掉。','客户和法规义务不可豁免，资料真实性及适用由具名岗位核。','quality_obligation'],
  quality_applicability:['质量标准适用条件','质量','按厂区及标准来源编条件表，同级矛盾不能挑有利一条。','来源未读到不等不适用，强制义务仍取完整并集。','quality'],
  quality_resolver:['多源质量标准解析','质量','拟取全部适用标准并合取，不默认取最新或最宽一条。','强制来源永不排除，无判定谓词仅记录不冒合格。','quality'],
- route_required:['工序参数必填政策','工程','拟继承定义默认必填，额外定义拒绝；限定降低须另走准确审批。','不能静默改原false，也不能用模板省掉真实必需参数。','engineering_spec'],
+ route_required:['工序参数必填政策','工程','拟继承定义默认必填，额外定义拒绝；限定降低须另走准确审批。','不能静默改原明确可选值，也不能用模板省掉真实必需参数。','engineering_spec'],
  sampling_sharing:['采样共享条件','质量','本例独立采样；允许相容共享时仍核方法、批次、单位、时窗及破坏性。','同样件不等独立多样本，不相容就分开。','quality'],
  sharedAllocation:['共享产出分配','计划','拟最小1支、比例及最大余数尾差法；不重新计算真实产出。','共享池只算一次，零总权重不强行平均，反向引用原分配。','progress_allocation'],
  subcontractLoss:['委外损耗责任','采购','拟实测损耗3%、绝对100千克，供应商责任与赔偿政策独立引用。','物量回收、质量、赔偿和付款不同效力，不重算旧流。','procurement'],

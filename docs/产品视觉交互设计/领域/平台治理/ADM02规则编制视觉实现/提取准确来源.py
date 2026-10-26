@@ -51,9 +51,9 @@ for identity in a:
   businessPath=B+f'adoption437/contracts/policy.{phase}.business.schema.json';business,bp=pin(businessPath);request,rqpin=pin(detail['originalFiveRoles']['logicalRequest']['path']);response,rpin=pin(detail['originalFiveRoles']['response']['path']);business=expand(business);shape=business['properties']['payload'];request=expand(request);response=expand(response)
  else:
   business,bp=pin(detail['businessOriginal']['path'],detail['businessOriginal']['pointer']);response,rpin=pin(detail['responseOriginal']['path'],detail['responseOriginal']['pointer']);request=expand(business);shape=request['properties']['payload'];response=expand(response);rqpin=bp
- entries.append({**identity,'family':family,'phase':phase,'caller':override['callerMode'],'current516':ip,'detailPin':dp,'businessPin':bp,'requestPin':rqpin,'responsePin':rpin,'requestSchema':request,'responseSchema':response,'payloadSchema':shape,'parameterSchema':shape.get('properties',{}).get('parameters',shape),'sourceRules':detail.get('currentObligations',detail.get('currentHistoryConditionalPredicate')),'implemented':False})
+ entries.append({**identity,'family':family,'phase':phase,'caller':override['callerMode'],'current516':ip,'detailPin':dp,'businessPin':bp,'requestPin':rqpin,'responsePin':rpin,'requestSchema':request,'responseSchema':response,'payloadSchema':shape,'parameterSchema':shape.get('properties',{}).get('parameters',shape),'sourceRules':detail.get('currentObligations',detail.get('currentHistoryConditionalPredicate')),'implementationScope':'独立具名合成代表可编制保存；可选源扩展及完整运行守卫未覆盖'})
 assert len(set(e['family']for e in entries))==28
-out={'status':'SOURCE_PREPARATION_NOT_IMPLEMENTED','pageId':'ADM-02','identities':56,'families':28,'entries':entries}
+out={'status':'BOUNDED_DRAFTING_REPRESENTATIVES_PENDING_ROOT_REVIEW','pageId':'ADM-02','identities':56,'families':28,'entries':entries}
 (CODE/'schemaCatalog.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n');(HERE/'56准确来源定位.json').write_text(json.dumps({'entries':[{k:v for k,v in e.items()if not k.endswith('Schema')}for e in entries],'sourcePins':pins},ensure_ascii=False,indent=2)+'\n')
 rows=[]
 def flatten(v,path='',required=False,condition=''):
