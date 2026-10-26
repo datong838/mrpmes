@@ -39,3 +39,14 @@ unknown固定DEMO-RESTORE-UNKNOWN-909与原输入、basis、两验收、Scope、
 三个动作有有限正常/异常合成代表，非完整3协议验收。完整1—1000规模真实映射原件/sha256、全部typed Scope/profile编译、外部自然人身份、所有停止/故障/质量/材料/批准门及并发/运行ACL、全部停机多行/全部资格策略与ready范围未实现。本R是有限投影，不伪完整canonical业务回执或未来事件。无真实网络/机器/数据库。
 
 有限业务脚本验证三身份关键语义；内存打包、公共Provider内SSR、CSS解析与准确来源指纹核对通过。未开浏览器或公共build，待协调者按脚本实际验收，不冒全部端面/设备域完成。其它目录与公共/记忆/费用/导航/Git未改。
+
+
+## 2026-10-26 EQ03独立验收与有限恢复主线集成
+
+接#equipment-qualification与设备子导航，现25个部分工作区，非25完整工作区或六端。根读README/模型守卫与结果，回读484三个准确B/R根及原详细正文§3—6；未冒全部acceptance/restoration/typed Scope深层Schema或source/writer全读透。EQ03 restrict AV不同EQ01同code，原身份保留。
+
+浏览器维修同basis：安全通过后工单仍待验收v7；功能通过后工单必要验收v8，资格仍restricted/v8；另选同basis两个真实pass，恢复责任单独办理有限Scope/15—18窗口，才limited_ready/v9，现实占用unknown。未勾downtime结束，主停机v3及另一Scope停机v6均endedAt=NULL。另独立future任务已具双类原件，登记明日8—16恢复后当前仍“尚未到有效起点”，不冒当前开工。截图equipment-qualified-downtimes-remain-open.jpg。
+
+EQ03时间复用shared/calendarTime.js，补当前读取截点非法日历时返回无法判定，不能因NaN比较落入可用解释；有限脚本加入并通过。小字号升12，测量值标签及机器/领料效力改通俗文字，保原协议在来源/历史。最终公共build通过。
+
+尚未根浏览器覆盖投用验收order两字段NULL、相关/无关basis失败、同自然人另一账号、限制初始化、逐停机显式结束/过期/全部unknown、窄屏键盘及全部test映射原件；有限模型不代完整三协议或真实验收。下一根审HR01，再推进SHOP02完整转换更正/SHOP03、销售工程/平台运营/统一上下文、输出知识AI及六端和已有剩余分支。goal active。

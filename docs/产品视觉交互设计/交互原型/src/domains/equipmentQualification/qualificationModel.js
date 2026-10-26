@@ -1,3 +1,4 @@
+import {isOffsetDateTime} from '../../shared/calendarTime.js';
 export const actions = { accept: { code: "maintenance.recordAcceptance", label: "登记这次独立验收", role: "inspector" }, restore: { code: "equipment.restoreAccepted", label: "按所选依据有限恢复", role: "authority" }, restrict: { code: "equipment.restrictQualification", label: "登记本Scope资格限制", role: "authority" } };
 export const roles = [{ id: "inspector", name: "赵工 · 独立验收人" }, { id: "same-person", name: "陈工另一账号 · 同维修自然人（不独立）" }, { id: "authority", name: "周工 · 恢复/限制责任" }];
 export const tasks = [{ id: "maintenance", code: "DEMO-QUAL-901", title: "维修后双类验收与有限恢复", note: "同完工basis，先安全再功能；第二类齐备才实际产生工单验收事件。" }, { id: "commissioning", code: "DEMO-QUAL-902", title: "新设备投用后的独立验收", note: "真实commissioning basis，无维修单，orderControl与验收事件均NULL。" }, { id: "future", code: "DEMO-QUAL-903", title: "已有两类通过 · 明日有效窗", note: "已完成独立来源可恢复，但validFrom未到，不显示当前可开工。" }, { id: "recheck", code: "DEMO-QUAL-904", title: "已恢复依据的失败/不确定复验", note: "按同basis当前依赖限制，保旧不可变restoration。" }, { id: "unrelated", code: "DEMO-QUAL-905", title: "另一历史basis的复验", note: "不相关历史fail不无差别撤销当前Scope资格。" }, { id: "hold", code: "DEMO-QUAL-906", title: "双类通过但本Scope仍有现实hold", note: "完整源有未解决约束，不把两类通过当全门齐。" }, { id: "uninitialized", code: "DEMO-QUAL-907", title: "尚无资格头 · 有据限制", note: "uninitialized是选择，服务锁设备父核absence；不提前造control或版本。" }, { id: "missing", code: "DEMO-QUAL-908", title: "必要原件/独立身份来源缺失", note: "源不完整不当现场unknown，不签独立通过或恢复。" }, { id: "unknown", code: "DEMO-QUAL-909", title: "原有限恢复提交未知", note: "保原key、同basis两验收、Scope和窗口，只查询原回执。" }];
@@ -8,7 +9,7 @@ export function fixed(v) {
   const negative = v[0] === "-", s = negative ? v.slice(1) : v, [w, f = ""] = s.split(".");
   return (BigInt(w) * 1000000000000n + BigInt(f.padEnd(12, "0"))) * (negative ? -1n : 1n);
 }
-const time = (v) => typeof v === "string" && /(Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v));
+const time = isOffsetDateTime;
 const testsFor = (k) => k === "safety" ? [{ testCode: "INSULATION", kind: "numeric", value: "2.500000000001", uom: "MΩ", unknown: false, reason: "" }, { testCode: "LEAK_FOUND", kind: "boolean", value: false, uom: null, unknown: false, reason: "" }] : k === "function" ? [{ testCode: "CONTINUOUS_RUN", kind: "text", value: "连续运行正常", uom: null, unknown: false, reason: "" }, { testCode: "TEMP_DRIFT", kind: "numeric", value: "0.03", uom: "℃", unknown: false, reason: "" }] : [{ testCode: "PRODUCT_TRIAL_NOTE", kind: "text", value: "关联真实产品检验，设备验收不解除产品质量锁。", uom: null, unknown: false, reason: "" }];
 const basis = (id) => ({ kind: id === "commissioning" ? "commissioning" : "maintenance", ...id === "commissioning" ? { commissioningId: "DEMO-COMMISSIONING-902" } : { orderId: "DEMO-ORDER-" + id, completionId: "DEMO-COMPLETION-" + id } });
 const prior = (id, k, b) => ({ id: "DEMO-ACCEPTANCE-" + id + "-" + k, basis: b, kind: k, verdict: "pass", checkedAt: "2026-10-26T14:00:00+08:00", tests: testsFor(k), preexisting: true });
@@ -34,6 +35,7 @@ export function currentEffect(c) {
   if (c.qualification.state === "restricted") return "当前受限，不能开工";
   const r = c.restorations.find((x) => x.id === c.qualification.currentRestorationId);
   if (!r) return "无当前恢复依据";
+  if(!time(c.form.asOf))return "读取截点无效，不能判定当前资格";
   const t = Date.parse(c.form.asOf);
   if (t < Date.parse(r.validity.validFrom)) return "恢复已登记，尚未到有效起点";
   if (r.validity.mode === "finite" && t >= Date.parse(r.validity.validUntil)) return "有限恢复窗口已到期";
