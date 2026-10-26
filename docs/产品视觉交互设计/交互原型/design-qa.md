@@ -189,3 +189,9 @@ EQ03时间复用shared/calendarTime.js，补当前读取截点非法日历时返
 实际浏览器：既有独立批准DRAFT-employee-READY发布，产生员工原结果而不授账号/任职；EMP2登记前control与预期版NULL，成功后产生控制记录/事件与有效片段，旧预期NULL仍保留要求重读。已有worker历史后切本人只读，仅EMP1摘要、不展示EMP2或worker原结果；再切noRight隐藏人员/合同/资格/worker与详情。截图public/qa/people-no-read-right.jpg。
 
 本轮未浏览器核成员退出复归、单日资格、签署续签、三主数据全部分支、unknown/窄屏/键盘；有限模型通过不代这些验收。26个部分工作区，六端及全分支未完成。下一批ENE01/BUY03/HR02各独占目录制作中，尚未收稿验收。goal保持active；本地波次提交不自动push。
+
+
+### HR01资格与成员后续浏览器核查（2026-10-26）
+同一应用会话保上轮原记录：EMP1/L2单日2026-10-26资格成功，仅qualificationId边界；另10-27开始、终日NULL明确无期限成功，不授开工。原MEMBER1按资源v8退出10日，重读v9再15日复归，当前v10/epoch6；有效片段保[1,10)、[15,31)，原结果sequenceNo=2，不抹中间空档，booking/live hold不变。截图public/qa/people-member-restored-gap.jpg。成员/主岗的选项及保存按钮改中文任务语义，底层枚举不变，生产构建通过。未因此关闭合同、其它更正/未知/完整六端或真实IAM验收。
+
+根补读production449完整程序及production446草稿/出生相关段落，定点核manual.business.payload.draftSource全部字段和birthContentContract：必须原draft CAS/修订/内容摘要/依赖/校验/批准绑定；正式birth为staged.4。当前旧草稿不得重贴标签或猜默契转换。继续查明确生产者/转换与完整补齐责任，本轮未伪造转换成功。

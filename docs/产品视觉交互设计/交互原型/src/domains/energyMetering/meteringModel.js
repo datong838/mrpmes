@@ -13,11 +13,11 @@ export function text(n, scale = 6) {
   const neg = n < 0n, s = neg ? -n : n, p = 10n ** BigInt(scale), f = String(s % p).padStart(scale, "0").replace(/0+$/, "");
   return (neg ? "-" : "") + String(s / p) + (f ? "." + f : "");
 }
-const reading = (id, value, at) => ({ id: "DEMO-READING-" + id, createdAt: "2026-10-26T10:05:00+08:00", readAt: at, raw: value, rawKind: "actual", state: "confirmed", controlVersion: "3", revision: "DEMO-READING-REV-" + id, value, kind: "measured" });
+const reading = (id, value, at) => ({ id: "DEMO-READING-" + id, createdAt: id === "gap-end" ? "2026-10-26T12:05:00+08:00" : "2026-10-26T10:05:00+08:00", readAt: at, raw: value, rawKind: "actual", state: "confirmed", controlVersion: "3", revision: "DEMO-READING-REV-" + id, value, kind: "measured" });
 function make(id) {
   const pre = ["rollover", "consumed", "late"].includes(id), initial = id === "zero" ? "0" : id === "rollover" ? "990" : "100";
   const current2 = pre ? reading(id, id === "rollover" ? "10" : "110", id === "late" ? "2026-09-30T10:00:00+08:00" : "2026-10-26T10:00:00+08:00") : null;
-  return { id, role: "collector", channel: id === "newChannel" ? null : { id: "DEMO-CHANNEL-" + id, version: "4", state: id === "configuration" ? "unknown" : "active" }, epoch: id === "epoch" ? null : { id: "DEMO-EPOCH-A", meter: "DEMO-METER-A", no: 1, initialValue: initial, startedAt: "2026-10-26T08:00:00+08:00" }, initial: reading(id + "-start", initial, id === "late" ? "2026-09-30T08:00:00+08:00" : "2026-10-26T08:00:00+08:00"), current: current2, terminal: id === "gap" ? reading("gap-end", "120", "2026-10-26T12:00:00+08:00") : null, oldReadings: [], transitions: [], usage: id === "consumed" ? { id: "DEMO-INTERVAL-CONSUMED", version: "5", revision: "DEMO-USAGE-OLD-20", quantity: "20", state: "confirmed", readingRevision: current2.revision } : null, oldUsage: [], netConsumed: id === "consumed" ? "15" : "0", configuration: null, sourceComplete: id !== "missing", sourceRead: false, confirmation: null, sourceChanged: false, consumption: null, history: [], error: "", notice: "", queried: false, unknown: id === "unknown" ? { key: "DEMO-USAGE-UNKNOWN-1015", input: "DEMO-USAGE-INPUT-1015", epoch: "DEMO-EPOCH-A", window: "2026-10-26T08:00+08:00 → 2026-10-26T10:00+08:00", segments: "DEMO-SEGMENTS-1015" } : null, form: { code: "A线电力边界", initialValue: "0", epochStarted: "2026-10-26T12:00:00+08:00", readAt: id === "late" ? "2026-09-30T10:00:00+08:00" : "2026-10-26T10:00:00+08:00", value: id === "zero" ? "0" : id === "missing" ? "" : "110", confirmValue: id === "zero" ? "0" : "110", confirmKind: id === "estimate" ? "estimated" : "measured", correctValue: id === "consumed" ? "103" : "115", wrapCount: "1", modulus: "1000", transitionAt: ["replacement", "reset"].includes(id) ? "2026-10-26T12:00:00+08:00" : "2026-10-26T10:00:00+08:00", configFrom: "2026-10-26T08:00:00+08:00", configUntil: "", multiplier: "2", reason: "按原物理表、冻结配置与真实原件办理，缺项不补0。" } };
+  return { id, role: "collector", channel: id === "newChannel" ? null : { id: "DEMO-CHANNEL-" + id, version: "4", state: id === "configuration" ? "unknown" : "active" }, epoch: id === "epoch" ? null : { id: "DEMO-EPOCH-A", meter: "DEMO-METER-A", no: 1, initialValue: initial, startedAt: id === "late" ? "2026-09-01T08:00:00+08:00" : "2026-10-26T08:00:00+08:00" }, initial: reading(id + "-start", initial, id === "late" ? "2026-09-30T08:00:00+08:00" : "2026-10-26T08:00:00+08:00"), current: current2, terminal: id === "gap" ? reading("gap-end", "120", "2026-10-26T12:00:00+08:00") : null, oldReadings: [], transitions: [], usage: id === "consumed" ? { id: "DEMO-INTERVAL-CONSUMED", version: "5", revision: "DEMO-USAGE-OLD-20", quantity: "20", state: "confirmed", readingRevision: current2.revision } : null, oldUsage: [], netConsumed: id === "consumed" ? "15" : "0", configuration: null, sourceComplete: id !== "missing", sourceRead: false, confirmation: null, sourceChanged: false, consumption: null, history: [], error: "", notice: "", queried: false, unknown: id === "unknown" ? { key: "DEMO-USAGE-UNKNOWN-1015", input: "DEMO-USAGE-INPUT-1015", epoch: "DEMO-EPOCH-A", window: "2026-10-26T08:00+08:00 → 2026-10-26T10:00+08:00", segments: "DEMO-SEGMENTS-1015" } : null, form: { code: "A线电力边界", initialValue: "0", epochStarted: "2026-10-26T12:00:00+08:00", readAt: id === "late" ? "2026-09-30T10:00:00+08:00" : "2026-10-26T10:00:00+08:00", value: id === "zero" ? "0" : id === "missing" ? "" : "110", confirmValue: id === "zero" ? "0" : "110", confirmKind: id === "estimate" ? "estimated" : "measured", correctValue: id === "consumed" ? "103" : "115", wrapCount: "1", modulus: "1000", transitionAt: ["replacement", "reset"].includes(id) ? "2026-10-26T12:00:00+08:00" : "2026-10-26T10:00:00+08:00", configFrom: "2026-10-26T08:00:00+08:00", configUntil: "", multiplier: "2", reason: "按原物理表、冻结配置与真实原件办理，缺项不补0。" } };
 }
 export function initialMeteringState() {
   return { selected: "normal", cases: Object.fromEntries(tasks.map((t) => [t.id, make(t.id)])) };
@@ -48,11 +48,16 @@ export function preview(c) {
 export const signature = (c, a) => JSON.stringify({ action: a, form: c.form, channel: c.channel, epoch: c.epoch, current: c.current, usage: c.usage, configuration: c.configuration, transitions: c.transitions, sourceChanged: c.sourceChanged });
 export function queueStatus(c) {
   if (c.unknown) return "原用量未知 · 查原key";
+  if (c.sourceChanged) return "来源变化 · 需重准备";
   if (!c.sourceComplete) return "必要原数值缺失";
   if (c.channel?.state === "retired") return "已退役 · 历史保留";
+  if (c.channel?.state === "restricted") return "回路已限制 · 历史保留";
   if (c.usage?.state === "restricted") return "用量已限制 · 原占用保留";
   if (c.usage) return "标准用量已记 · 经济另办";
   if (c.current?.state === "withdrawn") return "确认已撤回 · 原观察保留";
+  if (c.transitions.length) return "实际变换已记 · 用量另办";
+  if (c.id === "epoch" && c.epoch) return "实际纪元已记 · 不清零仪器";
+  if (c.id === "newChannel" && c.channel) return "边界已登记 · 仍未配置";
   if (c.current?.state === "confirmed") return "读数已确认 · 用量另办";
   if (c.current) return "原观察已收 · 尚未确认";
   if (c.transitions.length) return "实际变换已记";
@@ -97,6 +102,7 @@ export function issue(c, a) {
     if (c.current) return "已有同源/同物理时刻观察，沿原读取或对账，不新key再生。";
     if (["newChannel", "configuration", "epoch", "replacement", "reset"].includes(c.id)) return "本任务只提供当前阶段原件，不添无来源观察。";
     if (!isOffsetDateTime(c.form.readAt) || decimal(c.form.value) === null) return "真实原读数与合法readAt必需，缺值不能0。";
+    if (Date.parse(c.form.readAt) > Date.parse("2026-10-26T16:05:00+08:00") || Date.parse(c.form.readAt) < Date.parse(c.epoch.startedAt)) return "本例观察需位于原epoch起点至真实登记截点16:05之间，不造未来测量或借错纪元。";
     if (c.id === "capture" && (c.form.value !== "110" || c.form.readAt !== "2026-10-26T10:00:00+08:00")) return "必须逐值匹配已捕获event原值/时刻/nativeDigest，不改B后冒原采集。";
   }
   if (["confirm", "correctReading", "withdraw"].includes(a)) {
@@ -154,7 +160,7 @@ function reduceCase(c, a) {
   }
   if (a.type === "observe") {
     const rawKind = c.id === "estimate" ? "estimated" : "actual";
-    patch = { current: { id, createdAt: "2026-10-26T10:05:00+08:00", readAt: c.form.readAt, raw: c.form.value, rawKind, state: "unconfirmed", controlVersion: "1", revision: null, value: null, kind: null }, consumption: c.id === "capture" ? { event: "DEMO-SOURCE-EVENT-1012", targetReading: id, secondEffect: false } : null };
+    patch = { current: { id, createdAt: "2026-10-26T16:05:00+08:00", readAt: c.form.readAt, raw: c.form.value, rawKind, state: "unconfirmed", controlVersion: "1", revision: null, value: null, kind: null }, consumption: c.id === "capture" ? { event: "DEMO-SOURCE-EVENT-1012", targetReading: id, secondEffect: false } : null };
     R = { ...R, readingId: id, readingCreatedAt: patch.current.createdAt, readingControlId: id + "-CONTROL", resolutionId: id + "-RESOLUTION", committedVersion: "1", state: "unconfirmed", confirmationRevisionId: null };
   }
   if (["confirm", "correctReading", "withdraw"].includes(a.type)) {
