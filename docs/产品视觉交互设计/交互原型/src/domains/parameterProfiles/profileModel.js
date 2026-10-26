@@ -1,5 +1,5 @@
-import {digest,canonical} from './profileHash';
-import {isCalendarDate} from '../../shared/calendarTime';
+import {digest,canonical} from './profileHash.js';
+import {isCalendarDate} from '../../shared/calendarTime.js';
 export {digest,canonical};
 export const uuid=n=>`ee020000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 export const TYPE='engineering.routeParameterProfile';
@@ -37,6 +37,7 @@ export const tasks=[
  ['unknown','publish','原发布尝试结果未知','保原键和意图核原回执，不生成新序号或正式对象。','inherit'],
 ].map(([id,action,title,note,policy],i)=>({id,action,title,note,policy,seed:1000+i*100}));
 const clone=x=>JSON.parse(JSON.stringify(x));
+const byteOrder=(a,b)=>{const x=new TextEncoder().encode(a),y=new TextEncoder().encode(b);for(let i=0;i<Math.min(x.length,y.length);i++)if(x[i]!==y[i])return x[i]-y[i];return x.length-y.length;};
 const deepFreeze=o=>{Object.values(o).forEach(v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v))deepFreeze(v)});return Object.freeze(o)};
 const member=(d,sortNo,required=d.defaultRequired)=>({clientLineKey:`参数-${sortNo}`,definitionId:d.id,definitionRevisionId:d.revision,required,sortNo});
 export function linePayload(m){return{definitionId:m.definitionId,definitionRevisionId:m.definitionRevisionId,required:m.required,sortNo:m.sortNo};}
@@ -54,13 +55,13 @@ function fixture(t){
  const draft={id:uuid(b+3),version:t.action==='revise'?'3':'7',revisionId:uuid(b+4),contentDigest:digest(body),body:clone(body),state:t.action==='revise'?'draft':'approved',sourceLines};
  const lowering=members.filter(m=>definitions.find(d=>d.id===m.definitionId)?.defaultRequired&&!m.required).map(m=>m.definitionRevisionId).sort();
  const scope={tenantId:uuid(1),siteIds:[uuid(2)],operationTypeId:body.operationTypeId,profileCode:body.profileCode,baseProfileRevisionId:base,requiredPolicyRevisionId:body.requiredPolicyRevisionId,loweredDefinitionRevisionIds:lowering};
- const dependency={id:uuid(b+20),version:'3',comparison:clone(sources),comparisonDigest:digest(sources)};
+ const dependency={id:uuid(b+20),version:'3',expiresAt:'2026-10-26T18:00:00+08:00',comparison:clone(sources),comparisonDigest:digest(sources)};
  const plan={operationTypeId:body.operationTypeId,profileCode:body.profileCode,baseProfileRevisionId:base,nextRevisionNo:base?3:1,requiredPolicyRevisionId:body.requiredPolicyRevisionId,memberPlan:sourceLines.map(l=>({draftLineId:l.id,clientLineKey:l.clientLineKey,...l.payload})),approvalRequirement:{kind:lowering.length?'limited_default_lowering':'normal',loweredDefinitionRevisionIds:lowering,businessScopeDigest:digest(scope)}};
- const report={id:uuid(b+21),draftRevisionId:draft.revisionId,draftDigest:draft.contentDigest,outcome:'passed',dependencyId:dependency.id,plan,planDigest:digest(plan),guards:guardNames.map(name=>({name,outcome:'passed'})),issues:[]};
+ const report={id:uuid(b+21),draftRevisionId:draft.revisionId,draftDigest:draft.contentDigest,expiresAt:'2026-10-26T18:00:00+08:00',outcome:'passed',dependencyId:dependency.id,plan,planDigest:digest(plan),guards:guardNames.map(name=>({name,outcome:'passed'})),issues:[]};
  const steps=[{id:uuid(b+22),reviewer:'工艺审核 · 何斌',actorId:uuid(40),decision:'approved',required:true,stepVersion:'2',reviewedAt:'2026-10-26T08:00:00+08:00',evidence:uuid(b+25)},{id:uuid(b+23),reviewer:lowering.length?'质量独立审核 · 周敏':'工程独立复核 · 方琳',actorId:uuid(41),decision:'approved',required:true,stepVersion:'2',reviewedAt:'2026-10-26T08:10:00+08:00',evidence:uuid(b+26)}];
- const approval=t.action==='publish'&&t.id!=='emptyDenied'?{id:uuid(b+24),version:'4',state:'active',approvalInstanceId:uuid(b+27),targetCommand:commands.publish,targetCommandRevisionId:uuid(50),draftId:draft.id,draftVersion:draft.version,draftRevisionId:draft.revisionId,draftDigest:draft.contentDigest,sourceLineDigest:digest(sourceLines),scope,dependencyId:dependency.id,dependencyDigest:dependency.comparisonDigest,validationReportId:report.id,planDigest:report.planDigest,workflowPolicyRevisionId:uuid(51),steps,startsAt:'2026-10-26T08:15:00+08:00',expiresAt:'2026-10-26T18:00:00+08:00'}:null;
- const c={task:t.id,phase:t.action,form:{body:clone(body),businessDate:'2026-10-26',reason:'按固定原件编制或发布本工序参数清单。',expectedVersion:draft.version},draft:t.action==='create'?null:draft,sources:clone(sources),originalSources:clone(sources),dependency,report,approval,sourceRead:false,ack:false,error:'',notice:'',history:[],draftHistory:[],formal:null,bindingVersion:approval?.version||null,bindingState:approval?.state||null,role:t.action==='publish'?'publisher':'author',currentAuthority:{author:true,publisher:t.id!=='revoked',reader:true},now:'2026-10-26T09:30:00+08:00',unknown:null,selectedDefinition:definitions[1].id};
- if(t.id==='staleDraft')c.draft.version='4';
+ const approval=t.action==='publish'&&t.id!=='emptyDenied'?{id:uuid(b+24),version:'4',state:'active',approvalInstanceId:uuid(b+27),targetCommand:commands.publish,targetCommandRevisionId:uuid(50),draftId:draft.id,draftVersion:draft.version,draftRevisionId:draft.revisionId,draftDigest:draft.contentDigest,sourceLineDigest:digest(sourceLines),scope,dependencyId:dependency.id,dependencyVersion:dependency.version,dependencyDigest:dependency.comparisonDigest,validationReportId:report.id,planDigest:report.planDigest,executionIntent:{businessDate:'2026-10-26',reason:'按固定原件编制或发布本工序参数清单。'},workflowPolicyRevisionId:uuid(51),steps,startsAt:'2026-10-26T08:15:00+08:00',expiresAt:'2026-10-26T18:00:00+08:00'}:null;
+ const c={task:t.id,phase:t.action,form:{body:clone(body),businessDate:'2026-10-26',reason:'按固定原件编制或发布本工序参数清单。',expectedVersion:draft.version},draft:t.action==='create'?null:draft,sources:clone(sources),originalSources:clone(sources),dependency:t.action==='create'?null:dependency,report:t.action==='create'?null:report,approval,sourceRead:false,ack:false,error:'',notice:'',history:[],draftHistory:[],formal:null,bindingVersion:approval?.version||null,bindingState:approval?.state||null,role:t.action==='publish'?'publisher':'author',currentAuthority:{author:true,publisher:t.id!=='revoked',reader:true},now:'2026-10-26T09:30:00+08:00',unknown:null,selectedDefinition:definitions[1].id};
+ if(t.id==='staleDraft'){c.draft.version='4';c.draft.revisionId=uuid(b+6);c.draft.body.members[1].required=true;c.draft.contentDigest=digest(c.draft.body);c.draft.sourceLines=c.draft.body.members.map((m,i)=>({id:uuid(b+30+i),draftRevisionId:c.draft.revisionId,clientLineKey:m.clientLineKey,lineKind:'profile_member',parentLineId:null,payload:linePayload(m)}));}
  if(t.id==='submitted')c.draft.state='submitted';
  if(t.id==='partial'){c.draft.state='submitted';c.approval=null;c.bindingState=null;c.bindingVersion=null;c.partialSteps=clone(steps);c.partialSteps[1].decision='pending';}
  if(t.id==='baseChanged')c.sources.formalSeries.push({id:uuid(b+5),revisionNo:3});
@@ -125,19 +126,22 @@ export function validate(c){
  const p=policyIssues(c);if(p.length)return p.join(' ');
  if(!c.sources.baseBirthComplete)return '缺原基版完整出生链，请补原转换、批准与全部成员来源。';
  const a=c.approval;if(!a||c.bindingState!=='active')return '缺本稿有效的独立发布绑定；阅读确认或重新准备不能产生批准。';
+ if(digest(a)!==digest(fixedApprovals[c.task]))return '独立批准原件与本任务已归档原件不一致，不能由输入修改审核步骤或范围。';
+ if(c.dependency.version!==a.dependencyVersion||c.now>=c.dependency.expiresAt||c.now>=c.report.expiresAt)return '原报告或依赖版本/有效窗口已变化，请重新校验和独立审核。';
+ if(c.form.businessDate!==a.executionIntent.businessDate||c.form.reason!==a.executionIntent.reason)return '本次业务日或发布原因与原批准意图不同，请重新核对和送审；查阅不能扩展原批准。';
  if(a.steps.some(st=>st.required&&st.decision!=='approved')||a.steps.some(st=>st.actorId===actors.author.id))return '独立审核步骤尚未全部真实完成，编制人不能代独立审核。';
  if(a.targetCommand!==commands.publish||a.targetCommandRevisionId!==uuid(50)||a.draftId!==c.draft.id||a.draftVersion!==c.draft.version||a.draftRevisionId!==c.draft.revisionId||a.draftDigest!==c.draft.contentDigest||a.draftDigest!==digest(c.form.body)||a.sourceLineDigest!==digest(c.draft.sourceLines)||a.validationReportId!==c.report.id||a.dependencyId!==c.dependency.id||a.dependencyDigest!==c.dependency.comparisonDigest||a.planDigest!==c.report.planDigest)return '现稿、源行、报告、依赖或目标与原批准绑定不一致，不能借用另一份批准。';
  if(c.bindingVersion!==a.version)return '批准绑定版本已变化，请核原处置和当前可消费范围。';
- if(c.now<a.startsAt||c.now>a.expiresAt)return '本次执行已超原批准窗口；保历史审核事实，重新办理今天的发布依据。';
- if(c.report.outcome!=='passed'||c.report.guards.length!==12||new Set(c.report.guards.map(g=>g.name)).size!==12||c.report.guards.some(g=>g.outcome!=='passed')||c.report.issues.length||c.report.planDigest!==digest(c.report.plan))return '没有本稿有效的完整通过报告，不能以校验完成代校验通过。';
+ if(c.now<a.startsAt||c.now>=a.expiresAt)return '本次执行已超原批准窗口；保历史审核事实，重新办理今天的发布依据。';
+ if(c.report.outcome!=='passed'||c.report.guards.length!==12||new Set(c.report.guards.map(g=>g.name)).size!==12||c.report.guards.some(g=>g.outcome!=='passed'||!guardNames.includes(g.name))||c.report.issues.length||c.report.planDigest!==digest(c.report.plan))return '没有本稿有效的完整通过报告，不能以校验完成代校验通过。';
  if(digest(c.sources)!==c.dependency.comparisonDigest)return '当前外部来源或同码修订已变化；固定定义版不改，但需重新校验和独立审核。';
  const sorted=c.sources.formalSeries.slice().sort((x,y)=>x.revisionNo-y.revisionNo),base=sorted.at(-1);
  if((base?.id||null)!==c.form.body.baseProfileRevisionId||c.report.plan.nextRevisionNo!==(base?base.revisionNo+1:1))return '当前基版不是同工序同码最高正式版，请重新准备，不能自动改序号。';
  if(c.report.plan.nextRevisionNo>2147483647)return '正式修订序号已超整数范围，不能继续发布。';
  const lowered=c.form.body.members.filter(m=>definitions.find(d=>d.id===m.definitionId)?.defaultRequired&&!m.required).map(m=>m.definitionRevisionId).sort();
  if(c.report.plan.approvalRequirement.businessScopeDigest!==digest(a.scope)||canonical(a.scope.loweredDefinitionRevisionIds)!==canonical(lowered)||a.scope.operationTypeId!==c.form.body.operationTypeId||a.scope.profileCode!==c.form.body.profileCode||a.scope.baseProfileRevisionId!==c.form.body.baseProfileRevisionId||a.scope.requiredPolicyRevisionId!==c.form.body.requiredPolicyRevisionId)return '降低默认必填的原范围或本清单业务范围不一致，请独立重审。';
- const expected=c.draft.sourceLines.map(l=>({clientLineKey:l.clientLineKey,...l.payload})).sort((a,b)=>a.clientLineKey.localeCompare(b.clientLineKey));
- const actual=c.form.body.members.slice().sort((a,b)=>a.clientLineKey.localeCompare(b.clientLineKey));if(canonical(expected)!==canonical(actual))return '正文与全部原成员源行不一一对应。';
+ const expected=c.draft.sourceLines.map(l=>({clientLineKey:l.clientLineKey,...l.payload})).sort((a,b)=>byteOrder(a.clientLineKey,b.clientLineKey));
+ const actual=c.form.body.members.slice().sort((a,b)=>byteOrder(a.clientLineKey,b.clientLineKey));if(canonical(expected)!==canonical(actual))return '正文与全部原成员源行不一一对应。';
  return '';
 }
 export function request(c){
@@ -148,15 +152,15 @@ export function request(c){
  return {nativeRequest,logical:{schemaVersion:'mes.logical-business.design.509.1',actionVariantKey:identities[c.phase].av,commandCode:command,business}};
 }
 export function frame(c){return digest({phase:c.phase,role:c.role,form:c.form,draft:c.draft,sources:c.sources,bindingState:c.bindingState,bindingVersion:c.bindingVersion,now:c.now});}
-function save(c){const n=c.history.length+1,t=tasks.find(t=>t.id===c.task),b=t.seed+50+n*10,body=clone(c.form.body),old=c.draft;const version=old?String(BigInt(old.version)+1n):'1',revisionId=uuid(b+1),id=old?.id||uuid(b);
+function save(c){const n=c.history.length+1,t=tasks.find(t=>t.id===c.task),b=t.seed*1000000+n*10000,body=clone(c.form.body),old=c.draft;const version=old?String(BigInt(old.version)+1n):'1',revisionId=uuid(b+1),id=old?.id||uuid(b);
  const sourceLines=body.members.map((m,i)=>({id:uuid(b+100+i),draftRevisionId:revisionId,clientLineKey:m.clientLineKey,lineKind:'profile_member',parentLineId:null,payload:linePayload(m)}));
  const result={draftId:id,draftVersion:version,draftRevisionId:revisionId,contentDigest:digest(body),draftType:TYPE,state:'draft',memberCount:body.members.length,memberSources:sourceLines.map(l=>({clientLineKey:l.clientLineKey,draftLineId:l.id}))};
  const draft={id,version,revisionId,contentDigest:result.contentDigest,body,state:'draft',sourceLines};return{draft,result,old:old?clone(old):null};}
-function publish(c){const t=tasks.find(t=>t.id===c.task),base=t.seed+80,id=uuid(base),body=c.form.body,memberMappings=c.draft.sourceLines.map((l,i)=>({clientLineKey:l.clientLineKey,draftLineId:l.id,memberId:uuid(base+100+i),originId:uuid(base+200+i)})).sort((a,b)=>a.clientLineKey.localeCompare(b.clientLineKey));
- const members=body.members.map(m=>{const map=memberMappings.find(x=>x.clientLineKey===m.clientLineKey);return{id:map.memberId,tenant_id:uuid(1),profile_revision_id:id,operation_type_id:body.operationTypeId,definition_id:m.definitionId,definition_revision_id:m.definitionRevisionId,scope_kind:'route_step',required:m.required,sort_no:Number(m.sortNo)}}).sort((a,b)=>a.definition_id.localeCompare(b.definition_id));
+function publish(c){const t=tasks.find(t=>t.id===c.task),base=t.seed*1000000+900000,id=uuid(base),body=c.form.body,memberMappings=c.draft.sourceLines.map((l,i)=>({clientLineKey:l.clientLineKey,draftLineId:l.id,memberId:uuid(base+1000+i),originId:uuid(base+3000+i)})).sort((a,b)=>byteOrder(a.clientLineKey,b.clientLineKey));
+ const members=body.members.map(m=>{const map=memberMappings.find(x=>x.clientLineKey===m.clientLineKey);return{id:map.memberId,tenant_id:uuid(1),profile_revision_id:id,operation_type_id:body.operationTypeId,definition_id:m.definitionId,definition_revision_id:m.definitionRevisionId,scope_kind:'route_step',required:m.required,sort_no:Number(m.sortNo)}}).sort((a,b)=>a.sort_no-b.sort_no||a.definition_id.localeCompare(b.definition_id)||a.id.localeCompare(b.id));
  const content={schemaVersion:'route.parameter-profile.content.1',profile:{id,tenant_id:uuid(1),operation_type_id:body.operationTypeId,profile_code:body.profileCode,revision_no:c.report.plan.nextRevisionNo,source_schema_revision_id:uuid(32),required_policy_revision_id:body.requiredPolicyRevisionId},members};
  const result={profileRevisionId:id,formalSubjectId:uuid(base+1),conversionId:uuid(base+2),sourceDraftId:c.draft.id,sourceDraftRevisionId:c.draft.revisionId,sourceDraftVersion:String(BigInt(c.draft.version)+1n),approvalBindingId:c.approval.id,approvalBindingVersion:String(BigInt(c.bindingVersion)+1n),draftDigest:c.draft.contentDigest,profileContentDigest:digest(content),memberMappingDigest:digest(memberMappings),memberCount:members.length,memberMappings,revisionNo:c.report.plan.nextRevisionNo,lineageContractCode:'route.parameter-profile.lineage.1',state:'published'};
- return{result,content,sourceDraft:clone(c.draft),approval:clone(c.approval),origins:memberMappings.map(m=>({id:m.originId,tenant_id:uuid(1),profile_revision_id:id,member_id:m.memberId,conversion_id:result.conversionId,draft_revision_id:result.sourceDraftRevisionId,draft_line_id:m.draftLineId,formal_subject_id:result.formalSubjectId,receipt_id:uuid(base+3),source_line_kind:'profile_member'}))};
+ return{result,content,sourceDraft:clone(c.draft),approval:clone(c.approval),origins:memberMappings.map(m=>({id:m.originId,tenant_id:uuid(1),created_at:c.now,created_by:actors[c.role].id,profile_revision_id:id,member_id:m.memberId,conversion_id:result.conversionId,draft_revision_id:result.sourceDraftRevisionId,draft_line_id:m.draftLineId,formal_subject_id:result.formalSubjectId,receipt_id:uuid(base+3),source_line_kind:'profile_member'}))};
 }
 export function profileReducer(s,a){
  if(a.type==='mount')return{...s,panel:null,cases:Object.fromEntries(Object.entries(s.cases).map(([id,c])=>[id,{...c,sourceRead:false,ack:false,error:''}]))};
@@ -166,13 +170,15 @@ export function profileReducer(s,a){
  if(a.type==='role'&&actors[a.role]){c.role=a.role;clear();return{...put(),panel:null};}
  if(a.type==='header'&&c.phase!=='publish'){if(['profileCode','operationTypeId','baseProfileRevisionId','requiredPolicyRevisionId'].includes(a.key))c.form.body[a.key]=a.value;clear();return{...put(),panel:null};}
  if(a.type==='form'){if(['businessDate','reason','expectedVersion'].includes(a.key))c.form[a.key]=String(a.value);clear();return{...put(),panel:null};}
- if(a.type==='member'&&c.phase!=='publish'){const m=c.form.body.members[a.index];if(m){if(a.key==='definitionId'){const d=definitions.find(x=>x.id===a.value);if(d){m.definitionId=d.id;m.definitionRevisionId=d.revision;}}else if(['clientLineKey','sortNo','required','definitionRevisionId'].includes(a.key))m[a.key]=a.value;}clear();return{...put(),panel:null};}
+ if(a.type==='member'&&c.phase!=='publish'){const m=c.form.body.members[a.index];if(m){if(a.key==='definitionId'){const d=definitions.find(x=>x.id===a.value);if(d){m.definitionId=d.id;m.definitionRevisionId=d.revision;}}else if(['clientLineKey','sortNo','required','definitionRevisionId'].includes(a.key))m[a.key]=a.key==='sortNo'&&/^[1-9]\d{0,9}$/.test(String(a.value))&&BigInt(String(a.value))<=2147483647n?Number(a.value):a.value;}clear();return{...put(),panel:null};}
  if(a.type==='add'&&c.phase!=='publish'){const d=definitions.find(x=>x.id===c.selectedDefinition),sort=Math.max(0,...c.form.body.members.map(m=>Number(m.sortNo)||0))+1;c.form.body.members.push(member(d,sort));clear();return{...put(),panel:null};}
  if(a.type==='chooseDefinition'){c.selectedDefinition=a.id;return put();}
  if(a.type==='remove'&&c.phase!=='publish'){c.form.body.members.splice(a.index,1);clear();return{...put(),panel:null};}
  if(a.type==='editSaved'&&c.draft?.state==='draft'){c.phase='revise';c.form.body=clone(c.draft.body);c.form.expectedVersion=c.draft.version;clear();return{...put(),panel:null};}
  if(a.type==='publishSaved'&&c.draft){c.phase='publish';c.form.body=clone(c.draft.body);clear();return{...put(),panel:null};}
- if(a.type==='read'){c.sourceRead=true;c.notice='已查阅本轮具名来源；查阅不产生批准或改变来源状态。';return put();}
+ if(a.type==='viewSource')return{...s,panel:{kind:'source'}};
+ if(a.type==='history')return{...s,panel:{kind:'history',index:a.index}};
+ if(a.type==='read'){c.sourceRead=true;c.notice='已查阅本轮具名来源；查阅不产生批准或改变来源状态。';return{...put(),panel:null};}
  if(a.type==='open'){const error=validate(c);if(error){c.error=error;return put();}if(!c.sourceRead){c.error='请先查看当前源与原审核依据。';return put();}c.ack=false;return{...put(),panel:{kind:'confirm',frame:frame(c)}};}
  if(a.type==='ack'){c.ack=!!a.value;return put();}
  if(a.type==='close')return{...s,panel:null};
@@ -180,9 +186,9 @@ export function profileReducer(s,a){
  if(a.type!=='submit')return s;
  const error=validate(c);if(error){c.error=error;return{...put(),panel:null};}
  if(!c.sourceRead||!c.ack||s.panel?.kind!=='confirm'||s.panel.frame!==frame(c)){c.error='本轮查阅、确认或输入已变化，请重新核对本次内容。';return{...put(),panel:null};}
- const input=request(c),phase=c.phase,t=tasks.find(t=>t.id===c.task),receiptId=uuid(t.seed+83),original={draft:clone(c.draft),sources:clone(c.sources),approval:clone(c.approval)};let result,affected,extra;
+ const input=request(c),phase=c.phase,t=tasks.find(t=>t.id===c.task),receiptId=uuid(phase==='publish'?t.seed*1000000+900003:t.seed*1000000+(c.history.length+1)*10000+2),original={draft:clone(c.draft),sources:clone(c.sources),approval:clone(c.approval)};let result,affected,extra;
  if(phase==='publish'){extra=publish(c);result=extra.result;c.formal=clone(extra);c.draft.version=result.sourceDraftVersion;c.draft.state='converted';c.bindingVersion=result.approvalBindingVersion;c.bindingState='consumed';affected=[{objectType:'domain_draft',objectId:c.draft.id,revisionRef:{kind:'cas',committedVersion:c.draft.version}},{objectType:'approval_command_binding',objectId:c.approval.id,revisionRef:{kind:'cas',committedVersion:c.bindingVersion}}];}
- else{extra=save(c);result=extra.result;if(extra.old)c.draftHistory.push(extra.old);c.draft=extra.draft;c.form.expectedVersion=c.draft.version;c.approval=null;c.bindingState=null;c.bindingVersion=null;affected=[{objectType:'domain_draft',objectId:c.draft.id,revisionRef:{kind:'cas',committedVersion:c.draft.version}}];}
+ else{extra=save(c);result=extra.result;if(extra.old)c.draftHistory.push(extra.old);c.draft=extra.draft;c.form.expectedVersion=c.draft.version;c.approval=null;c.bindingState=null;c.bindingVersion=null;c.report=null;c.dependency=null;affected=[{objectType:'domain_draft',objectId:c.draft.id,revisionRef:{kind:'cas',committedVersion:c.draft.version}}];}
  const response={status:'completed',receipt:{receiptId,commandCode:commands[phase],idempotencyKey:input.nativeRequest.idempotencyKey,resultKind:phase==='publish'?'suite_published':'draft',completedAt:c.now,replayed:false,affectedObjects:affected},result};
  c.history.push({phase,input,response,original,extra});c.sourceRead=false;c.ack=false;c.error='';c.notice=phase==='publish'?'本清单已正式出生；既有路线仍引用其原版，未自动升级。':'草稿已保存；新正文、原值与全部源行保留，尚无本稿发布批准。';return{...put(),panel:{kind:'result'}};
 }

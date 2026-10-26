@@ -13,3 +13,5 @@ assert(!('totalAmount'in view(initial())));assert(!('totalQuantity'in view(initi
 
 for(const [key,value]of [['sample','UNKNOWN'],['currency','EUR'],['readState','UNKNOWN']]){const s=initial();s[key]=value;assert.equal(view(s).readable,false);assert.deepEqual(metrics(s),[]);}
 for(const mutate of [r=>r.source.grain='OTHER',r=>r.unit='USD',r=>r.source.scope='OTHER',r=>r.source.basis='predicted']){const r=metrics(initial()).find(r=>r.id==='overdue');mutate(r);assert.equal(comparison(r).state,'incomparable');}
+
+const windows=metrics(initial());for(const r of windows){assert.equal(r.source.windowKind,['production','energy','downtime'].includes(r.id)?'interval':r.id==='cost'?'calculation_period':'point_in_time');}const badWindow=windows.find(r=>r.id==='overdue');badWindow.source.windowKind='interval';assert.equal(comparison(badWindow).state,'incomparable');console.log('Window kinds distinguish stock/flow/calculation period and bind independent comparisons.');
