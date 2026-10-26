@@ -24,6 +24,7 @@ const ShippingWorkspace = lazy(() => import('./domains/shipping/ShippingWorkspac
 const EquipmentCareWorkspace = lazy(() => import('./domains/equipmentCare/EquipmentCareWorkspace'));
 const EquipmentMaintenanceWorkspace = lazy(() => import('./domains/equipmentMaintenance/EquipmentMaintenanceWorkspace'));
 const EquipmentQualificationWorkspace = lazy(() => import('./domains/equipmentQualification/EquipmentQualificationWorkspace'));
+const PeopleQualificationsWorkspace = lazy(() => import('./domains/peopleQualifications/PeopleQualificationsWorkspace'));
 const TransportDeliveryWorkspace = lazy(() => import('./domains/transportDelivery/TransportDeliveryWorkspace'));
 
 const navigation = [
@@ -36,6 +37,7 @@ const navigation = [
   { id:'quality', name:'质量与处置', short:'质量', icon:ShieldCheck, description:'保留原检验，处置批准与实际用途放行分两步。' },
   { id:'procurement', name:'采购与供应', short:'采购', icon:FileText, description:'逐行核需求、审核指定报价修订，采购和实收分责办理。' },
   { id:'finance', name:'资金与核销', short:'资金', icon:Buildings, description:'核真实款与真实债务，分别看核销、用途、余额与原估值。' },
+  { id:'people', name:'人事与资格', short:'人事', icon:Users, description:'员工档案、有效任职、合同与作业资格分开办理；行政归口不代真实雇主，资格不代开工许可。' },
   { id:'reports', name:'报表与经营', short:'报表', icon:ChartBar, description:'先看口径、截止与完整性，再进入获权来源。' },
   { id:'collaboration', name:'跨岗协同', short:'协同', icon:ShareNetwork, description:'看清前岗已完成什么、本岗接什么、下一步交给谁。' },
   { id:'messages', name:'任务消息', short:'消息', icon:Tray, description:'查看与当前任务相关的提醒；已通知不代表业务已完成。' },
@@ -90,7 +92,7 @@ export function App() {
   const isPlanning=route==='planning';
   const parentRoute=['equipment-maintenance','equipment-qualification'].includes(route)?'equipment':route==='reporting'?'production':['tooling-custody','tooling-lifecycle'].includes(route)?'tooling':['inventory','stocktake','shipping','transport-delivery'].includes(route)?'warehouse':route==='purchase-order'?'procurement':['inspection','inspection-standards'].includes(route)?'quality':['payments','sales-settlement','invoicing','costing','expenses'].includes(route)?'finance':route;
   const currentNav=navigation.find(x=>x.id===parentRoute) || navigation[0];
-  const DomainView={equipment:EquipmentCareWorkspace,'equipment-maintenance':EquipmentMaintenanceWorkspace,'equipment-qualification':EquipmentQualificationWorkspace,quality:QualityWorkspace,procurement:ProcurementWorkspace,finance:FinanceWorkspace,'purchase-order':PurchaseOrderWorkspace,inspection:InspectionWorkspace,payments:PaymentsWorkspace,warehouse:ReceivingWorkspace,'inspection-standards':InspectionStandardsWorkspace,'sales-settlement':SalesSettlementWorkspace,production:ExecutionWorkspace,reporting:ReportingWorkspace,inventory:InventoryWorkspace,tooling:ToolingWorkspace,'tooling-custody':ToolingCustodyWorkspace,'tooling-lifecycle':ToolingLifecycleWorkspace,invoicing:InvoicingWorkspace,stocktake:StocktakeWorkspace,shipping:ShippingWorkspace,'transport-delivery':TransportDeliveryWorkspace,costing:CostingWorkspace,expenses:ExpensesWorkspace}[route];
+  const DomainView={people:PeopleQualificationsWorkspace,equipment:EquipmentCareWorkspace,'equipment-maintenance':EquipmentMaintenanceWorkspace,'equipment-qualification':EquipmentQualificationWorkspace,quality:QualityWorkspace,procurement:ProcurementWorkspace,finance:FinanceWorkspace,'purchase-order':PurchaseOrderWorkspace,inspection:InspectionWorkspace,payments:PaymentsWorkspace,warehouse:ReceivingWorkspace,'inspection-standards':InspectionStandardsWorkspace,'sales-settlement':SalesSettlementWorkspace,production:ExecutionWorkspace,reporting:ReportingWorkspace,inventory:InventoryWorkspace,tooling:ToolingWorkspace,'tooling-custody':ToolingCustodyWorkspace,'tooling-lifecycle':ToolingLifecycleWorkspace,invoicing:InvoicingWorkspace,stocktake:StocktakeWorkspace,shipping:ShippingWorkspace,'transport-delivery':TransportDeliveryWorkspace,costing:CostingWorkspace,expenses:ExpensesWorkspace}[route];
   const visibleTasks=tasks.filter(x=>`${x.id} ${x.product} ${x.process} ${x.resource}`.toLowerCase().includes(search.toLowerCase()));
   const checkIcons={source:Buildings,customer:Users,quality:ShieldCheck,site:Warning};
   const readyAction=()=>open(released?'releaseResult':scenario==='unknown'?'unknown':'release',released?'本次合成释放结果':scenario==='unknown'?'核对原释放结果':'正式释放前的条件核对');
