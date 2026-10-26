@@ -31,3 +31,14 @@
 EQ03独立验收/测试映射/有限恢复、明确停机结束由后继页面承接，本页没有假复验/开机按钮。材料原量unknown、known0带正件预算、多源/多件/分类组、外部多人/所有维修策略与停止后重新派工作业、完整反向下游、真实批准/锁/ACL及全部Schema校验未在本代表完成。渠道未声明的两材料logical不擅加originContext，更不推全端许可。
 
 《有限业务核查.mjs》覆盖15身份与主要正常/负例；内存打包、公共Provider内SSR与CSS解析通过。来源指纹和节点核对不代语义/浏览器/运行验收。协调者依操作脚本实际浏览器验收；本子任务未开浏览器、未改公共入口/共享/记忆/费用/导航/Git。
+
+
+## 2026-10-26 EQ02报障本人承责实际维修主线集成
+
+接入#equipment-maintenance与设备子导航，现24个部分工作区，非完整24工作区/六端。根阅读README/脚本/模型守卫与关键事实；回读484 acceptAssignment/startWork/submitCompletion B/R及465 recordPartUse/correctRecord B/R根，457真实物料职责§1—5和partUse outcome全部字段；未冒15项全部深层原件/私有source/writer已读透或运行验收。材料两身份不套equipment484泛结果。
+
+实际浏览器直接首报→reported/资格restricted；主管offer后本人责任仍NULL；切陈工触摸签认，最终记录按钮因准确仅interactive_desktop阻断；回桌面本人accept才取得原offer责任；实际10:05开工。原holder100安装40→旧60/在役40，再沿原安装拆出10→旧60/新holder10/在役30，旧许可不随拆出复生、无再次领料/退仓。实际repaired/试机pass/14:00完工→awaiting_acceptance(v7)/restricted，hold与未知占用保留，无开停机指令。截图maintenance-completed-awaiting-acceptance.jpg，控制台警告/错误空。
+
+将EQ01真实日期校验抽到shared/calendarTime.js，EQ01保持timeValid别名，EQ02带时区时刻和当地日级观察复用真日历。拒不存在日期、24点归一化和缺时区，闰日/毫秒/UTC正常；新verify-calendar与EQ01/02有限脚本通过，最终公共build通过。局部小字号升12。
+
+草稿转换、邀约拒绝、真实损耗、退回重开、停止/取消/结案、误记反向/全部unknown等其余分支尚未根浏览器验证；全原件/金额成本/并发/权限与六端不因有限模型通过关闭。下一根审EQ03独立双类验收及有限恢复、HR01，再继续SHOP02正式转换更正/SHOP03、销售工程/平台运营/统一上下文和全六端。goal active。

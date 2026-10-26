@@ -1,3 +1,4 @@
+import {isOffsetDateTime} from '../../shared/calendarTime.js';
 export const tasks = [{ id: "new", code: "DEMO-EQ-701", title: "新设备定义、资源与投用准备", note: "设备定义、生产资源、容量日历和投用分别形成；投用记录不授技术ready或机器启动。" }, { id: "capacity", code: "DEMO-EQ-702", title: "共享容量与工作日历", note: "共享工位容量不等每小时产能；发表计划能力不清现实hold、不补idle。" }, { id: "restriction", code: "DEMO-EQ-703", title: "有据限制技术资格", note: "具体Scope和实际安全观察单独记录，旧投用事实保留，不发送停机命令。" }, { id: "missing", code: "DEMO-EQ-704", title: "当前来源缺证", note: "证据/完整影响未齐，保编制不冒完整正式发布。" }, { id: "changed", code: "DEMO-EQ-705", title: "准备后版本来源变化", note: "旧定义和原资源保留，须回完整准备，不能改报告ID沿旧来源。" }, { id: "unknown", code: "DEMO-EQ-706", title: "原日历发布结果未知", note: "保原resource/capacity/window/输入/key，只查原回执，不再发布补结果。" }];
 export const roles = [{ id: "master", name: "林工 · 另授设备主数据" }, { id: "publisher", name: "周工 · 定义/资源发布" }, { id: "technical", name: "王工 · 投用/资格责任" }];
 export const actions = { create: { command: "master.equipment.createDraft", label: "登记设备定义草稿", role: "master" }, revise: { command: "master.equipment.reviseDraft", label: "修订设备定义草稿", role: "master" }, publish: { command: "master.equipment.publishDraft", label: "发布正式设备定义", role: "publisher" }, resource: { command: "productionResource.register", label: "登记对应生产资源", role: "publisher" }, pool: { command: "resourcePool.register", label: "登记独立容量池", role: "publisher" }, capacity: { command: "resource.publishCapacity", label: "发布有限窗容量", role: "publisher" }, calendar: { command: "resource.publishCalendar", label: "发布工作日历", role: "publisher" }, commission: { command: "equipment.recordCommissioning", label: "记录实际投用事实", role: "technical" }, restrict: { command: "equipment.restrictQualification", label: "登记当前Scope限制", role: "technical" } };
@@ -29,7 +30,7 @@ export function queueStatus(c) {
   return c.draft ? "草稿已记 · 未正式" : "待设备真实定义";
 }
 export const token = (c, a) => JSON.stringify({ action: a, equipment: c.equipment, resource: c.resource, capacity: c.capacity, draft: c.draft, qualification: c.qualification, form: c.form });
-export function timeValid(t){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/.exec(t||'');if(!m)return false;const[y,mo,d,h,mi,se]=m.slice(1,7).map(x=>x===undefined?0:Number(x)),leap=y%4===0&&(y%100!==0||y%400===0),days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];return y>0&&mo>0&&mo<13&&d>0&&d<=days[mo-1]&&h<24&&mi<60&&se<60&&Number.isFinite(Date.parse(t));}
+export const timeValid = isOffsetDateTime;
 export function issue(c, a) {
   if (a === "query") return c.unknown ? "" : "当前无原日历未知。";
   if (c.unknown) return "原日历发布效力未知，保原输入/window/resource/key，只查原回执。";
