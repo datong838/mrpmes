@@ -209,3 +209,11 @@ EQ03时间复用shared/calendarTime.js，补当前读取截点非法日历时返
 根读README/操作脚本、三物理B/R根的required/包装，未全展开request/qualityIntent深层引用，不冒全部合同读透。16身份有限模型及构建通过。浏览器原已派60（已加工20/未加工40）独立案例，依次process_now10、bind_processed10、return_unprocessed10：在外责任50→40→30；首笔产生新实际负投入，第二笔新负投入空引用原20加工事实，第三笔保DEMO-RAW-LOT-60/hold、不造加工终点。原回执和历史分别保留；不是质量放行或成本/付款完成。截图public/qa/subcontract-three-receipt-effects.jpg。
 
 协议物化发布、直交两模式、辅料pending补核、商业核价、unknown及完整六端尚未根浏览器验，沿03脚本待办；本地摘要不冒全部committed/可信source/canonical。现28个部分工作区；HR02待根审，SHOP02现代草稿桥仍待准确提案，goal active。
+
+
+## HR02根有限集成（2026-10-26）
+#payroll-calculation接人事子导航。根读两准确B/R（省略重复正整数regex输出）、347工资贡献语义全文及515工资草算段；515合并输出曾截断，不冒全人事语义读透。模型脚本/构建通过。
+
+浏览器完整原源草算2790→保PAYROLL-RUN-1；切独立劳动更正后旧准备阻断，重读/查阅后新run2890，原版仍2790、同范围差100明确非新增义务。缺EMP2劳动月载荷时完整total=NULL，已知小计另标、仍仅两原run，不造成功R。已有原run后切人事目的，不展示员工/金额/worker历史，只留安全接力说明。截图public/qa/payroll-recompute-difference100.jpg。提成、异常/signed、unknown/全部本人撤权及六端仍未根浏览器核，SSR/模型不代这些验收。
+
+现29个部分工作区。新增《现代草稿衔接差异提案》明确旧staged.3封闭body不能保存现代必需qualityScope，建议现代草稿准确修订/保原件/新revision重批及一次转化；未改现行Schema/选择/161，未伪造转换成功。三子agent新独占ENE02/BUY04/HR03进行中，尚未验收。
