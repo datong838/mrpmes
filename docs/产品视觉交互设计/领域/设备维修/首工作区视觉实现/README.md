@@ -32,3 +32,14 @@
 ## 验证与交接
 
 《有限业务核查.mjs》检查九动作分层与关键负例；另外执行JSX/JS内存打包、Provider内SSR与CSS解析，结果和代码指纹写入来源映射。此为有限模型/静态检查，不代浏览器、六端验收或产品运行验收。协调者按《操作脚本与待验收.md》集成后检查实际键盘、提示、焦点、窄屏与状态保留。
+
+
+## 2026-10-26 EQ01设备定义资源投用主线集成
+
+接入#equipment与设备资源主导航，现23个工作区的部分代表场景，非23完整工作区/六端。根回读模型/操作脚本及484 recordCommissioning B/R、483定义publish B/R、484 productionResource.register B/R，容量/日历两payload及正文§7已在前轮核差异；没有声称九身份全深层source/writer读透。
+
+浏览器：新设备参数空白草稿v1，产能改真实0修订v2；正式发布publishedRevisionId/sourceDraftRevisionId同R2，无生产资源/资格。独立登记resource且身份不同，actualState仍unknown；共享有限窗容量6，再同父容量工作日历work6/hold2；技术岗独立投用后commissioning_recorded_pending_qualification/qualification unknown，现实占用未知及原hold保留，无开停机指令/再次领料。截图equipment-commissioned-awaits-qualification.jpg。未走池登记/Scope限制/全部缺源未知或窄屏键盘浏览器，不能按有限模型代全部原型验收。
+
+修正日期parser：带时区且真实日历合法，拒2027-02-30/无时区，接受2028闰日；有限脚本已加入并通过，公共build exit0。最小9/10/11号升12，投用效力用通俗中文而非直接堆协议字段。独占及非工作日历分支仍保能力与已确认局部差异提案，提示改为“冲突已单列、尚未采用修订”，未改原Schema/161。
+
+下一审EQ02实际维修、EQ03复验有限恢复与HR01；SHOP02正式转换/更正、SHOP03、销售工程/平台运营/统一上下文/全六端及已有工作区剩余分支继续。goal active，本地波次提交不暂停。

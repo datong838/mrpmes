@@ -29,7 +29,7 @@ export function queueStatus(c) {
   return c.draft ? "草稿已记 · 未正式" : "待设备真实定义";
 }
 export const token = (c, a) => JSON.stringify({ action: a, equipment: c.equipment, resource: c.resource, capacity: c.capacity, draft: c.draft, qualification: c.qualification, form: c.form });
-const timeValid = (t) => /(Z|[+-]\d{2}:\d{2})$/.test(t) && !Number.isNaN(Date.parse(t));
+export function timeValid(t){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/.exec(t||'');if(!m)return false;const[y,mo,d,h,mi,se]=m.slice(1,7).map(x=>x===undefined?0:Number(x)),leap=y%4===0&&(y%100!==0||y%400===0),days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];return y>0&&mo>0&&mo<13&&d>0&&d<=days[mo-1]&&h<24&&mi<60&&se<60&&Number.isFinite(Date.parse(t));}
 export function issue(c, a) {
   if (a === "query") return c.unknown ? "" : "当前无原日历未知。";
   if (c.unknown) return "原日历发布效力未知，保原输入/window/resource/key，只查原回执。";
@@ -60,14 +60,14 @@ export function issue(c, a) {
   }
   if (a === "capacity") {
     if (c.capacity) return "本有限包本窗容量已记，不覆盖原版。";
-    if (c.form.mode === "exclusive") return "独占能力保留；当前原B exclusive required/not闭合性待协调者复核，本包不假通过或改Schema。";
+    if (c.form.mode === "exclusive") return "独占能力保留；原契约独占分支冲突已单列差异提案，尚未采用修订；不冒已发布。";
     if (numberValue(c.form.capacity) === null || numberValue(c.form.capacity) <= 0n) return "共享同时容量须真实正量/同UOM，不是每小时产量或默认1。";
   }
   if (a === "calendar") {
     if (!c.capacity) return "先有明确父capacityRevision。";
     if (c.calendar) return "本窗日历已记，不重复生成。";
     if (Date.parse(c.form.from) < Date.parse(c.capacity.from) || Date.parse(c.form.until) > Date.parse(c.capacity.until)) return "日历覆盖窗必须在明确父容量有效窗内，不能越界借旧父。";
-    if (c.form.intervalKind !== "working") return "原B非working/hold空值条件闭合性待核，本包仅working+holdAllowed=true代表；能力不删除。";
+    if (c.form.intervalKind !== "working") return "原契约非工作/空值分支冲突已单列提案；本例仅共享工作段且允许hold，其他能力保留待修订。";
     if (numberValue(c.form.workCapacity) === null || numberValue(c.form.holdCapacity) === null || numberValue(c.form.workCapacity) <= 0n || numberValue(c.form.holdCapacity) <= 0n) return "本共享working段需正work/hold量、同父UOM。";
     if (numberValue(c.form.workCapacity) > numberValue(c.capacity.quantity) || numberValue(c.form.holdCapacity) > numberValue(c.capacity.quantity)) return "单段容量不可越本例已发布父量，全部实际预订/hold影响仍服务核。";
   }
