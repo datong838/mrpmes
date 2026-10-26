@@ -15,7 +15,7 @@ export function readTaskRoute(hash) {
   const taskRequested = taskValues.length > 0;
   const taskKey = taskValues.length === 1 && taskValues[0] === recoveryTaskKey ? recoveryTaskKey : null;
   const route = routePart || 'planning';
-  const supported = ['task-route', 'production-remainder'].includes(route);
+  const supported = ['task-route', 'production-remainder', 'recovery-scheduling'].includes(route);
   return { route, taskKey, taskRequested, taskUnavailable: taskRequested && (!taskKey || !supported) };
 }
 export function taskHref(route = 'task-route') {

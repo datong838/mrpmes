@@ -118,6 +118,10 @@ old120 = read(P120)['entries']
 old99 = read(P99)['rows']
 chain_src = 'docs/产品视觉交互设计/执行/独立复核/恢复意图到新排程衔接/准确动作表与模型读取定位.json'
 chain = read(chain_src)
+SUPPLEMENT = str((OUT / '06-75角色组合与首链深层证据.json').relative_to(ROOT))
+supplement = read(SUPPLEMENT)
+supplement75 = {(r['unit'], r['av']): (i, r) for i, r in enumerate(supplement['composedRoleEvidence'])}
+supplement_chain = {(r['unit'], r['av']): (i, r) for i, r in enumerate(supplement['firstChainDeeperEvidence'])}
 role_src = 'docs/产品视觉交互设计/设计基础/P02-25岗位首任务与工作区组织候选.csv'
 roles = csvrows(role_src)
 audit_src = 'docs/产品视觉交互设计/执行/独立复核/六端与整件事导航/02-25岗位入口与具体缺口.csv'
@@ -179,10 +183,25 @@ for a in index['actions']:
         personal = dict(person=evidence['personConclusion'], device=evidence['deviceConclusion'])
         import_scope = evidence['importEvidence']
     status = 'OUTER_LOGICAL_CHANNEL_ENUM' if outer else 'PRIVATE_OR_CONDITIONAL_CHANNEL_LABELS_ONLY' if matches else 'SELECTED_ROOTS_NO_EXPLICIT_CHANNEL' if scanned else 'ROLE_ROOTS_NOT_EXTRACTED'
+    composed = None
+    deeper = None
+    if identity in supplement75:
+        i, sc = supplement75[identity]
+        assert not scanned and not sc['composition']['concreteCurrentWireSchemaFound']
+        status = 'CURRENT_COMPOSED_ROLE_FIELDS_NO_CONCRETE_WIRE_SCHEMA'
+        composed = dict(source=pin(SUPPLEMENT, f'/composedRoleEvidence/{i}'), composition=sc['composition'],
+                        deeperChannelMatchCount=len(sc['boundedRecursiveEvidence']['channelMatches']),
+                        unresolvedReferences=sc['boundedRecursiveEvidence']['unresolvedReferences'], maxDepth=sc['boundedRecursiveEvidence']['maxDepth'])
+    if identity in supplement_chain:
+        i, sc = supplement_chain[identity]
+        deeper = dict(source=pin(SUPPLEMENT, f'/firstChainDeeperEvidence/{i}'),
+                      channelMatchCount=len(sc['boundedRecursiveEvidence']['channelMatches']),
+                      unresolvedReferenceCount=len(sc['boundedRecursiveEvidence']['unresolvedReferences']),
+                      depthStopCount=len(sc['boundedRecursiveEvidence']['depthStops']), maxDepth=sc['boundedRecursiveEvidence']['maxDepth'])
     actions.append(dict(unit=a['unit'], av=a['av'], command=a['code'], caller=a['caller'],
                         selected=pin(SELECTION, f'/entries/{pos}'), selectedDetail=pin(detail_ref['path'], detail_ref.get('pointer', '')),
                         evidenceStatus=status, outerLogicalChannels=outer, channelMatches=matches,
-                        inspectedRoleRoots=scanned, inheritedEvidence=inherited, identityAndDeviceEvidence=personal,
+                        inspectedRoleRoots=scanned, composedRoleEvidence=composed, deeperReferencedSchemaEvidence=deeper, inheritedEvidence=inherited, identityAndDeviceEvidence=personal,
                         exactImportTargetEvidence=import_scope, runtimePermissionIssued=False,
                         clientProductAdmission='REQUIRES_CURRENT_ENTRY_AUTHORIZATION_AND_ROOT_DECISION',
                         limitation='只定位准确角色根/内联及本文件local ref；外部来源/认证/IAM/原生完整闭包未全审，未声明不等全端许可或全端禁止。'))
@@ -267,6 +286,7 @@ for i, e in enumerate(chain['entries']):
     first_chain.append(dict(unit=e['unit'],av=e['av'],command=e['command'],caller=e['caller'],
         primaryRoleCandidate=role, roleIsNotGrant=True, duty=duty,
         evidence=pin(chain_src,f'/entries/{i}'), inspectedRoles=a['inspectedRoleRoots'], channelEvidence=a['evidenceStatus'],
+        deeperReferencedSchemaEvidence=a['deeperReferencedSchemaEvidence'],
         formalClientAdmission={t:dict(status='PENDING_ACCURATE_ENTRY_AUTHORIZATION', reason='当前所查角色根未声明产品端渠道；人工caller不等Web/触摸/移动许可') for t in TERMINALS},
         prototypeRecommendation='在既有专业原型内沿本案原writer结果接续；模拟效力与正式MES调用/端许可分开',
         employmentAndTemporalPurpose=index['actions'][next(j for j,x in enumerate(index['actions']) if x['unit']==e['unit'])]['detail'].get('employmentAndTemporalPurpose',{})))
@@ -304,6 +324,8 @@ def validate(stored=False):
     assert len(mat['roles'])==25 and {r['roleId'] for r in mat['roles']}==set(index['roles'])
     assert all(set(r['sixClients'])==set(TERMINALS) for r in mat['roles'])
     assert all(not a['runtimePermissionIssued'] for a in rows)
+    assert sum(a['evidenceStatus']=='CURRENT_COMPOSED_ROLE_FIELDS_NO_CONCRETE_WIRE_SCHEMA' for a in rows)==75
+    assert all(not a['composedRoleEvidence']['composition']['concreteCurrentWireSchemaFound'] for a in rows if a['composedRoleEvidence'])
     assert all(not c['runtimeGrant'] for r in mat['roles'] for c in r['sixClients'].values())
     desktop_only={'AV458-e96ca56eb0d97c0de8a0','AV458-5eaae9389d2c754f004b','AV458-02507d476e04cdd38e14'}
     assert {a['av'] for a in rows if a['outerLogicalChannels']==['interactive_desktop']}==desktop_only
@@ -314,7 +336,7 @@ def validate(stored=False):
         assert node(a['selected']['path'],a['selected']['pointer'])['unitKey']==a['unit']
         for root in a['inspectedRoleRoots'].values():
             node(root['source']['path'],root['source']['pointer'])
-    return dict(ok=True, cases=['613唯一Unit/AV与当前索引/516逐身份一致','25岗各六端双轴不签发运行许可','三desktop-only硬限制与全枚举保真','首链10身份无渠道不冒全端许可','PLN03保持零正式动作','所用角色根pointer可解析','来源指纹核对（10非依赖进度字段不参与）'],
+    return dict(ok=True, cases=['613唯一Unit/AV与当前索引/516逐身份一致','25岗各六端双轴不签发运行许可','三desktop-only硬限制与全枚举保真','首链10身份无渠道不冒全端许可','75当前组合字段证据不冒生成wire Schema','PLN03保持零正式动作','所用角色根pointer可解析','来源指纹核对（10非依赖进度字段不参与）'],
                 summary=act['summary'], roles=25, chainIdentities=10, runtimeOrBrowserExecuted=False)
 
 

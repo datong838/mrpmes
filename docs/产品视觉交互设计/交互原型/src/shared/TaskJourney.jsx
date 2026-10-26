@@ -7,6 +7,7 @@ const TaskJourney = createContext(null);
 export function TaskJourneyProvider({ children }) {
   const [handoff, setHandoff] = useState(null);
   const [error, setError] = useState('');
+  const [planning, setPlanning] = useState(null);
   async function receiveRecovery(c) {
     let read;
     try {
@@ -23,7 +24,7 @@ export function TaskJourneyProvider({ children }) {
     }
     setHandoff(old => old || read.value); setError(''); return true;
   }
-  return <TaskJourney.Provider value={{ handoff, receiveRecovery, error }}>{children}</TaskJourney.Provider>;
+  return <TaskJourney.Provider value={{ handoff, receiveRecovery, error, planning, setPlanning }}>{children}</TaskJourney.Provider>;
 }
 export const useTaskJourney = () => useContext(TaskJourney);
 export function TaskContextBar({ location }) {
@@ -41,15 +42,16 @@ export function TaskEntryCard() {
   return <section className="surface task-entry"><div><small>继续一整件事</small><h2>从原关闭恢复5支，交给新排程与现场</h2><p>保留原对象、实际结果与后继责任，随时返回本任务路线。</p></div><Hint text="先看完整路线与职责，再回同一原关闭办理；导航不产生批准或完成事实。"><a className="button" href={taskHref()}>查看办理全程</a></Hint></section>;
 }
 export default function TaskJourneyWorkspace() {
-  const { handoff, error } = useTaskJourney();
+  const { handoff, error, planning } = useTaskJourney();
+  if(planning?.current.access===false)return <TaskUnavailable/>;
   return <section className="task-journey"><header><small>生产计划 / 整件事路线</small><h1>把恢复的5支交给新排程与现场</h1><p>本次从原关闭形成新意图，经新冻结、仿真和独立审核，产生3支与2支两项新安排。现场逐项核当前条件后开始，保留其它未完责任。</p></header>
     <div className="task-boundary"><strong>开始前明确范围</strong><p>原作业计划100、完成40、关闭20、移出10，旧余量30；此前恢复意图5支已用3支另列。本次恢复5支不会加回旧余量，也不会复活旧预约。日常路线与界面岗位选择不产生业务许可。</p></div>
     <ol className="task-steps">{recoverySteps.map((step, i) => <li key={step.id}>
       <span className="task-step-number">{i + 1}</span><div><small>{step.owner}</small><h2>{step.title}</h2><p>{step.note}</p>
-      <strong className="task-step-state">{i === 0 ? handoff ? '已读取同一恢复结果' : '待办理原恢复' : '尚未产生本步结果'}</strong>
-      {i === 0 ? <a className="button secondary" href={taskHref(step.route)}>{handoff ? '回原恢复任务及原结果' : '进入原关闭恢复任务'}</a> : <p className="task-pending">{i === 1 && handoff ? '已取得真实新意图；完整冻结与候选办理正在接入。' : '本步按前岗实际结果接续，当前尚未办理。'}</p>}
+      <strong className="task-step-state">{i===0?(handoff?'已读取同一恢复结果':'待办理原恢复'):i===1?(planning?.simulation?'本次仿真已记录':planning?.freeze?'已冻结，待仿真':'尚未产生本步结果'):i===2?(planning?.unknown?'原采纳结果待核':planning?.release?'本次3＋2已正式采纳':'尚未产生本步结果'):i===3?(planning?.assignmentsRead?'已读取两项实际新安排':'尚未读取本次新安排'):'尚未实际开始'}</strong>
+      {i === 0 ? <a className="button secondary" href={taskHref(step.route)}>{handoff ? '回原恢复任务及原结果' : '进入原关闭恢复任务'}</a> : i<4&&handoff?<a className="button secondary" href={taskHref('recovery-scheduling')}>进入本次排程与实际新安排</a>:<p className="task-pending">本步按前岗实际结果接续，现场办理尚待接入。</p>}
       </div></li>)}</ol>
     {error && <p role="alert">{error}</p>}
-    {handoff && <section className="surface task-source"><h2>上一岗交来的实际新意图</h2><dl><dt>本次新意图量</dt><dd>{handoff.line.quantity}支</dd><dt>本意图已采纳</dt><dd>{handoff.capacity.used}支 · 额度第{handoff.capacity.expectedVersion}版</dd><dt>旧作业原余量</dt><dd>{handoff.oldBalance.remaining_qty}支 · 累计关闭{handoff.oldBalance.closed_qty}支</dd><dt>此前历史意图</dt><dd>{handoff.priorIntent.quantity}支／已用{handoff.priorIntent.used}支，单独保留</dd></dl><details><summary>核对实际原结果与内部读取来源</summary><p>当前511读取缺少line/额度版本、候选及新安排发现，差异待补；这里仅是本地writer事实的内部读取，不是新增正式MES API。</p><pre>{JSON.stringify(handoff, null, 2)}</pre></details></section>}
+    {handoff && <section className="surface task-source"><h2>上一岗交来的实际新意图</h2><dl><dt>本次新意图量</dt><dd>{handoff.line.quantity}支</dd><dt>本意图已采纳</dt><dd>{planning?.unknown?'原采纳结果待核':(planning?.current.capacity.used??handoff.capacity.used)+'支'} · 额度第{planning?.unknown?'待核':planning?.current.capacity.expectedVersion??handoff.capacity.expectedVersion}版</dd><dt>旧作业原余量</dt><dd>{handoff.oldBalance.remaining_qty}支 · 累计关闭{handoff.oldBalance.closed_qty}支</dd><dt>此前历史意图</dt><dd>{handoff.priorIntent.quantity}支／已用{handoff.priorIntent.used}支，单独保留</dd></dl><details><summary>核对实际原结果与内部读取来源</summary><p>当前511读取缺少line/额度版本、候选及新安排发现，差异待补；这里仅是本地writer事实的内部读取，不是新增正式MES API。</p><pre>{JSON.stringify(handoff, null, 2)}</pre></details></section>}
   </section>;
 }
