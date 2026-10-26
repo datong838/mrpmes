@@ -14,5 +14,5 @@ for(const purpose of ['accrual','payout_estimate']){s={...initial(),tab:'commiss
 assert(compare(accrual,payout).error);
 for(const c of ['missingInterest','mixedCurrency','restrictedExpense']){s={...initial(),tab:'commission',actor:'commission',commissionCase:c};s.preparedCommission=fingerprint(s);assert.equal(commissionPreview(s).total,null);assert(execute(s,op(s)).error);}
 for(const actor of ['self','hr','commission']){s={...initial(),actor};assert(execute(s,op(s)).error);}s={...initial(),access:'denied'};assert(execute(s,op(s)).error);s={...initial(),businessDate:'2026-02-30'};assert(execute(s,op(s)).error);s=initial();assert(execute(s,{...op(s),capturedAt:'2026-02-30T08:00:00+08:00'}).error);
-assert.equal(decimal('1.00001'),null);assert.equal(money(decimal('9999999999999999.9999')),'9,999,999,999,999,999.9999');
+s=initial();assert(execute(s,{...op(s),av:identities.commission.av}).error);assert.equal(decimal('1.00001'),null);assert.equal(money(decimal('9999999999999999.9999')),'9,999,999,999,999,999.9999');
 console.log('2 exact command normal paths, source/exception separation, component/source conservation, frozen recomputation, purpose/privacy guards, shared calendar and decimal checks passed. No real payroll or payment.');
