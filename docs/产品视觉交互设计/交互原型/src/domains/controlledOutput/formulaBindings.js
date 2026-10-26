@@ -1308,4 +1308,6 @@ const registry=freeze({
 });
 export const formulaMatches=(name,candidate)=>canonical(candidate)===canonical(registry[name]);
 export const formulaFixture=name=>structuredClone(registry[name]);
-export const formulaSnapshot=f=>Object.fromEntries(["id","code","version","status","controlId","controlVersion","phase","content","contentDigest","profile","author","program","compile","simulation","approvedInputDigest","submission","approvalInstance","steps","binding","schedule"].map(k=>[k,structuredClone(f[k])]));
+const fixedSnapshot=f=>Object.fromEntries(["id","code","version","status","controlId","controlVersion","phase","content","contentDigest","profile","author","program","compile","simulation","approvedInputDigest","submission","approvalInstance","steps","binding","schedule"].map(k=>[k,structuredClone(f[k])]));
+
+export const formulaSnapshot=f=>({...fixedSnapshot(f),...(f.dynamicSubmission?{dynamicSubmission:true,publishContract:structuredClone(f.publishContract)}:{})});
