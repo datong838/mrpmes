@@ -1,6 +1,6 @@
 # ADM03 · 受准更正与临时占用恢复
 
-2026-10-27。独立包已制作；独立A首审发现D01/D02/D03后已修复，**待A独立复核、根浏览器复核和集成**。本包以memory10现行161-integrated516、516准确采用、517工作区/读取选择为准；旧原件与模型未修改。不是新MES后端、真实权限、数据库、银行或设备实现。
+2026-10-27。独立包已制作；首审D01/D02/D03及本轮缺原请求/中文/当前组计数已修复。**ADM03-ROOT-1已由根有限源审、宽窄窗实办并接入；仍未完整工作区/typed/六端验收。** 最新见[根接入核查](../../../执行/ADM03-ROOT-1受准更正与临时占用接入有限核查.md)。本包以memory10现行161-integrated516、516准确采用、517工作区/读取选择为准；旧原件与模型未修改。不是新MES后端、真实权限、数据库、银行或设备实现。
 
 组件为 `交互原型/src/domains/correctionRecovery/CorrectionRecoveryWorkspace.jsx`，default无props，Provider键 `adm03-correction-recovery-v1`。重挂只清确认、弹窗和临时错误；原结果、历史及原未知尝试保持应用寿命内，不写localStorage或网络。刷新重建合成应用，不代表真实业务撤销。
 
@@ -62,16 +62,17 @@
 
 ## 可复跑的作者有限检查
 
-在仓库cwd执行bundled Node下四个脚本：
+在仓库cwd执行bundled Node下五个脚本：
 
 ```sh
 /Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-model.mjs
 /Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-integrity.mjs
+/Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-missing-request.mjs
 /Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-render.mjs
 /Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node docs/产品视觉交互设计/交互原型/src/domains/correctionRecovery/verify-source.mjs
 ```
 
-当前模型473、完整性专项387断言；实际Provider默认SSR加注入状态SSR656断言（含全部11目标六出口审计用途裁剪）；源核70形状例、18867次递归检查访问、16实际子引用文件及94项pin。次数不是唯一字段数或完成率。递归匹配检查required/额外字段/引用/分支/类型/有限字面量，DEMO标识明确豁免UUID格式；不是完整2020-12 Schema引擎，也不证明当前typed source语义、真实权限/服务或浏览器。`verify-source --write`只重建本包准确源记录；`buildFixtures.mjs`只在制作时生成具名合成原件，不能在运行时当重新批准按钮。
+当前模型473、完整性专项387、缺请求/错误结构585断言；实际Provider默认SSR加注入状态SSR674断言（含全部11目标六出口审计用途裁剪、缺请求安全呈现、计数跨组及中文状态）；源核70形状例、18867次递归检查访问、16实际子引用文件及94项pin。次数不是唯一字段数或完成率。递归匹配检查required/额外字段/引用/分支/类型/有限字面量，DEMO标识明确豁免UUID格式；不是完整2020-12 Schema引擎，也不证明当前typed source语义、真实权限/服务或浏览器。`verify-source --write`只重建本包准确源记录；`buildFixtures.mjs`只在制作时生成具名合成原件，不能在运行时当重新批准按钮。
 
 ## 独立首审后的实质修复
 
@@ -82,5 +83,13 @@ A首审保留在执行/独立复核/接班待审包，原14项中13红和原审�
 - **D03**：audit=false只返回显式标量业务摘要白名单；不返回request/nativeData/nativeResult原文、innerKey、各archive、readAuthorization、effectApplications或capture原件。result/original/payload及其余出口均核，pending原始定位展开也受audit用途限制；领域合法工资草稿/不退款等事实仍保可读摘要。
 
 新`recordIntegrity.js`的同步SHA与WebCrypto/Node标准UTF8字节结果对照；它用于本地留存一致性，不是服务端签名、权限许可、完整typed适配或防恶意客户端证明。
+
+### ADM03-ROOT-1缺请求与根浏览器显示修复
+
+后续独立09两项发现：inputErrors在packet完整性路由前解构缺失prior.request，可能令Workspace渲染中断。现预检先安全判原request、business/payload和hold观察结构；缺失、null、数组或标量均给中文“原链完整性待核”，不抛TypeError、不补调native/CAS。原结果条目丢失但留存seal仍在时也保已发生语义，不能误当从未执行重做。
+
+根浏览器另发现两项展示问题，已按原语义修复：主结果/受限最小状态用已应用、原已应用、未应用、已释放、原已释放、原链待核等中文标签，技术原值保详情；本次计数按当前group分责，更正只显示当前target的native数且CAS0，hold显示native0及当前hold的CAS数，切组不删除历史。payment→hold→payment交叉SSR已核。
+
+证据单列`ROOT1缺请求与显示修复后作者回归.json`，原09及原D01/D02/D03红记录不覆写。作者重跑原09两项通过不冒A已复核、根真实浏览器通过或全端验收。
 
 本子agent未开浏览器、未启服务、未改App/公共组件、其它域、项目记忆/索引/费用/导航或Git。根负责实际集成、独立源审、宽窄窗操作、注册/导航和最后验收。
