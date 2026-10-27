@@ -42,13 +42,13 @@ for q,v in m['queues'].items():
 actual={p.name for p in (R/'docs/产品视觉交互设计/交互原型/src/domains').iterdir() if p.is_dir()}
 if any(len(q)!=1 for q in owners.values()) or actual-set(owners):errors.append('domain ownership overlap/missing')
 goals=[]
-for n in range(1,5):
+for n in range(1,6):
  f=O/f'模块{n}-交接与执行机制.md';g=load(O/f'模块{n}-Goal原文.json');goals.append(g['objective'])
  if g['objective'] not in f.read_text():errors.append(['goal handoff mismatch',n])
  if g['tokenBudget'] is not None:errors.append('unexpected budget')
- h=load(O/f'Q{n+1}-首包合同.json')
+ h=load(O/f"{'Q1' if n==5 else 'Q'+str(n+1)}-首包合同.json")
  if not (R/h['source']).exists():errors.append(['missing head source',h['source']])
  if len(h['commands'])<2:errors.append('head identity missing')
-if len(set(goals))!=4:errors.append('duplicate goals')
-result={'scope':'任务规划/目录与依赖静态核查；非产品业务验收或263全文合同读透','rows':len(rows),'originalIdsPreserved':not bool({r['id'] for r in rows}^{r['子波次'] for r in base}),'mainWaves':27,'statuses':dict(collections.Counter(r['status'] for r in rows)),'queues':dict(collections.Counter(r['queue'] for r in rows)),'dependencyNodes':len(graph),'dependencyEdges':sum(map(len,graph.values())),'coordinatorReviewEdges':len(review),'peerModuleWaitEdges':peer,'ownedDomains':len(owners),'goalsDistinct':len(set(goals))==4,'errors':errors,'pass':not errors}
+if len(set(goals))!=5:errors.append('duplicate goals')
+result={'scope':'任务规划/目录与依赖静态核查；非产品业务验收或263全文合同读透','rows':len(rows),'originalIdsPreserved':not bool({r['id'] for r in rows}^{r['子波次'] for r in base}),'mainWaves':27,'statuses':dict(collections.Counter(r['status'] for r in rows)),'queues':dict(collections.Counter(r['queue'] for r in rows)),'dependencyNodes':len(graph),'dependencyEdges':sum(map(len,graph.values())),'sharedFoundationAndFinalGateEdges':len(review),'businessModulesQ2toQ5DirectWaitEdges':peer,'q1Executor':'模块5','finalGateReviewer':'总负责人','fiveModuleZeroDependencyClaim':False,'ownedDomains':len(owners),'goalsDistinct':len(set(goals))==5,'errors':errors,'pass':not errors}
 (O/'逐项队列核查.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n');print(json.dumps(result,ensure_ascii=False));assert not errors

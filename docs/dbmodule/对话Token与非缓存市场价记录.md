@@ -511,7 +511,7 @@
 
 
 <!-- VIS-SUCCESSOR-USAGE-START -->
-## 新接班对话实际累计
+## 总负责人及五模块用量
 
-线程 `01a178f0-f0fa-76e2-9ec2-8caf50841fb3`，截至 2026-10-27T12:26:42.546Z UTC：最后可证累计 375167687 tokens；历史非缓存参考 USD 755.89467，非实际账单。不与旧暂停线程、Goal计量或模块累计相加。四新模块独立累计及未知状态见同名JSON visual_interaction_module_threads_usage。
+总负责人线程 `01a178f0-f0fa-76e2-9ec2-8caf50841fb3` 截至 2026-10-27T14:05:15.258Z UTC累计 412303533 tokens，沿历史非缓存参考 USD 831.031954，非当前报价或账单；五模块各自累计见JSON，不与Goal/旧线程混加。
 <!-- VIS-SUCCESSOR-USAGE-END -->
