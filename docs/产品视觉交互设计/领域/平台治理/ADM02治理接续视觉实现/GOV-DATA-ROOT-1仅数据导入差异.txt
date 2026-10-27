@@ -1,0 +1,22 @@
+--- 改前/governanceModel.js
++++ 改后/governanceModel.js
+@@ -1,8 +1,8 @@
+-import sourceBodies from './sourceBodies.json';
++import{sourceBodies,lifecycleFixtures,contracts,fixtures,signedOriginals as signed}from'./dataSources.js';
+ import{lifecycleContract}from'./lifecycleSchemas.js';
+-import lifecycleFixtures from './lifecycleFixtures.json';import{lifecycleChecks,lifecycleAnchorIssues,verifyLifecycleSource}from'./lifecycleModel.js';
++import{lifecycleChecks,lifecycleAnchorIssues,verifyLifecycleSource}from'./lifecycleModel.js';
+ import{parseStrictJson}from './strictJson.js';
+-import contracts from './contracts.json';import fixtures from './fixtures.json';import signed from './signedOriginals.json';import{sha256}from './localDigest.js';import{shapeIssues}from './schemaCheck.js';import{isCalendarDate,isOffsetDateTime}from '../../shared/calendarTime';
++import{sha256}from './localDigest.js';import{shapeIssues}from './schemaCheck.js';import{isCalendarDate,isOffsetDateTime}from '../../shared/calendarTime';
+ export const copy=x=>structuredClone(x),canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x),digest=x=>sha256(canonical(x));
+ const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
+ export const ACTIONS=freeze(contracts),F=freeze({...fixtures,...lifecycleFixtures}),SIGNED=freeze(signed);
+
+--- 改前/lifecycleSchemas.js
++++ 改后/lifecycleSchemas.js
+@@ -1,3 +1,3 @@
+ // Lossless node interning of original expanded schemas; no role/enum/field removed.
+-import packed from'./lifecycleSchemaPool.json';const memo=new Map();function expand(v){if(!v||typeof v!=='object')return v;if(!Array.isArray(v)&&Object.keys(v).length===1&&Number.isInteger(v.$node)){const n=v.$node;if(memo.has(n))return memo.get(n);const source=packed.pool[n],out=Array.isArray(source)?[]:{};memo.set(n,out);if(Array.isArray(source))source.forEach(x=>out.push(expand(x)));else for(const[k,value]of Object.entries(source))out[k]=expand(value);return Object.freeze(out);}throw Error('具名结构资源节点不完整，不能以空结构继续');}
++import{lifecycleSchemaPool as packed}from'./dataSources.js';const memo=new Map();function expand(v){if(!v||typeof v!=='object')return v;if(!Array.isArray(v)&&Object.keys(v).length===1&&Number.isInteger(v.$node)){const n=v.$node;if(memo.has(n))return memo.get(n);const source=packed.pool[n],out=Array.isArray(source)?[]:{};memo.set(n,out);if(Array.isArray(source))source.forEach(x=>out.push(expand(x)));else for(const[k,value]of Object.entries(source))out[k]=expand(value);return Object.freeze(out);}throw Error('具名结构资源节点不完整，不能以空结构继续');}
+ export const lifecycleContract=f=>{const roots=packed.contractRoots[f.lifecycle.contractKey];return{B:expand(roots.B),R:expand(roots.R)};};export const lifecycleBodySchema=f=>expand(packed.bodyRoots[f.lifecycle.bodySchemaKey]);

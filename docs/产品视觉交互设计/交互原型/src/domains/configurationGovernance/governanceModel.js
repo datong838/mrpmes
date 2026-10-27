@@ -1,8 +1,8 @@
-import sourceBodies from './sourceBodies.json';
+import{sourceBodies,lifecycleFixtures,contracts,fixtures,signedOriginals as signed}from'./dataSources.js';
 import{lifecycleContract}from'./lifecycleSchemas.js';
-import lifecycleFixtures from './lifecycleFixtures.json';import{lifecycleChecks,lifecycleAnchorIssues,verifyLifecycleSource}from'./lifecycleModel.js';
+import{lifecycleChecks,lifecycleAnchorIssues,verifyLifecycleSource}from'./lifecycleModel.js';
 import{parseStrictJson}from './strictJson.js';
-import contracts from './contracts.json';import fixtures from './fixtures.json';import signed from './signedOriginals.json';import{sha256}from './localDigest.js';import{shapeIssues}from './schemaCheck.js';import{isCalendarDate,isOffsetDateTime}from '../../shared/calendarTime';
+import{sha256}from './localDigest.js';import{shapeIssues}from './schemaCheck.js';import{isCalendarDate,isOffsetDateTime}from '../../shared/calendarTime';
 export const copy=x=>structuredClone(x),canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x),digest=x=>sha256(canonical(x));
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
 export const ACTIONS=freeze(contracts),F=freeze({...fixtures,...lifecycleFixtures}),SIGNED=freeze(signed);
