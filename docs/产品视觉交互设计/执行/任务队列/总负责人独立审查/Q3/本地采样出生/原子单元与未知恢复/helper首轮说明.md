@@ -1,0 +1,1 @@
+首轮33组中32组通过，唯一失败是自写helper错误要求准确privateExecution存在transactionId；原准确执行角色无该字段，不计业务红。真实事务定位为packet.transactionEvidence.body.value.transactionId，按原对象修正helper，仅补跑此正常正控。原首证与原脚本保留；未修改业务源码/原契约。
