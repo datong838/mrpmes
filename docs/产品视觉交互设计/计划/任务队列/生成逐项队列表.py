@@ -95,7 +95,7 @@ for x in base:
 memory=json.loads((R/'docs/project-memory/10-当前设计状态.json').read_text());selections=[]
 for key in ['working_model',memory['current_candidate_submission_selection_key'],memory['current_candidate_product_read_unification_key'],memory['current_rule_design_key'],memory['current_domain_source_override_key']]:
  z=memory[key];p=R/z['path'];actual=hashlib.sha256(p.read_bytes()).hexdigest();assert actual==z['sha256'],(key,actual);selections.append({'selectionKey':key,'path':z['path'],'sha256':actual})
-manifest={'revision':'PVD-QUEUES-20261027-1','baselineCommit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=R,text=True).strip(),'authority':'MEM-0518，161-integrated516/516/517；原件只读','sourcePlan':{'path':rel(P/'子波次总表.csv'),'sha256':hashlib.sha256((P/'子波次总表.csv').read_bytes()).hexdigest()},'scope':{'subwaves':263,'core':148,'specialist':115,'mainWaves':27,'workspaces':56,'roles':25,'clients':6,'units':613,'identities':618,'ruleFamilies':29,'outputs':22,'outputColumns':154,'knowledgeLibraries':39,'opsWavesOutside263':8},'queues':queues,'technicalSelections':selections,'summary':dict(collections.Counter(r['status'] for r in rows)),'queueCounts':dict(collections.Counter(r['queue'] for r in rows)),'statusMeaning':'已完成限本子波；部分完成含共用机制/代表稿并明示缺口；待做是未有该完整交付/联合关闭证据，不等于没读过资料。不得按行数计算业务完成率。','mainThread':'01a178f0-f0fa-76e2-9ec2-8caf50841fb3','mainGoalActualStatus':'paused','latestAuthorization':'用户2026-10-27授权详细划分后直接启动4模块，每模块独立不同Goal且blocked按正式路径备份原文原预算恢复；不再等待日常确认','sharedRuntime':'同一checkout独占域写入；各模块不得运行git add/commit/push、全局build写dist、pnpm安装、修改共同台账或重启共享服务；根统一集成','opsOwner':'Q1独占，8专项波不加进263分母，全部保留','unassignedDomains':[]}
+manifest={'revision':'PVD-QUEUES-20261027-1','baselineCommit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=R,text=True).strip(),'authority':'MEM-0518，161-integrated516/516/517；原件只读','sourcePlan':{'path':rel(P/'子波次总表.csv'),'sha256':hashlib.sha256((P/'子波次总表.csv').read_bytes()).hexdigest()},'scope':{'subwaves':263,'core':148,'specialist':115,'mainWaves':27,'workspaces':56,'roles':25,'clients':6,'units':613,'identities':618,'ruleFamilies':29,'outputs':22,'outputColumns':154,'knowledgeLibraries':39,'opsWavesOutside263':8},'queues':queues,'technicalSelections':selections,'summary':dict(collections.Counter(r['status'] for r in rows)),'queueCounts':dict(collections.Counter(r['queue'] for r in rows)),'statusMeaning':'已完成限本子波；部分完成含共用机制/代表稿并明示缺口；待做是未有该完整交付/联合关闭证据，不等于没读过资料。不得按行数计算业务完成率。','mainThread':'01a178f0-f0fa-76e2-9ec2-8caf50841fb3','mainGoalActualStatus':'not_polled_by_generator','latestAuthorization':'用户后续授权总负责人专职管理+五模块，各自独立Goal；当前运行须正式读取，不能由基线生成器推断；blocked按正式路径备份原文原预算恢复','sharedRuntime':'同一checkout独占域写入；各模块不得运行git add/commit/push、全局build写dist、pnpm安装、修改共同台账或重启共享服务；根统一集成','opsOwner':'Q1独占，8专项波不加进263分母，全部保留','unassignedDomains':[]}
 all_domains={x.name for x in (D/'交互原型/src/domains').iterdir() if x.is_dir()};own=collections.defaultdict(list)
 for q,v in queues.items():
  for d in v['domains']:own[d].append(q)
@@ -107,7 +107,7 @@ with (O/'263子波任务队列.csv').open('w',encoding='utf-8-sig',newline='') a
  w=csv.DictWriter(f,fieldnames=fields);w.writeheader()
  for r in rows:w.writerow(dict(zip(fields,[r['id'],r['wave'],r['name'],r['queue'],r['owner'],r['status'],r['basis'],';'.join(r['evidence']),r['remaining'],f"263子波任务队列.json#/rows/{rows.index(r)}/inputs",r['deliverable'],r['acceptance'],r['originalDependencies']['主波硬门槛'],r['originalDependencies']['直接子波次前置'],r['executionGate'],';'.join(r['writeAllow']),r['writeRestriction']])))
 # Directly browseable full table, with complete details retained in JSON/CSV.
-s='# 263子波逐项执行队列\n\n2026-10-27；五队列、总负责人+四模块负责人。原27波/263子波ID全保留；原总表仅历史规划，不据其旧“待用户恢复”判当前状态。逐项完整输入/身份/产物/验收/写边界见同目录CSV和JSON。\n\n'
+s='# 263子波逐项执行队列\n\n2026-10-27；五队列、总负责人+五模块负责人。原27波/263子波ID全保留；原总表仅历史规划，不据其旧“待用户恢复”判当前状态。逐项完整输入/身份/产物/验收/写边界见同目录CSV和JSON。\n\n'
 s+='状态为本包交付口径，不计算产品完成百分比。部分完成不等整包验收；共用机制有代表时单列其具体缺口。原硬依赖未删除，跨域页面缺稿不阻本域按合同独立交付；全域关闭仍需联合验收。\n\n'
 for q,v in queues.items():
  a=[r for r in rows if r['queue']==q];s+=f"## {q} · {v['name']}（{v['owner']}，{len(a)}包）\n\n|子波次|任务|状态|待补齐/已关闭边界|\n|---|---|---|---|\n"
@@ -131,7 +131,7 @@ manifest['summary']=dict(collections.Counter(r['status'] for r in rows));save(O/
 with (O/'263子波任务队列.csv').open('w',encoding='utf-8-sig',newline='') as f:
  w=csv.DictWriter(f,fieldnames=fields);w.writeheader()
  for i,r in enumerate(rows):w.writerow(dict(zip(fields,[r['id'],r['wave'],r['name'],r['queue'],r['owner'],r['status'],r['basis'],';'.join(r['evidence']),r['remaining'],f'263子波任务队列.json#/rows/{i}/inputs',r['deliverable'],r['acceptance'],r['originalDependencies']['主波硬门槛'],r['originalDependencies']['直接子波次前置'],r['executionGate'],';'.join(r['writeAllow']),r['writeRestriction']])))
-s='# 263子波逐项执行队列\n\n2026-10-27；五队列、总负责人+四模块。原ID全保；完整输入、准确身份及原详细来源、产物、验收与写边界见CSV/JSON。原总表旧待恢复字样不作当前进度。专题只具共用机制而缺逐项执行证据者保待做，部分不代完整关闭；不以行数计算产品完成率。\n\n'
+s='# 263子波逐项执行队列\n\n2026-10-27；五队列、总负责人+五模块。原ID全保；完整输入、准确身份及原详细来源、产物、验收与写边界见CSV/JSON。原总表旧待恢复字样不作当前进度。专题只具共用机制而缺逐项执行证据者保待做，部分不代完整关闭；不以行数计算产品完成率。\n\n'
 for q,v in queues.items():
  a=[r for r in rows if r['queue']==q];s+=f"## {q} · {v['name']}（{v['owner']}，{len(a)}包）\n\n|子波次|任务|状态|待补齐/关闭范围|\n|---|---|---|---|\n"
  for r in a:s+=f"|{r['id']}|{r['name']}|{r['status']}|{r['remaining']}|\n"
@@ -157,3 +157,6 @@ for r in rows:
  for k in ["owner","reviewOwner","coordinationBoundary","writeAllow","writeRestriction"]:
   if k in old:r[k]=old[k]
 save(O/"263子波任务队列.json",{"revision":manifest["revision"],"rows":rows})
+
+# Refresh bounded review evidence and render the current curated ownership last.
+subprocess.run([__import__("sys").executable, str(O/"同步有界采用进度.py")], check=True)

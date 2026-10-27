@@ -1,0 +1,182 @@
+{
+  "name": "department",
+  "domain": "基础",
+  "title": "部门",
+  "grain": "工厂内一个部门",
+  "legacy_tables": [
+    "pubbmxx",
+    "pubBmGroup"
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "稳定技术主键",
+      "ref": ""
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "所属企业/租户",
+      "ref": "tenant"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default_sql": "CURRENT_TIMESTAMP",
+      "description": "创建时间",
+      "ref": ""
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default_sql": "CURRENT_TIMESTAMP",
+      "description": "最近更新时间；不可变记录不更新",
+      "ref": ""
+    },
+    {
+      "name": "row_version",
+      "type": "bigint",
+      "nullable": false,
+      "default_sql": "1",
+      "description": "并发版本，修改时加一",
+      "ref": ""
+    },
+    {
+      "name": "site_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "工厂",
+      "ref": "site"
+    },
+    {
+      "name": "parent_id",
+      "type": "uuid",
+      "nullable": true,
+      "default_sql": null,
+      "description": "上级部门",
+      "ref": "department"
+    },
+    {
+      "name": "code",
+      "type": "varchar(64)",
+      "nullable": false,
+      "default_sql": null,
+      "description": "部门编码",
+      "ref": ""
+    },
+    {
+      "name": "name",
+      "type": "varchar(200)",
+      "nullable": false,
+      "default_sql": null,
+      "description": "部门名",
+      "ref": ""
+    },
+    {
+      "name": "status",
+      "type": "varchar(64)",
+      "nullable": false,
+      "default_sql": "'active'",
+      "description": "active/inactive",
+      "ref": ""
+    }
+  ],
+  "primary_key": [
+    "id"
+  ],
+  "unique": [
+    [
+      "tenant_id",
+      "id"
+    ],
+    [
+      "tenant_id",
+      "site_id",
+      "code"
+    ]
+  ],
+  "rules": "上级部门必须同厂；树禁止环。",
+  "indexes": [
+    [
+      "tenant_id",
+      "parent_id"
+    ]
+  ],
+  "nulls_not_distinct_uniques": [],
+  "check_constraints": [
+    {
+      "columns": [
+        "row_version"
+      ],
+      "expression": "row_version >= 1",
+      "meaning": "并发版本正数"
+    },
+    {
+      "columns": [
+        "status"
+      ],
+      "expression": "status IN ('active', 'inactive')",
+      "meaning": "受限状态或类别值"
+    }
+  ],
+  "partial_unique_indexes": [],
+  "origin": "v0.3",
+  "record_kind": "主数据",
+  "storage_owner": "租户业务分片PostgreSQL",
+  "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "target": "tenant",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "site_id"
+      ],
+      "target": "site",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "parent_id"
+      ],
+      "target": "department",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    }
+  ],
+  "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+  "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+  "physical_scope": "tenant_shard",
+  "routing_unit": "tenant_id；租户全域同一业务分片",
+  "partition": null
+}

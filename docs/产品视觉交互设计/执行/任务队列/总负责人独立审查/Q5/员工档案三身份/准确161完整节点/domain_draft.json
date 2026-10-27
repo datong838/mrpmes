@@ -1,0 +1,239 @@
+{
+  "name": "domain_draft",
+  "domain": "U21共性合同与草稿读取",
+  "title": "领域草稿全时间身份",
+  "grain": "一份独立待编辑/转换意图",
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "全时间稳定身份",
+      "ref": ""
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "可信本地租户",
+      "ref": "tenant"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default_sql": "CURRENT_TIMESTAMP",
+      "description": "服务器初次登记时间，不是业务日",
+      "ref": ""
+    },
+    {
+      "name": "created_by",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "可信执行者或具名服务身份",
+      "ref": "user_account"
+    },
+    {
+      "name": "draft_kind",
+      "type": "varchar(64)",
+      "nullable": false,
+      "default_sql": null,
+      "description": "注册类型，非任意表",
+      "ref": ""
+    },
+    {
+      "name": "create_key",
+      "type": "varchar(128)",
+      "nullable": false,
+      "default_sql": null,
+      "description": "原创建来源键",
+      "ref": ""
+    },
+    {
+      "name": "creator_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "可信草稿创建者",
+      "ref": "user_account"
+    },
+    {
+      "name": "current_revision_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "本草稿当前不可变版",
+      "ref": "domain_draft_revision"
+    },
+    {
+      "name": "version",
+      "type": "bigint",
+      "nullable": false,
+      "default_sql": null,
+      "description": "身份状态乐观版本",
+      "ref": ""
+    },
+    {
+      "name": "state",
+      "type": "varchar(32)",
+      "nullable": false,
+      "default_sql": null,
+      "description": "draft/submitted/approved/rejected/withdrawn/cancelled/converted",
+      "ref": ""
+    },
+    {
+      "name": "converted_receipt_id",
+      "type": "uuid",
+      "nullable": true,
+      "default_sql": null,
+      "description": "真实正式转换命令回执",
+      "ref": "command_receipt"
+    }
+  ],
+  "origin": "U21整合工作稿.1",
+  "primary_key": [
+    "id"
+  ],
+  "unique": [
+    [
+      "tenant_id",
+      "id"
+    ],
+    [
+      "tenant_id",
+      "creator_id",
+      "draft_kind",
+      "create_key"
+    ]
+  ],
+  "check_constraints": [
+    {
+      "columns": [
+        "version"
+      ],
+      "expression": "version>0",
+      "meaning": "草稿身份正版本"
+    },
+    {
+      "columns": [
+        "state"
+      ],
+      "expression": "state IN ('draft','submitted','approved','rejected','withdrawn','cancelled','converted')",
+      "meaning": "受控注册状态，不接受自由值"
+    }
+  ],
+  "indexes": [
+    [
+      "tenant_id"
+    ],
+    [
+      "tenant_id",
+      "created_by"
+    ],
+    [
+      "tenant_id",
+      "creator_id"
+    ],
+    [
+      "tenant_id",
+      "current_revision_id"
+    ],
+    [
+      "tenant_id",
+      "converted_receipt_id"
+    ],
+    [
+      "tenant_id",
+      "id",
+      "current_revision_id"
+    ]
+  ],
+  "partial_unique_indexes": [],
+  "nulls_not_distinct_uniques": [],
+  "legacy_tables": [],
+  "record_kind": "追加版本/受控关系",
+  "rules": "状态归草稿领域；JSON正文不是正式余额/状态。当前版必须属于本draft；所有引用同tenant。",
+  "storage_owner": "租户业务分片PostgreSQL",
+  "physical_scope": "tenant_shard",
+  "routing_unit": "tenant_id；租户全域同一业务分片",
+  "partition": null,
+  "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+  "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+  "mutation_policy": "正文与来源摘要不可覆盖；仅受控状态/版本链与失效事件，正式引用RESTRICT",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "target": "tenant",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "created_by"
+      ],
+      "target": "user_account",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "creator_id"
+      ],
+      "target": "user_account",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "converted_receipt_id"
+      ],
+      "target": "command_receipt",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "id",
+        "current_revision_id"
+      ],
+      "target": "domain_draft_revision",
+      "target_columns": [
+        "tenant_id",
+        "draft_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": true,
+      "initially_deferred": true
+    }
+  ]
+}
