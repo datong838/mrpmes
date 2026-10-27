@@ -1,0 +1,5 @@
+import test from'node:test';import assert from'node:assert/strict';import{initial,metrics,comparison}from'../../../交互原型/src/domains/managementOverview/overviewModel.js';
+const debt=()=>metrics(initial()).find(x=>x.id==='overdue');
+test('actual same instant with equivalent nanosecond offset is not prior',()=>{const r=debt();r.source.asOf='2026-10-23T17:00:00.000000001+08:00';r.comparison.asOf='2026-10-23T09:00:00.000000001Z';assert.notEqual(comparison(r).state,'comparable');});
+test('adjacent submillisecond actual instants keep strict prior ordering',()=>{const r=debt();r.source.asOf='2026-10-23T17:00:00.000000002+08:00';r.comparison.asOf='2026-10-23T09:00:00.000000001Z';assert.equal(comparison(r).state,'comparable');r.comparison.asOf='2026-10-23T09:00:00.000000003Z';assert.notEqual(comparison(r).state,'comparable');});
+test('double knowledge cut validity does not impose a new global relative ordering',()=>{const r=debt();r.comparison.knowledgeCutAt='2026-10-24T18:00:00+08:00';assert.equal(comparison(r).state,'comparable');});
