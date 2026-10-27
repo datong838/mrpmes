@@ -1,0 +1,9 @@
+# ADM02规则56 ROOT1作者修复边界
+
+本轮A由独立预审转任两目录作者。独立22/23证据只读，不能把作者自测称修后独立验收；根与C负责独立审/浏览器。修前所有源字节及旧核查脚本已归档。仅修改ruleModel.js/RuleDraftsWorkspace.jsx，未动原catalog/56合同、421字段、原Schema、161、公共共享或其它域。
+
+未知演示分两种：旧scenario没有原结果原件，永久保留待核；确认页saveUnknown按正常准入封存当次完整准确请求/真实键、unit/AV/caller、actor、验证后的原记录与before/after。模块Map私有独立保存，token自签或包字段变化不能替代原件。queryOriginal不调用stampResult或save；今天读权另核，写权/能力/来源失效不当作原回执读回拒绝。今天头未变时还原原完成头，已有后来事实时只追原记录，原键历史冲突拒读，不能覆盖今天稿或重放效力。每个准确案例实例固定，不能移植另一实例原包。
+
+独立headSeal核真实稿根、内容版本/控制版本、原历史、正式参考。合法写者产出新不可变头，连续修订使用该头；固定large/max来源支持原高位测试，不能任改target自称新事实。原observed引用按路径保存id+expectedVersion整体，裸UUID按原角色路径限定；来源白名单在私有锚核，不接受同步改payload/source来重授许可。域稿/信任稿origin保null；native revise原出生缺失拒绝，create才可direct_native。frame包含实际请求及幂等键、历史与独立头；时刻以纳秒整数比较，保原六位合同。
+
+当前有限核查保全部旧业务断言，只迁移两处旧“直接改target版本”的正控制到独立具名固定来源；并明确05历史SHA与今天56准确身份trace，不改旧expected、不降低原合同来源SHA要求。292旧正文integer与当前参数CAS字符串的组合验证边界仍保，未新造正式typed正文codec。模块Map不是服务或数据库，不代表持久查询、真实并发、签名、全权限图与治理后续完成。
