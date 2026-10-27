@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const root=process.cwd(),path=resolve(root,'docs/产品视觉交互设计/交互原型/src/domains/procurement/requestDraftModel.js');
+const m=await import(pathToFileURL(path));
+const checks=[];const run=async(name,fn)=>{try{await fn();checks.push({name,passed:true});}catch(e){checks.push({name,passed:false,error:e.message});}};
+const pending=()=>m.saveLocal(m.initialState(),{scenario:'lost',key:'INDEPENDENT-JOINT-K1'});
+const remains=s=>{const q=m.queryOriginal(s);assert.ok(q.pending);assert.equal(q.saved.length,s.saved.length);return q;};
+await run('正文/B/record/business一起改且重算公开摘要仍拒',()=>{const s=m.copy(pending());const p=s.pending;p.record.body.lines[0].quantity='999';p.record.contentDigest=m.digest(p.record.body);p.business.payload.lines[0].quantity.value='999';p.record.business=m.copy(p.business);remains(s);});
+await run('原key与record.key一起改并自添完整公开包摘要仍拒',()=>{const s=m.copy(pending());s.pending.key='SELF-SIGNED-OTHER';s.pending.record.key=s.pending.key;s.pending.publicDigest=m.digest(s.pending);remains(s);});
+await run('动作/准确身份/业务一起换成revise仍拒',()=>{const s=m.copy(pending());s.pending.action='revise';s.pending.record.identity=m.copy(m.identities.revise);s.pending.business.payload.draft={id:s.pending.record.draftId,expectedVersion:'1'};s.pending.record.business=m.copy(s.pending.business);remains(s);});
+await run('私有owner缺失保unknown，save不能补登记公开包',()=>{const s=m.copy(pending());s.localOwnerId='ABSENT-PRIVATE-OWNER';const q=remains(s);const r=m.saveLocal(q,{key:'REBUILD'});assert.ok(r.pending);assert.equal(r.saved.length,0);});
+await run('重新加载模块无私有保存依据，query/save不能重签旧公开状态',async()=>{const s=pending();const fresh=await import(pathToFileURL(path).href+'?independent-absent-store=1');const q=fresh.queryOriginal(m.copy(s));assert.ok(q.pending);assert.equal(q.saved.length,0);const publicOnly={...m.copy(s),pending:null};const r=fresh.saveLocal(publicOnly,{key:'REBUILT'});assert.equal(r.saved.length,0);assert.match(r.lastNotice,/不可用/);});
+await run('原历史前缀被换不能借unknown覆盖头',()=>{let s=m.saveLocal(m.initialState(),{key:'HISTORY-K1'});s=m.saveLocal({...s,reason:'第二版'}, {scenario:'lost',key:'HISTORY-K2'});s=m.copy(s);s.saved[0].reason='已被替换的历史';remains(s);});
+await run('失去今天表单资格仍按原包读回不重做，撤读继续拒',()=>{const s=pending();s.lines[0].quantity='0';s.reason='今天编辑已变';assert.ok(m.queryOriginal(s,false).pending);const q=m.queryOriginal(s,true);assert.equal(q.pending,null);assert.equal(q.saved[0].body.lines[0].quantity.value,'60.000001');assert.equal(q.saved[0].reason,s.pending.record.reason);});
+const out={scope:'本地作者原包独立补充；非正式477响应、IAM或持久服务。',passed:checks.filter(x=>x.passed).length,failed:checks.filter(x=>!x.passed).length,checks};
+writeFileSync(resolve(root,'docs/产品视觉交互设计/执行/任务队列/总负责人独立审查/Q4/P12.01-首段独立核查/返修复核/公开重签与私有缺失独立证据.json'),JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify({passed:out.passed,failed:out.failed}));process.exitCode=out.failed?1:0;

@@ -1,0 +1,192 @@
+{
+  "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+  "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "pointer": "/tables/17",
+  "original": {
+    "name": "product_spec",
+    "domain": "基础",
+    "title": "客户产品规格",
+    "grain": "客户下某型号的一种规格",
+    "legacy_tables": [
+      "wlPmNo",
+      "wlmz"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "稳定技术主键",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "所属企业/租户",
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "创建时间",
+        "ref": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "最近更新时间；不可变记录不更新",
+        "ref": ""
+      },
+      {
+        "name": "row_version",
+        "type": "bigint",
+        "nullable": false,
+        "default_sql": "1",
+        "description": "并发版本，修改时加一",
+        "ref": ""
+      },
+      {
+        "name": "item_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "产品型号",
+        "ref": "item"
+      },
+      {
+        "name": "customer_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "客户",
+        "ref": "business_partner"
+      },
+      {
+        "name": "code",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "规格代码",
+        "ref": ""
+      },
+      {
+        "name": "customer_item_code",
+        "type": "varchar(200)",
+        "nullable": true,
+        "default_sql": null,
+        "description": "客户料号",
+        "ref": ""
+      },
+      {
+        "name": "status",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": "'active'",
+        "description": "active/inactive",
+        "ref": ""
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "customer_id",
+        "code"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "item_id"
+      ]
+    ],
+    "rules": "pmNO含义待核对；不得直接作为实物批次编号。",
+    "indexes": [
+      [
+        "tenant_id",
+        "item_id"
+      ]
+    ],
+    "nulls_not_distinct_uniques": [],
+    "check_constraints": [
+      {
+        "columns": [
+          "row_version"
+        ],
+        "expression": "row_version >= 1",
+        "meaning": "并发版本正数"
+      },
+      {
+        "columns": [
+          "status"
+        ],
+        "expression": "status IN ('active', 'inactive')",
+        "meaning": "受限状态或类别值"
+      }
+    ],
+    "partial_unique_indexes": [],
+    "origin": "v0.3",
+    "record_kind": "主数据",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "item_id"
+        ],
+        "target": "item",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "customer_id"
+        ],
+        "target": "business_partner",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ],
+    "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+    "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null
+  }
+}
