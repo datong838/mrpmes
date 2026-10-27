@@ -1,0 +1,47 @@
+// Schema-only deterministic literals and candidate byte witnesses, NOT runtime rows.
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+const R='/Users/ddt/work/projects/aiagent/mrpmes',SRC=R+'/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/';
+const {coreCanonical,coreCopy,coreDigest}=await import(SRC+'corePurchaseCodec.js');
+const P=new URL('./',import.meta.url),read=n=>JSON.parse(readFileSync(new URL(n,P),'utf8'));
+const PROFILE='q1.purchase.author.canonical.local.1',AUTHOR='Q1-PURCHASE-AUTHOR.local.1';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const id=n=>`11111111-1111-4111-8111-${n.toString(16).padStart(12,'0')}`;
+const identity=read('exact-original-B-pins.json').entries.create.identity;
+const ref=n=>({id:id(n),expectedVersion:'9'});
+const a={clientLineKey:'行😀-A',item:ref(2),purpose:'production',quantity:{value:'60.000001',uomId:id(3)},neededOn:'2026-11-01',productionOrder:ref(4),requestedSupplier:ref(5),requestedUnitPrice:'18.500000',currencyCode:'CNY',requestedPriceUomId:id(3)};
+const b={clientLineKey:'办公-B',item:ref(6),purpose:'office',quantity:{value:'2.000000',uomId:id(7)},neededOn:'2026-11-01',currencyCode:'CNY',requestedPriceUomId:null};
+const B={businessDate:'2026-10-27',reason:'candidate vector only; no real source/registration',payload:{site:ref(1),requestedOn:'2026-10-27',draftPolicyRevisionId:id(8),lines:[a,b]}};
+const testContext={tenantId:id(10),legalEntityId:id(11)};
+const schemaPins={bodyCode:'PurchaseRequestDraftBody.local.1',bodyDigest:sha(coreCanonical(read('body.local.schema.json'))),lineCode:'PurchaseRequestDraftLine.local.1',lineDigest:sha(coreCanonical(read('line.local.schema.json')))};
+function logicalRefs(T){const out=[];const add=(path,role,kind,mode,id,version,key=null)=>out.push({path,lineKey:key,role,targetKind:kind,referenceMode:mode,objectId:id,expectedVersion:version});
+ add('/site','site','site','cas',T.site.id,T.site.expectedVersion);add('/draftPolicyRevisionId','draftPolicyRevision','business_rule_revision','immutable_identity',T.draftPolicyRevisionId,null);
+ T.lines.forEach((l,i)=>{const p='/lines/'+i;add(p+'/item','item','item','cas',l.item.id,l.item.expectedVersion,l.clientLineKey);add(p+'/quantity/uomId','quantityUom','uom','cas',l.quantity.uomId,'7',l.clientLineKey);if(l.productionOrder)add(p+'/productionOrder','productionOrder','production_order','cas',l.productionOrder.id,l.productionOrder.expectedVersion,l.clientLineKey);if(l.requestedSupplier)add(p+'/requestedSupplier','requestedSupplier','business_partner','cas',l.requestedSupplier.id,l.requestedSupplier.expectedVersion,l.clientLineKey);if(l.requestedPriceUomId!==null)add(p+'/requestedPriceUomId','requestedPriceUom','uom','cas',l.requestedPriceUomId,'7',l.clientLineKey);});return out;}
+function projections(T,businessDate){const lines=T.lines.map(line=>({lineSchema:{code:schemaPins.lineCode,digest:schemaPins.lineDigest},clientLineKey:line.clientLineKey,lineKind:'flat',linePayload:coreCopy(line)}));const references=logicalRefs(T);return {lines,references};}
+function content(T,date){const p=projections(T,date);return {schemaPins,...testContext,businessDate:date,T:coreCopy(T),lines:p.lines,references:p.references};}
+function witness(role,value){const projection={profile:PROFILE,value};const bytes=coreCanonical({codec:'q1.purchase.core.canonical.1',role,projection});const digest=coreDigest(role,projection);assert.equal(digest,sha(Buffer.from(bytes,'utf8')));return {role,projection:value,canonicalEnvelopeBytes:bytes,utf8Hex:Buffer.from(bytes).toString('hex'),sha256:digest};}
+const T=coreCopy(B.payload),firstContent=content(T,B.businessDate),initial=projections(T,B.businessDate);
+const witnesses=[witness('B',{identity,originalBusiness:B}),witness('L',{authorRevision:AUTHOR,action:'create',identity,idempotencyKey:'CANDIDATE-ONLY-1',originalBusiness:B}),witness('T',T),...initial.lines.map(x=>witness('line',x)),witness('reference',initial.references),witness('content',firstContent)];
+const scope={...testContext,site:T.site,purposeCode:'local-candidate-purchase-author',fieldPurposeContextDigest:'a'.repeat(64),authorizationContextDigest:'b'.repeat(64)};witnesses.push({...witness('scope',scope),candidateScopeDigestOnly:true,scopeDigest:null,authorizationProven:false});
+const oldFixedContentDigest=witness('content',firstContent).sha256;
+const reviseB=coreCopy(B);reviseB.payload.draft=ref(20);reviseB.payload.contentDigest=oldFixedContentDigest;reviseB.payload.lines=[coreCopy(a)];reviseB.payload.lines[0].quantity.value='61.000002';delete reviseB.payload.lines[0].requestedSupplier;
+const newT=coreCopy(reviseB.payload);delete newT.draft;delete newT.contentDigest;const nextContent=content(newT,reviseB.businessDate),newFixed=witness('content',nextContent).sha256;
+const sameFrame={draftId:id(20),expectedVersion:'9',currentRevisionId:id(21),fixedContentDigest:oldFixedContentDigest};
+const privateHeadTestLiteral={draftId:id(20),expectedVersion:'9',currentRevisionId:id(21)};
+function observation(draft,observation,frame,head=privateHeadTestLiteral){return draft.id.toLowerCase()===frame.draftId.toLowerCase()&&draft.expectedVersion===frame.expectedVersion&&observation===frame.fixedContentDigest&&frame.draftId.toLowerCase()===head.draftId.toLowerCase()&&frame.expectedVersion===head.expectedVersion&&frame.currentRevisionId.toLowerCase()===head.currentRevisionId.toLowerCase();}
+const checks=[];const test=(name,fn)=>{fn();checks.push({name,passed:true});};
+test('B L T content roles have distinct preimages',()=>assert.equal(new Set(witnesses.slice(0,3).map(x=>x.sha256).concat(oldFixedContentDigest)).size,4));
+test('revise observes old fixed digest; new digest cannot replace it',()=>{assert(observation(reviseB.payload.draft,reviseB.payload.contentDigest,sameFrame));assert(!observation(reviseB.payload.draft,newFixed,sameFrame));assert.notEqual(newFixed,oldFixedContentDigest);assert.notEqual(witness('T',newT).sha256,newFixed);});
+test('wrong CAS or digest does not pass candidate guard',()=>{assert(!observation({...reviseB.payload.draft,expectedVersion:'10'},oldFixedContentDigest,sameFrame));assert(!observation(reviseB.payload.draft,'f'.repeat(64),sameFrame));assert(!observation(reviseB.payload.draft,oldFixedContentDigest,{...sameFrame,currentRevisionId:id(99)}));});
+test('complete replacement removes omitted line and supplier without history change',()=>{assert.equal(newT.lines.length,1);assert(!Object.hasOwn(newT.lines[0],'requestedSupplier'));assert.equal(T.lines.length,2);assert.equal(T.lines[0].requestedSupplier.id,id(5));assert(Object.hasOwn(B.payload.lines[0],'requestedSupplier'));});
+test('old observation field not in new T/content',()=>{assert(!Object.hasOwn(newT,'draft'));assert(!Object.hasOwn(newT,'contentDigest'));const altered=coreCopy(reviseB);altered.payload.contentDigest='c'.repeat(64);const t=coreCopy(altered.payload);delete t.draft;delete t.contentDigest;assert.equal(witness('content',content(t,altered.businessDate)).sha256,newFixed);});
+test('businessDate is separate from T but is a fixed revision content field',()=>{assert(!Object.hasOwn(T,'businessDate'));assert.notEqual(witness('content',content(T,'2026-10-28')).sha256,oldFixedContentDigest);assert.equal(witness('T',T).sha256,witness('T',B.payload).sha256);});
+test('unresolved obligation cannot become fixed content; UOM observation is an explicit test literal only',()=>{assert(initial.references.filter(x=>x.targetKind==='uom').every(x=>x.expectedVersion==='7'));assert(initial.references.every(x=>!Object.hasOwn(x,'resolvedSubjectId')));});
+const output={status:'candidate-only-unadopted-test-literals-not-runtime-objects',actualRegistryRowsCreated:false,actualFixedContentDigest:null,issuerOrAuthorityProven:false,scopeDigest:null,profile:PROFILE,schemaPins,sourceCodecPin:{path:SRC+'corePurchaseCodec.js',sha256:sha(readFileSync(SRC+'corePurchaseCodec.js'))},fixtureNote:'UUID-shaped constants exist only to exercise UUID Schema/byte vectors. UOM version7 and context hashes are hypothetical vector literals, not captured original rows or issuer/authorization evidence.',witnesses,revise:{sameFrameTestLiteral:sameFrame,originalB:reviseB,newT,newFixedContentWitness:witness('content',nextContent),newTypedBodyWitness:witness('T',newT),lineWitnesses:projections(newT,reviseB.businessDate).lines.map(x=>witness('line',x))},checks};
+output.original477LogicalTestLiteral={schemaVersion:'purchase-logical.design.477.1',actionVariantKey:identity.av,commandCode:identity.command,idempotencyKey:'CANDIDATE-ONLY-1',business:B};
+output.original477Boundary='This original-shape L and preserved B are distinct from new local L. No original477 digest algorithm or byte compatibility is inferred.';
+output.schemaCanonicalWitnesses=['body.local.schema.json','line.local.schema.json'].map(file=>{const bytes=coreCanonical(read(file));return {file,sourceFileSha256:sha(readFileSync(new URL(file,P))),schemaDigest:sha(bytes),canonicalSchemaDocumentBytes:bytes,utf8Hex:Buffer.from(bytes).toString('hex'),digestRoleEnvelope:false};});
+const text=JSON.stringify(output,null,2)+'\n',target=new URL('codec-actual-byte-vectors.json',P);
+if(process.argv.includes('--check'))assert.equal(readFileSync(target,'utf8'),text);else writeFileSync(target,text);
+console.log(JSON.stringify({mode:process.argv.includes('--check')?'check':'generate',witnesses:witnesses.length,checks:checks.length,adopted:false,scopeDigest:null}));

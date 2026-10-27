@@ -1,0 +1,21 @@
+import json,pathlib,hashlib,copy
+from jsonschema import Draft202012Validator,FormatChecker
+out=pathlib.Path(__file__).resolve().parent;d=pathlib.Path('docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle');c=json.loads((d/'bomContractCatalog.json').read_text());n=json.loads((d/'nestedSourceContractCatalog.json').read_text());runtime=json.loads((d/'nestedRuntimeGrammar.json').read_text());checks=[];sources=[]
+def check(name,actual,detail=None):checks.append({'name':name,'pass':bool(actual),'detail':detail})
+def pin(p,expected):
+ p=pathlib.Path(p);b=p.read_bytes();s=hashlib.sha256(b).hexdigest();check(str(p)+' exact source pin',s==expected);sources.append({'path':str(p),'sha256':s,'bytes':len(b)});dest=out/'原字节快照'/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(b)
+for row in c['manifest']+c['contentCodec']['manifest']:pin(row['path'],row['sha256'])
+for rec in json.loads((out/'独立完整BR两版.json').read_text()):
+ phase='create' if rec['sequence']==1 else 'revise'
+ for role,obj in {'pureBusiness':rec['input']['pureBusiness'],'logical':rec['input']['logical'],'currentLogical509':rec['input']['logicalBusiness509'],'nativeRequest':rec['input']['nativeRequest'],'nativeResponse':rec['nativeResponse']}.items():
+  issues=[{'path':list(e.path),'message':e.message}for e in Draft202012Validator(c['identities'][phase]['schemas'][role],format_checker=FormatChecker()).iter_errors(obj)];check(phase+' '+role+' full JSONSchema',not issues,issues)
+ check(phase+' exact immutable content schema',Draft202012Validator(c['contentCodec']['contentSchema'],format_checker=FormatChecker()).is_valid(rec['head']['body']))
+rec=json.loads((out/'独立完整BR两版.json').read_text())[1];bad=copy.deepcopy(rec['input']['nativeRequest']);bad['payload']['lines'][0]['componentResolution']['materialSpecRevisionId']=None;check('optional materialSpec cannot NULL',not Draft202012Validator(c['identities']['revise']['schemas']['nativeRequest']).is_valid(bad));bad=copy.deepcopy(rec['input']['nativeRequest']);bad['payload']['draft']['expectedVersion']='9223372036854775808';check('positive exact BIGINT upper bound rejects overflow',not Draft202012Validator(c['identities']['revise']['schemas']['nativeRequest']).is_valid(bad))
+check('runtime is exact formalNested subtree only',runtime['schemas']['formalNested']==n['schemas']['formalNested']);check('runtime sourceCatalog exact whole bytes',runtime['sourceCatalogSha256']==hashlib.sha256((d/'nestedSourceContractCatalog.json').read_bytes()).hexdigest())
+formal=next(x for x in n['sources']if x['path'].endswith('engineering-nested-design/bom_formal.content.schema.json'));pin(formal['path'],formal['sha256']);original=json.loads(pathlib.Path(formal['path']).read_text());check('formalNested mirrors full original schema unchanged',n['schemas']['formalNested']==original)
+check('formalProgram and captured nested kept distinct',n['schemas']['formalProgram']!=n['schemas']['capturedChildContent']);check('parameter7 differs captured parameter6',n['schemas']['parameters']!=n['schemas']['capturedParameters'],{'parametersSchemaVersion':n['schemas']['parameters']['properties']['schemaVersion'],'capturedSchemaVersion':n['schemas']['capturedParameters']['properties']['schemaVersion'],'additionalParameterKeys':sorted(set(n['schemas']['parameters']['properties'])-set(n['schemas']['capturedParameters']['properties']))})
+base=pathlib.Path('docs/产品视觉交互设计/执行/任务队列/Q2/P08.02/四稿来源前置包/同父最终稳定源码SHA.json');old=json.loads(base.read_text())['pins'];domain=pathlib.Path('docs/产品视觉交互设计/交互原型/src/domains');preserved=[]
+for rel,sha in old.items():
+ if rel.endswith('/BomDraftSession.jsx'):continue
+ current=hashlib.sha256((domain/rel).read_bytes()).hexdigest();check('previous protected '+rel,current==sha);preserved.append({'path':str(domain/rel),'oldSha256':sha,'currentSha256':current})
+r={'scope':'两版10投影+正文Schema、必要原字节/catalog差异、旧8保护域SHA；非来源运行发行和完整59源审查','pass':sum(x['pass']for x in checks),'fail':sum(not x['pass']for x in checks),'checks':checks,'newOriginalPins':sources,'previousEight':preserved};(out/'独立Schema与保护域首跑.json').write_text(json.dumps(r,ensure_ascii=False,indent=2)+'\n');print(json.dumps({'pass':r['pass'],'fail':r['fail'],'failed':[x for x in checks if not x['pass']]},ensure_ascii=False));assert r['fail']==0
