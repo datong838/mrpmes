@@ -1,4 +1,4 @@
-import catalog from './schemaCatalog.json';import {examples,familyInfo,variantExamples,I,R,referenceName,refCatalog} from './ruleExamples.js';import{canonical,digest}from'./ruleHash.js';import{schemaIssues,putAt,getAt}from'./ruleSchema.js';import{isOffsetDateTime}from'../../shared/calendarTime.js';
+import dictionary from './dataDictionary.json';import{decodeDictionary}from'../../shared/dataDictionary';const{schemaCatalog:catalog}=decodeDictionary(dictionary);import {examples,familyInfo,variantExamples,I,R,referenceName,refCatalog} from './ruleExamples.js';import{canonical,digest}from'./ruleHash.js';import{schemaIssues,putAt,getAt}from'./ruleSchema.js';import{isOffsetDateTime}from'../../shared/calendarTime.js';
 export{canonical,digest,familyInfo,referenceName};export const entries=catalog.entries;
 export const families=Object.keys(familyInfo);const clone=x=>JSON.parse(JSON.stringify(x));
 const freeze=x=>{if(x&&typeof x==='object'){Object.freeze(x);Object.values(x).forEach(freeze);}return x;};

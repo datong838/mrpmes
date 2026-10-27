@@ -1,5 +1,5 @@
 import{sha256}from'./localDigest';
-import list from'./actions.json';import fixtures from'./fixtures.json';import{isCalendarDate,isOffsetDateTime}from'../../shared/calendarTime';
+import dictionary from'./dataDictionary.json';import{decodeDictionary}from'../../shared/dataDictionary';const{actions:list,fixtures}=decodeDictionary(dictionary);import{isCalendarDate,isOffsetDateTime}from'../../shared/calendarTime';
 const freeze=x=>{Object.freeze(x);for(const v of Object.values(x))if(v&&typeof v==='object'&&!Object.isFrozen(v))freeze(v);return x;};
 export const actions=list,F=freeze(fixtures),copy=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const originalAttempts=new Map();let originalSealSequence=0;

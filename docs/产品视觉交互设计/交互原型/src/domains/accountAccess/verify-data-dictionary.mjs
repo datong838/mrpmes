@@ -1,0 +1,7 @@
+import fs from'node:fs';import assert from'node:assert/strict';import{createHash}from'node:crypto';import{decodeDictionary}from'../../shared/dataDictionary.js';
+const read=name=>JSON.parse(fs.readFileSync(new URL(name,import.meta.url))),original={actions:read('./actions.json'),fixtures:read('./fixtures.json')},pack=read('./dataDictionary.json'),decoded=decodeDictionary(pack),hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+assert.deepStrictEqual(decoded,original);assert.equal(JSON.stringify(decoded),JSON.stringify(original));
+const nested={format:'JSON-DAG-1',keys:['left','right','value'],nodes:[['o',2,1],['o',0,[0],1,[0]]],root:[1]},separate=decodeDictionary(nested);separate.left.value=2;assert.equal(separate.right.value,1);assert.notStrictEqual(separate.left,separate.right);
+const proto=decodeDictionary({format:'JSON-DAG-1',keys:['__proto__'],nodes:[['o',0,'literal']],root:[0]});assert.equal(Object.getPrototypeOf(proto),Object.prototype);assert.equal(Object.getOwnPropertyDescriptor(proto,'__proto__').value,'literal');
+assert.throws(()=>decodeDictionary({format:'JSON-DAG-1',keys:[],nodes:[['a',[0]]],root:[0]}));assert.throws(()=>decodeDictionary({...nested,root:[99]}));
+console.log(JSON.stringify({exactActions:decoded.actions.length,independentFixtures:Object.keys(decoded.fixtures).length,sourceSha256:hash(original),decodedSha256:hash(decoded),sameFullValuesAndKeyOrder:true,independentObjectOccurrences:true,scope:'lossless local transport encoding only; no IAM or source-contract acceptance'}));

@@ -49,3 +49,11 @@ C26 声明 IO 补充修复已另存《C26声明IO最小修复说明》；新增 
 ## ADM02-ROOT-1根有限接入
 
 已沿同一ADM02四子页接入；根普通UI28族56创建/连续修订、主资料12、终端五类10代表、治理38及质量4只诊断与关键unknown读取均留原结果。独立24/25/26分别69/72/149有限证据，真实服务/完整分支/六端仍未验，详[根主审](../../../执行/ADM02-ROOT-1受控配置导入与终端同步有限核查.md)。旧待根文字保其原交稿截点，不冒本波完整验收。
+
+## ROOT2当前接续
+
+当前普通生命周期新增分支请读《ROOT2交稿与边界》。新增60具名case不增原42身份；58可执行/原包读取，core送审与approve两项因缺真实passed源明确阻断，core35/36其余类型仍待。ROOT1首交和独立红保持历史字节，不以旧作者core宽预期充当前通过。当前新增复跑入口为 `verify-lifecycle.mjs` 与 `verify-lifecycle-render.mjs`，原三个/签包IO入口继续可跑。
+
+## ROOT2-A27当前稳定修后
+
+十一项独立反例、两条Exemption新独立校正源与原结果隔离已在同窗口修后冻结；当前请读《ROOT2-A27本窗口修复与独立源说明》和`ROOT2-A27修后复跑总览.json`。旧首交/首红证据不覆写；当前复跑增加 `verify-permission-repair.mjs`、`verify-quality-source-repair.mjs`、`verify-result-isolation.mjs`、`verify-lifecycle-source.mjs`。A27/C28/根结论后续另记，不由作者自称验收。
