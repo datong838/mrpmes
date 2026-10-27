@@ -1,0 +1,8 @@
+import {sha256} from '../../shared/localDigest.js';
+const canonical=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
+const hash=v=>sha256(canonical(v));
+const originals=new WeakMap();
+export function createQualityOwner(){const owner={};originals.set(owner,new Map());return owner;}
+export function hasQualityOwner(owner){return !!owner&&originals.has(owner);}
+export function sealQualityOriginal(owner,record){const vault=originals.get(owner);if(!vault)throw Error('QUALITY_ORIGINAL_OWNER_UNAVAILABLE');const prior=vault.get(record.key);if(prior){if(hash(prior.request)!==hash(record.request)||hash(prior.response)!==hash(record.response))throw Error('QUALITY_ORIGINAL_KEY_CONTENT_CONFLICT');}else vault.set(record.key,structuredClone(record));return Object.freeze({key:record.key,kind:record.kind,requestDigest:hash(record.request),ownerBound:true});}
+export function readQualityOriginal(owner,key,observation){if(!observation?.readAllowed||observation.condition==='revoked')return {status:'forbidden'};if(observation.condition==='offline')return {status:'unreachable'};if(observation.condition==='notfound')return {status:'unknown'};const record=originals.get(owner)?.get(key);return record?{status:'found',record:structuredClone(record)}:{status:'unknown'};}
