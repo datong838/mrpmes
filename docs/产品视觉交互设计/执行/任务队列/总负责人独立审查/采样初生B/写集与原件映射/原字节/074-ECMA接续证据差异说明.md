@@ -1,0 +1,3 @@
+# 真实ECMA pattern接续
+
+初轮90结构案例使用标准jsonschema默认Python pattern。接续为原有固定Node Unicode RegExp桥后，90项预期结果仍全部匹配；首次--check因错误消息字节变化报stale finite evidence，不是某业务反例变绿。原JSON保存在首次Python-pattern有限证据-已被真实ECMA核替代.json。重新生成当前证据，再--check；后续以固定Node桥执行为准，不拿旧Python pattern代ECMA。桥原SHA61ad5878eb32380d9147ba79b0216b0b352da94f9045c5684ad7d8dc680ccf23，未安装工具或修改旧桥。
