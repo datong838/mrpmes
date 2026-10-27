@@ -1,0 +1,11 @@
+# 原报价模式与NULL：独立只读复核
+
+2026-10-28，/root/fin03_contract_review复核，作者审阅。当前order.3的bill.unitPrice2.5只能说明账单单位价，不能证明源报价manual_total/exclusive，更不能凭它生成quote金额容量；固定quoteBasis=net缺来源依据。
+
+114§3单位价条款须保原八位报价/单位；固定总额明确manual_total bounded；§4目标价税与批准条款及报价政策严格一致；§5只有manual_total有报价金额容量，exclusive按net、inclusive按gross，非manual_total source金额容量NULL。115§3桥basis沿原报价税口径，不从目标账单猜。161 customer_quote_line对同一源fixed_unit/manual_total互斥，manual_total源unit_price/price_uom_id=NULL；quote_acceptance_price_snapshot的allocated_quote_basis_amount明示源manual_total，单位价NULL，目标unit/fixed_total字段另独立约束。
+
+未发现跨所有对象“manual_total源→unit目标”通用互斥CHECK，也没有实际获准转换政策可供本例采用；因此不凭一个新政策名强行相容，不将总额除数量当原单位价。若日后确有原源政策可另据实际证据接合；本例当前不得据此关闭。
+
+下一版默认order应显式源price_mode=fixed_unit、真实八位原单位价/单位与exclusive口径、不可变target unit条款及适用换算；原snapshot/桥/容量的quoteBasis=NULL，restoredQuoteBasisAmount亦NULL，不能填0。净税含税仍真实数值。零金额manual_total则真实0，与unit-null/未读unknown三分。
+
+service保持manual_total无量且同既有amount_only金融行，inclusive basis=gross；另做原零桥唯一/状态闭合，不混入order五维量计算。此修订与第三红一起落下一运行版，旧.3源码/原B/R/所有首红保留，不能回写历史quoteBasis以追认旧结果。
