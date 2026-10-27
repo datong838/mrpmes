@@ -511,7 +511,7 @@
 
 
 <!-- VIS-SUCCESSOR-USAGE-START -->
+## 新接班对话实际累计
 
-接班线程 `01a178f0-f0fa-76e2-9ec2-8caf50841fb3` 截至 2026-10-27T11:46:27.492Z：input 363987086（含cached 361966080）、output 643700（含reasoning 282184），total 364630786。沿历史全输入2/输出10美元每百万token参考 USD 734.411172，非实际账单或当前报价。仅本日志累计一次，不与旧线程、goal或未知子任务相加，不冒ROOT5独占费用。
-
+线程 `01a178f0-f0fa-76e2-9ec2-8caf50841fb3`，截至 2026-10-27T12:26:42.546Z UTC：最后可证累计 375167687 tokens；历史非缓存参考 USD 755.89467，非实际账单。不与旧暂停线程、Goal计量或模块累计相加。四新模块独立累计及未知状态见同名JSON visual_interaction_module_threads_usage。
 <!-- VIS-SUCCESSOR-USAGE-END -->
