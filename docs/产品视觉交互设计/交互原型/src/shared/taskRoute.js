@@ -8,7 +8,8 @@ export const recoverySteps = [
   { id: 'start', title: '现场重核后开始', owner: '实际作业员工', route: 'task-route', note: '核本项新安排的全部当前资源、资格和证据；先开始3支不表示2支也开始。' },
 ];
 export function readTaskRoute(hash) {
-  const raw = (hash || '').replace(/^#/, '');
+  // Non-string inputs never call user-provided replace/toString.
+  const raw = (typeof hash === 'string' ? hash : '').replace(/^#/, '');
   const [routePart, query = ''] = raw.split('?');
   const params = new URLSearchParams(query);
   const taskValues = params.getAll('task');
@@ -16,8 +17,35 @@ export function readTaskRoute(hash) {
   const taskKey = taskValues.length === 1 && taskValues[0] === recoveryTaskKey ? recoveryTaskKey : null;
   const route = routePart || 'workbench';
   const supported = ['task-route', 'production-remainder', 'recovery-scheduling', 'recovery-execution'].includes(route);
-  return { route, taskKey, taskRequested, taskUnavailable: taskRequested && (!taskKey || !supported) };
+  const taskUnavailable = taskRequested && (!taskKey || !supported);
+  // Keep the legacy task parser above unchanged for string hashes. It reads only
+  // the first '?' segment; the new navigation whitelist checks the ENTIRE hash.
+  const navigation = readReceiptPriceNavigation(hash, raw, taskUnavailable);
+  return { route, taskKey, taskRequested, taskUnavailable, ...navigation };
 }
+
+function readReceiptPriceNavigation(hash, raw, taskUnavailable) {
+  const noNavigation = { navigationIntent: null, navigationNotice: null };
+  const rejected = () => ({ navigationIntent: null,
+    navigationNotice: '导航链接未通过安全核对，未切换到计价任务。请保留当前任务和原键，从仓储的计价入口继续；此导航不授予读取或办理资格。' });
+  if (typeof hash !== 'string') return noNavigation;
+  // Deliberately reject encoded aliases, missing '#', alternate spelling,
+  // duplicated/empty/extra keys, trailing separators and any second '?'.
+  if (hash === '#warehouse?intent=receipt-price' && !taskUnavailable) {
+    return { navigationIntent: 'receipt-price', navigationNotice: null };
+  }
+  const queryAt = raw.indexOf('?');
+  if (queryAt < 0) return noNavigation;
+  const fullQuery = raw.slice(queryAt + 1);
+  if (!fullQuery) return noNavigation;
+  // A notice belongs only to an actual decoded intent KEY. Other modules'
+  // case/filter/object queries must retain their previous quiet behavior.
+  // Inspect every literal '?' segment so hidden later intent cannot be ignored;
+  // text or encoded '?' inside a value is never promoted to a query key.
+  const intentRequested = fullQuery.split('?').some(segment => new URLSearchParams(segment).has('intent'));
+  return intentRequested ? rejected() : noNavigation;
+}
+
 export function taskHref(route = 'task-route') {
   return `#${route}?task=${recoveryTaskKey}`;
 }

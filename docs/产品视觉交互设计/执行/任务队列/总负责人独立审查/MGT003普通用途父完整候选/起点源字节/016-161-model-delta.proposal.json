@@ -1,0 +1,73 @@
+{
+  "status": "proposal-not-applied",
+  "source": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "bytes": 9052775
+  },
+  "tablePointer": "/tables/692",
+  "addColumn": {
+    "name": "origin_allocation_id",
+    "type": "uuid",
+    "nullable": true,
+    "ref": "settlement_allocation",
+    "meaning": "immutable existing ordinary origin; not mirror pointer"
+  },
+  "replaceOnlyCheck0": {
+    "before": "(origin_kind='trade_settlement' AND trade_settlement_id IS NOT NULL AND commodity_trade_id IS NOT NULL AND bill_event_id IS NULL AND bill_id IS NULL) OR (origin_kind='bill_event' AND bill_event_id IS NOT NULL AND bill_id IS NOT NULL AND trade_settlement_id IS NULL AND commodity_trade_id IS NULL)",
+    "candidateAfter": "(origin_kind='trade_settlement' AND trade_settlement_id IS NOT NULL AND commodity_trade_id IS NOT NULL AND bill_event_id IS NULL AND bill_id IS NULL AND origin_allocation_id IS NULL) OR (origin_kind='bill_event' AND bill_event_id IS NOT NULL AND bill_id IS NOT NULL AND trade_settlement_id IS NULL AND commodity_trade_id IS NULL AND origin_allocation_id IS NULL) OR (origin_kind='ordinary_allocation' AND origin_allocation_id IS NOT NULL AND trade_settlement_id IS NULL AND commodity_trade_id IS NULL AND bill_event_id IS NULL AND bill_id IS NULL)"
+  },
+  "keepOtherChecksByteEquivalent": [
+    {
+      "expression": "amount_payment<>'NaN'::numeric AND ((allocation_mode='direct_use' AND amount_payment>0 AND settlement_allocation_id IS NULL) OR (allocation_mode='settlement_mirror' AND amount_payment>0 AND settlement_allocation_id IS NOT NULL) OR (allocation_mode='withdrawn' AND amount_payment=0 AND settlement_allocation_id IS NULL))",
+      "meaning": "模式/实际已知量/原核销身份联用；withdrawn只确证原误归属，未知不得填0"
+    },
+    {
+      "expression": "previous_event_id IS NULL OR previous_event_id<>id",
+      "meaning": "同scope前序不自指/不分叉，真实旧head和只追加锁内守卫不被FK代替"
+    },
+    {
+      "expression": "length(source_event_key)>0",
+      "meaning": "可信本次实际用途变更事件key，不靠换客户端key重复效果"
+    },
+    {
+      "expression": "currency_code ~ '^[A-Z]{3}$' AND source_digest ~ '^[0-9a-f]{64}$'",
+      "meaning": "真实原币/源档形式，企业启用/原字节Schema相容另核"
+    }
+  ],
+  "addForeignKey": {
+    "columns": [
+      "tenant_id",
+      "origin_allocation_id",
+      "payment_id",
+      "legal_entity_id",
+      "currency_code"
+    ],
+    "target": "settlement_allocation",
+    "target_columns": [
+      "tenant_id",
+      "id",
+      "payment_id",
+      "legal_entity_id",
+      "payment_currency_code"
+    ],
+    "on_delete": "RESTRICT",
+    "on_update": "RESTRICT",
+    "deferrable": false
+  },
+  "existingTargetUniqueVerified": [
+    "tenant_id",
+    "id",
+    "payment_id",
+    "legal_entity_id",
+    "payment_currency_code"
+  ],
+  "noNewTargetUniqueRequired": true,
+  "immutableOriginIsWriterInvariant": [
+    "first existing positive original allocation; reversal_of_id NULL, exact payment/legal/currency/debt/party proof",
+    "subsequent event cannot swap origin_allocation_id; full previous chain + head CAS + same payment lock required",
+    "settlement_allocation_id is only current mirror link; direct/withdrawn keep it NULL while immutable origin remains",
+    "one origin allocation may cover multiple genuinely disjoint source components; never add global unique(origin_allocation_id) or generate random scope per allocation"
+  ],
+  "migrationAndDDLExecuted": false
+}
