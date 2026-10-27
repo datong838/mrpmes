@@ -1,0 +1,44 @@
+# Q4-P13.04-BATCH-QUALITY-001准确源定位与建议
+
+结论：所核准确原源已给recordBatch保留预算、公司quality资格三量守恒和实物去重责任，但未给本动作input保留量→本阶段actualNative的明确赋值，以及clientInputKey→sourceClientKey的逐项adapter规则。可批准制作独立具名本地adapter候选；不能称候选已采用，也不能由“不写qualityUse”推actual=0，或未经裁定把保留量强制等于scope+ordinary。
+
+仅检查本问题涉及的准确链、B/consumer/producer/七治理和固定程序；未改业务、原Schema、模型、公共源、记忆导航/Git，未联系模块、安装/构建/新agent。13项定位检查通过，全部已读来源前后SHA稳定（02/05）；03为实际原节点，04为所读必要全文中的准确行定位。有限负证仅限这些材料，不宣称全仓不存在其它转换路径或未读发行版本。
+
+## 准确身份与已具职责
+
+现行memory10沿candidate_submission_selection516定位《213准确采用及全613身份候选516.json》/entries/163，身份`UNIT515-2788bea0a9deb46d28243005 / AV458-f01b7b7be03732549143 / materialConversion.recordBatch / BUY-04`。其515 entry163继承baseGlobalSelection同位置；supply467《610领域单元含十一公开物料准确结果目录467.json》/rows/163准确指定五角色与实际producer程序`public-conversion-complete-auxiliary148.467.1`，不是按目录最高编号选入口。
+
+supply467 business.AV458-f01b7b7be03732549143 的inputs引用original.c8dd7e7b8f02f045ed41：clientInputKey、source和quantity；quantity引用original.8baf5294f51aca58fa5c，保正nativeQuantity/nativeUomId与正balanceQuantity/balanceUomId及实际measurement。qualityIntent另以scopeSelections/normalSelections[].sourceClientKey/selectedNative及真实证据作选择，且分prospective/record_actual_restricted。B没有公开字段给caller自报actualNative，也没有跨字段和相等规则。
+
+467详细方案§2明确recordBatch“追加batch/input和record_batch resolution；预留不是实际已耗”；§3区别责任余量R和真实未加工P，实际首次公司投入按真实加工部分记一次库存/质量终点。不能以登记保留创建质量use，也不能把归属纠正当物理复生。
+
+§5明确qualityConsumers逐稳定source key核公司资格效力量actual=scope+ordinary，supplier_added三量固定0/reference_only，外方正物量保在conversionInputBudgets。quality.consumer.plan的actualNative描述为“公司资格效力量”，不是质量use新增行数量；scopeNative/ordinaryNative/根/捕获/比较/noRootEvidence另具责任。supplier_added的例外不能推广到正公司投入；普通根为空须完整执行的no-root证明，不以缺资料/无权/第一页空代0。
+
+七治理映射逐角色绑定固定Schema和trusted producer、同AV/code/intent/readView/model/raw，缺issuer/注册绑定拒绝；它给生产职责和证据绑定，不给本争议数量赋值算法。固定conversion497程序measurementAndEvidence、receiptAndAttribution、reconciliation明确实测、责任保留/实际加工和双预算；所读规则没有细化recordBatch资格actualNative如何从保留量或独立资格分量得出。
+
+485固定消费程序要求selectedNativeQuantity与父normal.map量/单位相等，真实tag/片段去重、可互换分配须政策/同质性/见证；比较在准入前且不能授新使用。这能校验已经选定的普通份额，并不能从input保留量决定本阶段应选多少。477二十一采购五角色目录及详细方案所列21条无本AV覆盖，不可借另一采购producer声称已有recordBatch规则。public Schema中inputs.source.kind=dispatch而consumer.sourceKind=dispatch_input，命名转换也应由明确adapter负责，不能仅凭近似名称算已给映射。
+
+## 建议根可直接裁定的本地候选
+
+建议允许制作`record-batch-quality-adapter.local.1`，不改原B/consumer Schema；新采用manifest明确本地command/Unit/AV、原B与consumer Schema文件SHA、producer/checker/codec版本和适用源。以下两项是待根明确采纳的本地规则，不能回写为467原已规定：
+
+- **键映射：**本次inputs每条clientInputKey为原文保真的唯一非空键，输出sourceClientKey精确等于该键；不trim/拼数组序号/新UUID。逐key恰一consumer；selection键必须命中，漏、重复、额外和跨intent键均拒。dispatch→dispatch_input、supplier_added→supplier_added明列，输入source/lot/owner/dispatch及两UOM由同key真实源定位。
+- **资格计量基准：**原源尚缺本阶段精确函数。最小可执行候选可明确采用“公司input整个本次保留native分量作为本阶段资格核验范围”，即公司actualNative=本次该input.nativeQuantity，同时scope+ordinary覆盖该分量；这是新的有界保留准入设计，不是扣减或质量use。本候选若选择较小实际加工量/独立资格子集，则必须另给该子集的真实来源、为何可只核这部分、其余保留的限制及后继检查责任；不可隐式设0。建议首候选采用完整保留资格核验，避免局部未核保留被界面称可用；根决定前保持该项incomplete。
+
+该建议不改外方supplier_added：consumer三量始终0/reference_only且无公司scope/ordinary根，真实正native/balance投入仍进入转换责任预算。不得借这个分支造公司origin、采购或出库。
+
+## 候选必须交出的具体输入输出
+
+输入为准确冻结B及其digest、实际tenant/actor/readView、每个key的真实source定位与正双量纲量测、真实scope选择和普通选择实物证据、普通全集/当前根与捕获比较、公司/外方归属及实际来源authority。原B不是caller可上传pass/actualNative的新槽。
+
+输出为原quality.consumer.plan完整行，另有仅内部解释mapping：clientInputKey/sourceClientKey、sourceKind、nativeUomId/balanceUomId、input reservedNative/qualificationBasis、actualNative/scopeNative/ordinaryNative及各选择/源原件引用。原plan没有UOM字段，须通过固定key和映射绑定原真实UOM，不能增加随意字段冒原Schema。两native份额用准确Decimal求和、量纲和物理不重叠证据均核；balanceQuantity单独实际measurement，不把质量分量比例猜成重量。
+
+source compiler按同readView完整源产生并冻结该plan；七治理生产者分别核真实许可、选择、政策、query/checker及批准，固定manifest约束真实修订和issuer。plan的JSON或三量等式不是这些证明。recordBatch的领域effect仍只本次保留，已有R/qualityUse/inventory零新增等准确职责不因资格核验被扩大。
+
+## 必要验收与双方可接合范围
+
+候选最少提交以下具体反例：公司保留100而scope60+ordinary40按采纳基准可过；只选60/超选101拒；重复input key、无对应selection key、重复consumer/遗漏consumer拒；公司actual0且正保留拒（除非有独立已采用的其它资格基准，不由实现暗选）；外方正20投入仍保物理20且quality三量0，无公司根；不同UOM/同lot不同实物、scope与ordinary重叠片段/full unit重叠、同源跨炉并发重复保留均拒；普通正分量缺根或不完整查询不得当no-root；record_actual_restricted缺实际历史事实/独立批准不得降格prospective；等待中source/readView/原CAS/政策变化须重新准备。
+
+同一候选完整B/plan/mapping/原件digest与同key重放绑定；unknown只读原回执，不重新按今天source选择。验收应证明qualification核验没有额外写qualityUse/库存，真正后继加工仅扣实际尚未记过部分一次。接口兼容/本地字节规范可由本地设计明订；真实原行归属、物量、既存scope/ordinary政策权限与issuer、跨炉竞争全集/当前CAS不能用教学字段或自报hash替代，仍由准确source producer/guard职责提供。
+
+根可据此先明确两项本地规则并授权候选制作，M3继续其它已明确炉次能力，M5按当前单包顺序接合，无需抢占采购store。此审不给原合同补等式、不授运行成功；新候选明确采用后，再以当前版本和上述反例独立核查。

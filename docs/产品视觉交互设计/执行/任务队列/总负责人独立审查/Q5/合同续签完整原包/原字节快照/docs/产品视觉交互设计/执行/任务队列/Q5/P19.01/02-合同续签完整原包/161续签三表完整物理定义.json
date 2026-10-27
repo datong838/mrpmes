@@ -1,0 +1,848 @@
+{
+  "model": {
+    "version": "161-integrated516",
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "definitions": 911,
+    "columns": 13852,
+    "foreign_keys": 7835,
+    "monthly_payloads": 13,
+    "status": "DESIGN_CANDIDATE_NOT_IMPLEMENTED",
+    "entityExistenceResponsibility": "6列目录到390领域存在由同事务真实writer核，不冒动态DB FK"
+  },
+  "tables": [
+    {
+      "pointer": "/tables/3",
+      "definition": {
+        "name": "employee",
+        "domain": "基础",
+        "title": "员工",
+        "grain": "企业内一个业务员工身份",
+        "legacy_tables": [
+          "pubygxx",
+          "pubYgxxTips"
+        ],
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定技术主键",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "所属企业/租户",
+            "ref": "tenant"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "创建时间",
+            "ref": ""
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "最近更新时间；不可变记录不更新",
+            "ref": ""
+          },
+          {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "并发版本，修改时加一",
+            "ref": ""
+          },
+          {
+            "name": "code",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "员工编码",
+            "ref": ""
+          },
+          {
+            "name": "name",
+            "type": "varchar(200)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "姓名",
+            "ref": ""
+          },
+          {
+            "name": "department_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "当前部门",
+            "ref": "department"
+          },
+          {
+            "name": "hired_on",
+            "type": "date",
+            "nullable": true,
+            "default_sql": null,
+            "description": "入职日期",
+            "ref": ""
+          },
+          {
+            "name": "left_on",
+            "type": "date",
+            "nullable": true,
+            "default_sql": null,
+            "description": "离职日期",
+            "ref": ""
+          },
+          {
+            "name": "status",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": "'active'",
+            "description": "active/left/inactive",
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "code"
+          ]
+        ],
+        "rules": "不把操作账号等同员工；身份敏感信息分表隔离；离职不删历史工时。",
+        "indexes": [
+          [
+            "tenant_id",
+            "department_id"
+          ]
+        ],
+        "nulls_not_distinct_uniques": [],
+        "check_constraints": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('active', 'left', 'inactive')",
+            "meaning": "受限状态或类别值"
+          }
+        ],
+        "partial_unique_indexes": [],
+        "origin": "v0.3",
+        "record_kind": "主数据",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "department_id"
+            ],
+            "target": "department",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+        "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null
+      }
+    },
+    {
+      "pointer": "/tables/92",
+      "definition": {
+        "name": "employment_contract",
+        "domain": "财务人事",
+        "title": "员工合同",
+        "grain": "员工一份劳动合同",
+        "legacy_tables": [
+          "pubygxx"
+        ],
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定技术主键",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "所属企业/租户",
+            "ref": "tenant"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "创建时间",
+            "ref": ""
+          },
+          {
+            "name": "updated_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "最近更新时间；不可变记录不更新",
+            "ref": ""
+          },
+          {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "并发版本，修改时加一",
+            "ref": ""
+          },
+          {
+            "name": "employee_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "员工",
+            "ref": "employee"
+          },
+          {
+            "name": "contract_no",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "合同号",
+            "ref": ""
+          },
+          {
+            "name": "starts_on",
+            "type": "date",
+            "nullable": false,
+            "default_sql": null,
+            "description": "起日",
+            "ref": ""
+          },
+          {
+            "name": "ends_on",
+            "type": "date",
+            "nullable": true,
+            "default_sql": null,
+            "description": "止日",
+            "ref": ""
+          },
+          {
+            "name": "document_id",
+            "type": "uuid",
+            "nullable": true,
+            "default_sql": null,
+            "description": "合同文件",
+            "ref": "document"
+          },
+          {
+            "name": "status",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": "'draft'",
+            "description": "draft/active/expired/terminated",
+            "ref": ""
+          },
+          {
+            "name": "legal_entity_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "本方雇佣主体",
+            "default_sql": null,
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "contract_no"
+          ],
+          [
+            "tenant_id",
+            "id",
+            "employee_id",
+            "legal_entity_id"
+          ]
+        ],
+        "rules": "保留历史引用；停用不删除；业务写入统一由服务事务执行。",
+        "indexes": [
+          [
+            "tenant_id",
+            "employee_id"
+          ],
+          [
+            "tenant_id",
+            "document_id"
+          ]
+        ],
+        "nulls_not_distinct_uniques": [],
+        "check_constraints": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version >= 1",
+            "meaning": "并发版本正数"
+          },
+          {
+            "columns": [
+              "status"
+            ],
+            "expression": "status IN ('draft', 'active', 'expired', 'terminated')",
+            "meaning": "受限状态或类别值"
+          }
+        ],
+        "partial_unique_indexes": [],
+        "origin": "v0.3",
+        "record_kind": "业务单据或关系",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "employee_id"
+            ],
+            "target": "employee",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "document_id"
+            ],
+            "target": "document",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "legal_entity_id"
+            ],
+            "target": "legal_entity",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ]
+          }
+        ],
+        "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+        "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null
+      }
+    },
+    {
+      "pointer": "/tables/839",
+      "definition": {
+        "name": "employment_contract_renewal",
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "全时间稳定ID",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "受信租户",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "description": "真实登记时间",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "created_by",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实受权账号",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "employee_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "previous_contract_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "new_contract_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "signed_document_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "signed_document_schema_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "signed_document_digest",
+            "type": "varchar(64)",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "renewal_policy_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "approval_id",
+            "type": "uuid",
+            "nullable": true,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "impact_snapshot_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "receipt_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实具名引用/值",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "legal_entity_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实同父身份",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "command_revision_id",
+            "type": "uuid",
+            "nullable": false,
+            "description": "真实精确命令版",
+            "default_sql": null,
+            "ref": ""
+          },
+          {
+            "name": "approval_binding_id",
+            "type": "uuid",
+            "nullable": true,
+            "description": "实际同命令/批准绑定；是否需要由固定职责判定",
+            "default_sql": null,
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "id"
+          ],
+          [
+            "tenant_id",
+            "new_contract_id"
+          ],
+          [
+            "tenant_id",
+            "receipt_id",
+            "employee_id"
+          ]
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "created_by"
+            ],
+            "target": "user_account",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "employee_id"
+            ],
+            "target": "employee",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "previous_contract_id"
+            ],
+            "target": "employment_contract",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "new_contract_id"
+            ],
+            "target": "employment_contract",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "signed_document_revision_id"
+            ],
+            "target": "document_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "signed_document_schema_revision_id"
+            ],
+            "target": "contract_schema_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "renewal_policy_revision_id"
+            ],
+            "target": "business_rule_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "approval_id"
+            ],
+            "target": "approval_instance",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "impact_snapshot_id"
+            ],
+            "target": "business_impact_snapshot",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "receipt_id"
+            ],
+            "target": "command_receipt",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "previous_contract_id",
+              "employee_id",
+              "legal_entity_id"
+            ],
+            "target": "employment_contract",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "employee_id",
+              "legal_entity_id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "new_contract_id",
+              "employee_id",
+              "legal_entity_id"
+            ],
+            "target": "employment_contract",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "employee_id",
+              "legal_entity_id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "signed_document_revision_id",
+              "signed_document_digest"
+            ],
+            "target": "document_revision",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "sha256"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "command_revision_id"
+            ],
+            "target": "contract_command_revision",
+            "target_columns": [
+              "tenant_id",
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false,
+            "initially_deferred": false
+          },
+          {
+            "columns": [
+              "tenant_id",
+              "approval_binding_id",
+              "approval_id",
+              "command_revision_id"
+            ],
+            "target": "approval_command_binding",
+            "target_columns": [
+              "tenant_id",
+              "id",
+              "approval_id",
+              "command_revision_id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false,
+            "initially_deferred": false
+          }
+        ],
+        "check_constraints": [
+          {
+            "expression": "previous_contract_id<>new_contract_id",
+            "meaning": "新合同不覆盖原合同"
+          },
+          {
+            "expression": "(approval_binding_id IS NULL)=(approval_id IS NULL)",
+            "meaning": "批准与binding同时具备或同时无，不能半份NULL绕过"
+          }
+        ],
+        "partition_policy": "ordinary_identity_table_same_tenant_business_shard_no_time_partition",
+        "runtime_applied": false,
+        "title": "续签前后合同及精确签署版本谱系",
+        "grain": "真实同租户具名业务身份/事件/当前投影",
+        "domain": "人事",
+        "origin": "MEM-0325 / proposed135-439",
+        "indexes": [],
+        "nulls_not_distinct_uniques": [],
+        "partial_unique_indexes": [],
+        "legacy_tables": [],
+        "rules": [
+          "原新合同必须同员工/本方法人；合同根document_id不能冒精确签署修订",
+          "合法期限/续签重叠按批准政策及完整原合同集合核，不自动提前终止旧合同",
+          "同一真实续签来源/原新合同不能换key重登记；已作废/未核签署原件不得active"
+        ],
+        "record_kind": "identity_control_or_immutable_fact",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant",
+        "partition": null,
+        "partition_status": "普通全时间身份/控制/当前投影；不以created_at切割稳定FK",
+        "deletion_policy": "原事实和原结果不可删；当前投影仅按具名完整reducer原子维护",
+        "mutation_policy": "见439逐表不可变/控制CAS/当前投影分工"
+      }
+    }
+  ]
+}
