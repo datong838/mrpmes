@@ -1,0 +1,18 @@
+# ROOT5 A32 来源第三修独立复核
+
+有限结论：本次来源 reader 已报告缺陷在原15项与完整194项独立复验中全部通过；五个来源文件运行前后指纹一致。未以作者通过数替代独立结果。
+
+reader SHA：`fdc914010188f57c4ff93c801a384328e85e2b36441f907cc063deb7cd496021`。
+sourceCodec SHA：`c09d91398a3a364bae8f0ee5a337d2a01c58779b5515821adce95ab1faf40070`。
+sourcePackage file SHA：`3c1eff1929724f75836c810a862376e18a6008d840314bfb32bd61410ad33327`。
+完整指纹与原命令输出在 `32-QPOL完整材料来源第三修原15与194独立结果.json`，逐例194结果在 `32-QPOL完整材料完整结果194第三修独立复核.json`。
+
+原15项包括签名/独立自然人/原CHECK及类型/日期/读权boolean/Scope权源/模型合同自证/审批实例原稿及内容同根。194项包含校正构造48项和两族六flow原R及publish before/after每字段146项。两组有重叠判据，不把209称为互不重叠业务场景，更不等209种能力。
+
+本轮独立合法教学根重签后，缺失/重复/额外/跨族替代的必要前置集合、审批原submit观察2、准确执行B的原稿/固定批准/报告/依赖及观察版、完整原R的原key/所有结果实列/两或三affectedObjects CAS、事件原请求及before/after效力错配均拒绝。原合法来源、未来拟生效Scope，以及原执行当时合法而今天历史TTL已过期的采纳仍可读；今天过期不反转原历史事实。
+
+修复使用真实raw行重建预期B/R与事件frame，不从待核R抄目标证明自身。时间同瞬间比较与affectedObjects集合比较只作用于副本，未重写原响应字节。当前161中的观察列是 approval_step.subject_row_version；未造approval_instance观察列。
+
+旧首红、首修及二修原输出和逐字源码归档保留；四项首跑构造问题的归因及新脚本校正见阶段审稿，不覆旧断言冒绿。根独立必要集合2项和作者40/31/21/194等计数均分列，未混入A独立通过数。
+
+边界：这里只核当前本地具名合成前置来源。外部教学根是包外历史信任起点，不是企业真实根、289全治理链或真实collector。authorSourcesComplete不能代材料checker passed；lifecycleSourcesComplete=false仍成立。新完整v3作者create/revise/unknown/read、真实浏览器，以及材料五动作/native出生均须另审，尚未由本结论证明。

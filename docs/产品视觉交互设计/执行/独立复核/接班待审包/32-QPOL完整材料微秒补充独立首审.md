@@ -1,0 +1,9 @@
+# ROOT5 A32 时间精度补充首审
+
+在原15+194修复回归通过后，额外精确时间边界9项发现2绿7红。这是一项来源时间比较精度缺陷的七种表现，非七个漏洞。旧通过结果按其原范围成立，不覆写；来源全面通过结论须等待本项修复。
+
+稳定截点 reader fdc914010188f57c4ff93c801a384328e85e2b36441f907cc063deb7cd496021，codec c09d91398a3a364bae8f0ee5a337d2a01c58779b5515821adce95ab1faf40070。源全文另存微秒首红源码原字节JSON。
+
+sourceCodec.timestampMillis以Date.parse返回毫秒，原161 TIMESTAMPTZ和当前源采用六位时刻，后3位被截掉。对合法重签且PK/FK有效的原件：binding.starts_at、dependency.created_at、report.completed_at比原执行晚1微秒仍ok；三种历史expires_at比原执行晚1微秒本应尚未到半开截止却被拒；原R.completedAt比原receipt晚1微秒仍被当同瞬间。原包和真正+08同瞬间正控仍ok。
+
+最小修复为本源统一精确时刻解析/比较，保严格公历、时区同瞬间和半开窗口语义；不把今天TTL应用到原执行、不改parameterShapeAlgorithm原签字节，不改原包/expected掩盖。新脚本原时窗微秒独立反例及原输出保留，修后另存复核。此为本地可重签语义一致性核查，不宣称真实服务攻击。

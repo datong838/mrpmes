@@ -1,0 +1,25 @@
+# ROOT5 A32 完整v3新作者第一段阶段结论
+
+当前冻结作者model `e228d8a5901721cd2dae6f2e88bdf9805dd59d1c101674779e0b82071782a40c`，Workspace `5be2480e07359a51af4fce2f7f6024408d8454d1a8f27049d721c9817668e089`；独立22模型、11同bundle真实Provider SSR、4完整known/unknown原记录比较及1重复原Schema pin检查均通过，实际依赖sourceReader fdc91401/sourceCodec c09d9139，运行前后指纹稳定。
+
+来源时间精度与offset首红未闭，所以上述作者正控不是整个来源全面验收。来源修复后必须另存当前依赖复验；该截点不覆写。
+
+## 实测范围
+
+八个准确291创建/修订原B/R与实际baseline JSON逐值比较、源bytes SHA相同，未修改公共合同。两族真实同稿create→revise→revise保同draftId、每次唯一revision、两CAS与previousRevision、最终完整提交B的key/digest、真实sourceSchemaRevision、fixed adoption及definition同父都核实际结果。完整B摘要由独立排序canonical与Node SHA重算，未沿作者布尔断言passed。
+
+两族SAVE/SAVE_UNKNOWN/QUERY同before同action双求值相同；来源INSTALL双求值与重复handle不增加epoch。未知时公开pending仅原key/command/说明，无私有after；失写有读权仍返回原actor与原B/R，不再发业务结果身份；失读/旧owned/caller clone/撤读再恢复的旧frame不自授权。P1已读→P2未知，旧key查询不清P2，P1固定历史仍可读。异owner或同owner异族prepared不能换源，读取期间输入变化不安装旧结果。includeContent=false没有request/refs正文，历史savedHead与currentHead分列。
+
+免检四参数、false、null及fixed_deadline正整数条件；非BMP原因2000合法/2001拒；scope未来窗合法、未知site拒；企业company证据不能改成customer标记冒来源完整均覆盖。
+
+另在两个隔离真实model模块中仅测试时固定相同UUID序列，使两族create/revise known与unknown可逐值比较完整record。四对原B/R/actor/refs/head完全相同；query与重复query不产生新UUID。本地测试身份确定性不替真实服务幂等/企业签名。
+
+## 测试构造首红保留
+
+最初22项中21绿1红：只把company改customer仍保requires_explicit_exemption，正确原291 Schema先以客户必须nonwaivable拒绝，尚未到来源角色检查。这是独立见证构造不足，不是产品缺陷。原脚本及首跑保留，新增合法customer+nonwaivable脚本，仍要求canSave=false且实际AUTHORITY_EVIDENCE_ROLE拒绝，22/22通过；没有改原expected冒绿。
+
+## 界面边界
+
+SSR使用同一bundle真实QualityPolicyMaterialsView与WorkspaceSessionProvider；另核真实default Workspace安全未保存入口。SSR不运行effect、真实客户端事件/焦点/滚动或React客户端StrictMode，不能替root浏览器证据。核完整两族字段、unknown无成功区、失写可query、当前失读/旧owned/clone/ABA遮蔽、历史1与当前2分列及明确未办理的后继边界。
+
+本段仅独立新owner/task/draft完整v3作者create/revise/unknown/read，publicUnit/publicAV=null；未迁入旧candidate稿、未改旧源算法或旧头。材料checker、五动作独立批准/组合日志、native出生/claim以及真实数据库/企业根/IAM/collector仍未实现或未由本审稿证明，不以材料本地保存代资格passed。
