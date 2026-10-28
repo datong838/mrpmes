@@ -1,0 +1,916 @@
+[
+  {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/domainReview516/主代理集中合并/213准确采用及全613身份候选516.json",
+    "sha256": "85db1bcf7e3a1d33207c9c41d11dcfa29b3abba400b15846c0a8dca7fa4dd0ee",
+    "pointer": "/entries/259",
+    "node": {
+      "unitKey": "UNIT515-7ffff5be4f805dc02d07d296",
+      "actionVariantKey": "AV458-0e2564119f3b3380bafa",
+      "commandCode": "commission.calculateDraft",
+      "pageId": "HR-02",
+      "originalMode": "interactive_main",
+      "futureMode": "interactive_main",
+      "newSubmissionAllowed": true,
+      "designCandidateSelected": true,
+      "inheritFrom": {
+        "source": "base515",
+        "pointer": "/entries/259"
+      },
+      "runtimePermissionIssued": false
+    }
+  },
+  {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "pointer": "/tables/150",
+    "node": {
+      "name": "commission_run",
+      "domain": "财务人事",
+      "title": "销售提成计算批次",
+      "grain": "人员期间的一次提成计算版本",
+      "legacy_tables": [
+        "other_sellfee_catalog",
+        "salaryData"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "period_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "期间",
+          "ref": "accounting_period"
+        },
+        {
+          "name": "salesperson_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "人员",
+          "ref": "employee"
+        },
+        {
+          "name": "policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "政策",
+          "ref": "commission_policy_revision"
+        },
+        {
+          "name": "interest_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "关联余额考核批次",
+          "ref": "receivable_interest_run"
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "版本",
+          "ref": ""
+        },
+        {
+          "name": "input_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "计算来源摘要",
+          "ref": ""
+        },
+        {
+          "name": "source_watermark",
+          "type": "jsonb",
+          "nullable": false,
+          "default_sql": null,
+          "description": "来源水位",
+          "ref": "",
+          "json_contract": {
+            "schema_key": "commission_run.source_watermark.v1",
+            "validation": "服务端类型化schema；关键身份/量/金额不靠JSON唯一约束；完整接口schema在U21收敛"
+          }
+        },
+        {
+          "name": "total_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "批准口径的应计提成",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "币种",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'draft'",
+          "description": "draft/calculated/reviewed/approved/reversed",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "period_id",
+          "salesperson_id",
+          "revision_no"
+        ]
+      ],
+      "rules": "各结果分项按签认公式汇总；审批前不能生成真实工资发放；工资引入应引用同一批次且不能再次扣计息/费用。",
+      "indexes": [
+        [
+          "tenant_id",
+          "salesperson_id"
+        ],
+        [
+          "tenant_id",
+          "policy_revision_id"
+        ],
+        [
+          "tenant_id",
+          "interest_run_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "revision_no"
+          ],
+          "expression": "revision_no > 0",
+          "meaning": "序号正数"
+        },
+        {
+          "columns": [
+            "total_amount"
+          ],
+          "expression": "total_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('draft', 'calculated', 'reviewed', 'approved', 'reversed')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "业务单据或关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "period_id"
+          ],
+          "target": "accounting_period",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "salesperson_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "policy_revision_id"
+          ],
+          "target": "commission_policy_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "interest_run_id"
+          ],
+          "target": "receivable_interest_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    }
+  },
+  {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "pointer": "/tables/151",
+    "node": {
+      "name": "commission_line",
+      "domain": "财务人事",
+      "title": "销售利润提成明细",
+      "grain": "一条来源结算行的利润/提成计算",
+      "legacy_tables": [
+        "xsjsdnr",
+        "other_sellfee_details"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "批次",
+          "ref": "commission_run"
+        },
+        {
+          "name": "source_financial_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "来源结算行",
+          "ref": "financial_document_line"
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "客户",
+          "ref": "business_partner"
+        },
+        {
+          "name": "item_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "物料",
+          "ref": "item"
+        },
+        {
+          "name": "signed_weight_kg",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "含退货符号的销售重量",
+          "ref": ""
+        },
+        {
+          "name": "revenue_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "含符号收入",
+          "ref": ""
+        },
+        {
+          "name": "base_material_cost",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "材料成本",
+          "ref": ""
+        },
+        {
+          "name": "process_cost",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "加工/产率成本",
+          "ref": ""
+        },
+        {
+          "name": "carriage_fee",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "运输成本",
+          "ref": ""
+        },
+        {
+          "name": "allocated_fee",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "分摊费用",
+          "ref": ""
+        },
+        {
+          "name": "profit_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "按政策计算利润",
+          "ref": ""
+        },
+        {
+          "name": "turnover_commission",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "营业额提成",
+          "ref": ""
+        },
+        {
+          "name": "profit_commission",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "利润提成",
+          "ref": ""
+        },
+        {
+          "name": "guarantee_adjustment",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "保底补差",
+          "ref": ""
+        },
+        {
+          "name": "category_factor",
+          "type": "numeric(12,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "客户类别系数",
+          "ref": ""
+        },
+        {
+          "name": "calculation_snapshot",
+          "type": "jsonb",
+          "nullable": false,
+          "default_sql": null,
+          "description": "确定性输入与分支快照",
+          "ref": "",
+          "json_contract": {
+            "schema_key": "commission_line.calculation_snapshot.v1",
+            "validation": "服务端类型化schema；关键身份/量/金额不靠JSON唯一约束；完整接口schema在U21收敛"
+          }
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "run_id",
+          "source_financial_line_id"
+        ]
+      ],
+      "rules": "退货与零销量独立规则，费用分摊输入不再从可变当前资料读取；保底放在最后行仅为旧显示方式，新明确记录依据不依赖行序。",
+      "indexes": [
+        [
+          "tenant_id",
+          "source_financial_line_id"
+        ],
+        [
+          "tenant_id",
+          "partner_id"
+        ],
+        [
+          "tenant_id",
+          "item_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "signed_weight_kg"
+          ],
+          "expression": "signed_weight_kg <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "revenue_amount"
+          ],
+          "expression": "revenue_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "base_material_cost"
+          ],
+          "expression": "base_material_cost <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "process_cost"
+          ],
+          "expression": "process_cost <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "carriage_fee"
+          ],
+          "expression": "carriage_fee <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "allocated_fee"
+          ],
+          "expression": "allocated_fee <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "profit_amount"
+          ],
+          "expression": "profit_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "turnover_commission"
+          ],
+          "expression": "turnover_commission <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "profit_commission"
+          ],
+          "expression": "profit_commission <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "guarantee_adjustment"
+          ],
+          "expression": "guarantee_adjustment <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "category_factor"
+          ],
+          "expression": "category_factor <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "业务单据或关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "run_id"
+          ],
+          "target": "commission_run",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_financial_line_id"
+          ],
+          "target": "financial_document_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "item_id"
+          ],
+          "target": "item",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    }
+  },
+  {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "pointer": "/tables/152",
+    "node": {
+      "name": "commission_expense_allocation",
+      "domain": "财务人事",
+      "title": "销售费用分摊事实",
+      "grain": "一条费用对一个提成明细的分摊",
+      "legacy_tables": [
+        "other_sellfee_details"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "expense_document_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "费用来源",
+          "ref": "expense_document"
+        },
+        {
+          "name": "commission_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "提成明细",
+          "ref": "commission_line"
+        },
+        {
+          "name": "allocation_basis",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "signed_weight/absolute_weight/flat",
+          "ref": ""
+        },
+        {
+          "name": "periodization",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "once/monthly/annual_twelfth",
+          "ref": ""
+        },
+        {
+          "name": "basis_value",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际分摊基数",
+          "ref": ""
+        },
+        {
+          "name": "allocated_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "分摊金额",
+          "ref": ""
+        },
+        {
+          "name": "policy_snapshot",
+          "type": "jsonb",
+          "nullable": false,
+          "default_sql": null,
+          "description": "费率、范围、周期、分母和舍入快照",
+          "ref": "",
+          "json_contract": {
+            "schema_key": "commission_expense_allocation.policy_snapshot.v1",
+            "validation": "服务端类型化schema；关键身份/量/金额不靠JSON唯一约束；完整接口schema在U21收敛"
+          }
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "expense_document_id",
+          "commission_line_id"
+        ]
+      ],
+      "rules": "同费用同计算批次分摊合计与来源金额按周期守恒；跨批次重算保留版本，不重复摊入有效批次；signed与abs基数差异不得静默混用。",
+      "indexes": [
+        [
+          "tenant_id",
+          "commission_line_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "allocation_basis"
+          ],
+          "expression": "allocation_basis IN ('signed_weight', 'absolute_weight', 'flat')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "periodization"
+          ],
+          "expression": "periodization IN ('once', 'monthly', 'annual_twelfth')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "basis_value"
+          ],
+          "expression": "basis_value <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "allocated_amount"
+          ],
+          "expression": "allocated_amount <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "业务单据或关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "expense_document_id"
+          ],
+          "target": "expense_document",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "commission_line_id"
+          ],
+          "target": "commission_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    }
+  }
+]
