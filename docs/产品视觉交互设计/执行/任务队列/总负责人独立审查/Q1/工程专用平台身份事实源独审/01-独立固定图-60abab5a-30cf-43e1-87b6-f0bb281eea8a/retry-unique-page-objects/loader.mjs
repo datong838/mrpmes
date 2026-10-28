@@ -1,0 +1,6 @@
+import fs from'node:fs';import{fileURLToPath,pathToFileURL}from'node:url';import{createHash}from'node:crypto';
+const here=new URL('.',import.meta.url),rows=JSON.parse(fs.readFileSync(new URL('bindings-complete.json',here))),forward=new Map(rows.map(x=>[new URL(x.canonicalURL).href,x])),reverse=new Map(rows.map(x=>[new URL(x.frozenURL).href,x]));
+export async function resolve(specifier,context,nextResolve){const parent=reverse.get(context.parentURL);let url;if(specifier.startsWith('file:'))url=new URL(specifier).href;else if(specifier.startsWith('.')&&parent)url=new URL(specifier,parent.canonicalURL).href;
+ if(url&&forward.has(url))return{url:forward.get(url).frozenURL,shortCircuit:true};return nextResolve(specifier,context);}
+export async function load(url,context,nextLoad){const row=reverse.get(url);if(row){let source=fs.readFileSync(fileURLToPath(url));if(createHash('sha256').update(source).digest('hex')!==row.sha256)throw Error('frozen_load_pin_changed');fs.appendFileSync(new URL('loaded-files.jsonl',here),JSON.stringify({canonical:row.canonical,frozen:row.frozen,sha256:row.sha256})+'\n');if(url.endsWith('.js')||url.endsWith('.mjs'))return{format:'module',source,shortCircuit:true};}
+ if(url.startsWith('file:')&&!row&&!url.startsWith(here.href))throw Error('unfrozen_project_module_forbidden:'+url);return nextLoad(url,context);}

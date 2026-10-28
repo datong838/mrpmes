@@ -1,0 +1,43 @@
+# 工程专用LOCAL平台身份事实源：有限独立结论
+
+可建议根有限接收固定6fa平台身份事实源；所测范围无新增产品红。此结论不接收实际Q2 MaterialAuthor、原工程父接合、企业身份/角色/任职批准/native授信，也不追认M4旧3UID或历史R。
+
+## 固定截点与新源
+
+交审入口SHA独立核为2f6de16b466ea40c789cb4b3758d4998052b7726ea93315bfb47f89742888a91。主源coreLocalPlatformIdentitySource.js为6fa5cfb704056fecd87f47b74e247a7f946f168601804e28cfa34f02d30fd304；installer443c9acd与identitySource96c6d949全同入口，主源snapshot逐字相同。递归7文件固定于父目录frozen，主运行的before-load/after-load、实际首7模块日志和最终canonical/frozen SHA均一致（07）。后续public-crypto辅助进程只再读codec/digest，已单列，未混为原owner第二次实例。
+
+本审未import作者fixture或读取/tmp作者私钥。四对Ed25519钥在自己的内存生成，只保public key、签名及结果，未落私钥文件。以自己的13行签名identityPlan和配置构造真实新实例；负控各新namespace，均非JSON复生owner。实际setup_only新私有8表、源witness与namespace由产品构造器建立。
+
+静态准确核：wrapper没有接受旧plane、source、capability或witness参数来升格，直接调用openLocalAuthorityIdentitySource创建新实例，随后内部install、三人attest、mint私有旧witness，才返回新的engineering用途witness。旧plane/source/安装cap从wrapper表面不暴露。原采购profile只在installerProvenance中保留，旧源purpose/API未放宽；实际new witness送旧bounded_genesis API被拒。七源包括旧两实现准确pin未改，不是把采购owner换个名称。
+
+## 独立实际调用
+
+主结果02实际10组通过，原脚本/完整结果可复验：
+
+- 3个user_account分别强连3个active employee，同一tenant，identitySubject、account、employee、公钥均互异；另1服务账号employee_id=NULL未算自然人。8表13行全部来自实际安装，不只是三个role UUID。
+- 在仅本审新源读取时，暂以只观察的Object.freeze hook捕获实际page DTO（不改产品返回值）。9个唯一页对象=八表＋末tenant复读；每页readView/tenant一致，rowCount=totalCount=rows.length、terminalCursor=NULL，rowBytes逐值等完整coreCanonical(row)，行集合等根签名计划的相应全表。public rows按catalog.tableOrder全量等签名13行，rowsDigest也相同。wrapper本身未将private pages扩成公共API。
+- 正确purpose/context/brand读取；错purpose/context、handle clone、observation clone、跨brand pure及错管理cap均拒。错误tenant/namespace/purpose配置、虚构账号、UUID大小写同账号别名、同自然人、同key材料均在真实签名配置下拒；另错trusted root和第三人错签也拒。没有用坏签名替代所有语义反控。
+- 从真实成功read前后clock计数独立校准为19。按这个**实际计数**在末回调实施availability false→true及实际revokeAnchor，同次read均unavailable、无rows，旧observation pure拒；ABA后只有新epoch observation可读，原rowsDigest/readView保。另首clock撤anchor也拒整次读取。末revoke内部可能额外调用clock，不把总回调数和触发序号混同。
+- pure断言实测零clock调用；有效窗最后前1微秒可读，准确validUntil端点拒。它是连续性/时间的纯围栏，不制造外部实时身份观察。
+
+另只增加一个安装时间差例（06）：原签名rows.created_at与validFrom均为05:00:00.000001Z，但实际安装clock=05:00:00.000009Z；descriptor.installerProvenance.installedAt实际为9，历史actor资格仍false，对早于该实际observation的pure评估拒。没有仅在所有时点相同的正例上推断“无回填”。该微增量没有重跑全部十组。
+
+## 原字节、crypto、标准行与父链
+
+03用独立Node crypto再次验证两份root config及三份person statement，5签名通过；实际identityConfigurationDigest、公开root摘要、原statement的tenant/nonce/intent/自然人关联保持。配置/签名均在完整canonical前像上核验，不把JSON形状当授权。
+
+04只保存实际原模型八表节点；原模型全文SHA为46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63，不再复制整模型。catalog八个definition逐值等原节点，全部8条source pin当前相同。
+
+05按原列type/nullable/varchar预算/完整列集合构造**审查专用**2020-12行表示Schema，13个实际行通过；UUID/date/date-time显式FormatChecker、已pin Node Unicode pattern桥，精确BIGINT仍为字符串。完整非NULL FK元组实际20条均恰一父，实际主键/唯一键按UUID同语义及NULL分责核过。没有把这些审查Schema冒为新发行contract、SQL执行或所有SQL CHECK谓词证明。
+
+初次观察器把同一page对象在递归freeze中再次遇到的8次计入，误预期9而得到17，首脚本/失败结果完整保留。修正为WeakSet按实际对象去重后，新内存fixture另目录运行；没有修改业务源或expected物量。另一次子目录尚未创建的命令未能启动，也单列为工具装配错误。两者均非产品红，不能用来否定首次已见真实13行或混入最终通过数。
+
+## 可采用与必须继续分责
+
+本源仅给`engineering.material-method-quality.identity.LOCAL.1`及root签名consumerContext的当前LOCAL身份事实。测试context是本审合成父占位digest，**未证明真实spec/route/BOM parent-origin接合**。M2后继须以真实同tenant/owner父读取生成context并绑定namespace/root及provider原件，先选真实3账号再创建新领域原行。
+
+roleAccountMap的author/reviewer/issuer标签不建立role、IAM allow、任职或独立批准；profile、configuration与statement签名也不证明企业所有权。LOCAL公共原件/安装时点不得倒填已有287.created_by、105缺created_by或旧工程actor。历史R仍按其原事实保存，不拿新witness追认。
+
+源组合仍需实际读领域providers，再取最后平台当前观察，然后对所有领域/平台做pure围栏，最后不得再外调；本源pure单独不能为旧domain frame续权。工程writer实际接合、更多epoch/异步业务调用、全角色/标准parent issuer及整个Q1/Q2/OPS仍未验。rootAdopted、nativeBindingSatisfied及M2资格不由本报告自动置true。
+
+根负责最终有限采用；本目录完成后只读。

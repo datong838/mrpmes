@@ -1,0 +1,21 @@
+# 根工程专用LOCAL平台身份事实来源有限采用
+
+有限采用2f6交审、6fa实现及七固定依赖的工程专用LOCAL身份事实源。此采用不包含Q2 MaterialAuthor接合、工程父来源、岗位权限/任职/独立业务批准、企业身份授信或旧actor追认。完整LOCAL23、已知返工下限22保持；此独审没有新增已确认产品真红。
+
+根完整读平台wrapper77行及下层实际分页与pure围栏代码、独立10组脚本和5签名复核脚本。wrapper不接受旧plane/source/capability/witness升级，内部实际open独立setup_only源、install八表、验证三人attestation、mint私有witness后才产生engineering用途新handle。旧采购profile仅作为installerProvenance，原采购purpose/API没有放宽，新witness调用旧API拒绝。source/readView/namespace/root及consumerContext被固定；不是旧owner改名。
+
+独立审查员用自己四对内存Ed25519钥和根签名13行计划创建新实例，三active user_account分别连三active employee，同tenant、自然人/账号/员工/key各互异。服务账号employee_id=NULL不算自然人。实际九个唯一page DTO为八表加末tenant复读，完整rowBytes、计数、终页与readView保真；public rows等完整签名计划并摘要一致。
+
+独立10实际组覆盖签名后的错误tenant/namespace/purpose、假账号、大小写同账号、同自然人/同key、错root/第三人错签；正确purpose/context与私有brand、clone/跨brand/管理cap拒。纯围栏零clock调用。真实成功读取独立校准19次clock后，在第19次实现availability ABA或revokeAnchor，同次无rows返回、旧observation不可复活；未拿作者自报19直接当触发序号。
+
+当前窗口半开，validUntil端点拒。另安装差例原rows.created_at/validFrom为...000001，实际clock安装...000009，installedAt确为9，不回填成1，pure不能读到真实观察之前。LOCAL历史actor资格始终false，不能因新签名追认旧287.created_by，105没有created_by列。
+
+5实际签名由独立Node crypto核原canonical前像；准确161模型八表节点与catalog相同。审查专用标准行Schema验证13行、20条非NULL FK恰一父，完整列/NULL/UUID/精确BIGINT与时间格式另核；这些不是发行的新Schema，也不是SQL执行或全部CHECK证明。
+
+根另直接重算七冻结/canonical源、交审SHA、rows/页字节/父账号/配置/context/root摘要、实际19末拒、安装差例、10组/5签名/13行20FK及不扩权标志26条件通过，见[根末核](根七源与三账号原父及时间分责末核.json)。首观察器重复freeze同对象17而误预期9的helper失败保原，WeakSet按对象去重后新fixture另目录完成；命令工作目录错误也单列。没有修改业务源修测试，更不算产品返工。
+
+原独立结论里“M2工程”是材料接合语境；实际本项目工程队列为模块1/Q2，模块2/Q3不因此接收工程任务。配置中的author/reviewer/issuer只是root签名角色映射，不能独立制造IAM allow或批准。
+
+模块1后继必须从真实同owner领域父读取生成consumerContext，先选择本源真实三账号再出生新领域原件；组合来源最后取平台current观察，随后对所有领域与平台做pure围栏，最终写入前不再外调/clone/分配。已自报的末检查后clone到期仍写入缺陷属于工程接合另包，不能用本源采用覆盖；需新固定pin和真实反例修后独审。本次不要求逐字段请示，不等待整波，继续原队列。
+
+尚未验真实spec/route/BOM parent-origin接合、MaterialAuthor业务写入和287采纳、完整工程新任务、六端/OPS/正式MES。当前来源producer的窄采用不授全链完成或企业/native资格。
