@@ -1,0 +1,11 @@
+# 根直接captured读取末clone修复有限关闭
+
+有限关闭Q5-RPT019-LINEAGE-LAST-CLONE-01，采用a85固定runtime19中的a650 Lineage与fc209 SourceCase末组装出件修复。只覆盖本LOCAL直接captured reader的来源当前性与正常内容，不代表新Browser、完整RPT019/正式输出/企业来源/native通过；完整LOCAL仍23，返工下限不因修后复核再增。
+
+根已读两源新旧精确diff及完整新增断言：SourceCase保留旧43cad全部字节，仅新增assertPayrollReportCaptureCurrent，实际核同realm token、真实getter、frame与head/当前view/范围/职责/未决/原件，不复制document。它仍调用真实getter，不能称零回调pure。Lineage先组装复制并深冻结result，最后调用该当前断言后直接return，不再在末门后clone/freeze/随机分配。frame内部先复制再核私有head，新getter或frame clone撤来源/ABA因此拒。
+
+原adm在一个真正新source/capture owner独立13组全部通过：正常export内容及断言不复制文档；旧末reference clone五种source/read/capture/offline/ABA回调均准确触发但拒内容；新最终getter和frame clone撤source/ABA四反例拒；DTO访问器0执行；已撤capture的新当前能力仍能读既存捕获但不授新采集；撤source仅保结果读；新prepare/unknown不授旧token，原键恢复不二采，完整原件首末相同。没有以硬禁所有读来遮缺陷，没有虚造本源不存在的TTL验证。
+
+独立Node三摘要另核，不当新增业务数。完整runtime19与独立副本首末稳定，只有上述2变、17完全不变，旧13组12绿1红及7原件正证未重写、不无因重跑旧Query/归属/Guidance整套。root另外实际比19源双份、2改17同、13结果、五callback均触发、完整B/result/capture三摘要及末调用顺序12条件通过，见[根末核](根两源修后13组及原件末核.json)。旧9d首红保留，不能说它从未有问题。
+
+新8830技术挂载由M5报告已交M4，根尚未实际浏览器复验本新版本；技术19/278dist/HTTP6不代业务。改列准备与UI其它交互首红仍待准确实际UI修后复验，不能借本导出Node关闭。M4继续原正式Dataset/模板/输出后继，M5继续submit主线，不因本有限修复授全产品执行。

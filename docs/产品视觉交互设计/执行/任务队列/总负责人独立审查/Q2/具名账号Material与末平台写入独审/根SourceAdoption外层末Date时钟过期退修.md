@@ -1,0 +1,13 @@
+# 根SourceAdoption外层末Date时钟过期退修
+
+Q2-SOURCE-ADOPTION-LAST-CLOCK-01退模块1修，74acd58不作整体采用。原root reviewer在真实新同parent/同cohort世界独立复现：SourceAdoption.finish最后Date.now回调在最后Material/M5观察之后推进identity clock到有效窗外，正常业务Date.now仍返回原正常时间；source epoch3不变，review仍成功把submitted/version2写为approved/version3并生成新原R。随后真实平台source unavailable。它与作者原18309同义，非借作者首证。
+
+固定SourceAdoption为b70b20f1220ed34a4720d78e31ec13311eff1ac452f8f1b25beb314a52a1f67d，与74acd完整58和作者新外层首红逐字相同。原入口包含此源，正常287链也调用finish，不能把Material内层通过推广为原整个287范围已通过。根没有采用该consumer或关闭M1接合。已采M5工程身份事实源仍只是事实来源，不被未采外层错误倒写成身份源无效。
+
+根读完整首证、原请求/原结果与草稿前后：外层回调命中、epoch3保持、实际新R响应approved3、before submitted2/after approved3八条件另核通过，见根外层时钟首红原件末核.json。原JSON逐字另保根外层时钟首红原字节.json。独立观察脚本PTY42793实际terminal exit0仅说明红的观测成功，不代表全部产品通过；精确Node进程信息及固定源/后续原件签名以原reviewer最终证据为准，不捏造PID。
+
+本次内层Material的正常/到期/权限等独立正证继续保留，含另外epoch1而seq0→0的合法拒绝。新红在SourceAdoption外层最终组装点，非内层9a207/d430旧clone修复又失败，也不是Method/Quality全链已跑。审查员正在收尾签名/原件/58pin，不追活canonical；helper把React route壳clone误当非法cap的假设错误单独保存，不记产品返工。
+
+已发送原模块：先做所有clock/clone/UUID/allocator/序列化及返回组装，再最后实际平台与领域观察、相应pure围栏，最后安装/返回不得再有外调；时间到期不改变epoch，不能拿epoch纯门替当前时间事实。新唯一完整pin/最小diff及同新cohort正常批准发行采纳、原B-R/同key恢复、末时钟/clone反例须分别实证；不追认旧账号和历史R，不改M5源。
+
+原模块已交过Material末clone修后74acd，现该交稿中的另一外层函数又被根独审实际退修，保守计新的集中返修一轮，下限25→26；不按每项断言或每个helper失败计轮。完整LOCAL仍23，整Q2/57、Method/Quality、原生IAM及工程正式发布均未因局部通过采纳。
