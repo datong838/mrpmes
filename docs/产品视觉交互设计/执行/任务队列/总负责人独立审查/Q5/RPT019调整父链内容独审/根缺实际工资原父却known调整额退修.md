@@ -1,0 +1,11 @@
+# 根缺实际工资原父却known调整额退修
+
+暂缓采用d698固定RPT019内容修复，新增内容P2：Q5-RPT019-RAW-LINE-PARENT-02。根读准确517/462原report18、161正CAS、旧新diff和原独审七组，并针对可选original检查追加原工资行父反例。原adm在同固定六依赖图实际确认：实际payroll_line原父缺失且complete.payroll_line=false，保statement_line及statement父，summary/component adjustmentAmount均known5，component earned未知，diagnostics为空。整体complete=false、formalDatasetIssued=false，并未观测真实Dataset签发或数据泄漏。
+
+准确反例限制不能删：受控同员输入原payroll_line就是空集，过滤目标ID前后实际匹配均0；该调整原行指当前replacement分项，未取得一个已观察合法历史原行的删除实验。此证据证明缺原父下known调整额，不证明真实调整已执行、历史丢失或旧owner破坏。
+
+根已将[独立首证](缺实际原工资行受控补充独立首证.json)、完整输入/结果/探针交M4原线程。按462缺whole parent应unknown/incomplete：受影响调整单元格须unknown及具名缺父诊断；声明complete而缺父则拒。不能用global complete=false代替准确cell资格，也不要求把已知合法不相关付款任意清零。
+
+原七组修复证据继续保留：同cross-employee输入旧known0且无诊断，新d698拒；不能写成旧误加5。历史basis缺或allocation集不全时paid未知、完整已知空调整可0、合法旧70+31仍101、component paid=NA、current正CAS守卫拒0均各有实证。暂缓新P2不抹这些结论，但尚不据七组采用整个内容修复或完整RPT019。
+
+M4版本化修新包并集中交唯一固定pin；原图/原件与Mixed8827不热改。根随后独立复测同受控反例和完整真实同员父齐阳性、声明不完整与谎称complete两负例。若无法取得真实父齐输入，应明确尚未验，不能把unknown改0或伪造producer资格。完整source/current collector/IAM、Dataset/sealed/job/artifact/native及六端均另验。
