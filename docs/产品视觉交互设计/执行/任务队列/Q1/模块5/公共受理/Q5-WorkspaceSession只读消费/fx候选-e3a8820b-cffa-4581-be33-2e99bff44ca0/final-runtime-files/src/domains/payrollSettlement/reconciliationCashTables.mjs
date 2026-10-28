@@ -1,0 +1,25 @@
+// Derived selected161 column/type/null codec only; no CHECK/FK/issuer authority.
+import {decimal} from '../payrollCalculation/payrollExact.mjs';
+import {dateOnly} from '../peopleQualifications/peopleModel.js';
+import {assertReconciliationLocalRow} from './reconciliationLocalTables.mjs';
+export const cashSourceModelSHA='46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63';
+export const cashSourceTablePointers={"cash_account_movement":"/tables/664","cash_vault":"/tables/680","cash_vault_custody_event":"/tables/681","fx_rate_revision":"/tables/366"};
+const fields={"cash_account_movement":[["id","uuid",false],["tenant_id","uuid",false],["created_at","timestamptz",false],["created_by","uuid",false],["effective_at","timestamptz",false],["command_revision_id","uuid",false],["receipt_id","uuid",false],["policy_revision_id","uuid",true],["approval_id","uuid",true],["evidence_revision_id","uuid",true],["bank_account_id","uuid",true],["legal_entity_id","uuid",false],["currency_code","varchar(3)",false],["amount_original","numeric(20,4)",false],["source_kind","varchar(24)",false],["payment_id","uuid",true],["peer_account_id","uuid",true],["source_event_key","varchar(128)",false],["movement_kind","varchar(16)",false],["original_movement_id","uuid",true],["cash_vault_id","uuid",true],["peer_cash_vault_id","uuid",true],["transfer_peer_movement_id","uuid",true],["movement_protocol","varchar(16)",true]],"cash_vault":[["id","uuid",false],["tenant_id","uuid",false],["created_at","timestamptz",false],["updated_at","timestamptz",false],["row_version","bigint",false],["site_id","uuid",false],["legal_entity_id","uuid",false],["account_code","varchar(64)",false],["display_name","varchar(200)",false],["currency_code","varchar(3)",false],["custodian_user_id","uuid",false],["status","varchar(16)",false],["current_custody_event_id","uuid",false],["formal_subject_id","uuid",false],["creation_evidence_revision_id","uuid",false],["policy_revision_id","uuid",false],["creation_receipt_id","uuid",false],["formal_subject_kind","varchar(64)",false]],"cash_vault_custody_event":[["id","uuid",false],["tenant_id","uuid",false],["created_at","timestamptz",false],["created_by","uuid",false],["cash_vault_id","uuid",false],["event_kind","varchar(16)",false],["from_user_id","uuid",true],["to_user_id","uuid",false],["previous_event_id","uuid",true],["effective_at","timestamptz",false],["count_evidence_revision_id","uuid",false],["old_confirmation_revision_id","uuid",true],["new_confirmation_revision_id","uuid",false],["watermark_document_revision_id","uuid",false],["policy_revision_id","uuid",false],["approval_id","uuid",true],["receipt_id","uuid",false]],"fx_rate_revision":[["id","uuid",false],["tenant_id","uuid",false],["created_at","timestamptz",false],["created_by","uuid",false],["from_currency_code","varchar(3)",false],["to_currency_code","varchar(3)",false],["rate","numeric(20,6)",false],["effective_at","timestamptz",false],["valid_until","timestamptz",false],["source_kind","varchar(24)",false],["source_key","varchar(2000)",false],["source_digest","varchar(64)",false],["policy_revision_id","uuid",false],["approval_id","uuid",false]]};
+function assertOwnCashRow(table,row){
+ const definition=fields[table];if(!definition||!row||typeof row!=='object'||Array.isArray(row))throw Error('未具名LOCAL表或记录');
+ const expected=definition.map(c=>c[0]);if(Object.keys(row).length!==expected.length||Object.keys(row).some(k=>!expected.includes(k)))throw Error(table+'列集合不符');
+ for(const [name,type,nullable] of definition){const v=row[name],fail=()=>{throw Error(table+'.'+name+'须原类型 '+type);};if(v===null){if(!nullable)fail();continue;}if(v===undefined)fail();
+  if(type==='uuid'){if(typeof v!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail();}
+  else if(type==='bigint'){if(typeof v!=='string'||! /^-?(?:0|[1-9][0-9]{0,18})$/.test(v)||BigInt(v)<-9223372036854775808n||BigInt(v)>9223372036854775807n)fail();}
+  else if(type==='integer'){if(!Number.isInteger(v)||v<-2147483648||v>2147483647)fail();}
+  else if(type==='date'){if(!dateOnly(v))fail();}
+  else if(type==='timestamptz'){if(typeof v!=='string'||!dateOnly(v.slice(0,10))||! /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)||!Number.isFinite(Date.parse(v)))fail();}
+  else if(type.startsWith('numeric')){const scale=Number(type.match(/,(\d+)\)/)?.[1]);try{decimal(v,scale);}catch{fail();}}
+  else if(type==='jsonb'){try{const walk=x=>{if(x===null||typeof x==='string'||typeof x==='boolean')return;if(typeof x==='number'&&Number.isFinite(x))return;if(Array.isArray(x)){x.forEach(walk);return;}if(x&&typeof x==='object'){Object.values(x).forEach(walk);return;}fail();};walk(v);JSON.stringify(v);}catch{fail();}}
+  else if(type.startsWith('varchar')){const length=Number(type.match(/\((\d+)\)/)?.[1]);if(typeof v!=='string'||[...v].length>length)fail();}
+  else fail();
+ }
+ return true;
+}
+
+export function assertCashSourceRow(table,row){return fields[table]?assertOwnCashRow(table,row):assertReconciliationLocalRow(table,row);}
