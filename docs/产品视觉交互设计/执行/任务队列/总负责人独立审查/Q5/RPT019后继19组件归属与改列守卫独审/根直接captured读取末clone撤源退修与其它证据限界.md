@@ -1,0 +1,15 @@
+# 根直接captured读取末clone撤源退修与其它证据限界
+
+新7050/19候选不予整体采用，新增P2 Q5-RPT019-LINEAGE-LAST-CLONE-01退模块4修。根原adm在自己新source owner实际复现：readCapturedPayrollReportComponentLineage的最后第三次来源getter检查后，复制准确captureReference的一次structuredClone同步回调执行正常revoke_source，sourceRead=false、无异常，仍返回含七行工资内容的对象。完整返回首证和旧9d9e源码均保留。
+
+该反例只针对本项目指定的同步可重入clone边界；不宣称普通用户可以在UI操作全局structuredClone。固定UI并未调用这一直接export，而用新9932私有PreviewCase。其view/original真实末getter撤来源均拒，因此本红不是当前UI已经泄露，也不是create仅metadata返回泄露；不抹旧根8828/6a固定图的窄采用。
+
+根已读该导出源码，确为最后check后copy引用再freeze/return；必须在末检查前完成所有payload复制/冻结，再最后校验并直接返回已封对象，保正常读取能力与原件。已发原模块修，通知M5当前隔离技术挂载标精确旧export未采，新pin从原受理单接续，不热改旧服务或重复实例。
+
+独立新增13业务组为12绿1红，正常读/访问器0执行/四摘要/首末原件另7项正证。绿项包括七改六与仅顺序的状态/实际writer双拒、旧key/attempts不变、显式reprepare新六列原件、unknown原键恢复；真实component ID唯一归属、缺原父unknown、同code不同ID不猜、歧义不归属、跨员工拒、独立delta5和2各一次；新private Preview当前读/末getter和Guidance具名版本/缺源不泄。它们不是作者16/12/14/10的抄计，也不是整后继或实际Browser完成。
+
+根另核canonical/runtime各19副本pin、13组结果、真实首红7行/3读/已撤source、首末原件、实际无写入19图及9d源10条件，通过核对，见[根末核](根19固定图与末clone首红分责末核.json)。两Shared仍canonical10b/runtime8f各自限界。UI仅源码双门、th列标题/不可读packet裁剪定位，未根SSR或Browser；改列原首红依然待新UI实际修后复验，不能凭Node绿关闭。
+
+该新19已交后又因新增直接reader末点退修，保守计新增集中返修一轮，已知下限24→25；历史总数未知。M1另报SourceAdoption末Date.now到期仍批准的新反例，根审查员已比同74acd的b70b源，正在独立新世界复现；本轮尚不把它充另一精确轮数或已修。Material内层与外层分别判断，不用一处通过推广整个287链。
+
+修后要求：新唯一完整pin/最小差异、原正常内容/原件不损、最后clone撤源/ABA不得返回、private Preview末getter保持拒、新实际UI改列/冻结列/明确reprepare。未改同pin绿证据可沿原范围保留，不让所有人重跑全套。完整RPT019、native、正式Dataset/封存/作业/下载打印、六端和50包仍未验。79有界采用记录与23完整LOCAL均不增加。
