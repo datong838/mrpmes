@@ -1,0 +1,25 @@
+import React, { createContext, useContext, useLayoutEffect, useReducer, useRef, useState } from 'react';
+
+// Synthetic prototype state for this app lifetime. No storage, network or business authority.
+const WorkspaceSession = createContext(null);
+export function WorkspaceSessionProvider({ children }) {
+  const values = useRef(new Map());
+  return React.createElement(WorkspaceSession.Provider, {value: values.current}, children);
+}
+function useSession() {
+  const values = useContext(WorkspaceSession);
+  if (!values) throw new Error('WorkspaceSessionProvider is required');
+  return values;
+}
+export function useWorkspaceState(key, initialValue) {
+  const values = useSession();
+  const [value, setValue] = useState(() => values.has(key) ? values.get(key) : typeof initialValue === 'function' ? initialValue() : initialValue);
+  useLayoutEffect(() => { values.set(key, value); }, [values, key, value]);
+  return [value, setValue];
+}
+export function useWorkspaceReducer(key, reducer, initialize) {
+  const values = useSession();
+  const [value, dispatch] = useReducer(reducer, null, () => values.has(key) ? values.get(key) : initialize());
+  useLayoutEffect(() => { values.set(key, value); }, [values, key, value]);
+  return [value, dispatch];
+}

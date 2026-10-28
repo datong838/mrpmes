@@ -1,0 +1,98 @@
+{
+  "model": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+  "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "tablePointer": "/tables/47",
+  "table": "inventory_reservation",
+  "checkConstraints": [
+    {
+      "columns": [
+        "row_version"
+      ],
+      "expression": "row_version >= 1",
+      "meaning": "并发版本正数"
+    },
+    {
+      "columns": [
+        "reserved_qty"
+      ],
+      "expression": "reserved_qty <> 'NaN'::numeric",
+      "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+    },
+    {
+      "columns": [
+        "fulfilled_qty"
+      ],
+      "expression": "fulfilled_qty <> 'NaN'::numeric",
+      "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+    },
+    {
+      "columns": [
+        "status"
+      ],
+      "expression": "status IN ('active', 'fulfilled', 'released')",
+      "meaning": "受限状态或类别值"
+    },
+    {
+      "columns": [
+        "fulfilled_qty",
+        "reserved_qty",
+        "reservation_basis",
+        "initial_piece_count"
+      ],
+      "expression": "fulfilled_qty>=0 AND fulfilled_qty<=reserved_qty AND (((reservation_basis IS NULL OR reservation_basis='native') AND reserved_qty>0) OR (reservation_basis IS NOT NULL AND reservation_basis='piece' AND reserved_qty>=0 AND initial_piece_count IS NOT NULL AND initial_piece_count>0))",
+      "meaning": "预留数量边界"
+    },
+    {
+      "columns": [
+        "sales_order_line_id",
+        "work_operation_id"
+      ],
+      "expression": "(sales_order_line_id IS NULL) <> (work_operation_id IS NULL)",
+      "meaning": "恰好一种预留来源"
+    },
+    {
+      "columns": [
+        "initial_piece_count",
+        "fulfilled_piece_count",
+        "released_piece_count",
+        "released_qty"
+      ],
+      "expression": "num_nonnulls(initial_piece_count,fulfilled_piece_count,released_piece_count,released_qty) IN (0,4)",
+      "meaning": "旧桥接全NULL或两维全部完整"
+    },
+    {
+      "columns": [
+        "initial_piece_count",
+        "fulfilled_piece_count",
+        "released_piece_count",
+        "released_qty",
+        "uom_id",
+        "reserved_qty",
+        "fulfilled_qty",
+        "status"
+      ],
+      "expression": "initial_piece_count IS NULL OR (uom_id IS NOT NULL AND initial_piece_count>0 AND fulfilled_piece_count>=0 AND released_piece_count>=0 AND fulfilled_piece_count::numeric+released_piece_count<=initial_piece_count AND released_qty>=0 AND fulfilled_qty+released_qty<=reserved_qty AND ((status='active' AND (fulfilled_piece_count::numeric+released_piece_count<initial_piece_count OR fulfilled_qty+released_qty<reserved_qty)) OR (status='fulfilled' AND fulfilled_piece_count=initial_piece_count AND fulfilled_qty=reserved_qty AND released_piece_count=0 AND released_qty=0) OR (status='released' AND fulfilled_piece_count::numeric+released_piece_count=initial_piece_count AND fulfilled_qty+released_qty=reserved_qty AND (released_piece_count>0 OR released_qty>0))))",
+      "meaning": "完整双维主预算及关闭，不改旧全NULL状态"
+    },
+    {
+      "columns": [
+        "released_qty"
+      ],
+      "expression": "released_qty IS NULL OR released_qty <> 'NaN'::numeric",
+      "meaning": "拒绝NaN；有限precision不存Infinity"
+    },
+    {
+      "expression": "reservation_basis IS NULL OR reservation_basis IN ('native','piece')",
+      "columns": [
+        "reservation_basis"
+      ]
+    }
+  ],
+  "liveSourceProblem": {
+    "file": "docs/产品视觉交互设计/交互原型/src/domains/subcontracting/subcontractAuxSupplyModel.js",
+    "reservationBasis": "quantity is not native/piece/NULL",
+    "groupNulls": "three piece NULL but released_qty 0 violates num_nonnulls in(0,4)",
+    "oldFrozenPackets": "preserved, no original R/core/approval rewritten",
+    "isolatedLineageFixtureCorrection": "basis-only native positive still not full SQL-valid row; original independent wording corrected in source evidence"
+  }
+}

@@ -74,6 +74,9 @@ def paths():
  for p in D.rglob('*.md'):
   rel=p.relative_to(D).as_posix()
   if rel.startswith('project-memory/历史快照/'):continue
+  # A frozen preview's dependency tree is a runtime, not project design prose.
+  if 'node_modules' in p.parts:continue
+  if rel.startswith('产品视觉交互设计/执行/任务队列/总负责人独立审查/Q4/辅料耗用与有据反向独审/岗位修订351固定预览/prototype/'):continue
   if rel.startswith(('产品可视化/原型/','产品视觉交互设计/交互原型/')) and any(x in p.parts for x in ['node_modules','dist','.vite','.git']):continue
   ps.append(p)
  state=json.loads((M/'10-当前设计状态.json').read_text())
