@@ -1,0 +1,12 @@
+import pathlib,json,uuid
+p=pathlib.Path(__file__).parent;w=json.loads(next(p.glob('独立真实四件与提交-*')).read_text());o=w['prepared'];cs=[]
+def ck(n,v):cs.append({'name':n,'pass':bool(v)})
+expected={'current_source':{'common':o['commonObservation'],'referenceFacts':o['referenceObservation']['facts'],'referenceSubjects':o['referenceObservation']['subjects'],'referenceSourceDigest':o['referenceObservation']['sourceDigest'],'referenceEpoch':o['referenceObservation']['epoch'],'ownedWriterState':o['currentOwnedState'],'ownedWriterEpoch':o['stateEpoch'],'publisherManifest':o['publisherManifest']},'authorization':{'original':o['authorizationOriginal'],'body':o['authorizationBody']},'reference_resolution':{'commonObservationDigest':o['commonObservationDigest'],'logicalRequestDigest':o['logicalRequestDigest'],'sourceDigest':o['referenceObservation']['sourceDigest'],'sourceEpoch':o['referenceObservation']['epoch'],'references':o['referenceObservation']['references']},'write_plan':{'stateEpoch':o['stateEpoch'],'logicalRequest':o['logicalRequest'],'oldObservation':o['oldObservation'],'writes':o['writes'],'contentPreimage':o['contentPreimage'],'scopePreimage':o['scopePreimage'],'response':o['response'],'assembly':o['assembly'],'registration':o['registration'],'contentSchemas':o['contentSchemas'],'physicalAudit':o['audit']}}
+frames=[];registries=[];issuers=[]
+for role,original in w['four']['originals'].items():
+ ck('四角色完整载荷逐值 '+role,json.loads(original['body']['canonicalPayloadBytes'])==expected[role]);frames.append(original['frame']);registries.append(original['localRegistryId']);issuers.append(original['localIssuerId'])
+ck('四角色同一真实frame',all(x==frames[0]for x in frames));ck('同registry/issuer',len(set(registries))==len(set(issuers))==1)
+failure=json.loads(next(p.glob('四件发行失败首证-*')).read_text());ck('实际发行分配失败incomplete',failure['result']['status']=='incomplete');ck('发行零半原件',failure['after']['originals']==[]);ck('发行失败无业务/attempt',failure['writer']['stateEpoch']=='0'and failure['writer']['originalAttempts']==[]and all(not x for x in failure['writer']['rows'].values()));ck('四Schema登记可保但不是四原件',len(failure['after']['schemas'])==4)
+x={'scope':'actual source payload role-by-role and fail-atomic issuance, independent existing witnesses','pass':sum(c['pass']for c in cs),'fail':sum(not c['pass']for c in cs),'checks':cs};f='四角色完整载荷补核-'+str(uuid.uuid4())+'.json'
+with(p/f).open('x')as h:json.dump(x,h,ensure_ascii=False,indent=2)
+print(json.dumps({'file':f,'pass':x['pass'],'fail':x['fail']}))
