@@ -6,6 +6,8 @@ import argparse,csv,hashlib,json,re,urllib.parse,collections,datetime,sys
 P=Path(__file__).resolve().parents[2];D=P/'docs';E=Path(__file__).resolve().parent
 R=D/'system/新MES系统设计';N=D/'dbmodule/新MES数据库模型方案';M=D/'project-memory'
 OUTPUT=D/'新MES方案导航.html';REG=E/'稳定节点ID.json';DATA=E/'文档图谱数据.json';REPORT=E/'导航核查记录.json'
+ORIGINS=E/'原文快照来源映射.json'
+ARCHIVE_ORIGINS=json.loads(ORIGINS.read_text()).get('entries',{})if ORIGINS.exists()else{}
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def csvrows(p):
  with p.open(encoding='utf-8-sig')as f:return list(csv.DictReader(f))
@@ -30,6 +32,7 @@ def topic(title):
 
 def classify(path,title):
  rel=path.relative_to(P).as_posix();parts=path.parts
+ if rel in ARCHIVE_ORIGINS:return 'history','evolution','原文快照；相对引用沿已核原目录解析'
  if any(z in parts for z in ['历史快照','history','证据版本']) or re.search(r'(?:before\d|\.history\.|MEM\d.*before)',rel,re.I):return 'history','evolution','路径中的历史标记'
  if '旭德MES解析'in rel:return 'reference','legacydb','旧数据库资料路径'
  if '旭德MES客户端解析'in rel:return 'reference',('flow'if '业务流程'in rel else'client'),'旧客户端/流程资料路径'
@@ -78,6 +81,10 @@ def paths():
  return sorted(set(ps))
 
 def build_data():
+ for snapshot,origin in ARCHIVE_ORIGINS.items():
+  frozen=(P/snapshot).resolve();original=(P/origin['originPath']).resolve()
+  assert frozen.is_relative_to(P)and original.is_relative_to(P),'快照来源必须在本项目内'
+  assert sha(frozen)==origin['sha256']==sha(original),'快照与具名原文版本不一致'
  state=json.loads((M/'10-当前设计状态.json').read_text());stable=json.loads(REG.read_text())if REG.exists()else{};register={r['项目相对路径']:r['doc_id']for r in csvrows(M/'04-文档注册表.csv')};nodes=[];sources=[];data_links=[];private_count=0
  currentpaths={state['working_model'].get('path','')}
  for k,v in state.items():
@@ -99,7 +106,8 @@ def build_data():
  def target_path(src,target):
   target=urllib.parse.unquote(target.split('#',1)[0].split('?',1)[0]);target=target.strip()
   if not target or re.match(r'^[a-zA-Z]+:',target):return None
-  p=(P/src).parent/target if not target.startswith('/')else Path(target)
+  origin=ARCHIVE_ORIGINS.get(src,{}).get('originPath',src)
+  p=(P/origin).parent/target if not target.startswith('/')else Path(target)
   p=p.resolve()
   return p.relative_to(P).as_posix()if p.is_relative_to(P)else None
  def add(src,target,kind,evidence):
@@ -118,6 +126,7 @@ def build_data():
  for r in relation_rows:add(r['起点项目相对路径'],r['终点项目相对路径'],r['关系类型'],'项目05关系索引 '+r['relation_id'])
  for n in nodes:n['assets']=list(assets[n['id']].values())
  deps={str(p.relative_to(P)):sha(p)for p in [P/'AGENTS.md',M/'10-当前设计状态.json',M/'05-主题与关系索引.csv',Path(__file__),E/'导航模板.html']}
+ if ORIGINS.exists():deps[str(ORIGINS.relative_to(P))]=sha(ORIGINS)
  stats=dict(documents=len(nodes),system=len(list(R.glob('*.md'))),database=len(list(N.glob('*.md'))),reference=sum(n['reference']for n in nodes),relations=len(edges),source_bytes=sum(n['bytes']for n in nodes),unresolved_original_links=len(unresolved))
  payload=dict(revision=state['revision'],phase=state.get('navigation_phase','方案设计中，未实施'),model=state['working_model']['version'],next=state['next'],groups=[dict(id=a,label=b,description=c,color=d)for a,b,c,d in GROUPS],subnames=SUBNAMES,nodes=nodes,edges=list(edges.values()),stats=stats,dependencies=deps,source_fingerprint=hashlib.sha256(json.dumps(sources,ensure_ascii=False,sort_keys=True).encode()).hexdigest())
  return payload,stable,sources,unresolved
