@@ -1,0 +1,1687 @@
+{
+  "source": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+  "sha": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "readNodes": [
+    {
+      "pointer": "$/tables/107/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/114/foreign_keys/1",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/159/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/209/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/215/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/216/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/233",
+      "node": {
+        "name": "business_subject",
+        "title": "受控类型化对象目录",
+        "domain": "文档平台",
+        "grain": "一真实领域对象的稳定身份目录，一tenant/kind/object全时间一行",
+        "legacy_tables": [],
+        "record_kind": "对象身份",
+        "origin": "U19新增",
+        "storage_owner": "租户业务分片PostgreSQL",
+        "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+        "physical_scope": "tenant_shard",
+        "routing_unit": "tenant_id；租户全域同一业务分片",
+        "partition": null,
+        "columns": [
+          {
+            "name": "id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "稳定UUID；领域服务生成，不依赖数据库默认",
+            "ref": ""
+          },
+          {
+            "name": "tenant_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "可信租户",
+            "ref": "tenant"
+          },
+          {
+            "name": "created_at",
+            "type": "timestamptz",
+            "nullable": false,
+            "default_sql": "CURRENT_TIMESTAMP",
+            "description": "服务端登记时刻",
+            "ref": ""
+          },
+          {
+            "name": "row_version",
+            "type": "bigint",
+            "nullable": false,
+            "default_sql": "1",
+            "description": "目录身份记录实际正版本；仅保真实观察及归档语义，正式身份不重定向、不授业务可推进CAS；本方案不增加状态转移。",
+            "ref": ""
+          },
+          {
+            "name": "subject_kind",
+            "type": "varchar(64)",
+            "nullable": false,
+            "default_sql": null,
+            "description": "固定产品类型码，varchar(64)；受准领域writer按静态kind→实际领域repo映射核真实性；格式CHECK不证明类型已注册或目标存在。",
+            "ref": ""
+          },
+          {
+            "name": "object_id",
+            "type": "uuid",
+            "nullable": false,
+            "default_sql": null,
+            "description": "真实领域对象主键值；同tenant与subject_kind构成全时间自然身份。不是表名/任意JSON/未来ID；目标存在与类型由真实领域writer同事务核。",
+            "ref": ""
+          }
+        ],
+        "primary_key": [
+          "tenant_id",
+          "id"
+        ],
+        "unique": [
+          [
+            "tenant_id",
+            "subject_kind",
+            "object_id"
+          ],
+          [
+            "tenant_id",
+            "id",
+            "subject_kind"
+          ],
+          [
+            "tenant_id",
+            "id",
+            "subject_kind",
+            "object_id"
+          ]
+        ],
+        "indexes": [],
+        "partial_unique_indexes": [],
+        "nulls_not_distinct_uniques": [],
+        "check_constraints": [
+          {
+            "columns": [
+              "row_version"
+            ],
+            "expression": "row_version>0",
+            "meaning": "真实正版本仅作身份观察；业务当前CAS回实际领域根"
+          },
+          {
+            "columns": [
+              "subject_kind"
+            ],
+            "expression": "subject_kind ~ '^[a-z][a-z0-9_]{0,63}$'",
+            "meaning": "类型码格式；合法产品类型与真实目标存在不靠此CHECK证明"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "columns": [
+              "tenant_id"
+            ],
+            "target": "tenant",
+            "target_columns": [
+              "id"
+            ],
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT",
+            "deferrable": false
+          }
+        ],
+        "rules": "只由实际领域writer与真实对象同一事务创建/复用；用户、AI、导入、通用PATCH均无任意目录注册权。目录不是事实账本或权限许可。",
+        "mutation_policy": "tenant/id/subject_kind/object_id/created_at登记后不变；不能retarget或按目标状态推进目录版本。实际业务状态和CAS沿真实领域对象/控制头。",
+        "deletion_policy": "普通业务角色不DELETE目录和已注册领域对象；领域正式对象保持原不删/停用/反向政策。目录被引用DB仍限制删除；真实目标删除防孤儿由现有受控领域清理writer及同父锁核验，不谎称动态FK。"
+      }
+    },
+    {
+      "pointer": "$/tables/242/foreign_keys/2",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/243/foreign_keys/2",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/244/foreign_keys/1",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/256/foreign_keys/1",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/271/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/279/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/279/foreign_keys/5",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id",
+          "target_kind"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/281/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/283/foreign_keys/4",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/284/foreign_keys/2",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_line_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/293/foreign_keys/2",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "origin_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/294/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/314/foreign_keys/2",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "origin_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/315/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/316/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/378/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/379/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/383/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/385/foreign_keys/8",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/495/foreign_keys/6",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/498/foreign_keys/5",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/499/foreign_keys/9",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/499/foreign_keys/10",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_subject_id",
+          "target_subject_kind",
+          "report_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/503/foreign_keys/4",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/513/foreign_keys/4",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/517/foreign_keys/4",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/524/foreign_keys/12",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/524/foreign_keys/16",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/525/foreign_keys/9",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/525/foreign_keys/12",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/538/foreign_keys/13",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/538/foreign_keys/18",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/541/foreign_keys/10",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/541/foreign_keys/11",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/541/foreign_keys/19",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id",
+          "result_subject_kind",
+          "target_key_revision_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/541/foreign_keys/20",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id",
+          "result_subject_kind",
+          "target_profile_revision_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/541/foreign_keys/21",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id",
+          "result_subject_kind",
+          "target_resolution_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/541/foreign_keys/22",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/575/foreign_keys/10",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/581/foreign_keys/7",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/582/foreign_keys/11",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/582/foreign_keys/17",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/585/foreign_keys/9",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/595/foreign_keys/10",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/595/foreign_keys/15",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/598/foreign_keys/4",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/598/foreign_keys/6",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/602/foreign_keys/5",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/602/foreign_keys/8",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/610/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/610/foreign_keys/7",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/615/foreign_keys/13",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/615/foreign_keys/22",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/620/foreign_keys/5",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_root_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/620/foreign_keys/11",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "registered_consumer_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/620/foreign_keys/16",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_root_subject_id",
+          "target_root_subject_kind"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/623/foreign_keys/3",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formula_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/623/foreign_keys/7",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formula_subject_id",
+          "formula_subject_kind",
+          "formula_revision_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/642/foreign_keys/2",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "production_order_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/677/foreign_keys/16",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "expense_subject_id",
+          "expense_subject_kind",
+          "expense_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/680/foreign_keys/8",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    },
+    {
+      "pointer": "$/tables/707/foreign_keys/10",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true,
+        "initially_deferred": true,
+        "meaning": "新对象原子出生关系；后续完整同父FK另核"
+      }
+    },
+    {
+      "pointer": "$/tables/707/foreign_keys/17",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "formal_subject_id",
+          "formal_subject_kind",
+          "id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true,
+        "initially_deferred": true,
+        "meaning": "采纳正式主体真指本采纳"
+      }
+    },
+    {
+      "pointer": "$/tables/708/foreign_keys/10",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "source_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true,
+        "initially_deferred": true,
+        "meaning": "新对象原子出生关系；后续完整同父FK另核"
+      }
+    },
+    {
+      "pointer": "$/tables/708/foreign_keys/11",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true,
+        "initially_deferred": true,
+        "meaning": "新对象原子出生关系；后续完整同父FK另核"
+      }
+    },
+    {
+      "pointer": "$/tables/708/foreign_keys/22",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "source_subject_id",
+          "source_subject_kind",
+          "source_draft_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": false,
+        "initially_deferred": false,
+        "meaning": "执行原主体真指原draft"
+      }
+    },
+    {
+      "pointer": "$/tables/708/foreign_keys/23",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id",
+          "result_subject_kind",
+          "registered_target_profile_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true,
+        "initially_deferred": true,
+        "meaning": "只有该operation对应生成列非空，因此结果subject必须实际指本结果；客户端不能填写"
+      }
+    },
+    {
+      "pointer": "$/tables/708/foreign_keys/24",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id",
+          "result_subject_kind",
+          "revoked_target_control_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true,
+        "initially_deferred": true,
+        "meaning": "只有该operation对应生成列非空，因此结果subject必须实际指本结果；客户端不能填写"
+      }
+    },
+    {
+      "pointer": "$/tables/708/foreign_keys/25",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "result_subject_id",
+          "result_subject_kind",
+          "adopted_target_adoption_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true,
+        "initially_deferred": true,
+        "meaning": "只有该operation对应生成列非空，因此结果subject必须实际指本结果；客户端不能填写"
+      }
+    },
+    {
+      "pointer": "$/tables/750/foreign_keys/9",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "expense_subject_id",
+          "expense_subject_kind",
+          "expense_document_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true
+      }
+    },
+    {
+      "pointer": "$/tables/764/foreign_keys/5",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true
+      }
+    },
+    {
+      "pointer": "$/tables/769/foreign_keys/7",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true
+      }
+    },
+    {
+      "pointer": "$/tables/775/foreign_keys/2",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "source_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true
+      }
+    },
+    {
+      "pointer": "$/tables/777/foreign_keys/4",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true
+      }
+    },
+    {
+      "pointer": "$/tables/781/foreign_keys/9",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true
+      }
+    },
+    {
+      "pointer": "$/tables/840/foreign_keys/8",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "target_subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    },
+    {
+      "pointer": "$/tables/846/foreign_keys/5",
+      "node": {
+        "columns": [
+          "tenant_id",
+          "subject_id"
+        ],
+        "target": "business_subject",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    }
+  ]
+}
