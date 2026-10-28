@@ -1,0 +1,11 @@
+# Q4原件ID碰撞：根跨版本限界补充与修复有限采用
+
+根已读三版issue()原句、独立六真实owner反例及原R字节/调用栈/回滚/同key重试，重核31份固定运行源。确认Q4-DOCUMENT-ID-COLLISION-01：旧bd346绑定13与旧640532新实收33，在source第1或result第3文档发行ID强制等已存在原R.id时，四例均committed且原R读NULL、无整图回滚。这是原件完整性实红，不是撤读、Schema拒绝、fixture复制或作者另一个GR实体ID问题。
+
+仅有限采用980bbecd快照共享issue函数在documents.set前拒documents.has(ref.id)的新增守卫，以及该故障下既有事务回滚。guard精确片段SHA95356c4ff56ffdd0ccb3271a1e86e01847dadd461d9579d5fc88d9f3fbfb47e8；删除此guard后当前issue逐字等旧640532函数，准确单点diff另存。两同注入点均failed、四视图逐值回滚、旧R字节不变、同批准同key恢复正常分配后可重试成功。980整体其它多目标变更不随此采用。
+
+此决定补充旧绑定13/旧新实收33两份正常流程采用的适用范围：未碰撞的真实正常办理、原key恢复和历史逐字证据保留；撤回“任意文档ID冲突下原件仍不可被覆盖”的无条件解释。当前及未来交付必须带发行前拒已有ID＋事务完整回滚条件，旧两源码不可作为此保证的实现。旧签收文件、原SHA、原R不修改；历史已覆盖owner不能从归档导回假称自动恢复。
+
+只覆盖同一文档store内source/result两个真实发行点的已有键碰撞。未验所有实体ID、大小写等价UUID、全部issuer或跨DB全局唯一；不得将本地故障注入说成日常UI已随机碰撞或生产数据已损失。根未改业务实现/旧原件，后继多目标仍由模块3原包独立交审。
+
+证据：独立有限结论.md、独立碰撞首证.json、三版本issue准确差异.json、guard精确片段指纹.json、issue单点精确diff.patch、root-final-pin-and-impact-review.json。本项是修复，不新增具名完整业务任务。

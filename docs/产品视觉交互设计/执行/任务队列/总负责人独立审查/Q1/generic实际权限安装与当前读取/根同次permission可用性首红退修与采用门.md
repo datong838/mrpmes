@@ -1,0 +1,13 @@
+# generic target当前读取：根新增首红退修与采用门
+
+根已读8a2025c5源码existingPermission/readCurrent及独立08实际host Map可用性撤回结果，确认GENERIC-TARGET-PERMISSION-LAST-OBSERVATION-01这一候选集成活性缺口。target当前读取包暂不最终采用；原8组真实安装/父链与104载荷标准结果保留，不以这些绿色结果覆盖新反例，也不以新红否定已成立的64行历史安装。
+
+主证08：create允许独立受保护host readPermission函数。新host Map由同次真实五条不可变permission原row初始化，用原f.authorize同root/tenant校验，原fixture私有冻结Map未改。实际六签安装64行后，正常current读动态校准108次target clock；最后第108回调删除host Map一项可用性，原row/version不改，host epoch1→2。五次来源读取皆epoch1，同次仍返回旧snapshot与原permission；次读才null并拒actual_generic_permission_parent_required。root session/registry/旧原R保持，无真实七源、IAM allow或业务报告被虚构。07额外cap坏值是辅助构造，不作主退修依据。
+
+原因不是14字段缺校验，而是读取原件之后还有scope与最终root观察；最后只纯核registry品牌，未将独立permission源可用性代次纳入最终同帧。原fixture不变只是具体实现，不能替代create接口对所有trusted host的可执行约束。此处仅permission可用性实证，document等相似风险尚未实证，不推成已发生企业授权越权。
+
+已向模块5发送定向修复：接入真实来源owner/availability epoch与最终无外调私有核，或等效完整真实来源闭包；不能只加注释“reader不变化”，不能在末端循环再调用外部reader而继续留下后撤前源窗口，不能拿registry/route epoch冒独立来源代次。修后须保同08意义的合法可撤来源，在同次拒绝；新接口若要求实际品牌来源，应使用其真实provider重演撤回而不伪造token。正常安装/历史原R及原已验真实父链保留，恢复读不授新写。七源/commonFrame/currentIAM/checker/report后继仍另验。
+
+源绑定说明：原08脚本通过canonical导入，09保存九源after匹配，未伪补当次before。根要求另做冻结旧8a及必要依赖的同反例重放，记录真实加载前后pin；该补证现已由10固定8a重放完成：18实际加载文件真before/after均同、同一registry品牌、原08脚本逐字相等；再次同次旧snapshot/次读拒、历史不变，根已重核全18文件并阅读loader/metadata映射。原08/原8绿/104标准和09不覆盖，补证另存于10目录，不覆盖原08缺before的事实；当前采用门仍须修后同意义反例闭合。严重性限定LOCAL host reader契约的同次当前源活性，不声称原固定fixture可变或企业部署事故。
+
+证据：08-permission-availability-last-clock.mjs/json、09-新增风险源截点与合同摘录.json、09-同次来源可用性新增首证结论.md。根不改业务实现，不扩大旧author/catalog/route采用，不重启/重复派工，模块5在自身唯一写包处理并继续原范围。

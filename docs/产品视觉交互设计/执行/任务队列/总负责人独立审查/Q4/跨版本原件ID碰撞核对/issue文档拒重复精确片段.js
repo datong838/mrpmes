@@ -1,0 +1,1 @@
+if(o.documents.has(ref.id))throw Error('local document identity already exists; immutable originals cannot be overwritten');
