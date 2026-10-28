@@ -1,0 +1,2 @@
+import fs from 'node:fs';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
+export async function load(url,ctx,next){if(url.startsWith('file:')&&(url.endsWith('.js')||url.endsWith('.mjs'))){const p=fileURLToPath(url),b=fs.readFileSync(p);fs.appendFileSync(process.env.REVIEW_LOAD_LOG,JSON.stringify({path:p,sha256:createHash('sha256').update(b).digest('hex')})+'\n');return {format:'module',source:b,shortCircuit:true}}return next(url,ctx)}
