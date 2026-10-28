@@ -1,0 +1,29 @@
+[
+  {
+    "path": "docs/system/新MES系统设计/266-U21现场采样物理尝试样件保管复测与结果消费详细方案.md",
+    "sha256": "98b8ceb47a8f0f8bcadaa1a1e12d267714f1d352c60362c75bc6f240507cad1a",
+    "readLines": [
+      27,
+      37
+    ],
+    "text": "## 4. 尝试、启动、取消、未知及结果\n\nreserve锁同租户collection control、全部method controls、全部piece controls、attempt control，类别次序固定，类别内真实UUID排序；停用/采样/处置沿同控制行串行化。预检再核同inspection/group/method/binding/source、当前权限、实际员工资格、policy/window/仪器。每piece仅一个activeAttempt；原观察CAS字段不能FK历史值等今日版。\n\nreserve写不可变attempt/全部piece成员/原requirement coverage、control和逐piece reserved事件，同回执提交。它只是排他准备。真实启动由受控人工派工或native执行证明记录；device派发与取消共享fence，不能因为数据库还是reserved就假设设备未动。只有确证not_started并封锁后续派发，才可cancel并释放。lease/TTL不是物理安全证明。\n\nrecordOutcome按每piece分别none/consumed/damaged/unknown和真实started/finishedAt/实际operator核：方法破坏性发生确认则不能none；measurement_failed且实际damaged仍unusable；批内一个unknown不能把所有piece默认available。unknown锁定物理再用，保原任务/key，先查询设备/原回执/现场证据，不能发另一条检测。可信调解确认未开始才释放，确认已消耗则终结；无证继续unknown。\n\n对多piece部分完成，主尝试可保持unknown/未齐，已核piece的效果通过同次resolution逐件事件保留；尚未核piece不释放。公开Schema需要封闭each-piece列表与完整计划双射，预算超限不能切半个事务。此处设计责任不冒称25个单件合成例已经验证多件事务。\n\n## 5. 原值受理与inspection.submitResult新分支"
+  },
+  {
+    "path": "docs/system/新MES系统设计/267-U21样件生命周期十三实体逐件效果与真实控制桥整合.md",
+    "sha256": "47633860464b797e909649be05d12845ca5019dd15b78fd690add00f83cc23ff",
+    "readLines": [
+      1,
+      27
+    ],
+    "text": "# U21样件生命周期十三实体、逐件效果与真实控制桥整合\n\n2026-10-14；MEM-0153。先复核266的12对象提案，补第13对象逐样件效果台账，再整合working83候选；本地JSON与字段/关系文档，不建库、不执行SQL或设备操作。\n\n## 1. 为什么扩为十三对象\n\n整次attempt status=unknown可能包含一个已consumed、另一个仍unknown的piece。266把逐件差异写入typed_outcome并生成piece事件，但未来measured来源要能强引用确切逐件效果、原资料与修订，不能仅靠数组位置或整次attempt“completed”。新增quality_measurement_attempt_piece_outcome：每attemptPiece一效果修订，原effect/时间/员工/资料/receipt固定；修订用同attemptPiece的previousOutcome引用，不覆写旧值。\n\n原12对象完整进入候选，另piece事件增加原attemptPiece/逐件Outcome关联；三个控制表补formal_subject_id与真实桥，attempt本身保持固定身份。初生与普通事件通过beforeVersion=0/非零严格分支，NULL前状态只初生合法，初生不会假造“过去available”；当前指针强同control/root，不将历史afterVersion永久FK等今天version。\n\n## 2. 多件部分结果\n\n例P1 consumed，P2 unknown：attempt保持unknown；P1记录独立outcome/事件并成为consumed，清本piece activeAttempt；P2保持unknown及占用，不能timeout释放。后续只核P2原执行；不重测P1，不在第二次回执重复计P1物理尝试数。全attempt状态由完整成员当前效果集合核，单件结果不能假称整次completed。\n\n逐件更正保旧outcome与新previous链，必须持原attempt控制及piece控制串行核唯一新revision；修订是证据/影响处置，不新发物理检测。completed_physical_attempts按每piece不同实际已发生attempt身份计数，不按outcome修订数/回执重放次数。索引和FK防同版重复与错父，集合最新选择/计数与物理效果一致仍受信服务核。\n\n## 3. 固定采样与真实物理状态\n\npiece/group/collection/inspection原全父强关联；attempt/group/collection/inspection/method强关联；member同真实piece/root/control；coverage同原sampleUse/requirement/methodBinding/source，跨源共享仍各自独立coverage。retest引用原inspection/collection尝试，当前选用group/method与固定piece归属仍严格核；跨不同方法/collection复用同物理样件的完整身份模型尚需专门审查，不能本批偷偷放松固定group FK来伪支持。\n\nreserve不凭数据库变更声称已取样，cancel/finish不造回库；custody须实际交接证据。handling_policy是固定受控修订，policy/location的产品登记及公开producer后续同版，不能有表即给企业/AI任意写。invalidated collection终结；当今停用不阻止保原发生授权的历史破坏证据登记，但新reserve/start依当前许可。\n\n## 4. 真桥、影响与完整角色\n\npiece_control.lifecycle_version、collection_control.version、attempt_control.version是真控制版；business_subject三新槽指这些实际控制，formal_subject_id反向同目标，不用bridge row_version冒目标版。business_impact_snapshot.origin_subject必须核该collection control真桥及原观察版/完整用途。影响item集合/当前权限/批准不能靠FK existence替代。\n\n本批不把handling policy/location自动纳入原18政策或375动作；新producer/Schema/审批目标/当前purpose/原生模板及导入禁入清单后续签发。三桥扩列影响当前所有business_subject严格raw捕获，本批记录真实布局差异，不改旧checker签发SHA假同版；历史Schema保原，当前采样新角色需使用新全列镜像。"
+  },
+  {
+    "path": "docs/system/新MES系统设计/269-U21采样物理尝试与样件处置十一公开契约设计.md",
+    "sha256": "02d311163d1b0daebc013b4300cc9c9d6d5625d82924ead489f80f148d0ec11c",
+    "readLines": [
+      17,
+      27
+    ],
+    "text": "## 3. 尝试与物理事实\n\nreserve选择同真实collection/group的pieceControls原CAS和对应sampleUseIds全集，具名responsibleOperator并区分initial/retest原attempt。复测批准由原handling policy确定；required却NULL必须业务拒绝，Schema不根据客户填的policyflag免核。每次最多500piece、50000coverage是候选容量而非业务可随意切半：一次attempt成员全集原子；一个大collection可以有多个真实分组/尝试，consumer仍核全部原义务。U25评估字节/锁数/最坏source×piece预算再定，不把这些上限宣称已测性能。\n\nrecordStarted只登记可信nativeExecution或受控人工派工与真实start证据，不发仪器指令。cancelBeforeStart要求实际未开始资料和dispatch fence关闭证明，调用者只给原证明ID，不能写confirmed=true自授。取消请求status completed表示命令已提交，实际attempt result才cancelled；TTL不代物理证明。\n\nrecordOutcome逐件输入原attemptPiece/piece/previous outcome、实际effect/可空时点、报告人与已确认/未知检测人、原input。没有未来outcomeId，服务按原前版/成员完整集合生成新真实修订。reconcileUnknown另锁原executionKey及独立批准，不重发执行。两结果返回真实attempt状态、每件outcome身份/修订与当前piece状态，measureConsumability只是后续来源检查资格，不是accepted/放行。\n\n主attempt仍unknown但命令记录成功合法；不得将HTTP成功或event.completed解释成检测成功。unknown成员不释放，已consumed成员不重计尝试数；报告人已知但检测人未知可保物理安全事实，不能把responsibleOperator补成实际measurer。迟到资料仍核原发生授权/current记录用途，不要求今日方法active来压掉过去破坏事实。\n\n## 4. 保管、留样、销毁与集合处置"
+  }
+]

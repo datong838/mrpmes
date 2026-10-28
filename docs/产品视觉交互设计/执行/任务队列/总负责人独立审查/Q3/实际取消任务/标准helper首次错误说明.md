@@ -1,0 +1,1 @@
+首次标准工具适配错把cancel catalog.roots（角色→URI字典）按outcome catalog.roots（URI数组）遍历，角色选择next产生StopIteration。原节点与12资源深等已核后，尚未开始角色实例验证；此非产品Schema红。原helper字节另存准确标准独立核.helper-first.py，改正只用准确roots[role]，原实例/原Schema/expected均未改。
