@@ -1,0 +1,21 @@
+# 根缺工资原父修复与LOCAL捕获预览增量有限采用
+
+有限关闭Q5-RPT019-RAW-LINE-PARENT-02，采用新f50b/46固定图的LOCAL声明来源捕获/内容预览增量。完整LOCAL仍23；完整RPT019、正式Dataset/输出生命周期、企业来源/IAM及六端不因本次Node证据通过。已知返工下限22不因这次修后复核增加。
+
+根实际读d698到6a唯一diff：实际payroll_line原父不存在，声明完整则拒；声明不完整则标记unresolved并给ADJUSTMENT_ORIGINAL_LINE_UNAVAILABLE，使受影响调整单元格unknown。不是只改overallComplete，也不是清零或禁止所有调整。旧fda cross输入known0无诊断、新d698拒与本次缺raw父known5首红分别保留，不倒写为旧误加5或已签发Dataset泄漏。
+
+原adm按新唯一f50b入口固定生产9依赖及4个metadata测试文件；Preview6a7714ec、SourceCase43cadf71、PreviewCase015aa62a及InitialSource aeee，13固定源首末同。旧0e06/45图仅历史未import或拼活；作者45/46和其独审13不冒根运行数。
+
+本轮自写独立9组实际通过：原本payroll_line空的受控输入转unknown+缺父诊断、谎complete拒；cross员工拒、合法旧paid101保、component paidNA与正CAS0拒。该原空fixture的局限保留，不说成删除曾观察历史行。
+
+另由新createPayrollReportSourceCase真正创建新LOCAL宇宙和私有vault，实际prepare/capture，不导入作者world：末receipt故障零发布且同准备续unknown；撤source/capture/read查询拒，恢复仅结果读取按原key恢复而无sourcePacket，恢复source不授capture；同已知捕获另领当前能力进入preview。10表29raw行含真实历史原工资行、当前replacement四行，root调整注释5、statement/当前责任120（不加成125）、旧付款30、余90；历史调整归当前component确切分配仍unknown。
+
+在这份已实际观察新捕获的纯副本再做只删历史原行对照：raw6→5，当前四行与历史statement_line/statement全部保留，调整由known5转unknown及诊断，合法旧paid30保持，谎complete拒。未修改source owner、未产生工资调整效果。这补上旧空fixture不能证明的历史原父对照。
+
+getter/末读反例在新图实测：employee_scope/Preview stage访问器由strict JSON descriptors零执行拒；合法getSource在view或original的真实第2末读取撤source并返回旧头，API抛错且无内容/原文返回。恢复不复活旧preview，必须新领当前能力；异步创建撤源/恢复ABA及reobserve后旧key准入均拒。capture完整原件首末逐字同。根已读SourceCase/PreviewCase完整关键路径：复制前拒访问器，权限/旧头/来源view校验，异步后与最后出件再current围栏，一次私有指针安装；不能以单次初读代末点。
+
+作者报告的旧bc655/bf49访问器首红保留，根没有复跑旧45或旧bf49，故此处只声称新固定图反例通过，不追认全部历史测试。另4组独立Node摘要与内部父核覆盖完整B/result/capture/preview、十表内部tenant/statement/line/component/run及历史basis付款归属，不等外部sourceScope资格或SQL所有CHECK/FK。
+
+根另实际重算13源SHA及20类原件/历史对照条件，均通过；见[根末核](固定6a修后复测/根新46图原件与历史父对照末核.json)及[独立有限结论](固定6a修后复测/修后独立有限结论.md)。DeclaredUniverse complete与sourceCompletenessEstablished/nativeCollectorQualified=false保持各自含义，未把具名初始化宇宙冒数据库一致性快照或原HR业务执行链。
+
+仍需：真实原生statement_totals映射/来源issuer/currentcollector、Dataset参数与完整源、sealed snapshot→queued job→attempt→artifact及当前下载授权、正式print/其他端岗、全部RPT019业务例与准确输出合同。新8828技术挂载/新UI尚未由根实际验，不据编译或本Node闭环授完整报告可交付。M4继续原队列后继，无须等待逐字段预批；旧Mixed61/7251/8827及owner保持。
