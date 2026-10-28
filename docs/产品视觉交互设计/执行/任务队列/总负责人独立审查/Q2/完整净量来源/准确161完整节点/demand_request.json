@@ -1,0 +1,298 @@
+{
+  "name": "demand_request",
+  "domain": "销售订单",
+  "title": "预测样品备货需求",
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "稳定标识",
+      "ref": ""
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "租户",
+      "ref": "tenant"
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default_sql": null,
+      "description": "服务器建立时刻",
+      "ref": ""
+    },
+    {
+      "name": "created_by",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "创建执行主体；迁移/后台使用租户内具名服务账号，旧操作者另存来源",
+      "ref": "user_account"
+    },
+    {
+      "name": "version",
+      "type": "bigint",
+      "nullable": false,
+      "default_sql": null,
+      "description": "乐观锁版本",
+      "ref": ""
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "nullable": false,
+      "default_sql": null,
+      "description": "对象独立状态",
+      "ref": ""
+    },
+    {
+      "name": "partner_id",
+      "type": "uuid",
+      "nullable": true,
+      "default_sql": null,
+      "description": "客户",
+      "ref": "business_partner"
+    },
+    {
+      "name": "kind",
+      "type": "text",
+      "nullable": false,
+      "default_sql": null,
+      "description": "预测/授权备货/样品/正式申请",
+      "ref": ""
+    },
+    {
+      "name": "item_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "物料",
+      "ref": "item"
+    },
+    {
+      "name": "spec_revision_id",
+      "type": "uuid",
+      "nullable": true,
+      "default_sql": null,
+      "description": "规格",
+      "ref": "product_spec_revision"
+    },
+    {
+      "name": "quantity",
+      "type": "numeric(20,6)",
+      "nullable": false,
+      "default_sql": null,
+      "description": "需求量",
+      "ref": ""
+    },
+    {
+      "name": "uom_id",
+      "type": "uuid",
+      "nullable": false,
+      "default_sql": null,
+      "description": "单位",
+      "ref": "uom"
+    },
+    {
+      "name": "source_key",
+      "type": "text",
+      "nullable": false,
+      "default_sql": null,
+      "description": "外部稳定业务键",
+      "ref": ""
+    },
+    {
+      "name": "authorized_until",
+      "type": "timestamptz",
+      "nullable": true,
+      "default_sql": null,
+      "description": "授权期限",
+      "ref": ""
+    },
+    {
+      "name": "current_revision_id",
+      "type": "uuid",
+      "nullable": true,
+      "description": "native固定需求修订导航；旧合同空",
+      "default_sql": null,
+      "ref": "demand_request_revision"
+    }
+  ],
+  "origin": "v0.4",
+  "grain": "一条预测样品备货需求；身份自然范围：source_key",
+  "legacy_tables": [],
+  "primary_key": [
+    "id"
+  ],
+  "unique": [
+    [
+      "tenant_id",
+      "id"
+    ],
+    [
+      "tenant_id",
+      "source_key"
+    ],
+    [
+      "tenant_id",
+      "id",
+      "uom_id"
+    ]
+  ],
+  "indexes": [
+    [
+      "tenant_id",
+      "created_by"
+    ],
+    [
+      "tenant_id",
+      "partner_id"
+    ],
+    [
+      "tenant_id",
+      "item_id"
+    ],
+    [
+      "tenant_id",
+      "spec_revision_id"
+    ],
+    [
+      "tenant_id",
+      "uom_id"
+    ]
+  ],
+  "check_constraints": [
+    {
+      "columns": [
+        "version"
+      ],
+      "expression": "version>0",
+      "meaning": "版本/序号正数"
+    },
+    {
+      "columns": [
+        "quantity"
+      ],
+      "expression": "quantity <> 'NaN'::numeric",
+      "meaning": "拒绝NaN；可空表示不适用，不表示零"
+    }
+  ],
+  "partial_unique_indexes": [],
+  "nulls_not_distinct_uniques": [],
+  "rules": "UNIQUE(tenant_id,source_key)；种类与商业/库存事实分离；创建主体非空；S1对应组合/版本/授权约束见33审查修订",
+  "record_kind": "业务单据或关系",
+  "storage_owner": "租户业务分片PostgreSQL",
+  "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "target": "tenant",
+      "target_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "created_by"
+      ],
+      "target": "user_account",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "partner_id"
+      ],
+      "target": "business_partner",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "item_id"
+      ],
+      "target": "item",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "spec_revision_id"
+      ],
+      "target": "product_spec_revision",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "uom_id"
+      ],
+      "target": "uom",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "id",
+        "current_revision_id"
+      ],
+      "target": "demand_request_revision",
+      "target_columns": [
+        "tenant_id",
+        "demand_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "deferrable": true,
+      "initially_deferred": true
+    }
+  ],
+  "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+  "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+  "physical_scope": "tenant_shard",
+  "routing_unit": "tenant_id；租户全域同一业务分片",
+  "partition": null
+}
