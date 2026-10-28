@@ -1,0 +1,46 @@
+--- docs/产品视觉交互设计/执行/任务队列/总负责人独立审查/Q1本地首路线实际接合/返修3独立安装与范围/原字节/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreLocalAuthorityGenesisRoute.js	2026-10-28 09:47:25
++++ docs/产品视觉交互设计/执行/任务队列/总负责人独立审查/Q1本地首路线实际接合/返修4独立当前读取/原字节/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreLocalAuthorityGenesisRoute.js	2026-10-28 10:23:08
+@@ -489,13 +489,16 @@
+     return answer('incomplete', 'scope_intersection_within_current_authority_evidence_still_required', { scopeIntersectionWithin: true,
+       authorityDecisionProduced: false, currentEmploymentVerified: false, requiredExecutionEvidence: copy(LOCAL_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA.properties.requiredExecutionEvidence.const) });
+   }
+-  function requireLiveTargetFence(handle, claim, options) {
++  function qualifiedTargetFence(handle, claim, options, currentRead) {
+     // Snapshot untrusted data BEFORE any clock/source callback. The claim itself
+     // remains an opaque identity and is never reconstructed from serialized data.
+     options = freeze(copy(options));
+     must(closed(options, ['notBefore', 'scopeRequests']) && utc6(options.notBefore) && Array.isArray(options.scopeRequests), 'typed_final_target_fence_request_required');
+-    const session = requireSession(handle), attempt = repository.targetAttempt;
+-    must(attempt && attempt.claim === claim && attempt.state === 'claimed', 'current_target_claim_required_for_final_fence');
++    const session = currentRead ? (requireSourceSession(handle), { tenantId: c.routeBody.tenantId, nonce: c.nonce,
++      intentDigest: c.intentDigest, planDigest: c.planDigest, validUntil: c.validUntil }) : requireSession(handle);
++    const attempt = repository.targetAttempt, requiredState = currentRead ? 'committed' : 'claimed';
++    must(attempt && (currentRead || attempt.claim === claim) && attempt.state === requiredState, 'current_target_claim_required_for_final_fence');
++    const snapshotDigest = currentRead ? hash(attempt.result) : null;
+     const fullPlan = plan.schemaVersion === 'authority-bounded-genesis-plan.1';
+     const expected = fullPlan ? [...plan.policies.map(x => ['policy_support', x.clientKey]), ...plan.roles.map(x => ['role', x.clientKey]),
+       ...plan.assignments.map(x => ['assignment', x.clientKey])] : [];
+@@ -510,17 +513,19 @@
+     // own private anchor after the clock and child-source callbacks. Everything
+     // below is a pure check/copy; no clock, port, allocator or caller runs here.
+     const final = identity();
+-    must(repository.targetAttempt === attempt && attempt.claim === claim && attempt.state === 'claimed'
++    must(repository.targetAttempt === attempt && (currentRead || attempt.claim === claim) && attempt.state === requiredState
+       && final.at >= options.notBefore && final.at < session.validUntil
+       && assessments.every(a => a.effectiveCaps.validFrom <= final.at && final.at < a.effectiveCaps.validUntil),
+     'target_anchor_claim_or_scope_changed_at_final_fence');
+-    return freeze({ namespace: 'LOCAL-TARGET-ADOPTION-FENCE.1', observedAt: final.at, tenantId: session.tenantId,
++    return freeze({ namespace: currentRead ? 'LOCAL-TARGET-CURRENT-READ-FENCE.1' : 'LOCAL-TARGET-ADOPTION-FENCE.1', observedAt: final.at, tenantId: session.tenantId,
+       nonce: session.nonce, intentDigest: session.intentDigest, planDigest: session.planDigest,
+       routeId: repository.published.route.id, routeBodyDigest: repository.published.route.bodyDigest,
+       identityReadViewId: final.source.readViewId, identityRowsDigest: final.source.rowsDigest,
+-      scopeSetDigest: hash(assessments), fullPlanScopeValidated: fullPlan, ...flags });
++      scopeSetDigest: hash(assessments), fullPlanScopeValidated: fullPlan, ...(currentRead ? { targetSnapshotDigest: snapshotDigest } : {}), ...flags });
+   }
+-  const gate = Object.freeze({ requireSession, requireSourceSession, requireTargetRouteScope, requireLiveTargetFence,
++  function requireLiveTargetFence(handle, claim, options) { return qualifiedTargetFence(handle, claim, options, false); }
++  function requireCurrentReadFence(handle, options) { return qualifiedTargetFence(handle, null, options, true); }
++  const gate = Object.freeze({ requireSession, requireSourceSession, requireTargetRouteScope, requireLiveTargetFence, requireCurrentReadFence,
+     claimGenesis(handle, context) {
+       context = freeze(copy(context));
+       const s = requireSession(handle); readPublishedRoute(handle, { tenantId: s.tenantId, nonce: s.nonce, intentDigest: s.intentDigest });

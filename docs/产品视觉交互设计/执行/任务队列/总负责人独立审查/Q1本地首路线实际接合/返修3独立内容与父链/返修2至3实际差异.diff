@@ -1,0 +1,113 @@
+--- 02ace109ede34cf58d6b931a0060ac486d902d3a0c53cb022201769f921b7374
++++ a4935c394701ae59b7b8888626da31e78800a4c1dd24d794bce9f2dc24ca2a84
+@@ -489,7 +489,38 @@
+     return answer('incomplete', 'scope_intersection_within_current_authority_evidence_still_required', { scopeIntersectionWithin: true,
+       authorityDecisionProduced: false, currentEmploymentVerified: false, requiredExecutionEvidence: copy(LOCAL_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA.properties.requiredExecutionEvidence.const) });
+   }
+-  const gate = Object.freeze({ requireSession, requireSourceSession, requireTargetRouteScope,
++  function requireLiveTargetFence(handle, claim, options) {
++    // Snapshot untrusted data BEFORE any clock/source callback. The claim itself
++    // remains an opaque identity and is never reconstructed from serialized data.
++    options = freeze(copy(options));
++    must(closed(options, ['notBefore', 'scopeRequests']) && utc6(options.notBefore) && Array.isArray(options.scopeRequests), 'typed_final_target_fence_request_required');
++    const session = requireSession(handle), attempt = repository.targetAttempt;
++    must(attempt && attempt.claim === claim && attempt.state === 'claimed', 'current_target_claim_required_for_final_fence');
++    const fullPlan = plan.schemaVersion === 'authority-bounded-genesis-plan.1';
++    const expected = fullPlan ? [...plan.policies.map(x => ['policy_support', x.clientKey]), ...plan.roles.map(x => ['role', x.clientKey]),
++      ...plan.assignments.map(x => ['assignment', x.clientKey])] : [];
++    const assessments = options.scopeRequests.map(item => {
++      must(closed(item, ['request', 'scopeAssessmentDigest']) && digest(item.scopeAssessmentDigest), 'complete_final_scope_binding_required');
++      const assessment = requireTargetRouteScope(handle, item.request);
++      must(hash(assessment) === item.scopeAssessmentDigest, 'final_scope_assessment_changed'); return assessment;
++    });
++    const keys = assessments.map(a => a.targetKind + ':' + a.targetKey).sort();
++    must(new Set(keys).size === keys.length && same(keys, expected.map(([kind, key]) => kind + ':' + key).sort()), 'all_plan_scopes_required_at_final_fence');
++    // This is the LAST qualified external observation. identity() rechecks its
++    // own private anchor after the clock and child-source callbacks. Everything
++    // below is a pure check/copy; no clock, port, allocator or caller runs here.
++    const final = identity();
++    must(repository.targetAttempt === attempt && attempt.claim === claim && attempt.state === 'claimed'
++      && final.at >= options.notBefore && final.at < session.validUntil
++      && assessments.every(a => a.effectiveCaps.validFrom <= final.at && final.at < a.effectiveCaps.validUntil),
++    'target_anchor_claim_or_scope_changed_at_final_fence');
++    return freeze({ namespace: 'LOCAL-TARGET-ADOPTION-FENCE.1', observedAt: final.at, tenantId: session.tenantId,
++      nonce: session.nonce, intentDigest: session.intentDigest, planDigest: session.planDigest,
++      routeId: repository.published.route.id, routeBodyDigest: repository.published.route.bodyDigest,
++      identityReadViewId: final.source.readViewId, identityRowsDigest: final.source.rowsDigest,
++      scopeSetDigest: hash(assessments), fullPlanScopeValidated: fullPlan, ...flags });
++  }
++  const gate = Object.freeze({ requireSession, requireSourceSession, requireTargetRouteScope, requireLiveTargetFence,
+     claimGenesis(handle, context) {
+       context = freeze(copy(context));
+       const s = requireSession(handle); readPublishedRoute(handle, { tenantId: s.tenantId, nonce: s.nonce, intentDigest: s.intentDigest });
+@@ -509,7 +540,21 @@
+       const preparedResult = freeze(copy(originalResult));
+       must(preparedResult.namespace === 'LOCAL-AUTHORITY-TARGET-MATERIALS.1' && preparedResult.nativeBindingSatisfied === false,
+         'explicit_local_target_result_required');
+-      readPublishedRoute(handle, { tenantId: s.tenantId, nonce: s.nonce, intentDigest: s.intentDigest });
++      if (plan.schemaVersion === 'authority-bounded-genesis-plan.1') {
++        must(preparedResult.scopeBindings?.namespace === 'LOCAL-AUTHORITY-TARGET-SCOPE-BINDINGS.1', 'scope_bound_publication_required_at_commit');
++        const bindings = preparedResult.scopeBindings.bindings;
++        must(Array.isArray(bindings), 'complete_publication_scope_bindings_required');
++        const scopes = bindings.map(binding => {
++          const a = binding.assessment, collection = binding.targetKind === 'policy_support' ? plan.policies : binding.targetKind === 'role' ? plan.roles : plan.assignments;
++          const target = collection.find(x => x.clientKey === binding.targetKey); must(target && a && hash(a) === binding.scopeAssessmentDigest, 'actual_final_publication_scope_required');
++          const scope = binding.targetKind === 'role' ? target.body.rules[0].scope : binding.targetKind === 'assignment' ? target.scope : target.body.scope;
++          return { request: { targetKey: binding.targetKey, targetKind: binding.targetKind, scope, validFrom: a.effectiveCaps.validFrom, validUntil: a.effectiveCaps.validUntil },
++            scopeAssessmentDigest: binding.scopeAssessmentDigest };
++        });
++        const times = (preparedResult.records ?? []).flatMap(r => [r.createdAt, r.body?.decidedAt]).filter(utc6);
++        const notBefore = times.reduce((a, b) => a > b ? a : b, s.validFrom);
++        requireLiveTargetFence(handle, claim, { notBefore, scopeRequests: scopes });
++      } else readPublishedRoute(handle, { tenantId: s.tenantId, nonce: s.nonce, intentDigest: s.intentDigest });
+       must(repository.targetAttempt === attempt && attempt.state === 'claimed', 'target_claim_changed_before_publication');
+       attempt.state = 'committing';
+       try {
+--- 4f6cd7b8d01d348476945a36cd46645a0798cad76952a9ba7a135eeee8481dcd
++++ 69447d3fda41eac415713a868f5a364045078d56a5f7b6b4c5f75cfe3e775704
+@@ -43,7 +43,7 @@
+ function inspectRecord(r){must(closed(r,['namespace','carrierKind','id','tenantId','createdAt','version','body','localSimulationOnly','enterpriseOwnershipVerified','productionExecutionAuthorized','nativeBindingSatisfied'])&&r.namespace===NS&&fields[r.carrierKind]&&uuid(r.id)&&uuid(r.tenantId)&&utc6(r.createdAt)&&/^[1-9][0-9]*$/u.test(r.version)&&closed(r.body,fields[r.carrierKind]),'closed_local_record_required');validateLocalAuthorityTargetRecord(r);}
+ export function rejectLocalAuthorityTargetAsNative(value){if(value?.namespace===NS||value?.nativeBindingSatisfied===false)throw Error('LOCAL_TARGET_IS_NOT_NATIVE161');throw Error('native_decoder_not_implemented_by_local_adapter');}
+ export function createLocalAuthorityTargetMaterials({gate,clock,allocateId,readIdentityRows,roleRegistry,readPublishedRoute,readDocument}){
+- must(gate&&typeof gate.requireSession==='function'&&typeof gate.verifyOwnerDecision==='function'&&['claimGenesis','commitGenesis','abortGenesis','readGenesisOriginal','requireTargetRouteScope'].every(k=>typeof gate[k]==='function')&&typeof clock==='function'&&typeof allocateId==='function'&&typeof readIdentityRows==='function'&&typeof readPublishedRoute==='function'&&typeof readDocument==='function'&&roleRegistry&&typeof roleRegistry.inspectLocalRegistry==='function'&&typeof roleRegistry.schemaDefinition==='function','trusted_local_host_required');
++ must(gate&&typeof gate.requireSession==='function'&&typeof gate.verifyOwnerDecision==='function'&&['claimGenesis','commitGenesis','abortGenesis','readGenesisOriginal','requireTargetRouteScope','requireLiveTargetFence'].every(k=>typeof gate[k]==='function')&&typeof clock==='function'&&typeof allocateId==='function'&&typeof readIdentityRows==='function'&&typeof readPublishedRoute==='function'&&typeof readDocument==='function'&&roleRegistry&&typeof roleRegistry.inspectLocalRegistry==='function'&&typeof roleRegistry.schemaDefinition==='function','trusted_local_host_required');
+  const stages=new WeakMap(),usedIds=new Set(),attempts=new Map();let published=null,publishedState=null,lastClock=null,stageCount=0;
+  const now=()=>{const t=clock();must(utc6(t)&&(lastClock===null||lastClock<=t),'UTC6_or_clock_rollback');lastClock=t;return t;};
+  const allocate=()=>{const x=allocateId();must(uuid(x)&&!usedIds.has(id(x)),'local_id_collision');usedIds.add(id(x));return x;};
+@@ -54,6 +54,18 @@
+  function existingDocument(h,s,reference,expectedUri){must(closed(reference,['revisionId','sha256','schemaRevisionId'])&&uuid(reference.revisionId)&&uuid(reference.schemaRevisionId)&&digest(reference.sha256),'original_document_ref_shape');const d=copy(readDocument(h,reference));must(d&&d.revisionId===reference.revisionId&&d.schemaRevisionId===reference.schemaRevisionId&&d.sha256===reference.sha256&&sha256(d.bytes)===reference.sha256&&id(d.tenantId)===id(s.tenantId)&&d.lifecycle==='active'&&typeof d.namespace==='string'&&typeof d.schemaUri==='string','actual_local_document_source');must(utc6(d.validFrom)&&utc6(d.validUntil)&&d.validFrom<=now()&&now()<d.validUntil,'document_window');const body=parseCoreJson(d.bytes);if(expectedUri){must(d.schemaUri===expectedUri,'document_role_schema_mismatch');validateLocalAuthorityMaterial(expectedUri,body);}return {record:d,body};}
+  function live(h,p){must(hash(session(h))===p.sessionDigest,'session_changed');const v=identities(h,p.s);must(hash(v.view)===p.identityDigest,'current_identity_source_changed');must(hash(route(h,p.s,p.until))===p.routeDigest,'current_route_source_changed');must(hash(registry())===p.registryDigest,'current_R2_registry_changed');for(const pin of p.externalDocuments){must(hash(existingDocument(h,p.s,pin.reference).record)===pin.recordDigest,'current_document_source_changed');}refreshScopeBindings(h,p);must(now()<p.until,'material_window_expired');}
+  function refreshScopeBindings(h,p){validateLocalAuthorityTargetScopeBindings(p.scopeBindings);must(p.scopeRequests.length===p.scopeBindings.bindings.length,'complete_scope_bindings_required');for(const q of p.scopeRequests){const saved=p.scopeBindings.bindings.find(x=>x.targetKey===q.targetKey&&x.targetKind===q.targetKind);must(saved,'target_scope_binding_missing');const current=copy(gate.requireTargetRouteScope(h,copy(q)));const collection=q.targetKind==='policy_support'?p.plan.policies:q.targetKind==='role'?p.plan.roles:p.plan.assignments;const target=collection.find(x=>x.clientKey===q.targetKey),body=q.targetKind==='assignment'?target:target.body;assertReturnedScopeAssessment(current,q,{tenantId:p.s.tenantId,bodyDigest:saved.targetBodyDigest,body,route:p.route,evaluatedAt:now()});must(hash(current)===saved.scopeAssessmentDigest,'current_target_route_scope_changed');}}
++ function finalAdoptionFence(h,p){
++  const notBefore=lastClock||p.s.validFrom;
++  const scopeRequests=p.scopeRequests.map(request=>{const binding=p.scopeBindings.bindings.find(b=>b.targetKey===request.targetKey&&b.targetKind===request.targetKind);must(binding,'complete_final_scope_binding_required');return {request:copy(request),scopeAssessmentDigest:binding.scopeAssessmentDigest};});
++  // The private root observation below is the final external call. Everything
++  // after it is pure local data validation/state mutation; never call now/live,
++  // an allocator or a source port after adopting this returned observation.
++  const fence=copy(gate.requireLiveTargetFence(h,p.claim,{notBefore,scopeRequests}));
++  must(closed(fence,['namespace','observedAt','tenantId','nonce','intentDigest','planDigest','routeId','routeBodyDigest','identityReadViewId','identityRowsDigest','scopeSetDigest','fullPlanScopeValidated','localSimulationOnly','enterpriseOwnershipVerified','productionExecutionAuthorized'])&&fence.namespace==='LOCAL-TARGET-ADOPTION-FENCE.1'&&utc6(fence.observedAt)&&fence.observedAt>=notBefore&&fence.fullPlanScopeValidated===true&&fence.localSimulationOnly===true&&fence.enterpriseOwnershipVerified===false&&fence.productionExecutionAuthorized===false,'typed_live_target_adoption_fence_required');
++  must(fence.tenantId===p.s.tenantId&&fence.nonce===p.s.nonce&&fence.intentDigest===p.s.intentDigest&&fence.planDigest===p.s.planDigest&&fence.routeId===p.route.id&&fence.routeBodyDigest===p.route.bodyDigest,'actual_live_target_fence_context_required');
++  must(fence.scopeSetDigest===hash(p.scopeBindings.bindings.map(b=>b.assessment))&&p.scopeBindings.bindings.every(b=>b.assessment.identityReadViewId===fence.identityReadViewId&&b.assessment.identityRowsDigest===fence.identityRowsDigest&&b.assessment.effectiveCaps.validFrom<=fence.observedAt&&fence.observedAt<b.assessment.effectiveCaps.validUntil),'complete_live_target_scope_fence_required');
++  lastClock=fence.observedAt;return fence;
++ }
+  function begin(h,input){must(!published&&stageCount===0,'genesis_window_closed_or_busy');const s=session(h);must(!attempts.has(s.nonce),'nonce_previously_attempted');const {request,plan}=copy(input);validateLocalAuthorityMaterial('urn:mrpmes:auth416:bootstrap.request',request);validateLocalAuthorityMaterial('urn:mrpmes:auth416:bootstrap.plan',plan);must(request.mode==='genesis'&&plan.mode==='genesis'&&plan.revokeOldControlIds.length===0,'owner_recovery_not_supported');must(id(request.tenantId)===id(s.tenantId)&&id(plan.tenantId)===id(s.tenantId)&&request.nonce===s.nonce&&plan.nonce===s.nonce&&request.intentDigest===s.intentDigest&&plan.intentDigest===s.intentDigest&&hash(plan)===s.planDigest,'bound_plan_context');must(utc6(request.requestedUntil)&&now()<request.requestedUntil&&request.requestedUntil<=s.validUntil,'requested_window');const identity=identities(h,s),r=route(h,s,request.requestedUntil),reg=registry();must(plan.roles.length===1&&plan.policies.length>=1&&plan.policies.length<=2&&plan.assignments.length>=1&&plan.assignments.length<=2,'local_plan_bounds');
+   const externalDocuments=[];function load(reference,uri){const d=existingDocument(h,s,reference,uri);externalDocuments.push({reference,recordDigest:hash(d.record)});return d.body;}
+   must(equal(load(request.boundedPlan,'urn:mrpmes:auth416:bootstrap.plan'),plan),'actual_plan_original_required');
+@@ -76,7 +88,7 @@
+   const policySupports=new Map();for(const policy of plan.policies){const bodyRef=document('urn:mrpmes:auth416:policy.body',policy.body);policySupports.set(policy.clientKey,record('policy_support',{clientKey:policy.clientKey,bodyRef,bodyDigest:hash(policy.body),scope:policy.body.scope,validFrom:policy.body.validFrom,validUntil:policy.body.validUntil,planDigest:s.planDigest}));}
+   const targetDefs=[...plan.roles.map(t=>({...t,kind:'role',scope:t.body.rules[0].scope,uri:'urn:mrpmes:auth416:role.body'})),...plan.assignments.map(t=>({clientKey:t.clientKey,body:t,kind:'assignment',scope:t.scope,uri:'urn:mrpmes:local:authority-material:assignment:1'}))];
+   const targets=[];for(const t of targetDefs){const bodyRef=document(t.uri,t.body),bodyDigest=hash(t.body),targetId=allocate(),draftRevisionId=allocate(),controlId=allocate(),revisionId=allocate(),bindingId=allocate();const draft=record('draft',{targetId,targetKind:t.kind,currentRevisionId:draftRevisionId,state:'draft',bodyDigest});const revision=record('draft_revision',{draftId:draft.id,revisionNo:1,previousRevisionId:null,bodyRef,schemaUri:t.uri,bodyDigest},draftRevisionId);draft.body.currentRevisionId=revision.id;const approval=record('approval',{targetId,draftRevisionId:revision.id,routeRef:{namespace:r.namespace,carrierKind:r.carrierKind,id:r.id,version:r.version,digest:r.bodyDigest},stepIds:[allocate(),allocate()],bodyDigest,scopeDigest:hash(t.scope),state:'pending'});const steps=r.nodes.map(n=>record('step',{approvalId:approval.id,principalId:n.principalId,stepNo:n.stepNo,decision:'pending',decidedAt:null,decisionDigest:null,signatureDocumentId:null},approval.body.stepIds[n.stepNo-1]));approval.body.stepIds=steps.map(x=>x.id);journal.push({phase:'draft_created',draft:copy(draft),revision:copy(revision),approval:copy(approval),steps:copy(steps)});draft.body.state='submitted';draft.version='2';const target=record('target',{clientKey:t.clientKey,targetKind:t.kind,bodyRef,bodyDigest,scopeDigest:hash(t.scope),draftId:draft.id,draftRevisionId:revision.id,approvalId:approval.id,controlId,revisionId,bindingId},targetId);targets.push({definition:t,target,draft,revision,approval,steps,decisions:new Map()});}
+-  const p={s,claim,scopeRequests,scopeBindings,sessionDigest:hash(s),identityDigest:hash(identity.view),routeDigest:hash(r),registryDigest:hash(reg),route:r,registry:reg,externalDocuments,request,plan,until:request.requestedUntil,rows,documents,schemas,records,journal,record,document,targets,rules,policySupports,locked:false,verifying:false};const token=Object.freeze({});stages.set(token,p);stageCount++;attempts.set(s.nonce,{intentDigest:s.intentDigest,status:'processing'});return token;}catch(e){try{gate.abortGenesis(h,claim,{safeErrorCode:'LOCAL_TARGET_PREPARATION_FAILED'});}catch{}attempts.set(s.nonce,{intentDigest:s.intentDigest,status:'rejected'});throw e;}
++  const p={s,claim,scopeRequests,scopeBindings,sessionDigest:hash(s),identityDigest:hash(identity.view),routeDigest:hash(r),registryDigest:hash(reg),route:r,registry:reg,externalDocuments,request,plan,until:request.requestedUntil,rows,documents,schemas,records,journal,record,document,targets,rules,policySupports,locked:false,verifying:false};const token=Object.freeze({});finalAdoptionFence(h,p);stages.set(token,p);stageCount++;attempts.set(s.nonce,{intentDigest:s.intentDigest,status:'processing'});return token;}catch(e){try{gate.abortGenesis(h,claim,{safeErrorCode:'LOCAL_TARGET_PREPARATION_FAILED'});}catch{}attempts.set(s.nonce,{intentDigest:s.intentDigest,status:'rejected'});throw e;}
+  }
+  function challenge(h,token,targetKey,principalId){const p=stages.get(token);must(p&&!p.locked,'unknown_local_material_capability');live(h,p);const t=p.targets.find(x=>x.definition.clientKey===targetKey);must(t&&t.steps.some(x=>id(x.body.principalId)===id(principalId)),'target_or_owner_not_admitted');return freeze({profile:PROFILE,namespace:NS,tenantId:p.s.tenantId,mode:'genesis',nonce:p.s.nonce,intentDigest:p.s.intentDigest,planDigest:p.s.planDigest,targetKey,targetId:t.target.id,draftRevisionId:t.revision.id,approvalId:t.approval.id,bodyDigest:t.target.body.bodyDigest,scopeDigest:t.target.body.scopeDigest,scopeAssessmentDigest:p.scopeBindings.bindings.find(b=>b.targetKey===targetKey&&b.targetKind===t.definition.kind).scopeAssessmentDigest,scopeAssessmentValidFrom:p.scopeBindings.bindings.find(b=>b.targetKey===targetKey&&b.targetKind===t.definition.kind).assessment.effectiveCaps.validFrom,scopeAssessmentValidUntil:p.scopeBindings.bindings.find(b=>b.targetKey===targetKey&&b.targetKind===t.definition.kind).assessment.effectiveCaps.validUntil,routeDigest:p.routeDigest,registryDigest:p.registryDigest,identityDigest:p.identityDigest,principalId,decision:'approved',validUntil:p.until});}
+  function currentOrderedStep(p,t,principalId){
+@@ -89,7 +101,7 @@
+   must(t.steps.filter(x=>x.body.decision==='pending').every(x=>x.body.stepNo>=node.stepNo),'current_target_step_out_of_order');
+   return step;
+  }
+- async function decide(h,token,{targetKey,principalId,signature}){const p=stages.get(token);must(p&&!p.locked&&!p.verifying,'material_decision_busy_or_unavailable');p.verifying=true;try{const body=challenge(h,token,targetKey,principalId),t=p.targets.find(x=>x.definition.clientKey===targetKey);const stepBeforeVerification=currentOrderedStep(p,t,principalId);must(typeof signature==='string'&&signature.length>0&&await gate.verifyOwnerDecision(h,body,signature)===true,'owner_signature_not_verified');live(h,p);const step=currentOrderedStep(p,t,principalId);must(step===stepBeforeVerification,'current_target_step_changed_during_verification');const decidedAt=now(),decisionDigest=hash(body);t.decisions.set(id(principalId),{body,signature});step.body={...step.body,decision:'approved',decidedAt,decisionDigest,signatureDocumentId:null};step.version='2';p.journal.push({phase:'owner_decision_actually_verified',stepId:step.id,decisionBody:body,signature,at:decidedAt});return freeze({targetKey,ownerDecisionCount:t.decisions.size,...FLAGS});}finally{p.verifying=false;}}
++ async function decide(h,token,{targetKey,principalId,signature}){const p=stages.get(token);must(p&&!p.locked&&!p.verifying,'material_decision_busy_or_unavailable');p.verifying=true;try{const body=challenge(h,token,targetKey,principalId),t=p.targets.find(x=>x.definition.clientKey===targetKey);const stepBeforeVerification=currentOrderedStep(p,t,principalId);must(typeof signature==='string'&&signature.length>0&&await gate.verifyOwnerDecision(h,body,signature)===true,'owner_signature_not_verified');live(h,p);now();const decisionDigest=hash(body);const fence=finalAdoptionFence(h,p);const step=currentOrderedStep(p,t,principalId);must(step===stepBeforeVerification,'current_target_step_changed_during_verification');const decidedAt=fence.observedAt;t.decisions.set(id(principalId),{body,signature});step.body={...step.body,decision:'approved',decidedAt,decisionDigest,signatureDocumentId:null};step.version='2';p.journal.push({phase:'owner_decision_actually_verified',stepId:step.id,decisionBody:body,signature,at:decidedAt});return freeze({targetKey,ownerDecisionCount:t.decisions.size,...FLAGS});}finally{p.verifying=false;}}
+  function commit(h,token){const p=stages.get(token);must(p&&!p.locked&&!p.verifying&&!published,'material_commit_unavailable');live(h,p);must(p.targets.every(t=>t.decisions.size===2),'two_verified_owners_per_target_required');p.locked=true;try{
+   const {record,document,records}=p;const byKey=new Map(p.targets.map(t=>[t.definition.clientKey,t]));
+   for(const t of p.targets){const d=t.definition,b=t.target.body,roleId=d.kind==='role'?t.target.id:d.kind==='assignment'?byKey.get(d.body.roleClientKey)?.target.id:null;must(d.kind!=='assignment'||roleId,'local_assignment_role_parent');
