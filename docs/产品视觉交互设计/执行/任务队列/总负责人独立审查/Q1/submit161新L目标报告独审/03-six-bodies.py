@@ -1,0 +1,8 @@
+import pathlib,json,hashlib
+from jsonschema import Draft202012Validator,FormatChecker
+from referencing import Registry,Resource
+from referencing.jsonschema import DRAFT202012
+O=pathlib.Path(__file__).resolve().parent;a=json.loads((O/'02-independent-target-report.json').read_bytes())['artifacts'];rows=json.loads((O/'runtime/bindings-base.json').read_bytes());read=lambda name:json.loads(pathlib.Path(next(r['frozen']for r in rows if r['canonical'].endswith('/'+name))).read_bytes());catalog=read('corePurchaseCheckerCatalog.json');role=read('coreGenericDraftRoleCatalog.json');registry=Registry().with_resources((uri,Resource.from_contents(v['schema'],default_specification=DRAFT202012)) for uri,v in role['resources'].items());checks=[]
+for r in ['parameters','capture','comparison','result','dependency','intent']:
+ s=catalog['inputs']['checker-'+r+'.schema.json']['value'] if r in ['parameters','capture','comparison','result'] else a['checkerRegistration']['dependencySchema']['schema'] if r=='dependency' else a['intentSchema'];doc=a['documents'][r];errors=[{'path':list(e.absolute_path),'message':e.message}for e in Draft202012Validator(s,registry=registry,format_checker=FormatChecker()).iter_errors(doc['body'])];checks.append({'role':r,'schemaId':s.get('$id'),'bodySHA':hashlib.sha256(doc['bodyBytes'].encode()).hexdigest(),'pass':not errors,'errors':errors})
+(O/'03-six-bodies.json').write_text(json.dumps({'scope':'six actual original body types, standard engine plus frozen generic ref registry; not all12 event/transport native parent qualification','checks':checks},ensure_ascii=False,indent=2)+'\n');print(json.dumps({'checks':len(checks),'failed':sum(not x['pass']for x in checks)}))

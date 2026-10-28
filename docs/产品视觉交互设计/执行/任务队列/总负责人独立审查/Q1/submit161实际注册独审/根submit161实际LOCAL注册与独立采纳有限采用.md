@@ -1,0 +1,17 @@
+# 根submit161实际LOCAL注册与独立采纳有限采用
+
+有限采用498940be唯一交审图、固定7e96edadf1b2d4676a65907670cfbba38b4a91bab9949c912a931552d437622b注册器的LOCAL签发/独立采纳capture增量。不是完整submit任务、采购81包、OPS或正式MES发行完成；完整LOCAL仍23，不因来源能力另增闭环任务。
+
+根实际阅读94行注册器的配置签名、八表身份来源、指定publisher/adopter自然人、公钥与employee独立、预留到真实安装、异步验签前后观察、末次common观察及无回调identity私有连续性围栏、一次私有状态安装、epoch/opaque frame及撤回历史分责。根读到readHistorical是捕获时不可变LOCAL原件能力，不冒current资格或企业通用历史授权；源撤回后保此历史端口的范围单列。
+
+原channel在新owner真实12项运行通过：未签发/仅prepare零264265，错自然人签名及克隆cap/token/frame拒，指定人签发一次安装31 Schema行+1命令行，publication token重放拒；另一自然人真实签采纳后才capture。第33次末allocator关闭后零行/零event；独立正常decide校准4次common clock，再在实际第4末观察撤identity witness，本次拒且264265/events全零。revoke实际推进lifecycle1→2，current读取拒而已捕获原件保真。不是作者12/14重计，也非新Browser或作者owner回放。
+
+原161表264/265及原477 L/475 B与businessResult精确回读。265.request_schema_id绑定完整L，request_digest是L Schema摘要8cb72b57，不是某次请求内容digest。L的business另引用原B，B严格businessDate/reason/payload，payload为draft/contentDigest/validationReportId；不得将B或payload冒L，不加原B的$id。29根资源和两个独立片段实际31行，20,183处引用可解析；五个265内部FK对应同tenant真实264行。32行有限类型/非空/CHECK/唯一核与31 Schema meta-shape不冒SQL事务验收。
+
+独立原合同/行核28项修正后通过，另44项以独立canonical/Node crypto重算31摘要、manifest及publication/adoption Ed25519签名和采纳绑定真实publication decision。首静态helper误将L层级与validationReportId简写，原首误保留，纠正只改helper，未改产品或原件；不记真实产品返工。
+
+根另实际重读28固定源字节和原件，11项固定pin、31唯一ID、五实际FK、L五字段、manifest/命令/摘要及独立结果核验通过，见[根核](08-根注册原件与固定图末核.json)；[独立有限结论](独立有限结论.md)保完整出处与局限。未将原图metadata/文件数当全部业务能力或语义阅读完成。
+
+版本明确：作者before-composed-frame-fence快照与本审7e96逐字同。canonical已转6c6组合frame后继，不据本结论采用新增纯帧assert、joint消费或新L报告。新1e42包由原channel另目录新owner独审，未随本采。原服务和旧owner冻结不热改。
+
+仍未证明：真实submit current authority/107108282独立业务审批、最终B/L/intent/E绑定、17表原子提交、typedR/outbox、新canonical组合消费、其它旧AV全部能力、正式299/139/137与企业IAM/SQL、Browser/六端。nativeBindingSatisfied/producerAccepted/productionExecutionAuthorized保持false。M5继续显式LOCAL submit authority与完整原计划，无须等逐字段预批。
