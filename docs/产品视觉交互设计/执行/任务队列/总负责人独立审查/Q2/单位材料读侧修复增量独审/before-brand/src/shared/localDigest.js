@@ -1,0 +1,1 @@
+../../../fixed/src/shared/localDigest.js
