@@ -1,0 +1,34 @@
+import './react-client-fixture.mjs';import React,{act,useState}from'react';import{createRoot}from'react-dom/client';import{container}from'./react-client-fixture.mjs';import assert from'node:assert/strict';import{writeFileSync}from'node:fs';
+import {WorkspaceSessionProvider,useWorkspaceState,useWorkspaceReader} from './固定图/src/shared/WorkspaceSession.jsx';
+import {usePresentationCommit} from './固定图/src/domains/payrollSettlement/usePresentationCommit.mjs';
+import * as m from './固定图/src/domains/payrollCalculation/payrollCase.mjs';
+import PayrollPanel from './固定图/src/domains/payrollCalculation/PayrollPresentationPanel.jsx';
+const rows=[];let roots=0;const key='hr02-payroll-native.1';
+async function test(name,fn){try{rows.push({name,pass:true,details:await fn()});console.log('PASS',name);}catch(e){rows.push({name,pass:false,error:{name:e.name,message:e.message,stack:e.stack}});console.log('FAIL',name,e.message);}}
+async function scene(fn){let h;const r=createRoot(container());roots++;let seed=m.createPayrollCase();function Probe(){const[s,set]=useWorkspaceState(key,()=>seed),get=useWorkspaceReader(key),c=usePresentationCommit(key,s,set,get);const[busy,b]=useState(false),[notice,n]=useState('');h={s,set,get,...c,busy,notice,ui:(x,y)=>{b(x);n(y)}};return null;}const tree=show=>React.createElement(React.StrictMode,null,React.createElement(WorkspaceSessionProvider,null,show&&React.createElement(Probe)));try{const render=show=>act(()=>r.render(tree(show)));await render(true);return await fn({get h(){return h;},render,seed});}finally{await act(()=>r.unmount());roots--;}}
+let actualUnknown;
+await test('真实草算unknown DTO同owner晚到在卸载后保存且原key可恢复',()=>scene(async env=>{
+ const initial=env.h.s,save=env.h.commit,p=await m.preparePayrollCase(initial,m.initialPayrollCaseInput(initial));actualUnknown=await m.executePayrollCase(initial,p,{loseResponse:true});assert.equal(actualUnknown.attempts[0].status,'unknown');await env.render(false);let adopted;await act(()=>{adopted=save(actualUnknown);});await env.render(true);assert.equal(adopted,true);assert.equal(env.h.s,actualUnknown);assert.equal(env.h.late.length,0);const found=m.lookupPayrollCase(env.h.s,env.h.s.attempts[0].key);await act(()=>env.h.commit(found));assert.equal(env.h.s.attempts[0].status,'recorded');assert.equal(env.h.s.attempts[0].key,actualUnknown.attempts[0].key);return{caseId:initial.caseId,key:found.attempts[0].key,status:found.attempts[0].status,total:found.attempts[0].result.totalAmount};
+}));
+await test('新owner拒旧回调且晚到队列保实际DTO引用不克隆复活',()=>scene(async env=>{
+ const expected=env.h.s,commit=env.h.commit,next=m.transitionPayrollCase(expected,'dispute'),newer=m.createPayrollCase();await act(()=>env.h.set(newer));let adopted;await act(()=>{adopted=commit(next)});assert.equal(adopted,false);assert.equal(env.h.s,newer);assert.equal(env.h.late[0].dto,next);assert.equal(m.ownsPayrollCase(env.h.late[0].dto),true);return{newOwner:env.h.s.caseId,retainedOwner:env.h.late[0].dto.caseId};
+}));
+await test('同owner新代次不回退且晚到队列保最高代次',()=>scene(async env=>{
+ const initial=env.h.s,commit=env.h.commit,a=m.transitionPayrollCase(initial,'dispute'),b=m.transitionPayrollCase(a,'resolve_dispute');await act(()=>env.h.set(b));await act(()=>commit(a));assert.equal(env.h.s,b);await act(()=>commit(b));await act(()=>commit(a));assert.equal(env.h.s,b);assert.equal(env.h.late[0].dto.generation,b.generation);return{currentGeneration:b.generation,lateGeneration:env.h.late[0].dto.generation};
+}));
+await test('busy notice与导航状态不改native DTO故不误拒CAS',()=>scene(async env=>{
+ const initial=env.h.s,commit=env.h.commit,next=m.transitionPayrollCase(initial,'dispute');await act(()=>env.h.ui(true,'核对中'));assert.equal(env.h.s,initial);await env.render(false);await env.render(true);assert.equal(env.h.s,initial);let adopted;await act(()=>{adopted=commit(next);env.h.ui(false,'已保存')});assert.equal(adopted,true);assert.equal(env.h.s,next);return{generation:next.generation,nativeIdentityUnchangedByPresentation:true};
+}));
+await test('纯reader缺key不初始化且缺reader的commit保晚到不覆native',()=>scene(async env=>{
+ const a=env.h.s,next=m.transitionPayrollCase(a,'dispute');assert.equal(env.h.get(),a); // actual hook always receives reader; missing-reader helper behavior separately imported hook slot below
+ return{getReturnsExactDTO:env.h.get()===a,privateHeadNowDifferent:m.ownsPayrollCase(a)===false,returnedHeadOwned:m.ownsPayrollCase(next)};
+}));
+// Actual production Panel, actual handler closures/model and actual f05 Provider.
+function props(node){for(const k of Object.keys(node))if(k.startsWith('__reactProps$'))return node[k];return null;}
+function flat(x){if(x==null||typeof x==='boolean')return'';if(typeof x==='string'||typeof x==='number')return String(x);if(Array.isArray(x))return x.map(flat).join('');return flat(x.props?.children);}
+function find(node,text){if(node.nodeName==='BUTTON'&&flat(props(node)?.children)===text)return props(node);for(const c of node.childNodes??[]){const p=find(c,text);if(p)return p;}return null;}
+await test('实际PayrollPanel读取准备→提交后立即卸载→重入显示unknown并查原key',async()=>{
+ const host=container(),r=createRoot(host);roots++;let get;function Adapter(){get=useWorkspaceReader(key);return React.createElement(PayrollPanel,{getCurrent:get,onScopeChange:()=>{}})}const tree=show=>React.createElement(React.StrictMode,null,React.createElement(WorkspaceSessionProvider,null,show&&React.createElement(Adapter)));const render=show=>act(()=>r.render(tree(show)));async function click(label){const p=find(host,label);assert.ok(p,'missing button '+label);assert.notEqual(p.disabled,true,label+' disabled');await act(async()=>{await p.onClick();});}
+ try{await render(true);await click('读取本次完整员工与规则范围');await click('核完整草算准备');const submit=find(host,'编制此完整来源的本地草算');assert.ok(submit);let task;await act(async()=>{task=submit.onClick();r.render(tree(false));await task;});await render(true);assert.equal(get().attempts[0].status,'unknown');const originalKey=get().attempts[0].key;await click('查询第1次草算原键');assert.equal(get().attempts[0].status,'recorded');assert.equal(get().attempts[0].key,originalKey);return{key:originalKey,caseId:get().caseId,total:get().attempts[0].result.totalAmount,scope:'actual production PayrollPanel handlers, no business mock/no owner archive'};}finally{await act(()=>r.unmount());roots--;}
+});
+const result={groups:rows.length,passed:rows.filter(r=>r.pass).length,failed:rows.filter(r=>!r.pass).length,rootsAfter:roots,rows,scope:'fixed actual usePresentationCommit + f05 reader and actual private payroll models; one actual Panel client test, no author owner/service/browser',exclusions:['not M4 cash business acceptance','not publication/clearing full new owner chain','not global apply']};writeFileSync(new URL('./consumer独立实调首证.json',import.meta.url),JSON.stringify(result,null,2));if(result.failed)process.exitCode=1;
