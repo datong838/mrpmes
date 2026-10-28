@@ -1,0 +1,7 @@
+from pathlib import Path
+from jsonschema import Draft202012Validator,FormatChecker
+import json,hashlib,uuid
+p=Path(Path('/tmp/m5-period-policy-dir').read_text().strip());src=p/'period-public-ports-actual-94faef92-76af-4b98-ad9a-0d59e51b88fa.json';a=json.loads(src.read_text());checks=[]
+for doc in a['actualDocuments']:
+ key={'calendar':'calendarSchema','policy_definition':'policySchema','publication':'decisionSchema','adoption':'decisionSchema'}[doc['kind']];schema=a['registrations'][key]['schema'];body=json.loads(doc['bodyBytes']);digest=hashlib.sha256(doc['bodyBytes'].encode()).hexdigest();errors=[e.message for e in Draft202012Validator(schema,format_checker=FormatChecker()).iter_errors(body)];checks.append({'role':doc['kind'],'id':doc['original']['id'],'pass':not errors and digest==doc['original']['contentDigest'],'errors':errors,'digestMatches':digest==doc['original']['contentDigest']})
+out=p/('period-ports-originals-standard-'+str(uuid.uuid4())+'.json');out.write_text(json.dumps({'input':str(src),'inputSHA256':hashlib.sha256(src.read_bytes()).hexdigest(),'engine':'jsonschema Draft202012Validator FormatChecker','checks':checks,'scope':'actual calendar, publication, policy definition, first adoption and real re-adoption originals; not native policy command or SQL execution'},ensure_ascii=False,indent=2)+'\n');print(out);print(json.dumps(checks));assert len(checks)==5 and all(x['pass'] for x in checks)
