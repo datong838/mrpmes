@@ -1,0 +1,34 @@
+--- 
++++ 
+@@ -44,7 +44,7 @@
+  const origin=hash({root:trustedRootPublicKeySpkiBase64,tenantId:c.tenantId,namespaceId:c.namespaceId.toLowerCase()});must(!origins.has(origin),'report_namespace_already_initialized');origins.add(origin);
+  const routeKey=hash({root:trustedRootPublicKeySpkiBase64,tenantId:c.tenantId,commandCode:'draft.validateCurrent'});must(!routes.has(routeKey),'actual_report_producer_route_already_bound');
+  const used=new Set(),allocate=()=>{const v=allocateId();must(uuid(v)&&!used.has(v.toLowerCase()),'unique_report_identity_required');used.add(v.toLowerCase());return v.toLowerCase();};
+- const intentSchemaId=allocate(),manager=Object.freeze({}),owners=new WeakMap(),inFlight=new Set();let active=true,stateEpoch=0n,loseDelivery=false;
++ const intentSchemaId=allocate(),manager=Object.freeze({}),owners=new WeakMap(),inFlight=new Map();let active=true,stateEpoch=0n,loseDelivery=false;
+  let state=freeze(Object.fromEntries(tables.map(t=>[t,[]]))),attempts=new Map(),documents=new Map(),intents=new Map(),events=new Map();
+  const command=freeze(copy(genericRegistry.command('draft.validateCurrent'))),nativeResponseSchema=genericRegistry.schemaDefinition(command.selectedNative.response.baseUri),domainResponseSchema=genericRegistry.schemaDefinition('urn:mrpmes:envelope428:domain-response-'+command.identity.av);
+  must(nativeResponseSchema&&domainResponseSchema,'actual_original_response_schema_registrations_required');
+@@ -56,7 +56,7 @@
+   const grant=assertActualGenericDraftPermissionAt(permissionIssuer,p.permissionOwner,permission.original,last.evaluatedAt,last.observationDigest),context=last.observation.actorContext;
+   must(active&&o.active&&o.canRead&&o.epoch===epoch&&o.actorId===context.actorId&&grant.body.actorId===o.actorId&&grant.body.commandCode==='draft.validateCurrent'
+    &&(!record||record.ownerToken===token&&record.actorId===o.actorId&&record.siteId===context.siteId&&record.legalEntityId===context.legalEntityId), 'current_owned_report_read_scope_required');return last;}
+- function lookup(token,key,proof){must(typeof key==='string'&&key.length>0&&key.length<=128,'original_report_key_required');const record=attempts.get(key),last=authorizeRead(token,proof,record);
++ function lookup(token,key,proof){must(typeof key==='string'&&key.length>0&&key.length<=128,'original_report_key_required');const record=attempts.get(key),pending=inFlight.get(key),last=authorizeRead(token,proof,record||pending);
+   if(!record)return freeze({status:inFlight.has(key)?'processing':'not_found',namespaceId:c.namespaceId,observedAt:last.evaluatedAt,createsSecondBusinessEffect:false});
+   must(attempts.get(key)===record,'same_immutable_report_attempt_required');const response=copy(record.response);response.receipt.replayed=true;response.result.receipt.replayed=true;
+   const nativeResponse=copy(record.nativeResponse);nativeResponse.receipt.replayed=true;
+@@ -116,8 +116,12 @@
+   inspect:()=>freeze({namespace:NS,namespaceId:c.namespaceId,stateEpoch:String(stateEpoch),rows:state,originalCount:attempts.size,documentCount:documents.size,intentCount:intents.size,eventCount:events.size,projectionManifest,intentSchema:{id:intentSchemaId,schema:LOCAL_PURCHASE_VALIDATION_INTENT_SCHEMA},...flags})},
+  writer:{execute(token,request,checkerFrame,readProof){const projection=projectActualGenericOrdinaryRequest({registry:genericRegistry,commandCode:'draft.validateCurrent',request}),key=projection.originalIdempotencyKey,o=owner(token),old=attempts.get(key);
+    if(old){const original=lookup(token,key,readProof);must(old.logicalDigest===projection.logicalRequestDigest,'original_validation_key_payload_conflict');return original;}
+-   must(o.canWrite,'current_report_write_permission_required');if(inFlight.has(key))return freeze({status:'processing',createsSecondBusinessEffect:false});inFlight.add(key);
++   must(o.canWrite,'current_report_write_permission_required');const pending=inFlight.get(key);if(pending){const current=lookup(token,key,readProof);must(pending.logicalDigest===projection.logicalRequestDigest,'original_validation_key_payload_conflict');return current;}
++   // Reserve the owner before external qualification; no scope is readable until
++   // the genuine checker input supplies the actual site and legal entity.
++   const processing={ownerToken:token,actorId:o.actorId,logicalDigest:projection.logicalRequestDigest};inFlight.set(key,processing);
+    try{const savedEpoch=stateEpoch,ownerEpoch=o.epoch,input=prepareActualLocalPurchaseNamedCheckerExecution(checkerService,checkerFrame);must(input.capture.context.actorId===o.actorId,'actual_report_owner_actor_required');
++    processing.siteId=input.capture.parameters.siteId;processing.legalEntityId=input.capture.parameters.legalEntityId;Object.freeze(processing);
+     const prepared=prepare(input,projection),run=executeActualLocalPurchaseNamedChecker(checkerService,checkerFrame);must(['passed','failed','incomplete'].includes(run.result.outcome),'actual_checker_outcome_required');
+     prepared.issueRows=run.result.issues.map(value=>({id:allocate(),value}));const final=qualifyActualLocalPurchaseNamedCheckerInput(checkerService,checkerFrame);
+     must(final.captureDigest===hash(run.capture)&&final.comparisonDigest===run.result.comparisonDigest&&final.resultDigest===hash(run.result),'same_actual_algorithm_evidence_before_report_commit');

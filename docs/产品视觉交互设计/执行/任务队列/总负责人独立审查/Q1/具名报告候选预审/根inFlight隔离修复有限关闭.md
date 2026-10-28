@@ -1,0 +1,9 @@
+# 根LOCAL报告inFlight跨owner状态隔离：有限关闭
+
+原e77在实际allocator重入中，另一合法同actor不同opaque owner可经writer/lookup获processing及namespace/观察时点；未泄原正文引用，外层仅1commit/1algo。作者首红与根review_pending独立新realm相同反例均保原，不能以其余报告算法/Schema通过掩盖。
+
+修订入口6b8d752e…e106，Reports d6efaab3…39fb。根读e77→d6实际diff：Set改Map绑定owner/actor/fullL；真实checker prepare完成后才填实际site/legal；processing writer调用现行owned lookup后比fullL；不借全拒processing消红。独立固定64图只替该一源，实际63模块各单实例，前后64字节稳定，未追canonical/热换8817。
+
+根独立新owner七组实际通过：异owner两口拒；本owner当前读合法两口processing；同key不同fullL冲突；本owner撤read仍canWrite时两口拒且外层epoch末围栏拒、全store不变；恢复同key沿原已算算法只提交1报告/1receipt/stateEpoch1、算法1；unknown原key恢复及completed再读原R/R0逐字同，算法不重跑。失败时算法确已运行1，不冒0算法。见inFlight修订独审/01-固定差异-99b715d8-a19c-4bc0-807c-10d67ff6a3d9/03-inFlight修订有限独立结论.md与实际results/加载记录；旧helper错误未算产品红。
+
+有限关闭Q1-REPORT-INFLIGHT-OWNER-01并采用这一LOCAL隔离差异；不签整个报告完整任务，不把旧e77标准13/fixed64/8817 Browser冒新d6完整实景。完整报告仍有period/claim两inc、member total NULL/known1/stale、native父/SQL/六端门；根下步核修后真实UI及确需受影响完整交付，不重跑未改旧套。共享会话异步卸载候选尚在隔离预审，不授canonical全局应用。
