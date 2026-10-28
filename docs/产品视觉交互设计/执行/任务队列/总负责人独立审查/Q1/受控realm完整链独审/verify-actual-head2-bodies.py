@@ -1,0 +1,7 @@
+from pathlib import Path
+import json,hashlib
+from jsonschema import Draft202012Validator,FormatChecker
+O=Path(__file__).resolve().parent;data=json.loads((O/'03-head2-report-independent.json').read_text());assert data['fatal'] is None;A=data['artifacts'];bindings=json.loads((O/'runtime/bindings-complete.json').read_text());b=next(x for x in bindings if Path(x['canonical']).name=='corePurchaseCheckerCatalog.json');raw=Path(b['frozen']).read_bytes();assert hashlib.sha256(raw).hexdigest()==b['sha256'];cat=json.loads(raw);schemas={r:cat['inputs']['checker-'+r+'.schema.json']['value']for r in ['parameters','capture','comparison','result']};schemas['dependency']=A['checkerRegistration']['dependencySchema']['schema'];checks=[]
+for role,schema in schemas.items():
+ doc=A['documents'][role];errors=[{'path':list(e.path),'message':e.message}for e in Draft202012Validator(schema,format_checker=FormatChecker()).iter_errors(doc['body'])];checks.append({'role':role,'bodySHA':hashlib.sha256(doc['bodyBytes'].encode()).hexdigest(),'schemaId':schema.get('$id'),'pass':not errors,'errors':errors})
+(O/'05-actual-head2-standard.json').write_text(json.dumps({'engine':'jsonschema Draft202012Validator + FormatChecker','inputSHA':hashlib.sha256((O/'03-head2-report-independent.json').read_bytes()).hexdigest(),'sourceCatalogSHA':b['sha256'],'checks':checks,'scope':'five actual head2 report bodies only; no old report suite/native SQL/FK/UI/IAM claim'},ensure_ascii=False,indent=2));print('standard',sum(x['pass']for x in checks),'/',len(checks));assert all(x['pass']for x in checks)

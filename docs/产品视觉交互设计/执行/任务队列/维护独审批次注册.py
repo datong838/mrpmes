@@ -26,7 +26,10 @@ def prepare(manifest):
             raise ValueError('outside project: ' + name)
         if any(x in rel.parts for x in ('node_modules', 'prototype', '.git', 'dist')):
             raise ValueError('runtime/dependency tree is not a documentation batch: ' + name)
-        if '交互原型/src/' in name or path.parent == MEMORY and path.suffix == '.csv':
+        # Frozen proof trees can retain their original project-relative names.
+        # Only the actual live source root is excluded, not a copy nested in evidence.
+        live_source = ROOT / 'docs/产品视觉交互设计/交互原型/src'
+        if path.is_relative_to(live_source.resolve()) or path.parent == MEMORY and path.suffix == '.csv':
             raise ValueError('live product source or self-referential registry: ' + name)
         raw = path.read_bytes()  # All inputs must exist before either registry is written.
         sources[rel.as_posix()] = (path.suffix, hashlib.sha256(raw).hexdigest(), len(raw))
