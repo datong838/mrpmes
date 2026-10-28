@@ -1,0 +1,17 @@
+# 根显式submit当前scope许可来源增量有限采用
+
+有限采用fadda固定闭包中本新LOCAL命名空间的当前submit scope许可源。完整LOCAL仍23；完整采购提交、107/108/282审批、17表原子执行、当前报告事实资格和企业IAM均未因此通过。无新增已确认产品真红，已知返工下限22不增。
+
+根已读准确六叶原B、实际新265 L/B及161选择锚、当前issuer/profile关键路径和独立执行脚本。原B仍为businessDate、reason、payload.draft.id/expectedVersion、payload.contentDigest/validationReportId，不增加公共Unit/AV或审批字段。源内review用途是目标操作许可，不是业务审批决定。
+
+原channel实际新owner产出passed报告07f78792及私有writer草稿，两名不同LOCAL自然人分别签发并独立采纳政策。实际33运行、9标准、30独立签名摘要均过；作者25不混入。role/rule/assignment三层对tenant/site/legalEntity/department/position共15次不同合法UUID范围政策真实签发采纳后拒绝，未发布许可。该负控不冒真实第二企业世界全验。
+
+七集合真实逐页读取，四辅助空集各有不同私有Map原点；只证明新LOCAL来源宇宙为空，不推断旧租户无拒绝/委托/紧急授权/对象ACL。许可绑定原L/B/key/date、实际report ID、当前writer命名空间/draft/CAS/content、actor/requester当前context及三层scope摘要。
+
+根实际读末allocator反例：唯一分配回调撤源再恢复，原件4→4；owner/source ABA及旧快照拒，历史报告可按原读权查询。requester较早+5到期钳review有效期，实际+6时current/pure均拒，未借reviewer/job的+10窗口放行。目标registry撤回在原未过期时点也使pure拒；pure时点仍由受保护消费方的真实共同观察负责，不能拿任意旧时间复活许可。
+
+根另直接核85冻结与canonical源、交审SHA、33/9/30实际结果、六份许可body字节/不扩权标志、实际report/draft/content及完整B摘要/key/date，共22条件通过，见[根末核](09-根固定源与实际许可边界末核.json)。85文件445静态边、83实际唯一加载URL，无动态import；该独审session62507/PID67315已真实exit0，不依在线状态推测通过。
+
+作者52325日期路径helper错误导致IAM0、后修25及旧静态pure两缺口分别保全；本轮没有根独立复现旧首红，不把作者历史静态预读算新产品返工。独立结论与来源07/末pin08均保留，原498和1e42有限采用不重写。
+
+M5继续最终submit intent、当前report事实与权限共同消费、独立workflow及同writer原子安装；不能仅见allow_local_submit_scope就办理。reportFactQualified/businessApprovalProduced/executionAvailable/nativeBindingSatisfied/nativePolicyPublication仍false。未验真实站点主体全场景、Browser/六端/全Goal，不扩大完整交付计数。
