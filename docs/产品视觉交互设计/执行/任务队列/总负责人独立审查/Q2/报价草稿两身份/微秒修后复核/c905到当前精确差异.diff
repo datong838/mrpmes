@@ -1,0 +1,32 @@
+--- frozen_c905
++++ 283448c75075e097480b3ac6045fc270e0239fc1ed7af7c49d8d388b78f42049
+@@ -1,3 +1,4 @@
++import {compareQuoteInstants} from './quoteInstant.js';
+ import catalog from './quoteDraftContractCatalog.json' with {type:'json'};
+ import {canonicalQuote,hashQuote,QUOTE_LOCAL_CODEC} from './quoteDraftHash.js';
+ import {quoteSchemaErrors} from './quoteDraftSchema.js';
+@@ -45,7 +46,7 @@
+  const pairs=[['legalEntityId',p.legalEntity.id],['customerId',p.customer.id],['actualAuthorEmployeeId',p.actualAuthor.id],['publishPolicyRevisionId',p.policies.publish.id],['draftPolicyRevisionId',p.policies.draft.id]];
+  for(const [k,v]of pairs)if(body[k]!==v)errors.push(k+'：须引用当前本地原件；原作者不能用当前操作者替代。');
+  if(body.currencyCode!==p.market.currencyCode)errors.push('本地来源只交CNY币种依据，不能猜汇率。');
+- if(Date.parse(body.validFrom)>=Date.parse(body.validUntil))errors.push('报价有效起点必须早于终点。');
++ if(compareQuoteInstants(body.validFrom,body.validUntil)>=0)errors.push('报价有效起点必须早于终点。');
+  if(body.previousQuoteRevision&&!eq(body.previousQuoteRevision,{id:p.previousQuoteRevision.id,expectedVersion:p.previousQuoteRevision.version}))errors.push('原报价固定版引用不等当前本地原件。');
+  const lineKeys=new Set();
+  for(const l of body.lines){
+@@ -59,7 +60,7 @@
+   if(l.quantityLimit&&![p.uoms.piece.id,p.uoms.kg.id,p.uoms.length.id].includes(l.quantityLimit.uomId))errors.push('本地限定数量单位不相容。');
+   for(const [field,key]of [['unitWeight','kg'],['surfaceThickness','micron']])if(l.conditions[field].state==='specified'&&l.conditions[field].uomId!==p.uoms[key].id)errors.push('条件量纲'+field+'不相容。');
+   if(l.priceWindow.policyRevisionId&&l.priceWindow.policyRevisionId!==p.policies.window.id)errors.push('价窗政策来源未取得。');
+-  if(l.priceWindow.state==='frozen'&&Date.parse(l.priceWindow.startAt)>=Date.parse(l.priceWindow.endAt))errors.push('固定价窗终点须严格晚于起点，等值也不可保存。');
++  if(l.priceWindow.state==='frozen'&&compareQuoteInstants(l.priceWindow.startAt,l.priceWindow.endAt)>=0)errors.push('固定价窗终点须严格晚于起点，等值也不可保存。');
+   for(const k of ['startOffset','endOffset'])if(k in l.priceWindow&&(l.priceWindow[k]<-2147483648||l.priceWindow[k]>2147483647))errors.push('窗口偏移超出原integer范围。');
+   const componentKeys=new Set();for(const c of l.components){if(componentKeys.has(c.componentKey))errors.push('价格分项键重复。');componentKeys.add(c.componentKey);if(c.policyRevisionId!==p.policies.component.id||c.basis==='per_price_uom'&&(![p.uoms.piece.id,p.uoms.kg.id,p.uoms.length.id].includes(c.uomId)||l.priceUomId&&c.uomId!==l.priceUomId))errors.push('分项政策或单位缺依据。');}
+   const steps=new Set();for(const step of l.processSteps||[]){if(steps.has(step.stepNo))errors.push('工序步号重复。');if(step.stepNo>2147483647)errors.push('工序步号超出原integer范围。');steps.add(step.stepNo);if(step.operationTypeId!==p.operation.id||step.routeStepId&&step.routeStepId!==p.routeStep.id||step.componentKey&&!componentKeys.has(step.componentKey))errors.push('工序/路线/价格分项引用缺依据。');}
+@@ -93,5 +94,5 @@
+ export function inspectQuoteDraft(s){
+  const o=own(s);if(!o)return freeze({state:'owner_ended',input:null,records:[],reason:'归档/clone不能恢复原作者。'});
+  if(!readable(o))return freeze({state:'denied',input:null,records:[],authority:{reader:o.reader,author:o.author},reason:'今天来源或事项读取权不足，完整原文与回执遮蔽。'});
+- const c=contexts.get(o.context),p=parsed(o);return freeze(clone({state:o.pending?'pending_original':'readable',caseId:o.caseId,input:o.input,source:c.source,sourceObservation:observation(c),authority:{reader:o.reader,author:o.author},head:o.pending?null:o.observed,records:[...o.received].map(k=>o.records.get(k)),pending:o.pending,read:!!prepared(o),confirmed:!!prepared(o)&&o.confirmed,bodyErrors:p.error?[p.error]:quoteDraftBodyErrors(p.body,s),saveIssue:saveIssue(s,o),qualification:{published:false,approved:false,customerAccepted:false,orderCreated:false,formal137:false}}));
++ const c=contexts.get(o.context),p=parsed(o);return freeze(clone({state:o.pending?'pending_original':'readable',caseId:o.caseId,inputRevision:o.rev,preparationRevision:o.prep,authorityRevision:o.authority,input:o.input,source:c.source,sourceObservation:observation(c),authority:{reader:o.reader,author:o.author},head:o.pending?null:o.observed,records:[...o.received].map(k=>o.records.get(k)),pending:o.pending,read:!!prepared(o),confirmed:!!prepared(o)&&o.confirmed,bodyErrors:p.error?[p.error]:quoteDraftBodyErrors(p.body,s),saveIssue:saveIssue(s,o),qualification:{published:false,approved:false,customerAccepted:false,orderCreated:false,formal137:false}}));
+ }

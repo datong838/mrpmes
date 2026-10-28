@@ -1,0 +1,84 @@
+import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{createHash,randomUUID,createPublicKey,verify}from'node:crypto';import{resolve}from'node:path';import{freshRouteFixture}from'./freshRouteFixture.mjs';import{openLocalAuthorityGenesisRoute,localGenesisRouteIntent}from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreLocalAuthorityGenesisRoute.js";import{readLocalAuthorityIdentityWitness}from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreLocalAuthorityIdentitySource.js";import{createPurchaseRoleRegistry}from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/corePurchaseRoleRegistry.js";import{createLocalAuthorityTargetMaterials}from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreLocalAuthorityTargetMaterials.js";import{coreCanonical}from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/corePurchaseCodec.js";import{createLocalTargetInputCase}from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/执行/任务队列/Q1/模块5/P21.05-采购core治理/四证据与本地来源闭环-修订1/本地权源起源/安装材料与父图/显式LOCAL目标材料/create-local-target-input-case.mjs";export async function freshTargetFixture(){const x=await freshRouteFixture(),{f,source,witness,identity,commands,body,boundedPlan,c,options}=x,sha=z=>createHash('sha256').update(z).digest('hex'),hash=z=>sha(coreCanonical(z)),src="/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance",paths=['coreLocalAuthorityIdentity.js','coreLocalAuthorityIdentitySource.js','coreLocalAuthorityGenesisRoute.js','coreLocalAuthorityTargetMaterials.js','corePurchaseRoleRegistry.js'],pins=Object.fromEntries(paths.map(n=>[n,sha(readFileSync(resolve(src,n)))]));let materialTime=f.at,failAllocation=false;
+const initial = await openLocalAuthorityGenesisRoute(options(c));
+const origin = initial.host.observeOrigin(initial.host.sessionCapability);
+assert.equal(origin.routeQuery.totalCount, 0); assert.equal(origin.targetQuery.totalCount, 0);
+let controller = initial;
+const authorize = handle => handle === controller.host.collectorCapability ? controller.gate.requireSourceSession(handle) : controller.gate.requireSession(handle);
+const r = createPurchaseRoleRegistry();
+function document(kind, payload, bindIntent = true) {
+  const properties = { schemaVersion: { const: 'LOCAL-GENESIS-ORIGIN-DOCUMENT.1' }, kind: { const: kind }, profile: { const: c.profile },
+    tenantId: { type: 'string', format: 'uuid' }, nonce: { type: 'string' }, payloadBytes: { type: 'string' }, payloadSHA256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+    localSimulationOnly: { const: true }, enterpriseOwnershipVerified: { const: false }, productionExecutionAuthorized: { const: false } };
+  if (bindIntent) properties.intentDigest = { type: 'string', pattern: '^[0-9a-f]{64}$' };
+  const body = { schemaVersion: 'LOCAL-GENESIS-ORIGIN-DOCUMENT.1', kind, profile: c.profile, tenantId: f.tenantId, nonce: c.nonce,
+    payloadBytes: coreCanonical(payload), payloadSHA256: hash(payload), ...flags };
+  if (bindIntent) body.intentDigest = c.intentDigest;
+  return { schema: { $id: 'urn:mrpmes:local:genesis-origin:' + kind + ':1', $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object', additionalProperties: false, properties, required: Object.keys(properties) }, body };
+}
+// The admission precedes intent/signatures; full plan bytes are bound separately
+// by the root configuration and subsequent route-owner challenges.
+const admission = document('moduleContractAdmission', { rootDecisionSHA256: c.rootDecisionSHA256, implementationPins: pins,
+  routeBody: body, permittedAuthorEntries: commands, forbidden: ['purchase.submit', 'funds.write', 'native161.publish'],
+  supportPolicyInstallationOnly: true }, false);
+c.moduleContractAdmissionDigest = hash(admission.body); c.intentDigest = localGenesisRouteIntent(c);
+const originStatement = { schemaVersion: 'LOCAL-GENESIS-OWNER-INTENT.1', profile: c.profile, tenantId: f.tenantId, nonce: c.nonce,
+  intentDigest: c.intentDigest, moduleContractAdmissionDigest: c.moduleContractAdmissionDigest, routeBodyDigest: hash(body),
+  identityRowsDigest: identity.rowsDigest, validFrom: f.at, validUntil: f.until, ...flags };
+const signatureDocuments = f.owners.map(owner => {
+  const statement = { ...originStatement, principalId: owner.principalId }, signatureBase64 = f.signOwner(owner.principalId, statement);
+  const key = createPublicKey({ key: Buffer.from(owner.publicKeySpkiBase64, 'base64'), type: 'spki', format: 'der' });
+  assert(verify(null, Buffer.from(coreCanonical(statement)), key, Buffer.from(signatureBase64, 'base64')));
+  return document('independentOwnerSignature', { statement, signatureBase64, publicKeySpkiBase64: owner.publicKeySpkiBase64 });
+});
+// Actual finite entry-policy evaluation, kept distinct from complete current IAM.
+const policyInputs = [commands[0].command, commands[1].command, 'purchase.request.submit', 'funds.pay'];
+const policyCases = policyInputs.map((command, index) => {
+  const actual = commands.some(x => x.command === command) ? 'allow_bounded_draft_entry_only' : 'deny';
+  const expected = index < 2 ? 'allow_bounded_draft_entry_only' : 'deny'; assert.equal(actual, expected);
+  return { input: { command, tenantId: f.tenantId, siteId: f.siteId }, expected, actual };
+});
+const evidenceDocuments = {
+  tenantProof: document('tenantProof', { identityReadViewId: identity.readViewId, identityIntentDigest: identity.identityIntentDigest,
+    actualTenantRoots: identity.rows.filter(x => ['tenant', 'platform_tenant'].includes(x.table)), modelSHA256: identity.modelSHA256 }),
+  publisherTrustDescriptor: document('publisherTrustDescriptor', { publicRootKeySpkiBase64: f.publicRootKeySpkiBase64,
+    implementationPins: pins, validFrom: f.at, validUntil: f.until, authority: 'protected_local_control_plane_only' }),
+  absenceOrCurrentAuthority: document('absenceOrCurrentAuthority', { actualPrivateRepositoryObservation: origin,
+    claimMustRecheckAbsence: true, scope: 'this_LOCAL_root_tenant_repository_only' }),
+  moduleContractAdmission: admission,
+  organizationOwnershipEvidence: document('organizationOwnershipEvidence', { actualSourceRows: identity.rows,
+    owners: identity.owners, enterpriseOwnershipVerified: false, evidencePurpose: 'synthetic_independent_people_only' }),
+  contentPolicy: document('contentPolicy', { permittedEntries: commands, allowedFields: ['purchase.request.quantity', 'purchase.request.reference_price', 'purchase.request.supplier'],
+    allowedScope: body.scope, ordinarySubmitAuthorized: false }),
+  simulationEvidence: document('simulationEvidence', { algorithm: 'exact_two_R2_draft_entries:1', inputs: policyInputs, cases: policyCases,
+    completeCurrentIAMQualified: false }),
+  resolverProfile: document('resolverProfile', { sourceReadViewId: identity.readViewId, algorithmSourceSHA256: pins['coreLocalAuthorityTargetMaterials.js'],
+    supportedSelectorKinds: ['site'], actualSiteRows: identity.rows.filter(x => x.table === 'site'),
+    authority: 'local_target_material_parent_check_only' }),
+  negativeCaseEvidence: document('negativeCaseEvidence', { cases: policyCases.filter(x => x.actual === 'deny'),
+    completeCurrentIAMQualified: false }),
+  independentSignatures: signatureDocuments,
+};
+const inputs = createLocalTargetInputCase({ identityRows: identity.rows, roleRegistry: r, nonce: c.nonce, intentDigest: c.intentDigest,
+  observedAt: f.at, validUntil: f.until, evidenceDocuments,
+  authorizeCreate: () => initial.gate.requireSession(initial.host.sessionCapability), authorizeRead: authorize, allocateId: randomUUID });
+for (const key of Object.keys(boundedPlan)) delete boundedPlan[key]; Object.assign(boundedPlan, clone(inputs.plan));
+c.planDigest = inputs.planDigest;
+controller = await openLocalAuthorityGenesisRoute(options(c));
+const cap = controller.host.sessionCapability, prepared = controller.host.prepare(cap);
+for (const owner of f.owners) {
+  const statement = { ...clone(prepared.challenge), principalId: owner.principalId, decision: 'approved' };
+  await controller.host.decide(cap, prepared.token, owner.principalId, f.signOwner(owner.principalId, statement));
+}
+const routePublication = controller.host.publish(cap, prepared.token).publication;
+function identityReader(handle) {
+  authorize(handle); const current = readLocalAuthorityIdentityWitness(witness, 'bounded_genesis_identity_source');
+  assert.equal(current.status, 'available');
+  return { rows: current.rows, readView: { id: current.readViewId, rowsDigest: current.rowsDigest },
+    liveness: { identityIntentDigest: current.identityIntentDigest, validFrom: current.validFrom, validUntil: current.validUntil } };
+}
+const settings = { gate: controller.gate, clock: () => materialTime, allocateId: () => {if(failAllocation)throw Error('AUDIT_ALLOCATION_FAILURE');return randomUUID();}, readIdentityRows: identityReader,
+  roleRegistry: r, readPublishedRoute: controller.reader.readPublishedRoute, readDocument: inputs.readDocument };
+const materials = createLocalAuthorityTargetMaterials(settings);
+
+return{x,f,c,inputs,controller,cap,settings,materials,routePublication,authorize,registry:r,setTime:v=>{materialTime=v;x.setClock(v);},failAllocation:v=>{failAllocation=v;}};}

@@ -1,0 +1,3 @@
+独立关键首证32组30绿2失败保原：frozen微秒首构造误用fixed_known，先被原oneOf拒，不计业务红；新增微秒窗精确反例改用market_known，原native标准完整正控确认两个合法输入，均被Date.parse错误拒，为同一时间精度P2。
+标准层helper首次误把无组3标记的“最终来源恢复/返回”组2原件与组3比较，已保原脚本；定位真实组3文件后核相等，非产品丢稿。NodePattern helper首次漏import exceptions导致工具NameError，原脚本保，补import后80原投影实际通过；均不计业务红，也不以失败空输出当JSON证据。
+模型交审c905从已存完整源码JSON提取且SHA逐值匹配；live722新增三个只读观察字段，父wrapper排除；新后继不在该固定截点评估。
