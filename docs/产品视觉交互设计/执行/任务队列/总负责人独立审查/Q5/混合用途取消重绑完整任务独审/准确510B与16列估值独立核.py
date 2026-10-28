@@ -1,0 +1,16 @@
+from pathlib import Path
+import json,hashlib,ast,collections,subprocess
+from copy import deepcopy
+from jsonschema import validators,FormatChecker,exceptions
+from referencing import Registry
+R=Path.cwd();O=Path(__file__).resolve().parent;HERE=R/'docs/产品视觉交互设计/执行/任务队列/Q1/模块5/P21.05-采购core治理/隔离标准Schema工具';NODE='/Users/ddt/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node';source=HERE/'standard_review.py';bridge=HERE/'node-pattern-bridge.mjs';sha=lambda b:hashlib.sha256(b).hexdigest()
+toolpins=json.loads((R/'docs/产品视觉交互设计/执行/任务队列/总负责人独立审查/模块5标准Schema工具/审前指纹.json').read_text())
+for p in [source,bridge]:assert sha(p.read_bytes())==next(r['sha256'] for r in toolpins if r['path']==str(p.relative_to(R)))
+nodes=[n for n in ast.parse(source.read_text()).body if isinstance(n,(ast.ClassDef,ast.FunctionDef)) and n.name in ['NodeBridge','node_pattern']];exec(compile(ast.Module(body=nodes,type_ignores=[]),str(source),'exec'),globals());BRIDGE=NodeBridge();pattern_classes=collections.Counter()
+for version,cls in list(validators._VALIDATORS.items()):
+ if cls.META_SCHEMA.get('$id')=='https://json-schema.org/draft/2020-12/schema':validators.validates('root-q5-delta-'+version)(validators.extend(cls,{'pattern':node_pattern}))
+
+schemaPath=R/'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/financeContracts510/P1-结算票据日息契约/19完整业务结果及票据读取.bundle.schema.json'
+s=json.loads(schemaPath.read_text());v={'$ref':'#/$defs/B-AV458-428b6b1170d98dba2de6',**s};v['$ref']='#/$defs/B-AV458-428b6b1170d98dba2de6';cls=validators.validator_for(v);cls.check_schema(v);fmt=FormatChecker(formats=['uuid','date','date-time']);source=json.loads((O/'合法工资25后取消完整批准与来源.json').read_text());b=source['cancelValidated']['business'];errors=list(cls(v,format_checker=fmt).iter_errors(b));assert not errors,[e.message for e in errors]
+modelPath=R/'docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json';raw=modelPath.read_bytes();assert sha(raw)=='46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63';table=next(t for t in json.loads(raw)['tables']if t['name']=='allocation_valuation_snapshot');row=next(r for r in source['currentData']['allocationValuations']if r['id']==b['payload']['originalValuationSnapshotId']);assert len(row)==len(table['columns'])==16;assert set(row)=={c['name']for c in table['columns']};canonical=lambda x: json.dumps(x,ensure_ascii=False,separators=(',',':'),sort_keys=True);assert sha(canonical(row).encode())==b['payload']['originalDigest'];assert len(source['cancelApproval']['threeIndependentPeople'])==3
+BRIDGE.close();out={'actualBValid':True,'BPointer':'/$defs/B-AV458-428b6b1170d98dba2de6','RPointer':'/$defs/R-AV458-428b6b1170d98dba2de6','schemaPath':str(schemaPath),'schemaSHA256':sha(schemaPath.read_bytes()),'BNode':s['$defs']['B-AV458-428b6b1170d98dba2de6'],'RNode':s['$defs']['R-AV458-428b6b1170d98dba2de6'],'modelPath':str(modelPath),'modelSHA256':sha(raw),'actualSnapshot16ColumnDigestValid':True,'actualValuationRow':row,'actualModelTable':table,'actualR':None,'whyRNone':'legitimate B blocked by hardcoded remaining whitelist before actual cancellation; no fabricated R','standardNodePatternCalls':BRIDGE.calls};(O/'准确510B与原16列估值独立首证.json').write_text(json.dumps(out,ensure_ascii=False,indent=2));print('actual selected510 B valid; 16-column valuation digest valid; R absent as expected')
