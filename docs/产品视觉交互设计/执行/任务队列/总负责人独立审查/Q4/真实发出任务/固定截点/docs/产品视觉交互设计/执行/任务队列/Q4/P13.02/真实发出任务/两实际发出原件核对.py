@@ -1,0 +1,31 @@
+# -*- coding: utf-8 -*-
+from pathlib import Path
+from decimal import Decimal
+import json,hashlib
+p=Path(__file__).resolve().parent
+checks=[]
+def check(name,value):
+ assert value,name
+ checks.append(name)
+def load(name):return json.loads((p/name).read_text())
+def sha(name):return hashlib.sha256((p/name).read_bytes()).hexdigest()
+def canon(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))
+records=[];all_roots=[]
+for prefix,names in [('first',('实景02-第一件完整发出B原稿.json','实景03-第一件批准原件.json','实景07-第一件完整来源原件.json','实景06-首件原键恢复原结果.json')),('second',('实景09-第二件完整B原稿.json','实景10-第二件独立批准原件.json','实景13-第二件完整来源原件.json','实景11-第二件当前原结果.json'))]:
+ dn,an,sn,rn=names;d,a,s,r=map(load,names);m=r['actualLocalLedgerMutation'];b=r['business'];native=r['nativeResultCandidate'];binding=s['binding'];before=m['before'];after=m['after'];positive=[x for x in m['lines'] if not x['signedNative'].startswith('-')];negative=[x for x in m['lines'] if x['signedNative'].startswith('-')]
+ check(prefix+':source hash',r['sourceUsed']['contentDigest']==sha(sn));check(prefix+':approval hash',r['approval']['contentDigest']==sha(an));check(prefix+':draft hash',s['draft']['contentDigest']==sha(dn));check(prefix+':binding hash',a['bindingDigest']==hashlib.sha256(canon(binding).encode()).hexdigest());check(prefix+':fixed business',b==d['business']==binding['business']);check(prefix+':independent actors',a['authorActorId']!=a['approverActorId']);check(prefix+':raw inventory native conservation',Decimal(before['sourceNative'])+Decimal(before['targetNative'])==Decimal(after['sourceNative'])+Decimal(after['targetNative']));check(prefix+':piece conservation',int(before['sourcePieces'])+int(before['targetPieces'])==int(after['sourcePieces'])+int(after['targetPieces']));check(prefix+':signed quantity zero',sum(Decimal(x['signedNative']) for x in m['lines'])==0);check(prefix+':signed pieces zero',sum(int(x['signedPieces']) for x in m['lines'])==0);check(prefix+':one original lot',len(set(x['lotId'] for x in m['lines']))==1);check(prefix+':one original group',len(set(x['groupId'] for x in m['lines']))==1);check(prefix+':original uom',len(set(x['uomId'] for x in m['lines']))==1);check(prefix+':real company and supplier locations',set(x['locationId'] for x in negative)=={binding['companyLocation']['id']} and set(x['locationId'] for x in positive)=={binding['vendorLocation']['id']});check(prefix+':company distinct supplier',binding['companyLocation']['id']!=binding['vendorLocation']['id']);check(prefix+':ownership explicit mapping',binding['ownershipMapping']['ownerPartnerId']==b['request']['payload']['lines'][0]['ownershipPartnerId'] and binding['ownershipMapping']['rawOwnerPartnerId'] is None);check(prefix+':other reservation unchanged',m['otherReservationUnchanged']['native']=='10' and m['otherReservationUnchanged']['pieces']=='5');check(prefix+':hold not release',m['qualityBefore']==m['qualityAfter']=='hold');check(prefix+':no processing origin group',m['newProcessingInputCount']==m['newQualityOriginCount']==m['newGroupCount']==0);check(prefix+':no group birth',native['outcome']['createdGroupMappings']==[]);check(prefix+':original processing pending',m['processedUnattributedUnchanged']=='8');check(prefix+':no quality consumption',native['qualityScopeMovementIds']==[] and native['ordinaryQualityOutcome']==[]);check(prefix+':native remains missing',native['sourceUsed'] is None and r['nativeAdmission'] is False);check(prefix+':receipt identities distinct',r['commandReceiptId']!=native['outcome']['dispatchId']);check(prefix+':actual handover document bytes',binding['handoverFile']['contentDigest']==hashlib.sha256(binding['handoverFile']['bytes'].encode()).hexdigest());check(prefix+':no formal upload',binding['handoverFile']['nativeUploadAdmission'] is False);check(prefix+':explicit transfer not processing policy',binding['policy']['allowHoldLocationTransfer'] is True and binding['policy']['allowNewProcessing'] is False)
+ roots=[root for line in positive for root in line['sourceRootIds']];all_roots+=roots
+ check(prefix+':selected roots unique',len(roots)==len(set(roots)));check(prefix+':same roots negative positive',roots==[root for line in negative for root in line['sourceRootIds']]);check(prefix+':no other reservation root borrowed',not(set(roots)&set(binding['otherReservation']['rootIds'])));check(prefix+':immutable dispatch lines',all(x['versionKind']=='no_independent_version' for x in native['committedObjects'] if x['objectType']=='subcontract_dispatch_line'));check(prefix+':sourcePickKey mapping',all(row['dimension']['groupTargets'][0]['sourcePickKey']==row['dimension']['sourcePicks'][0]['clientSourceKey'] for row in b['request']['payload']['lines']))
+ records.append({'key':r['key'],'result':rn,'hashes':{name:sha(name) for name in names}})
+check('two transfers distinct roots',len(all_roots)==len(set(all_roots))==15)
+r1=load('实景06-首件原键恢复原结果.json');r2=load('实景11-第二件当前原结果.json');m1=r1['actualLocalLedgerMutation'];m2=r2['actualLocalLedgerMutation']
+check('target first birth then existing',m1['newTargetRows']==3 and m2['newTargetRows']==0 and m1['after']['targetParent']['id']==m2['after']['targetParent']['id'])
+check('target CAS 1 then 2',m1['after']['targetParent']['expectedVersion']=='1' and m2['after']['targetParent']['expectedVersion']=='2')
+check('source final exactly reserved roots',set(m2['after']['sourceRootIds'])==set(m2['otherReservationUnchanged']['rootIds']))
+check('first historical bytes frozen',sha('实景06-首件原键恢复原结果.json')==sha('实景22-第二件后首件冻结原结果.json'))
+check('actual R2 digest displayed',sha('实景11-第二件当前原结果.json') in (p/'实景12-第二件原结果摘要.txt').read_text())
+check('unknown source UI before enabled',load('unknown展开来源按钮首证.json')['sourceReservationObservationEnabled'] is True)
+check('unknown source UI repaired kept operation',load('unknown展开来源按钮修后.json')=={'reservationObservationEnabled':False,'currentUnknownStillPresent':True})
+report={'result':'pass','scope':'两实际浏览器发出原件/双轴/根身份/同位与目录版本/原始字节有限独立核；非native全部守卫','checks':len(checks),'names':checks,'records':records}
+(p/'两实际发出原件核对.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+print(json.dumps({'result':'pass','checks':len(checks)},ensure_ascii=False))

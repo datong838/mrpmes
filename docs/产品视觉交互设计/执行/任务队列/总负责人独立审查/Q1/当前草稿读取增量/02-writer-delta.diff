@@ -1,0 +1,119 @@
+--- adopted c200
++++ current 4d01
+@@ -50,6 +50,12 @@
+   const raw = atob(s); must(btoa(raw) === s, 'canonical_base64_required'); return Uint8Array.from(raw, c => c.charCodeAt(0)); }
+ export function inspectActualLocalPurchaseWritePlan(service) { const s = services.get(service); must(s, 'actual_registered_write_plan_service_required'); return s.descriptor; }
+ export function qualifyActualLocalPurchaseWritePlan(service, token) { const s = services.get(service); must(s, 'actual_registered_write_plan_service_required'); return s.qualify(token); }
++export function qualifyActualLocalPurchaseCommittedDraftFrame(service, frame) {
++  const s = services.get(service); must(s, 'actual_registered_write_plan_service_required'); return s.qualifyCommittedDraft(frame);
++}
++export function assertActualLocalPurchaseCommittedDraftFrameAt(service, frame, evaluatedAt, commonDigest) {
++  const s = services.get(service); must(s, 'actual_registered_write_plan_service_required'); return s.assertCommittedDraft(frame, evaluatedAt, commonDigest);
++}
+ 
+ export async function openLocalPurchaseWritePlan({ signedConfiguration, trustedRootPublicKeySpkiBase64, expectedImplementationSHA256,
+   commonFrameService, referenceSource, authorizationIssuer, allocateId = () => crypto.randomUUID() }) {
+@@ -76,7 +82,7 @@
+     writerNamespaceId: c.namespaceId, epoch: '1', state: 'active' }]]);
+   let state = freeze(Object.fromEntries(LOCAL_PURCHASE_WRITE_TABLES.map(t => [t, []]))), stateEpoch = 0n, active = true;
+   let attempts = new Map(), dropNextDelivery = false;
+-  const owners = new WeakMap(), stages = new WeakMap(), manager = Object.freeze({});
++  const owners = new WeakMap(), stages = new WeakMap(), committedDraftFrames = new WeakMap(), manager = Object.freeze({});
+   const owner = token => { const o = owners.get(token); must(active && o?.active, 'actual_active_write_owner_required'); return o; };
+   function qualify(saved) {
+     const final = qualifyActualLocalPurchaseReferenceFrame(referenceSource, saved.referenceFrame);
+@@ -205,7 +211,7 @@
+     return freeze({ token, observation });
+   }
+   const attemptKey = (command, key) => coreCanonical([command, key]);
+-  function readAttempt(ownerToken, attempt, proof, replayed) {
++  function readAttempt(ownerToken, attempt, proof, replayed, includeCurrentRead = false) {
+     proof = privatePorts(proof, ['commonFrameService', 'commonFrame', 'authorizationIssuer', 'authorizationOwner', 'authorizationOriginal']);
+     const o = owner(ownerToken); must(o.canRead && attempt && attempt.ownerToken === ownerToken && attempt.ownerEpoch === o.epoch, 'same_original_owner_current_read_required');
+     must(closed(proof, ['commonFrameService', 'commonFrame', 'authorizationIssuer', 'authorizationOwner', 'authorizationOriginal']), 'actual_current_read_proof_required');
+@@ -219,7 +225,73 @@
+       && same(current.observation.actorContext.legalEntityId, attempt.legalEntityId), 'current_read_cannot_borrow_historical_authority');
+     const response = coreCopy(attempt.response); if (replayed) response.receipt.replayed = true;
+     return freeze({ status: 'available', delivery: replayed ? 'replayed' : 'original', response, originalResponseBytes: attempt.responseBytes,
+-      originalResponseDigest: attempt.responseDigest, createsSecondBusinessEffect: false });
++      originalResponseDigest: attempt.responseDigest, createsSecondBusinessEffect: false,
++      ...(includeCurrentRead ? { currentRead: { evaluatedAt: current.evaluatedAt, validUntil: current.validUntil,
++        commonObservationDigest: current.observationDigest, actorContext: current.observation.actorContext } } : {}) });
++  }
++  function currentDraftScope(head, revision, context) {
++    must(head && revision && same(head.tenant_id, c.tenantId) && same(revision.tenant_id, c.tenantId)
++      && same(revision.draft_id, head.id) && same(head.current_revision_id, revision.id)
++      && same(revision.legal_entity_id, context.legalEntityId) && same(revision.payload.site.id, context.siteId),
++    'current_committed_draft_outside_read_scope');
++  }
++  function captureCommittedDraft(input) {
++    input = privatePorts(input, ['ownerToken', 'commandCode', 'idempotencyKey', 'proof']);
++    const pp = privatePorts(input.proof, ['commonFrameService', 'commonFrame', 'authorizationIssuer', 'authorizationOwner', 'authorizationOriginal']);
++    const proof = Object.freeze({ ...pp, authorizationOriginal: freeze(coreCopy(pp.authorizationOriginal)) });
++    const attempt = attempts.get(attemptKey(input.commandCode, input.idempotencyKey));
++    const first = readAttempt(input.ownerToken, attempt, proof, false, true), savedEpoch = stateEpoch;
++    const head = state.domain_draft.find(r => same(r.id, first.response.result.draftId));
++    const revision = state.domain_draft_revision.find(r => same(r.id, head?.current_revision_id));
++    currentDraftScope(head, revision, first.currentRead.actorContext);
++    const lines = state.domain_draft_line.filter(r => same(r.draft_revision_id, revision.id));
++    const references = state.domain_draft_reference.filter(r => same(r.draft_revision_id, revision.id));
++    const subjectIds = new Set(references.map(r => r.subject_id.toLowerCase()));
++    const subjects = state.business_subject.filter(r => subjectIds.has(r.id.toLowerCase()));
++    const modes = state.draft_reference_kind_mode.filter(r => references.some(ref => ref.target_kind === r.subject_kind && ref.reference_mode === r.reference_mode));
++    const currentAttempts = [...attempts.values()].filter(a => same(a.response.result.currentRevisionId, revision.id));
++    must(currentAttempts.length === 1 && same(currentAttempts[0].response.result.draftId, head.id)
++      && currentAttempts[0].response.result.draftVersion === head.version
++      && currentAttempts[0].response.result.contentDigest === revision.content_digest, 'actual_committed_revision_origin_required');
++    // Only private immutable committed rows are selected. The historical receipt
++    // authorizes the current owner read; it is never used as today's head.
++    const selected = freeze(coreCopy({ head, revision, lines, references, subjects, referenceModes: modes,
++      currentRevisionLogicalRequest: currentAttempts[0].logical, contentSchemas: schemas,
++      ownerRoute: routes.get(c.tenantId), ownedTableUniverse: [...LOCAL_PURCHASE_WRITE_TABLES] }));
++    const final = readAttempt(input.ownerToken, attempt, proof, false, true);
++    must(stateEpoch === savedEpoch && equal(routes.get(c.tenantId), selected.ownerRoute), 'committed_draft_changed_during_capture');
++    currentDraftScope(head, revision, final.currentRead.actorContext);
++    const observation = freeze({ namespace: 'LOCAL-PURCHASE-COMMITTED-DRAFT-FRAME.1', writerNamespaceId: c.namespaceId,
++      tenantId: c.tenantId, actorId: final.currentRead.actorContext.actorId, stateEpoch: String(savedEpoch),
++      capturedAt: final.currentRead.evaluatedAt, validUntil: final.currentRead.validUntil,
++      commonObservationDigest: final.currentRead.commonObservationDigest,
++      origin: { commandCode: input.commandCode, idempotencyKey: input.idempotencyKey,
++        originalResponseBytes: final.originalResponseBytes, originalResponseDigest: final.originalResponseDigest }, selected,
++      ordering: 'actual_owned_storage_insertion_order', nativeParentQualification: false, localSimulationOnly: true,
++      checkerReportAuthorized: false, approvalAuthorized: false });
++    const frame = Object.freeze({});
++    committedDraftFrames.set(frame, { ownerToken: input.ownerToken, ownerEpoch: owner(input.ownerToken).epoch, attempt, proof,
++      stateEpoch: savedEpoch, headId: head.id, revisionId: revision.id, version: head.version, observation });
++    return freeze({ frame, observation, observationDigest: hash(observation) });
++  }
++  function assertCommittedDraft(frame, evaluatedAt, commonDigest) {
++    const saved = committedDraftFrames.get(frame); must(saved, 'actual_opaque_committed_draft_frame_required');
++    const o = owner(saved.ownerToken), p = saved.observation;
++    must(o.canRead && o.epoch === saved.ownerEpoch && stateEpoch === saved.stateEpoch && equal(routes.get(c.tenantId), p.selected.ownerRoute)
++      && commonDigest === p.commonObservationDigest && typeof evaluatedAt === 'string'
++      && p.capturedAt <= evaluatedAt && evaluatedAt < p.validUntil, 'committed_draft_owner_epoch_or_window_changed');
++    const auth = assertActualLocalPurchaseAuthorizationAt(saved.proof.authorizationIssuer, saved.proof.authorizationOwner,
++      saved.proof.authorizationOriginal, evaluatedAt, commonDigest);
++    must(same(auth.body.actorId, o.actorId) && auth.body.logicalRequestDigest === hash(saved.attempt.logical), 'committed_draft_read_authority_changed');
++    const head = state.domain_draft.find(r => same(r.id, saved.headId));
++    must(head && same(head.current_revision_id, saved.revisionId) && head.version === saved.version, 'committed_draft_head_changed');
++    return p;
++  }
++  function qualifyCommittedDraft(frame) {
++    const saved = committedDraftFrames.get(frame); must(saved, 'actual_opaque_committed_draft_frame_required');
++    const final = readAttempt(saved.ownerToken, saved.attempt, saved.proof, false, true);
++    const observation = assertCommittedDraft(frame, final.currentRead.evaluatedAt, final.currentRead.commonObservationDigest);
++    return freeze({ observation, observationDigest: hash(observation), evaluatedAt: final.currentRead.evaluatedAt, validUntil: observation.validUntil });
+   }
+   function commit(ownerToken, token, producer, evidence) {
+     const s = stages.get(token), o = owner(ownerToken); must(s && s.ownerToken === ownerToken, 'actual_owned_prepared_plan_required');
+@@ -303,8 +375,10 @@
+         responseBytes: a.responseBytes, responseDigest: a.responseDigest, lateRows: a.lateRows, audit: a.fullAudit })), nativeParentQualification: false }),
+   }, reader: { prepare, commit,
+     readOriginal(ownerToken, commandCode, idempotencyKey, proof) { return readAttempt(ownerToken, attempts.get(attemptKey(commandCode, idempotencyKey)), proof, false); },
++    captureCommittedDraft,
+   } });
+   services.set(service, { descriptor: freeze({ namespace: NS, namespaceId: c.namespaceId, tenantId: c.tenantId, runtimeTrustRootSHA256: common.runtimeTrustRootSHA256 }),
++    qualifyCommittedDraft, assertCommittedDraft,
+     qualify(token) { const s = stages.get(token); must(s, 'actual_opaque_write_plan_required'); const current = qualify(s);
+       must(current.evaluatedAt === s.observation.preparedAt, 'write_plan_operation_time_changed');
+       return freeze({ observation: s.observation, observationDigest: hash(s.observation), evaluatedAt: current.evaluatedAt, validUntil: current.validUntil }); } });
