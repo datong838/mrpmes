@@ -1,3 +1,4 @@
+import {planningPhysicalFixture,readPlanningPhysicalSource} from './planningPhysicalSource';
 import {applyProductionReleaseFacts} from './productionReleaseFacts';
 import fixture from './planningInputReadFixture.json';
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -32,9 +33,10 @@ export function collectProductionInputs(intake,s,ledger){
  else {available=stock-reserved;if(available<0n||need===null||available<need)issues.push('本单材料预算不足，请交物料责任岗补齐；冻结不产生预留或领料。');}
  if(m.quality.state!=='eligible'||m.quality.purpose!=='production')issues.push('本单材料的生产用途受限，请交质量责任岗处理。');
  if(m.recipe.id!==intake.engineering.bom?.id||m.recipe.forUom!=='DEMO-PLN01-UOM-PIECE'||m.recipe.requiredUom!==m.uom||!intake.production.operations.some(x=>x.nodeKey===m.recipe.forNode&&x.plannedQuantity.value===m.recipe.forQuantity&&x.plannedQuantity.uomId===m.recipe.forUom))issues.push('材料预算与本单工序、数量单位或物料清单未准确对应。');
- return applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger);
+ const physicalRead=readPlanningPhysicalSource(m,intake.productionOrderId,{missing:s.scenario==='physicalMissing',clock:s.clock});issues.push(...physicalRead.issues);
+ return applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,physical:physicalRead.physical,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger);
 }
-export function productionInputFrame(intake,s,ledger){return canonicalInput({releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
+export function productionInputFrame(intake,s,ledger){return canonicalInput({physicalReadSource:planningPhysicalFixture,releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
 export function productionInputReducer(s,a){
  if(a.type==='ACK')return {...s,ack:a.value};
  if(a.type==='ERROR')return {...s,error:a.value};

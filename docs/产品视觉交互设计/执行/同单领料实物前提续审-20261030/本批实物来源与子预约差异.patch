@@ -1,0 +1,702 @@
+--- productionPlanningInputs.js.修前
++++ productionPlanningInputs.js.修后
+@@ -1,3 +1,4 @@
++import {planningPhysicalFixture,readPlanningPhysicalSource} from './planningPhysicalSource';
+ import {applyProductionReleaseFacts} from './productionReleaseFacts';
+ import fixture from './planningInputReadFixture.json';
+ const clone=x=>JSON.parse(JSON.stringify(x));
+@@ -32,9 +33,10 @@
+  else {available=stock-reserved;if(available<0n||need===null||available<need)issues.push('本单材料预算不足，请交物料责任岗补齐；冻结不产生预留或领料。');}
+  if(m.quality.state!=='eligible'||m.quality.purpose!=='production')issues.push('本单材料的生产用途受限，请交质量责任岗处理。');
+  if(m.recipe.id!==intake.engineering.bom?.id||m.recipe.forUom!=='DEMO-PLN01-UOM-PIECE'||m.recipe.requiredUom!==m.uom||!intake.production.operations.some(x=>x.nodeKey===m.recipe.forNode&&x.plannedQuantity.value===m.recipe.forQuantity&&x.plannedQuantity.uomId===m.recipe.forUom))issues.push('材料预算与本单工序、数量单位或物料清单未准确对应。');
+- return applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger);
++ const physicalRead=readPlanningPhysicalSource(m,intake.productionOrderId,{missing:s.scenario==='physicalMissing',clock:s.clock});issues.push(...physicalRead.issues);
++ return applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,physical:physicalRead.physical,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger);
+ }
+-export function productionInputFrame(intake,s,ledger){return canonicalInput({releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
++export function productionInputFrame(intake,s,ledger){return canonicalInput({physicalReadSource:planningPhysicalFixture,releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
+ export function productionInputReducer(s,a){
+  if(a.type==='ACK')return {...s,ack:a.value};
+  if(a.type==='ERROR')return {...s,error:a.value};
+--- ProductionPlanningPreparation.jsx.修前
++++ ProductionPlanningPreparation.jsx.修后
+@@ -3,7 +3,7 @@
+ import ProductionFrozenSimulation from './ProductionFrozenSimulation.jsx';
+ import {useWorkspaceReducer,useWorkspaceState} from '../../shared/WorkspaceSession';
+ import {initialProductionInputs,productionInputReducer,productionInputFrame,inputDigest} from './productionPlanningInputs';
+-const scenarios=[['normal','当前依据完整'],['missing','来源集合未完整返回'],['changed','当前规格已变更'],['qualification','实际员工资格失效'],['unknown','库存原量未知'],['short','其他预留增加，材料不足'],['quality','材料生产用途受限'],['newBooking','读取后新增资源预约（须重读）'],['expired','来源已超过有效时段']];
++const scenarios=[['normal','当前依据完整'],['missing','来源集合未完整返回'],['changed','当前规格已变更'],['qualification','实际员工资格失效'],['unknown','库存原量未知'],['short','其他预留增加，材料不足'],['quality','材料生产用途受限'],['newBooking','读取后新增资源预约（须重读）'],['expired','来源已超过有效时段'],['physicalMissing','实物分组或准确选择尚未取得']];
+ export default function ProductionPlanningPreparation({intake,productionSource}){
+  const [s,dispatch]=useWorkspaceReducer(`pln02-inputs:${intake.productionOrderId}`,productionInputReducer,initialProductionInputs),[busy,setBusy]=useState(false),busyRef=useRef(false);
+  const [releaseLedger,releaseDispatch]=useWorkspaceReducer(`pln02-release:${intake.productionOrderId}`,productionReleaseReducer,initialProductionRelease);
+@@ -22,7 +22,7 @@
+  {body?.issues?.length>0&&<div className="sources-alert"><strong>当前需要先处理</strong><ul>{body.issues.map(x=><li key={x}>{x}</li>)}</ul></div>}
+  {releaseLedger.pending&&<p className="sources-alert">原排程释放结果未知，请到候选区按原编号查询；不把已更新的预约或预留提前展示成确定结果。</p>}
+  {!releaseLedger.pending&&body?.resources&&<><p className="sources-eyebrow">本次读取业务时点 {body.capture.readClock.replace('T',' ')} · 来源有效至 {body.capture.expiresAt.replace('T',' ')}</p><h3>{fresh?'本单资源与实际作业资格':'上次读取的资源与资格（已失效）'}</h3><div className="sources-table-scroll"><table><thead><tr><th>当前资源</th><th>承担工序</th><th>当前读取结果</th></tr></thead><tbody>{body.resources.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.nodes.map(n=>intake.production.operations.find(x=>x.nodeKey===n)?.name??'工序未核齐').join('、')}</td><td>{r.predicatesComplete?`已核完整预约${r.bookings.length}项、占用${r.holds.length}项`:'集合尚未读齐'}{r.qualification&&<small>资格{r.qualification.state==='qualified'?'有效':'失效'} · 任职{r.employment.state==='eligible'?'可用于本次生产':'未满足'}</small>}</td></tr>)}</tbody></table></div>
+- <h3>{fresh?'本单材料预算':'上次读取的材料预算（已失效）'}</h3><dl className="facts sources-facts"><div><dt>当前原库存</dt><dd>{body.material.quantity??'未知'} 千克</dd></div><div><dt>{body.localReleaseVersion?'当前全部有效预留':'其他有效预留'}</dt><dd>{body.material.otherReserved??'未知'} 千克</dd></div><div><dt>当前可用于预算</dt><dd>{body.material.available??'未知'} 千克</dd></div><div><dt>本单挤压需料</dt><dd>{body.material.recipe.requiredQuantity} 千克</dd></div></dl><p className="inline-note">320千克来自本例物料清单的100支生产需料，不是产品重量；只对挤压计一次，不把三工序相加成960千克。冻结不预留、不领料、不扣库存。</p>
++ <h3>{fresh?'本单材料预算':'上次读取的材料预算（已失效）'}</h3><dl className="facts sources-facts"><div><dt>当前原库存</dt><dd>{body.material.quantity??'未知'} 千克</dd></div><div><dt>{body.localReleaseVersion?'当前全部有效预留':'其他有效预留'}</dt><dd>{body.material.otherReserved??'未知'} 千克</dd></div><div><dt>当前可用于预算</dt><dd>{body.material.available??'未知'} 千克</dd></div><div><dt>本单挤压需料</dt><dd>{body.material.recipe.requiredQuantity} 千克</dd></div></dl>{body.material.physical&&<><h3>本单领料实物依据</h3><p>原料当前实测{body.material.physical.pieceCount}根；{!body.material.physical.availability.complete?'已读部分实物预约':body.localReleaseVersion?'当前全部实物预约':'其他原预约占用'}{body.material.physical.availability.reservedPieceCount}根。{body.localReleaseVersion?(body.material.physical.currentReleaseMemberIds?.length?<>本单已按原释放固定{body.material.physical.currentReleaseMemberIds.length}根，不能再选同批原料。</>:<>原释放未提供实物子预约，不能补根数或办理领料。</>):<>本单明确选择{body.material.physical.plannedMemberIds.length}根，逐根实测合计{body.material.recipe.requiredQuantity}千克。</>}不按千克数折算根数或产品支数。</p></>}<p className="inline-note">320千克来自本例物料清单的100支生产需料，不是产品重量；只对挤压计一次，不把三工序相加成960千克。冻结不预留、不领料、不扣库存。</p>
+  <details className="sources-original"><summary>核对本次来源、版本与完整集合</summary><pre>{JSON.stringify(body,null,2)}</pre></details></>}
+  {s.pending?<div className="sources-alert" role="status"><h3>原冻结结果仍待核</h3><p>原尝试 {s.pending.key}；保留原输入，不重新冻结。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',completed:false})}>核对原冻结：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',completed:true})}>核对原冻结：取得原成功回执</button></div></div>:<>
+  <p id="production-input-status" role="status">{ready?'本次完整来源已取得，可以冻结本单输入；冻结不会生成排程安排或独立批准。':alreadyFrozen?'本份输入已经冻结，请核原快照；继续仿真须沿本次固定输入。':'本单完整且有效的当前输入尚未就绪，暂不能冻结。'}</p>
+--- productionScheduleReleaseModel.js.修前
++++ productionScheduleReleaseModel.js.修后
+@@ -1,3 +1,4 @@
++import {planningPhysicalIssues} from './planningPhysicalSource';
+ import fixture from './planningReleaseReadFixture.json';
+ import {canonicalInput} from './productionPlanningInputs';
+ import {approvalValidity,reviewScope} from './productionCandidateReviewModel';
+@@ -32,6 +33,7 @@
+  if(!c.current?.complete||!Array.isArray(c.current.resources)||c.current.resources.some(r=>!r.predicatesComplete||!Array.isArray(r.bookings)||!Array.isArray(r.holds)))issues.push('当前资源、资格、材料或完整约束集合尚未就绪。');
+  if(intent&&s.releases.some(r=>r.candidateAssignmentIds.some(id=>intent.candidateAssignmentIds.includes(id))||r.assignments.some(a=>intent.candidateDetails.some(x=>x.workOperationId===a.workOperationId))))issues.push('本单这些工序已整量安排，不能换候选或换键再派同一数量。');
+  const m=c.current?.material;if(!m||q(m.quantity)===null||q(m.otherReserved)===null||q(m.recipe?.requiredQuantity)===null||q(m.quantity)-q(m.otherReserved)<q(m.recipe.requiredQuantity))issues.push('当前材料可用量不足或原数量未知，不能正式预留。');
++ if(c.current?.material)issues.push(...planningPhysicalIssues(c.current.material.physical,c.current.material,c.current.productionOrderId,s.clock));
+  return {...read,complete:issues.length===0,issues:[...new Set(issues)],current:clone(c.current??null),intent:clone(intent),approval:c.request?.approval?clone(c.request.approval):null,reviewRequestId:c.request?.id??null,clock:s.clock};
+ }
+ export function productionReleaseReducer(s,a){
+@@ -55,7 +57,7 @@
+   assignments.push({id:assignmentId,version:'1',releaseId:id,releaseItemId:itemId,revisionId,candidateAssignmentId:candidate.id,workOperationId:candidate.workOperationId,name:candidate.name,quantity:clone(candidate.quantity),start:candidate.start,end:candidate.end,primaryResourceId:candidate.primaryResourceId,equipmentId:current.current.resources.find(r=>r.id===candidate.primaryResourceId)?.kind==='equipment'?candidate.primaryResourceId:null,state:'scheduled'});
+   items.push({id:itemId,releaseId:id,candidateAssignmentId:candidate.id,assignmentId,workOperationId:candidate.workOperationId});
+   for(const resourceId of candidate.resourceIds)bookings.push({id:`${assignmentId}-BOOK-${bookings.length+1}`,resourceId,start:candidate.start,end:candidate.end,assignmentId,workOperationId:candidate.workOperationId,candidateAssignmentId:candidate.id,releaseItemId:itemId,state:'active'});
+-  if(candidate.material)reservations.push({id:`${assignmentId}-RESERVATION`,assignmentId,workOperationId:candidate.workOperationId,candidateAssignmentId:candidate.id,releaseItemId:itemId,balanceId:candidate.material.balanceId,uom:candidate.material.uom,reservedQuantity:candidate.material.quantity,fulfilledQuantity:'0',state:'active'});
++  if(candidate.material){const physical=current.current.material.physical,reservationId=`${assignmentId}-RESERVATION`,memberIds=[...physical.plannedMemberIds];reservations.push({id:reservationId,version:'1',assignmentId,workOperationId:candidate.workOperationId,candidateAssignmentId:candidate.id,releaseItemId:itemId,balanceId:candidate.material.balanceId,uom:candidate.material.uom,uomId:physical.uomId,reservedQuantity:candidate.material.quantity,fulfilledQuantity:'0',releasedQuantity:'0',initialPieceCount:String(memberIds.length),fulfilledPieceCount:'0',releasedPieceCount:'0',physicalMemberIds:memberIds,dimensionReservation:{id:`${reservationId}-DIMENSION`,version:'1',parentReservationId:reservationId,dimensionBalanceId:physical.dimensionBalance.id,dimensionGroupId:physical.dimensionGroup.id,initialPieceCount:String(memberIds.length),fulfilledPieceCount:'0',releasedPieceCount:'0',initialNativeQuantity:candidate.material.quantity,fulfilledNativeQuantity:'0',releasedNativeQuantity:'0',memberIds:[...memberIds],availabilityId:physical.availability.id,availabilityVersionBefore:physical.availability.version,availabilityVersionAfter:(BigInt(physical.availability.version)+1n).toString()},state:'active'});}
+  }
+  const consumedBinding={bindingId:current.approval.bindingId,expectedVersion:current.approval.bindingVersion,afterVersion:(BigInt(current.approval.bindingVersion)+1n).toString(),decisionId:current.approval.decisionId,reviewRequestId:current.reviewRequestId};
+  const release={id,key:a.key,receiptId:`${a.key}-RECEIPT`,productionOrderId:current.productionOrderId,releasedRevisionId:revisionId,candidateAssignmentIds:clone(current.intent.candidateAssignmentIds),candidateRevision:clone(current.intent.candidateRevision),inputSnapshotId:current.intent.inputSnapshotId,inputDigest:current.intent.inputDigest,simulationId:current.intent.simulationId,intentCanonical:a.intentCanonical,request:{business:{businessDate:current.intent.businessDate,reason:current.intent.reason,payload:releasePayload(current.intent)}},executedBy:clone(current.actor),completedAt:s.clock,consumedBinding,items,assignments,bookings,reservations,startConditions:[],customerEligibility:clone(current.customerEligibility),currentRead:clone(current),outbox:[{id:`${a.key}-EVENT`,type:'schedule.released',releaseId:id}],result:{releaseId:id,releasedRevisionId:revisionId,assignmentCount:assignments.length,bookingCount:bookings.length,reservationCount:reservations.length,conditionalAssignmentCount:0,customerEligibility:clone(current.customerEligibility)},localOnly:true};
+--- productionReleaseFacts.js.修前
++++ productionReleaseFacts.js.修后
+@@ -7,7 +7,7 @@
+  for(const release of releases){
+   for(const assignment of release.assignments){const op=x.operations.find(o=>o.id===assignment.workOperationId);if(op){op.state='scheduled';op.scheduleAssignmentId=assignment.id;}}
+   for(const booking of release.bookings){const resource=x.resources.find(r=>r.id===booking.resourceId);if(resource){resource.bookings.push(clone(booking));resource.constraintsEpoch=(BigInt(resource.constraintsEpoch)+1n).toString();}}
+-  for(const reservation of release.reservations){if(reservation.balanceId===x.material.balanceId){x.material.reservationPredicate.rows.push({id:reservation.id,quantity:reservation.reservedQuantity});x.material.otherReserved=decimal(units(x.material.otherReserved)+units(reservation.reservedQuantity));}}
++  for(const reservation of release.reservations){if(reservation.balanceId===x.material.balanceId){x.material.reservationPredicate.rows.push({id:reservation.id,quantity:reservation.reservedQuantity});x.material.otherReserved=decimal(units(x.material.otherReserved)+units(reservation.reservedQuantity));const p=x.material.physical;if(p&&reservation.dimensionReservation){for(const member of p.members)if(reservation.physicalMemberIds.includes(member.id))member.reservationId=reservation.id;p.availability.reservedPieceCount=(BigInt(p.availability.reservedPieceCount)+BigInt(reservation.initialPieceCount)).toString();p.availability.version=reservation.dimensionReservation.availabilityVersionAfter;p.otherReservations.push({id:reservation.id,nativeQuantity:reservation.reservedQuantity,memberIds:[...reservation.physicalMemberIds]});p.currentReleaseMemberIds=[...(p.currentReleaseMemberIds||[]),...reservation.physicalMemberIds];p.plannedMemberIds=[];}else if(p){p.sourceComplete=false;p.availability.complete=false;x.complete=false;x.issues=[...x.issues,'原排程预留未带实物子预约，保持原记录不补根数；请交计划和仓储岗按实际原件接续。'];}}}
+  }
+  x.material.available=decimal(units(x.material.quantity)-units(x.material.otherReserved));x.localReleaseVersion=ledger.version;if(units(x.material.available)<units(x.material.recipe.requiredQuantity)){x.complete=false;x.issues=[...x.issues,'本单已安排并预留材料，当前剩余量不足以再次按原整量冻结；请核原安排，不重新派工。'];}return x;
+ }
+--- ProductionScheduleRelease.jsx.修前
++++ ProductionScheduleRelease.jsx.修后
+@@ -14,7 +14,7 @@
+  <p>执行岗位：赵调度 · 排程执行岗（合成）；本次沿原批准范围整单采纳，不能在此编辑候选时间、资源或数量。</p>
+  <details className="product-page-intro"><summary>核对执行条件与本岗权限</summary><div className="sources-form-grid"><label>执行条件案例<select value={ledger.scenario} disabled={!!ledger.pending} onChange={e=>dispatch({type:'CURRENT',value:{scenario:e.target.value}})}>{scenarios.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label className="sources-confirm"><input type="checkbox" checked={ledger.canRead} onChange={e=>dispatch({type:'CURRENT',value:{canRead:e.target.checked}})}/>执行岗读取原排程释放回执</label><label className="sources-confirm"><input type="checkbox" checked={ledger.canRelease} onChange={e=>dispatch({type:'CURRENT',value:{canRelease:e.target.checked}})}/>执行岗整单释放权限</label></div><p>独立的本地合成排程用途准入/权限读取，不复用生产来源发布时的客户准入；不是正式IAM或现代读取服务。缺项、变化、未知一律先核清。</p></details>
+  {!ledger.canRead?<p role="status">当前执行岗无权读取原排程释放回执，原安排与回执仍保留。</p>:ledger.pending?<div className="sources-alert" role="status"><h4>原排程释放结果仍待核</h4><p>原执行编号 {ledger.pending.key}；不展示猜测数量、不重新安排或预留。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',canRead,completed:false})}>核对原释放：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',canRead,completed:true})}>核对原释放：取得原确定回执</button></div></div>:release?<>
+- <h4>本单三道工序已安排</h4><dl className="facts sources-facts"><div><dt>正式安排</dt><dd>{release.result.assignmentCount}条</dd></div><div><dt>资源预约</dt><dd>{release.result.bookingCount}项</dd></div><div><dt>材料预留</dt><dd>{totals.reserved}千克 · {release.result.reservationCount}项</dd></div><div><dt>原实物库存</dt><dd>{release.currentRead.current.material.quantity}千克 · 未因预留扣减</dd></div></dl>
++ <h4>本单三道工序已安排</h4><dl className="facts sources-facts"><div><dt>正式安排</dt><dd>{release.result.assignmentCount}条</dd></div><div><dt>资源预约</dt><dd>{release.result.bookingCount}项</dd></div><div><dt>材料预留</dt><dd>{totals.reserved}千克 · {release.result.reservationCount}项</dd></div><div><dt>本单原料实物预约</dt><dd>{release.reservations.every(m=>m.dimensionReservation)?release.reservations.map(m=>m.initialPieceCount+'根').join('、'):'实物预约明细尚未取得'}</dd></div><div><dt>原实物库存</dt><dd>{release.currentRead.current.material.quantity}千克 · 未因预留扣减</dd></div></dl>
+  <div className="sources-table-scroll"><table><thead><tr><th>已安排工序</th><th>计划主量</th><th>正式起止</th><th>预约资源</th></tr></thead><tbody>{release.assignments.map(x=><tr key={x.id}><td>{x.name}</td><td>{x.quantity.value}支</td><td><small>{businessTime(x.start)}</small><small>{businessTime(x.end)}</small></td><td>{release.bookings.filter(b=>b.assignmentId===x.id).map(b=>release.currentRead.current.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</td></tr>)}</tbody></table></div>
+  <p className="inline-note">本次已预留{totals.reserved}千克，原其他有效预留{totals.otherReserved}千克，加总{totals.totalReserved}千克；实物仍{totals.stock}千克，剩余可分配{totals.available}。预留不是领料、实际耗用或开工。</p>
+  <p>下一责任：仓储岗核本单预留及质量后另办领用；现场岗核正式安排、实际员工与当前占用，再登记接受和开工。当前没有实际开工或实物出库。</p>
+--- ProductionReleasedHandoff.jsx.修前
++++ ProductionReleasedHandoff.jsx.修后
+@@ -13,7 +13,7 @@
+  <section className="surface handoff-role"><div className="sources-form-grid"><label>本次接单岗位<select value={s.role} disabled={!!s.pending} onChange={e=>dispatch({type:'CURRENT',role:e.target.value})}>{Object.entries(handoffActors).map(([key,a])=><option key={key} value={key}>{a.roleName} · {a.displayName}</option>)}</select></label></div><details className="product-page-intro"><summary>核对本岗读取与接单权限</summary><label className="sources-confirm"><input type="checkbox" checked={s.canRead} onChange={e=>dispatch({type:'CURRENT',canRead:e.target.checked})}/>本岗读取同单派工及原接单回执</label><label className="sources-confirm"><input type="checkbox" checked={s.canAccept} onChange={e=>dispatch({type:'CURRENT',canAccept:e.target.checked})}/>本岗确认接收职责内待办</label></details></section>
+  {!s.canRead||read.status!=='confirmed'?<section className="surface" role="status"><h2>{!s.canRead?'当前无权读取本单派工和接单回执':messages[read.status]}</h2><p>保留原安排与接单记录；未核齐不显示零任务，也不新建另一张工单。</p><a className="button" href="#production-plan-intake">返回本单排程核原回执</a></section>:<>
+  <section className="surface"><div className="sources-section-heading"><h2>{s.role==='warehouse'?'本单材料领用待办':'本单三工序现场准备待办'}</h2><span className="sources-state">{s.pending?'原接单结果待核':receipt?'本岗已接单 · 实际任务待办':'待本岗核范围并接单'}</span></div><p>生产单 {read.productionOrderId} · 原释放登记 {at(read.completedAt)} · {role.displayName}按本岗范围接单。</p>
+- {s.role==='warehouse'?<>{scope.reservations.map(m=><article className="surface handoff-material" key={m.id}><h3>{scope.assignments.find(a=>a.id===m.assignmentId)?.name}用料预留</h3><dl className="facts sources-facts"><div><dt>本单预留量</dt><dd>{m.reservedQuantity}千克</dd></div><div><dt>预留已履行量</dt><dd>{m.fulfilledQuantity}千克</dd></div><div><dt>实际领料</dt><dd>尚未取得本单领料回执</dd></div><div><dt>原实物库存</dt><dd>{read.materialAtRelease.quantity}千克 · 释放时未扣减</dd></div></dl><p>待仓储岗核当前原库存、完整预留、质量用途、库位/批次及实际受领责任，再办理这份预留的领用。</p></article>)}</>:<div className="handoff-operations">{scope.assignments.map(a=><article className="surface" key={a.id}><h3>{a.name} · {a.quantity.value}支</h3><p>计划 {at(a.start)}—{at(a.end)}</p><p>已预约：{scope.bookings.filter(b=>b.assignmentId===a.id).map(b=>read.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</p><p>实际开工：尚未取得本单开工回执。</p></article>)}</div>}
++ {s.role==='warehouse'?<>{scope.reservations.map(m=><article className="surface handoff-material" key={m.id}><h3>{scope.assignments.find(a=>a.id===m.assignmentId)?.name}用料预留</h3><dl className="facts sources-facts"><div><dt>本单预留量</dt><dd>{m.reservedQuantity}千克</dd></div><div><dt>预留已履行量</dt><dd>{m.fulfilledQuantity}千克</dd></div><div><dt>原释放实物预约</dt><dd>{m.dimensionReservation?`${m.initialPieceCount}根 · 对应本单重量预留`:'实物预约明细尚未取得，不能只按重量领料'}</dd></div><div><dt>实际领料</dt><dd>尚未取得本单领料回执</dd></div><div><dt>原实物库存</dt><dd>{read.materialAtRelease.quantity}千克 · 释放时未扣减</dd></div></dl><p>待仓储岗核当前原库存、完整预留、质量用途、库位/批次及实际受领责任，再办理这份预留的领用。</p></article>)}</>:<div className="handoff-operations">{scope.assignments.map(a=><article className="surface" key={a.id}><h3>{a.name} · {a.quantity.value}支</h3><p>计划 {at(a.start)}—{at(a.end)}</p><p>已预约：{scope.bookings.filter(b=>b.assignmentId===a.id).map(b=>read.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</p><p>实际开工：尚未取得本单开工回执。</p></article>)}</div>}
+  {s.role==='shop'&&<p className="sources-alert">开工前仍须核前序实际交接、质量用途、真实员工与班次资格、模具到位、材料实际可用及当前完整占用；不能把计划预约当作当前空闲。</p>}
+  <details className="sources-original"><summary>核对本岗准确安排、预留与原释放范围</summary><pre>{JSON.stringify(scope,null,2)}</pre></details>
+  {s.pending?<div className="sources-alert" role="status"><h3>原接单结果仍待核</h3><p>原编号 {s.pending.key}；只能查原接单，不再登记。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',source:read,completed:false})}>核对原接单：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',source:read,completed:true})}>核对原接单：取得原确定回执</button></div></div>:receipt?<><p className="inline-note">{receipt.acceptedBy.displayName}已接收本岗待办：{receipt.note}。实际任务尚未完成，未生成领料或开工事实。</p><details className="sources-original"><summary>核对本岗原接单回执与待办状态</summary><pre>{JSON.stringify(receipt,null,2)}</pre></details></>:<><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',source:read})}>核对本岗完整交接范围</button></div>{!fresh&&<p role="status">先核本次完整范围和原修订，再确认接单。</p>}<label>本岗接单说明<textarea value={s.note} maxLength={1000} onChange={e=>dispatch({type:'NOTE',value:e.target.value})}/></label><label className="sources-confirm"><input type="checkbox" checked={s.ack} disabled={!fresh||!s.canAccept} onChange={e=>dispatch({type:'ACK',value:e.target.checked})}/>确认只接收本岗待办，实际领料、受领和开工另按原件办理</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read})}>{s.role==='warehouse'?'接收本单仓储待办':'接收本单现场待办'}</button><button className="button" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read,unknown:true})}>演示接单后结果未知</button></div></>}
+--- productionReleasedHandoffModel.js.修前
++++ productionReleasedHandoffModel.js.修后
+@@ -22,7 +22,7 @@
+   if(!op||a.releaseId!==release.id||a.revisionId!==release.releasedRevisionId||a.version!=='1'||a.state!=='scheduled'||a.workOperationId!==candidate.workOperationId||!same(a.quantity,candidate.quantity)||a.start!==candidate.start||a.end!==candidate.end||a.name!==candidate.name||a.primaryResourceId!==candidate.primaryResourceId||a.equipmentId!==(snapshot.sources.resources.find(r=>r.id===candidate.primaryResourceId)?.kind==='equipment'?candidate.primaryResourceId:null)||!item||item.releaseId!==release.id||item.assignmentId!==a.id||item.candidateAssignmentId!==candidate.id||item.workOperationId!==a.workOperationId)return invalid();
+   const resourceRows=bookings.filter(x=>x.assignmentId===a.id);expectedBookings+=candidate.resourceIds.length;
+   if(!same(resourceRows.map(x=>x.resourceId).sort(),[...candidate.resourceIds].sort())||resourceRows.some(x=>x.workOperationId!==a.workOperationId||x.candidateAssignmentId!==candidate.id||x.releaseItemId!==item.id||x.start!==candidate.start||x.end!==candidate.end||x.state!=='active'))return invalid();
+-  const materials=reservations.filter(x=>x.assignmentId===a.id);if(candidate.material){expectedReservations++;if(materials.length!==1)return invalid();const m=materials[0];if(m.workOperationId!==a.workOperationId||m.candidateAssignmentId!==candidate.id||m.releaseItemId!==item.id||m.balanceId!==candidate.material.balanceId||m.uom!==candidate.material.uom||m.reservedQuantity!==candidate.material.quantity||m.fulfilledQuantity!=='0'||m.state!=='active')return invalid();}else if(materials.length)return invalid();
++  const materials=reservations.filter(x=>x.assignmentId===a.id);if(candidate.material){expectedReservations++;if(materials.length!==1)return invalid();const m=materials[0];if(m.workOperationId!==a.workOperationId||m.candidateAssignmentId!==candidate.id||m.releaseItemId!==item.id||m.balanceId!==candidate.material.balanceId||m.uom!==candidate.material.uom||m.reservedQuantity!==candidate.material.quantity||m.fulfilledQuantity!=='0'||m.state!=='active')return invalid();if(m.dimensionReservation||m.physicalMemberIds||m.initialPieceCount){const d=m.dimensionReservation,p=snapshot.sources.material.physical;if(!d||!p||!d.id||!(/^[1-9][0-9]*$/).test(d.version)||!(/^[1-9][0-9]*$/).test(m.version)||m.uomId!==p.uomId||!Array.isArray(m.physicalMemberIds)||!same(m.physicalMemberIds,p.plannedMemberIds)||!same(d.memberIds,m.physicalMemberIds)||m.initialPieceCount!==String(m.physicalMemberIds.length)||d.initialPieceCount!==m.initialPieceCount||d.parentReservationId!==m.id||d.dimensionBalanceId!==p.dimensionBalance.id||d.dimensionGroupId!==p.dimensionGroup.id||d.availabilityId!==p.availability.id||d.availabilityVersionBefore!==p.availability.version||!(/^[1-9][0-9]*$/).test(d.availabilityVersionAfter)||BigInt(d.availabilityVersionAfter)!==BigInt(d.availabilityVersionBefore)+1n||d.initialNativeQuantity!==m.reservedQuantity||d.fulfilledNativeQuantity!=='0'||d.fulfilledPieceCount!=='0'||m.fulfilledPieceCount!=='0')return invalid();}}else if(materials.length)return invalid();
+  }
+  if(bookings.length!==expectedBookings||reservations.length!==expectedReservations||startConditions.length!==0)return invalid();
+  return {status:'confirmed',productionOrderId:intake.productionOrderId,releaseId:release.id,releaseReceiptId:release.receiptId,releasedRevisionId:release.releasedRevisionId,sourceReceiptId:intake.receiptId,inputSnapshotId:snapshot.id,inputDigest:snapshot.inputDigest,completedAt:release.completedAt,assignments:clone(assignments),bookings:clone(bookings),reservations:clone(reservations),sourceRows:clone(intake.rows),operations:clone(intake.production.operations),resources:snapshot.sources.resources.map(x=>({id:x.id,name:x.name,kind:x.kind})),materialAtRelease:clone(release.currentRead.current.material),localOnly:true};
+--- ProductionCandidateReview.jsx.修前
++++ ProductionCandidateReview.jsx.修后
+@@ -25,7 +25,7 @@
+  {pending?<div className="sources-alert" role="status"><h3>原审核结果仍待核</h3><p>原尝试 {s.pending.key}；只能查原决定，不能再批准一次。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',...context,completed:false})}>核对原审核：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',...context,completed:true})}>核对原审核：取得原确定回执</button></div></div>:<>
+  {request.status==='pending'&&<><label>独立审核意见<textarea value={s.opinion} onChange={e=>dispatch({type:'TEXT',key:'opinion',value:e.target.value})}/></label><div className="sources-actions"><button className="button primary" disabled={!actor.review||busy} onClick={()=>dispatch({type:'DECIDE',...context,approved:true})}>独立审核通过</button><button className="button" disabled={!actor.review||busy} onClick={()=>dispatch({type:'DECIDE',...context,approved:false})}>退回计划岗补齐</button><button className="button" disabled={!actor.review||busy} onClick={()=>dispatch({type:'DECIDE',...context,approved:true,unknown:true})}>演示审核后结果未知</button></div></>}
+  {request.decisions.map(x=><div className="inline-note" key={x.id}>原审核决定：{x.status==='approved'?'通过':'退回'} · {x.reviewer.displayName} · {x.opinion}</div>)}
+- {request.approval&&!adopted&&<><p className={validity.valid?'inline-note':'sources-alert'} role="status">{validity.message}</p>{request.approval.active&&<button className="button" disabled={!actor.revoke} onClick={()=>dispatch({type:'REVOKE',...context})}>撤销本候选独立批准</button>}</>}
++ {request.approval&&!adopted&&!releaseLedger?.pending&&<><p className={validity.valid?'inline-note':'sources-alert'} role="status">{validity.message}</p>{request.approval.active&&<button className="button" disabled={!actor.revoke} onClick={()=>dispatch({type:'REVOKE',...context})}>撤销本候选独立批准</button>}</>}
+  </>}
+  <details className="sources-original"><summary>核对原审核申请、决定与范围绑定</summary><pre>{JSON.stringify(viewRequest,null,2)}</pre></details>
+  </>}
+--- ProductionFrozenSimulation.jsx.修前
++++ ProductionFrozenSimulation.jsx.修后
+@@ -11,7 +11,7 @@
+  async function simulate(unknown){if(busyRef.current||!snapshot||!canRead||!s.canSimulate||s.pending||result)return;busyRef.current=true;setBusy(true);const frozen=snapshot;try{const outcome=await simulateProductionSnapshot(frozen);dispatch({type:'COMMIT',snapshot:frozen,inputDigest:frozen.inputDigest,result:outcome,unknown,canRead});}catch{dispatch({type:'ERROR',value:'本次仿真未形成确定结果，请保留所选固定输入核对。'});}finally{busyRef.current=false;setBusy(false);}}
+  if(!canRead)return <section className="surface intake-next"><h2>本单固定输入仿真</h2><p>当前无权读取原输入和仿真回执。</p></section>;
+  return <section className="surface intake-next intake-simulation"><div className="sources-section-heading"><h2>本单固定输入仿真</h2><span className="sources-state">{s.pending?'原仿真结果待核':releaseLedger?.pending?'原候选释放待核':adopted?'原候选已采纳 · 安排见回执':result?.state==='feasible'?'可行候选 · 未正式安排':['blocked','infeasible'].includes(result?.state)?'原输入下无可用空档':result?.state==='incomplete'?'原仿真输入未齐':'尚未仿真'}</span></div>
+- <div className="sources-form-grid"><label>用于仿真的固定输入<select disabled={busy||!!s.pending} value={s.selectedSnapshotId} onChange={e=>dispatch({type:'SELECT',id:e.target.value})}>{snapshots.map((x,i)=><option key={x.id} value={x.id}>第{i+1}份 · {x.id}</option>)}</select></label></div>
++ <div className="sources-form-grid"><label>用于仿真的固定输入<select disabled={busy||!!s.pending||!!releaseLedger?.pending} value={s.selectedSnapshotId} onChange={e=>dispatch({type:'SELECT',id:e.target.value})}>{snapshots.map((x,i)=><option key={x.id} value={x.id}>第{i+1}份 · {x.id}</option>)}</select></label></div>
+  <details className="product-page-intro"><summary>核对原算法、参数与仿真岗位</summary><p>仿真只使用所选快照当时固定的参数；不重新读取当前资源补旧输入。</p><label className="sources-confirm"><input type="checkbox" checked={s.canSimulate} onChange={e=>dispatch({type:'PERMISSION',value:e.target.checked})}/>本岗执行排程仿真</label>{rules?<><p>有限顺序算法 · 原交期 {time(rules.dueAt)}；能耗模型未提供，能耗不参与本例目标。</p><div className="sources-table-scroll"><table><thead><tr><th>工序</th><th>原速率</th><th>换型准备</th><th>前序后等待</th></tr></thead><tbody>{rules.profiles.map(p=><tr key={p.nodeKey}><td>{snapshot.sources.operations.find(x=>x.nodeKey===p.nodeKey)?.name??'未对应工序'}</td><td>{p.ratePerHour}支/小时</td><td><small className="simulation-mobile-label">换型准备</small>{p.setupMinutes}分钟</td><td><small className="simulation-mobile-label">前序后等待</small>{p.waitAfterPredecessorMinutes}分钟</td></tr>)}</tbody></table></div></>:<p>原快照没有固定本例可执行参数，仿真会明确返回输入不完整。</p>}</details>
+  {!s.canSimulate&&<p role="status">当前岗位不能执行新仿真，可在获权范围查看既有结果。</p>}
+  {s.pending?<div className="sources-alert" role="status"><h3>原仿真结果仍待核</h3><p>原尝试 {s.pending.key}；不得换快照重新计算来代替查询。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',completed:false,canRead})}>核对原仿真：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',completed:true,canRead})}>核对原仿真：取得原成功回执</button></div></div>:<div className="sources-actions"><button className="button primary" disabled={busy||!snapshot||!s.canSimulate||!!result} onClick={()=>simulate(false)}>{busy?'正在核原输入…':result?'本份输入已有原仿真':'按本份固定输入仿真'}</button><button className="button" disabled={busy||!snapshot||!s.canSimulate||!!result} onClick={()=>simulate(true)}>演示仿真后结果未知</button></div>}
+--- planningPhysicalReadFixture.json.修前
++++ planningPhysicalReadFixture.json.修后
+@@ -0,0 +1,549 @@
++{
++  "localOnly": true,
++  "scope": "本例普通仓储当前实物逐根测量及已认可同长分组；50根/500千克是本独立合成读取事实，不由总千克数折算根数，不回填旧快照",
++  "productionOrderId": "DEMO-PLN01-PRODUCTION-ORDER-A",
++  "balanceId": "DEMO-PLN01-BALANCE-AL6063",
++  "balanceVersion": "9",
++  "lotId": "DEMO-PLN01-LOT-6063",
++  "warehouseId": "DEMO-PLN01-RAW-WAREHOUSE",
++  "locationId": "DEMO-PLN01-RAW-LOCATION-A",
++  "ownershipId": "DEMO-PLN01-RAW-OWNER",
++  "uom": "kg",
++  "sourceComplete": true,
++  "pieceCount": "50",
++  "dimensionGroup": {
++    "id": "DEMO-PLN01-RAW-GROUP-6000",
++    "lengthMm": "6000",
++    "sourceKind": "approved_attestation",
++    "documentRevisionId": "DEMO-PLN01-RAW-GROUP-ATTESTATION-R1",
++    "independentApprovalId": "DEMO-PLN01-RAW-GROUP-APPROVAL",
++    "coveredMemberIds": [
++      "DEMO-PLN01-RAW-BAR-01",
++      "DEMO-PLN01-RAW-BAR-02",
++      "DEMO-PLN01-RAW-BAR-03",
++      "DEMO-PLN01-RAW-BAR-04",
++      "DEMO-PLN01-RAW-BAR-05",
++      "DEMO-PLN01-RAW-BAR-06",
++      "DEMO-PLN01-RAW-BAR-07",
++      "DEMO-PLN01-RAW-BAR-08",
++      "DEMO-PLN01-RAW-BAR-09",
++      "DEMO-PLN01-RAW-BAR-10",
++      "DEMO-PLN01-RAW-BAR-11",
++      "DEMO-PLN01-RAW-BAR-12",
++      "DEMO-PLN01-RAW-BAR-13",
++      "DEMO-PLN01-RAW-BAR-14",
++      "DEMO-PLN01-RAW-BAR-15",
++      "DEMO-PLN01-RAW-BAR-16",
++      "DEMO-PLN01-RAW-BAR-17",
++      "DEMO-PLN01-RAW-BAR-18",
++      "DEMO-PLN01-RAW-BAR-19",
++      "DEMO-PLN01-RAW-BAR-20",
++      "DEMO-PLN01-RAW-BAR-21",
++      "DEMO-PLN01-RAW-BAR-22",
++      "DEMO-PLN01-RAW-BAR-23",
++      "DEMO-PLN01-RAW-BAR-24",
++      "DEMO-PLN01-RAW-BAR-25",
++      "DEMO-PLN01-RAW-BAR-26",
++      "DEMO-PLN01-RAW-BAR-27",
++      "DEMO-PLN01-RAW-BAR-28",
++      "DEMO-PLN01-RAW-BAR-29",
++      "DEMO-PLN01-RAW-BAR-30",
++      "DEMO-PLN01-RAW-BAR-31",
++      "DEMO-PLN01-RAW-BAR-32",
++      "DEMO-PLN01-RAW-BAR-33",
++      "DEMO-PLN01-RAW-BAR-34",
++      "DEMO-PLN01-RAW-BAR-35",
++      "DEMO-PLN01-RAW-BAR-36",
++      "DEMO-PLN01-RAW-BAR-37",
++      "DEMO-PLN01-RAW-BAR-38",
++      "DEMO-PLN01-RAW-BAR-39",
++      "DEMO-PLN01-RAW-BAR-40",
++      "DEMO-PLN01-RAW-BAR-41",
++      "DEMO-PLN01-RAW-BAR-42",
++      "DEMO-PLN01-RAW-BAR-43",
++      "DEMO-PLN01-RAW-BAR-44",
++      "DEMO-PLN01-RAW-BAR-45",
++      "DEMO-PLN01-RAW-BAR-46",
++      "DEMO-PLN01-RAW-BAR-47",
++      "DEMO-PLN01-RAW-BAR-48",
++      "DEMO-PLN01-RAW-BAR-49",
++      "DEMO-PLN01-RAW-BAR-50"
++    ]
++  },
++  "dimensionBalance": {
++    "id": "DEMO-PLN01-RAW-DIM-BALANCE",
++    "version": "4",
++    "pieceCount": "50"
++  },
++  "availability": {
++    "id": "DEMO-PLN01-RAW-AVAILABILITY",
++    "version": "7",
++    "complete": true,
++    "reservedPieceCount": "18"
++  },
++  "members": [
++    {
++      "id": "DEMO-PLN01-RAW-BAR-01",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-01",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-02",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-02",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-03",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-03",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-04",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-04",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-05",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-05",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-06",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-06",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-07",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-07",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-08",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-08",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-09",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-09",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-10",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-10",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-11",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-11",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-12",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-12",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-13",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-13",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-14",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-14",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-15",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-15",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-16",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-16",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-17",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-17",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-18",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-18",
++      "reservationId": "DEMO-PLN01-EXISTING-RESERVATION-1"
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-19",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-19",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-20",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-20",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-21",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-21",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-22",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-22",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-23",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-23",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-24",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-24",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-25",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-25",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-26",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-26",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-27",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-27",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-28",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-28",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-29",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-29",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-30",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-30",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-31",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-31",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-32",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-32",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-33",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-33",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-34",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-34",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-35",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-35",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-36",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-36",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-37",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-37",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-38",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-38",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-39",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-39",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-40",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-40",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-41",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-41",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-42",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-42",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-43",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-43",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-44",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-44",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-45",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-45",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-46",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-46",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-47",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-47",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-48",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-48",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-49",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-49",
++      "reservationId": null
++    },
++    {
++      "id": "DEMO-PLN01-RAW-BAR-50",
++      "dimensionGroupId": "DEMO-PLN01-RAW-GROUP-6000",
++      "observedNativeQuantity": "10",
++      "uom": "kg",
++      "measurementId": "DEMO-PLN01-RAW-WEIGH-50",
++      "reservationId": null
++    }
++  ],
++  "plannedMemberIds": [
++    "DEMO-PLN01-RAW-BAR-19",
++    "DEMO-PLN01-RAW-BAR-20",
++    "DEMO-PLN01-RAW-BAR-21",
++    "DEMO-PLN01-RAW-BAR-22",
++    "DEMO-PLN01-RAW-BAR-23",
++    "DEMO-PLN01-RAW-BAR-24",
++    "DEMO-PLN01-RAW-BAR-25",
++    "DEMO-PLN01-RAW-BAR-26",
++    "DEMO-PLN01-RAW-BAR-27",
++    "DEMO-PLN01-RAW-BAR-28",
++    "DEMO-PLN01-RAW-BAR-29",
++    "DEMO-PLN01-RAW-BAR-30",
++    "DEMO-PLN01-RAW-BAR-31",
++    "DEMO-PLN01-RAW-BAR-32",
++    "DEMO-PLN01-RAW-BAR-33",
++    "DEMO-PLN01-RAW-BAR-34",
++    "DEMO-PLN01-RAW-BAR-35",
++    "DEMO-PLN01-RAW-BAR-36",
++    "DEMO-PLN01-RAW-BAR-37",
++    "DEMO-PLN01-RAW-BAR-38",
++    "DEMO-PLN01-RAW-BAR-39",
++    "DEMO-PLN01-RAW-BAR-40",
++    "DEMO-PLN01-RAW-BAR-41",
++    "DEMO-PLN01-RAW-BAR-42",
++    "DEMO-PLN01-RAW-BAR-43",
++    "DEMO-PLN01-RAW-BAR-44",
++    "DEMO-PLN01-RAW-BAR-45",
++    "DEMO-PLN01-RAW-BAR-46",
++    "DEMO-PLN01-RAW-BAR-47",
++    "DEMO-PLN01-RAW-BAR-48",
++    "DEMO-PLN01-RAW-BAR-49",
++    "DEMO-PLN01-RAW-BAR-50"
++  ],
++  "otherReservations": [
++    {
++      "id": "DEMO-PLN01-EXISTING-RESERVATION-1",
++      "nativeQuantity": "180",
++      "memberIds": [
++        "DEMO-PLN01-RAW-BAR-01",
++        "DEMO-PLN01-RAW-BAR-02",
++        "DEMO-PLN01-RAW-BAR-03",
++        "DEMO-PLN01-RAW-BAR-04",
++        "DEMO-PLN01-RAW-BAR-05",
++        "DEMO-PLN01-RAW-BAR-06",
++        "DEMO-PLN01-RAW-BAR-07",
++        "DEMO-PLN01-RAW-BAR-08",
++        "DEMO-PLN01-RAW-BAR-09",
++        "DEMO-PLN01-RAW-BAR-10",
++        "DEMO-PLN01-RAW-BAR-11",
++        "DEMO-PLN01-RAW-BAR-12",
++        "DEMO-PLN01-RAW-BAR-13",
++        "DEMO-PLN01-RAW-BAR-14",
++        "DEMO-PLN01-RAW-BAR-15",
++        "DEMO-PLN01-RAW-BAR-16",
++        "DEMO-PLN01-RAW-BAR-17",
++        "DEMO-PLN01-RAW-BAR-18"
++      ]
++    }
++  ],
++  "capturedAt": "2026-10-26T10:10:00+08:00",
++  "validUntil": "2026-10-26T11:10:00+08:00",
++  "uomId": "DEMO-PLN01-UOM-KG"
++}
+--- planningPhysicalSource.js.修前
++++ planningPhysicalSource.js.修后
+@@ -0,0 +1,17 @@
++import fixture from './planningPhysicalReadFixture.json';
++const clone=x=>JSON.parse(JSON.stringify(x));
++const q=x=>typeof x==='string'&&/^(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(x)?BigInt(x.split('.')[0])*1000000n+BigInt((x.split('.')[1]||'').padEnd(6,'0')):null;
++export const planningPhysicalFixture=fixture;
++export function planningPhysicalIssues(p,material,productionOrderId,clock){
++ const error='本单原料实物群组、逐根实测、完整预约或本次选择尚未准确核齐；不能从千克预算推根数或补子预约。';
++ try{
++ if(!p?.sourceComplete||!p.availability?.complete||p.productionOrderId!==productionOrderId||p.balanceId!==material.balanceId||p.balanceVersion!==material.version||p.lotId!==material.lotId||p.uom!==material.uom||!p.uomId||!p.warehouseId||!p.locationId||!p.ownershipId||!p.dimensionBalance?.id||!p.availability?.id||!(/^[1-9][0-9]*$/).test(p.dimensionBalance?.version)||!(/^[1-9][0-9]*$/).test(p.availability?.version))return [error];
++ if(clock&&(!Number.isFinite(Date.parse(clock))||!Number.isFinite(Date.parse(p.capturedAt))||!Number.isFinite(Date.parse(p.validUntil))||Date.parse(clock)<Date.parse(p.capturedAt)||Date.parse(clock)>=Date.parse(p.validUntil)))return [error];
++ const g=p.dimensionGroup,rows=p.members;if(!g?.id||q(g.lengthMm)===null||q(g.lengthMm)<=0n||g.sourceKind!=='approved_attestation'||!g.documentRevisionId||!g.independentApprovalId||!Array.isArray(rows)||!rows.length||new Set(rows.map(x=>x.id)).size!==rows.length||rows.some(x=>!x.id||!(x.reservationId===null||typeof x.reservationId==='string'&&x.reservationId.length)||x.dimensionGroupId!==g.id||!x.measurementId||x.uom!==material.uom||q(x.observedNativeQuantity)===null||q(x.observedNativeQuantity)<=0n)||String(rows.length)!==p.pieceCount||p.dimensionBalance.pieceCount!==p.pieceCount||g.coveredMemberIds.length!==rows.length||new Set(g.coveredMemberIds).size!==rows.length||rows.some(x=>!g.coveredMemberIds.includes(x.id))||rows.reduce((n,x)=>n+q(x.observedNativeQuantity),0n)!==q(material.quantity))return [error];
++ if(!Array.isArray(p.otherReservations)||!Array.isArray(p.plannedMemberIds)||!p.plannedMemberIds.length||new Set(p.plannedMemberIds).size!==p.plannedMemberIds.length)return [error];
++ const otherIds=p.otherReservations.flatMap(x=>x.memberIds);if(new Set(otherIds).size!==otherIds.length||String(otherIds.length)!==p.availability.reservedPieceCount||p.otherReservations.length!==material.reservationPredicate.rows.length||p.otherReservations.reduce((n,r)=>{if(!material.reservationPredicate.rows.some(x=>x.id===r.id&&q(x.quantity)===q(r.nativeQuantity)))throw Error('parent');if(!Array.isArray(r.memberIds)||!r.memberIds.length||r.memberIds.some(id=>!rows.some(x=>x.id===id&&x.reservationId===r.id)))throw Error('member');const sum=r.memberIds.reduce((n,id)=>n+q(rows.find(x=>x.id===id).observedNativeQuantity),0n);if(sum!==q(r.nativeQuantity))throw Error('amount');return n+sum;},0n)!==q(material.otherReserved)||rows.some(x=>x.reservationId&&!otherIds.includes(x.id)))return [error];
++ if(p.plannedMemberIds.some(id=>!rows.some(x=>x.id===id&&x.reservationId===null))||p.plannedMemberIds.reduce((n,id)=>n+q(rows.find(x=>x.id===id).observedNativeQuantity),0n)!==q(material.recipe.requiredQuantity))return [error];
++ return [];
++ }catch{return [error];}
++}
++export function readPlanningPhysicalSource(material,order,{missing=false,clock}={}){const physical=missing?null:clone(fixture);return {physical,issues:planningPhysicalIssues(physical,material,order,clock)};}
