@@ -1,0 +1,11 @@
+# DOC03闭包URI读取：根接管后的实施
+
+用户暂停五模块后，根直接补齐原DOC03问题单中当前consumer必需的非角色根Schema读取能力，不唤醒暂停模块。准确6个命令/56角色及906闭包资源的原catalog不改；未重命名URI或从URI伪造UUID。
+
+新增reader.readSchemaByUri(collectorCapability, opaqueFrame, exactSelection, uri)，与readSchema(id)共同读本服务当前head.schemas。URI仅精确匹配已登记Map；返回同一真实登记ID、完整canonicalSchemaBytes、Schema正文/摘要/来源、currentFrameDigest及限定标志。两条读路径先组装冻结返回值，再读取真实时钟，最后以opaque frame/epoch/head和时间界限作无后续外部调用的围栏，拒绝末时钟回调内撤权恢复的ABA；旧id读保持原功能。historical始终不作为current资格。
+
+根独立PID6426实际Ed25519签名准入/新namespace/tenant/登记，无私钥落盘。906资源逐个按URI核准确ID/原字节/摘要/tenant，按UUID读取逐对象一致；包含非56角色根的闭包URI实际正例。9类负向含未知URI、假cap、假frame、跨tenant/用途、ABA、replace旧帧、末第二clock ABA、同epoch期限到达。replace后ID实际变化，旧登记历史原文保持。原作者20项既有API套在新独立输出目录回归通过；该20项为作者套回归，不冒另20项根独审。完整结果与脚本在本目录。
+
+仅完成LOCAL登记读取接口，不授draft_kind登记、真实query执行、工资resolver/业务原件、企业IAM、批准或原生Dataset/Template发布，不增完整LOCAL23或263状态。下一由根接本域consumer，将闭包读取用于准确命令Schema校验及真实候选办理；不再把此项排给暂停模块。
+
+实现SHA：e25a0a4b270155b763b8cda174533860d04e715a6c9c6c4d35fd0187da109465

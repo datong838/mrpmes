@@ -1,0 +1,9 @@
+# 实际登记Schema的标准校验引擎
+
+根新增payrollReportDefinitionRegisteredValidation.mjs。依赖精确锁定ajv8.20.0与ajv-formats3.0.1，使用Ajv2020与完整格式校验；仅装载真实登记consumer返回、已与所选合同逐字对应的闭包，不远程加载未知Schema。参数保不强转、不填默认值、不删额外字段，校验输入先按原canonical普通JSON复制冻结，不修改调用方输入。strict=false允许原合同的注解及非严格建模写法，不关闭标准关键字、格式或meta-schema验证；相关方言说明来自https://ajv.js.org/json-schema.html。
+
+根PID6976实际新签名LOCAL登记，六命令56角色全部编译。10项检查覆盖实际nativeB及logicalRequest正例、非法真实日历日期、额外字段、decimal缺精度、无效UUID、数组列额外字段、假票据、实际末时钟撤权ABA、时间到期；实际输入首末不变。完整脚本与实际结果保存，前次PID6934逻辑样例漏idempotencyKey首错保留，属于探针输入错误，产品Schema正确拒绝；修正只补原键不改Schema。
+
+校验结果按实际Schema ID/digest及角色输出，末实际时钟之后以私有lease复核当前资格，撤权/替换/过期不返回过期的校验结果。schemaValidationPerformed=true只说明本次数据经过该实际登记Schema评价；valid=false仍不能办理。业务批准、writer commit及native执行均false。标准引擎已就位，尚待接到真实候选prepare/save与界面，不能把此API局部进展冒完整工作区或正式发布。
+
+源码SHA：8a0db284d778b064c4cc9d42d9308d0cc9819529f7adb3d28819794536ed4f24
