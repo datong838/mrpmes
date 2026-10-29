@@ -1,0 +1,19 @@
+# LOCAL审批路线初始准入与原生治理父链边界
+
+模块5提出的治理启动问题已回读记忆10选定模型161，SHA `46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63`。用户授权动态合成原型与模块自主设计，根作本次协调裁定：**可以在新的独立LOCAL命名空间，建立显式初始准入、真人签发与独立采纳后发布的审批路线来源，推动实际LOCAL采购办理；不得把它冒作原生治理发布或删减原父件要求。**
+
+## 实际模型约束
+
+153是business_rule_definition、154是business_rule_revision、156是rule_change_review、157是approval_route_node。154的profile_adoption_id关联538，simulation_adoption_id关联707；这两列的物理可空不代表新发布可忽略原准入要求。538关联535及真实原草稿、批准、绑定、转换和回执；707关联704及708的完整治理执行。704与708有真实登记/采纳父链，不能用新UUID、空值或旧采购author genesis冒充。
+
+535的approval_id/receipt_id物理可空注明历史未知，不授新治理普遍免批。156.review_kind仅schema/simulation/technical/business，计算purpose另存于实际自有角色，不改原枚举。107是approval_instance、108是approval_step、282是approval_command_binding、283是draft_conversion，不能错当草稿修订表。
+
+## 允许的LOCAL启动范围
+
+1. 初始准入必须是新的受保护LOCAL路线服务：明确tenant、purpose、精确来源/实现与Schema、受准命令和有效窗，沿真实受签身份来源获取账号与不同自然人；独立签发、核验、采纳、发布均有原字节、摘要、事件及私有状态。不可由调用者提交一段JSON就获得当前路线。
+2. 153/154/157的业务结构和路线语义继续按原方案组织，但LOCAL发布状态与原生154.status= released分开。新LOCAL服务可提供具名、不可伪造、当前可撤销的路线事实供本域LOCAL批准消费；不能把缺538/707父件的154行填released后宣称原生资格。原生行可停留在其实际合法阶段，候选投影不充已发布物理行。
+3. 路线配置治理与本次采购业务批准分开。初始准入、配置签发/采纳、validator和simulator均不自动批准采购。业务办理仍须实际申请、完整内容/范围冻结、指定真人及职责分离、真实步骤/分支、当前权限与期限、原键和unknown恢复；业务批准在实际LOCAL批准服务内发生并明确来源，不借旧批准或配置签名。
+4. 指定consumer仅消费该LOCAL来源的opaque能力及精确路线版本、节点、五维范围与原L摘要；克隆、错tenant/purpose/command、旧版/撤销/到期均拒，重试不增加第二批准或业务效果。最终可信时刻重核之后不再外调安装。原报告/许可/路线各自期限独立有效。
+5. nativeProfileGovernanceQualified、nativeSimulationGovernanceQualified、nativeParentQualification及正式执行资格保持false；界面和交付需明确“LOCAL合成办理”。原生535/538/704/707/708治理producer、107/108/282/283及完整提交效果仍是原长期交付缺口，不能把本裁定当删除任务、永久替代技术方案或整波完成。
+
+这不是要求先重建全部公共治理才允许原型办理，也不是对原模型的发布免批例外。模块5继续原队列、原Goal和同一测试会话，在上述边界自主实现；无需日常字段预批。下一交付集中给完整LOCAL路线签发/采纳/发布→业务批准→实际提交/原键恢复的可验证链和原生差异清单；根审新增接口及最终完整任务，未验部分不预先放行。
