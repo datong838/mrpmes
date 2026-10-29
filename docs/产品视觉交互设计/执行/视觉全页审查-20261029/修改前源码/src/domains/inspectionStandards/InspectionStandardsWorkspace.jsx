@@ -1,0 +1,143 @@
+import PlanDraftWorkspace from "./PlanDraftWorkspace";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, ArrowLeft, Info, Warning, X, BookOpen, ShieldCheck, Clock, Check, MagnifyingGlass, ListChecks } from "@phosphor-icons/react";
+import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
+import { cases, resourceDefinitions, roles, route, initialStandardsState, standardsReducer, currentCase, currentStatus, referencePlan, issue } from "./standardsModel";
+import "./standards.css";
+let closeStandardTip = null;
+function Hint({ text, children, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const ref = useRef(null);
+  const show = () => {
+    closeStandardTip?.();
+    setOpen(true);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    closeStandardTip = close;
+    const key = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("keydown", key, true);
+      if (closeStandardTip === close) closeStandardTip = null;
+    };
+  }, [open]);
+  return <span ref={ref} className={`standard-hint ${className}`} tabIndex={children.props.disabled ? 0 : void 0} aria-describedby={open ? id : void 0} onMouseEnter={show} onFocus={show} onMouseLeave={() => {
+    if (!ref.current?.contains(document.activeElement)) setOpen(false);
+  }} onBlur={(e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+  }}>{React.cloneElement(children, { "aria-describedby": open ? id : void 0 })}{open && <span id={id} role="tooltip" className="standard-tooltip">{text}</span>}</span>;
+}
+function Detail({ title, close, children }) {
+  const ref = useRef(null), id = useId();
+  useEffect(() => {
+    const previous = document.activeElement, overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const key = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+      if (e.key !== "Tab") return;
+      const items = [...ref.current.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]')];
+      if (!items.length) return;
+      if (e.shiftKey && document.activeElement === items[0]) {
+        e.preventDefault();
+        items.at(-1).focus();
+      } else if (!e.shiftKey && document.activeElement === items.at(-1)) {
+        e.preventDefault();
+        items[0].focus();
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", key);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [close]);
+  useEffect(() => {
+    ref.current?.querySelector("button:not(:disabled)")?.focus();
+  }, [title]);
+  return <div className="standard-detail-layer"><div className="standard-scrim" aria-hidden="true" onClick={close} /><section className="standard-detail" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}><header><div><small>标准与检验准备 · 合成资料</small><h2 id={id}>{title}</h2></div><Hint text="保留当前任务与记录，关闭详情返回原位置。"><button type="button" className="standard-close" aria-label="关闭标准详情" onClick={close}><X size={22} /></button></Hint></header><div className="standard-detail-body">{children}</div></section></div>;
+}
+function Fact({ label, children }) {
+  return <div className="standard-fact"><small>{label}</small><strong>{children}</strong></div>;
+}
+const panelTitles = { source: "完整范围与标准来源", journey: "办理前先看全程路线", step: "步骤责任与完成证据", review: "本草稿修订的校验与必要批准", commit: "确认本次正式效力", unknown: "只核原开立检验尝试", baseline: "原固定版与本次候选版", coverage: "准确依据与有限边界" };
+export default function InspectionStandardsWorkspace() {
+  const [state, dispatch] = useWorkspaceReducer("quality.standards.workspace.v1", standardsReducer, initialStandardsState);
+  const [resource, setResource] = useWorkspaceState("quality.standards.resource.v1", "plan");
+  const [panel, setPanel] = useState(null), [step, setStep] = useState(0);
+  const close = useCallback(() => setPanel(null), []);
+  useLayoutEffect(() => {
+    dispatch({ type: "begin_review_session" });
+  }, [dispatch]);
+  const c = currentCase(state), task = cases.find((x) => x.id === c.id), definition = resourceDefinitions.find((x) => x.id === resource), r = c.resources[resource], latest = r.publications.at(-1), editable = !r.draft?.converted && !(resource === "inspection" && c.unknown);
+  const edit = (patch) => dispatch({ type: "edit", resource, patch });
+  const showStep = (i) => {
+    setStep(i);
+    setPanel("step");
+  };
+  const commit = (type) => {
+    dispatch({ type, resource });
+    close();
+  };
+  const reason = issue(c, resource, "publish");
+  const open = (name, label, text) => <Hint text={text}><button type="button" className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={15} /></button></Hint>;
+  const formInput = (label, value, onChange, type = "text") => <label className="standard-field">{label}<input type={type} value={value} disabled={!editable} onChange={(e) => onChange(e.target.value)} /></label>;
+  const evidenceText = resource === "plan" ? "原完整草稿摘要、DEMO-PLAN-VALIDATION-08、适用政策SCOPE-v4、生效时刻2026-10-26T13:00:00+08:00。原B无approvalBinding字段，不自行添加；服务仍核必要权限/批准。" : resource === "inspection" ? "同原检验草稿及完整摘要、DEMO-INSPECTION-VALIDATION-08；开立前重核lot/site/固定正式版/用途。原R state=draft；lineMappings及hasMore/nextCursor保原语义，不以当前页代完整映射。不是一次测量。" : resource === "method" ? "相同method草稿修订及完整摘要、已有DEMO-METHOD-APPROVAL-08与validationReport、SOP和完整仪器映射。" : resource === "availability" ? "同methodRevision/control与expectedControlVersion、相同变更草稿、已有DEMO-AVAILABILITY-APPROVAL-08及validationReport。" : "特性定义完整摘要、dependencySnapshot DEMO-CHAR-DEPENDENCY-08、validationReport DEMO-CHAR-VALIDATION-08；另授字典职责，不擅加原B没有的approvalBinding。";
+  const changeTask = (id) => {
+    dispatch({ type: "select", id });
+    setResource(id === "unknown" ? "inspection" : "plan");
+  };
+  const actionLabel = resource === "inspection" ? "正式开立待检任务" : resource === "availability" ? "正式应用方法可用性" : "发布正式修订";
+  return <div className="standard-workspace"><div className="standard-main" inert={Boolean(panel)}><PlanDraftWorkspace/>
+ <header className="standard-heading"><div><small>质量工作区 / QLT-01</small><h1>标准、方法与检验准备</h1><p>明确依据哪版标准，为哪个批次、用途和时间准备检验。</p></div><span className="standard-demo">交互原型 · 合成资料</span></header>
+ <div className="standard-toolbar"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((x) => <option value={x.id} key={x.id}>{x.name}</option>)}</select></label><span><Info size={16} />角色视图不签发权限；不发真实标准、审批或检验命令。</span></div>
+ <section className="surface standard-route"><Hint text="先看完整办理路线：范围来源、标准与方法编制、正式发布、固定采用、交采样。每步责任与完成证据不同。"><button type="button" className="standard-route-heading" onClick={() => setPanel("journey")}><ListChecks size={22} /><span><strong>这件事怎么办</strong><small>先有路线，再按任务办理</small></span></button></Hint><div className="standard-route-steps">{route.map((x, i) => <Hint text={`${x.before} 责任：${x.who}。`} key={x.title}><button type="button" className="standard-route-step" onClick={() => showStep(i)}><span>{i + 1}</span><strong>{x.title}</strong></button></Hint>)}</div></section>
+ <div className="standard-layout"><aside className="surface standard-queue"><header><h2>准备任务</h2><small>4 个独立合成场景</small></header>{cases.map((x) => <Hint className="standard-queue-hint" text={`${x.note} 打开此独立任务，本地原记录保留。`} key={x.id}><button type="button" className={`standard-task ${c.id === x.id ? "standard-selected" : ""}`} aria-pressed={c.id === x.id} onClick={() => changeTask(x.id)}><small>{x.object}</small><strong>{x.title}</strong><span>{currentStatus(state.cases[x.id])}</span></button></Hint>)}</aside>
+ <div className="standard-center"><section className="surface standard-object"><header><Hint text="展开当前客户/工序/用途/适用窗、规格与路线版本、多标准原来源和缺项。"><button type="button" className="standard-object-link" onClick={() => setPanel("source")}><BookOpen size={23} /><span>{task.object}<small>华辰（演示）/ 出厂检验 / SPEC-v5 · ROUTE-v2</small></span><ArrowRight size={18} /></button></Hint><span className="standard-tag">{currentStatus(c)}</span></header><p>{task.note}</p><div className="standard-object-facts"><Fact label="本次候选 / 正式计划">{c.resources.plan.draft?.revision || "未登记候选"} / {c.resources.plan.publications.at(-1)?.id || "本次未发布"}</Fact><Fact label="既有固定采用">DEMO-HIST-INSP-09 → PLAN-v3</Fact><Fact label="方法当前控制">METHOD-v3 · {c.methodStatus} / v{c.methodControlVersion}</Fact></div></section>
+ <div className="standard-tabs" role="tablist" aria-label="标准与检验准备工作面">{resourceDefinitions.map((x) => <Hint text={x.summary} key={x.id}><button type="button" role="tab" aria-selected={resource === x.id} aria-controls={`standard-panel-${x.id}`} id={`standard-tab-${x.id}`} onClick={() => setResource(x.id)}>{x.title}</button></Hint>)}</div>
+ <section className="surface standard-work-panel" role="tabpanel" id={`standard-panel-${resource}`} aria-labelledby={`standard-tab-${resource}`}><header className="standard-section-heading"><div><h2>{definition.title}</h2><p>{definition.summary}</p></div><span className="standard-small-state">{latest ? "正式结果已记录" : r.draft ? `草稿 v${r.draft.version}` : "本地编制中"}</span></header>
+ {resource === "plan" && <><div className="standard-scope-strip"><Fact label="规格/路线绑定">published_spec SPEC-v5 / published_route ROUTE-v2</Fact><Fact label="工序组">终检 STEP-FINAL / inspect</Fact><Fact label="政策">覆盖 COVERAGE-v2 / 解析 RESOLVER-v4</Fact></div><div className="standard-table-scroll"><table className="standard-table"><thead><tr><th>逐来源义务</th><th>类型 / 判据</th><th>样本与方法</th><th>原依据</th></tr></thead><tbody><tr><td>客户壁厚要求<small>SOURCE-CUSTOMER-08</small></td><td>numeric / lower_only<small>下限由本次候选编制，mm</small></td><td>必检 · 独立use<small>按选定正式方法</small></td><td>{c.id === "missing" ? "原证据访问待核" : "DEMO-CUSTOMER-SPEC-v6"}<small>不凭备注覆盖其它来源</small></td></tr><tr><td>企业测量记录<small>SOURCE-ENTERPRISE-03</small></td><td>numeric / record_only<small>没有判据，不冒accepted</small></td><td>完整来源义务保留<small>共样须真实相容证据，本包不推定</small></td><td>DEMO-SOP-v4<small>独立来源不按名称合并</small></td></tr></tbody></table></div><div className="standard-form">{formInput("客户来源壁厚下限（mm）", r.form.lower, (v) => edit({ lower: v }))}{formInput("每来源采样要求（本合成案例）", r.form.sampleSize, (v) => edit({ sampleSize: v }))}<label className="standard-field">正式方法引用<select value={r.form.method} disabled={!editable} onChange={(e) => edit({ method: e.target.value })}><option value="baseline">既有 METHOD-v3</option><option value="new">本次新正式 METHOD-v4（须先发布）</option></select></label><div className="standard-form-note">typed 数值、本例正样本数、必检true；不把 required=false/record_only 当缺失或删除。全部阈值为演示。</div><label className="standard-field standard-wide">来源适用与解析说明<textarea rows={3} value={r.form.reason} disabled={!editable} onChange={(e) => edit({ reason: e.target.value })} /></label></div></>}
+ {resource === "inspection" && <><div className="standard-form"><label className="standard-field">明确正式计划版<select value={r.form.plan} disabled={!editable} onChange={(e) => edit({ plan: e.target.value })}><option value="new">本次正式 PLAN-v4（须先发布）</option><option value="baseline">既有正式 PLAN-v3</option></select></label><label className="standard-field">检验来源用途<select value={r.form.purpose} disabled={!editable} onChange={(e) => edit({ purpose: e.target.value })}><option value="final">出厂 final</option><option value="incoming">来料 incoming</option><option value="process">过程 process</option><option value="reinspection">复检 reinspection</option></select></label>{formInput("预定检验员（不是实际测量人）", r.form.inspector, (v) => edit({ inspector: v }))}{formInput("计划检验时刻（带时区）", r.form.scheduledAt, (v) => edit({ scheduledAt: v }))}</div><div className="standard-reference"><strong>准备引用 ≠ 已固定采用</strong><p>当前拟引用 {referencePlan(c)?.id || "尚未出生的新计划"}；site/lot为当前真实对象的合成显示。草稿保存不出生inspection；正式开立后独立保存固定版。</p>{latest && <div className="standard-frozen"><strong>{latest.id} · 原R state=draft</strong><span>固定 {latest.fixedPlan.id} / 下限 {latest.fixedPlan.lower} mm / 方法 {latest.fixedPlan.method}</span><small>已物化inspection，不再只是准备草稿；原R仍state=draft。后续新发布不回写固定采用，尚未采样、测量或放行。</small></div>}</div>{c.unknown && <div className="inline-note standard-warn"><Warning size={20} /><span>原开立结果未知，草稿与PLAN-v3/key保留。</span>{open("unknown", "核原开立", "只查原openInspection回执，不新开任务、不改原输入或key。")}</div>}</>}
+ {resource === "method" && <><div className="standard-form">{formInput("方法名称", r.form.name, (v) => edit({ name: v }))}{formInput("SOP不可变修订", r.form.sop, (v) => edit({ sop: v }))}<label className="standard-checkbox"><input type="checkbox" checked={r.form.destructive} disabled={!editable} onChange={(e) => edit({ destructive: e.target.checked })} />破坏性 destructive</label><label className="standard-checkbox"><input type="checkbox" checked={r.form.sharingAllowed} disabled={!editable} onChange={(e) => edit({ sharingAllowed: e.target.checked })} />允许共享 sharingAllowed</label></div><div className="standard-reference"><strong>本例方法为 numeric，requiresInstrument=true</strong><p>样件单位“件”；原仪器成员 DEMO-GAUGE-08，固定排序与clientLineKey保留；baseMethodRevisionId=NULL。破坏性+共享会阻断草稿；同方法名也不证明两来源可共样。</p><p>新方法发布得到METHOD-v4；不会自动把计划里的METHOD-v3引用换成新方法。当前可用性选项卡明确只处理既有METHOD-v3控制。</p></div></>}
+ {resource === "availability" && <><div className="standard-scope-strip"><Fact label="准确对象">METHOD-v3 / CONTROL-v3</Fact><Fact label="当前状态">{c.methodStatus}</Fact><Fact label="真实控制版本">{c.methodControlVersion}（演示文本）</Fact></div><div className="standard-form"><label className="standard-field">本次动作<select value={r.form.action} disabled={!editable} onChange={(e) => edit({ action: e.target.value })}><option value="suspend">suspend · 暂停新用途</option><option value="resume">resume · 从suspended恢复</option><option value="retire">retire · 退役</option></select></label><label className="standard-field standard-wide">真实原因<textarea rows={3} value={r.form.reason} disabled={!editable} onChange={(e) => edit({ reason: e.target.value })} /></label></div><div className="inline-note"><Info size={20} />创建/修订可用性草稿不改状态；applyDraft另一步只变control，原方法内容、历史校准与固定检验不被覆盖。retired不直接resume复活。</div></>}
+ {resource === "characteristic" && <><div className="inline-note"><ShieldCheck size={20} />这是另授字典角色的受权子任务；不能因为位于质量页面就让检验员修改指标定义。</div><div className="standard-form">{formInput("指标码", r.form.code, (v) => edit({ code: v }))}{formInput("特性名称", r.form.name, (v) => edit({ name: v }))}{formInput("受控方法描述", r.form.testMethod, (v) => edit({ testMethod: v }))}<div className="standard-form-note">本例numeric / mm，方法证据DEMO-METHOD-EVID-v4、sourcePolicy DEFINITION-v2。text/boolean及其它单位未制作。</div></div><div className="standard-reference"><strong>定义修订不等标准阈值</strong><p>新定义publishedRevisionId独立；不会自动换掉现行计划中的CHARACTERISTIC-v2，也不授予所有值为合格。</p></div></>}
+ <div className="standard-draft-actions">{["create", "revise"].map((kind, i) => <Hint key={kind} text={issue(c, resource, kind) || `${definition.commands[i]}：保存本动作草稿，不产生正式效力。`}><button type="button" className="button" disabled={Boolean(issue(c, resource, kind))} onClick={() => dispatch({ type: kind, resource })}>{kind === "create" ? "登记本草稿" : "保存草稿修订"}</button></Hint>)}<span>{r.draft ? `${r.draft.revision} / ${r.draft.converted ? "已正式采用，不覆盖" : "仍是草稿"}` : "暂未登记草稿；输入仅本地编制"}</span></div>
+ {latest && <div className="standard-recorded"><Check size={18} /><div><strong>{latest.id}</strong><small>原草稿 {latest.sourceRevision}{resource === "availability" ? ` / ${latest.beforeStatus}→${latest.afterStatus} / control ${latest.beforeVersion}→${latest.afterVersion}` : ""}</small></div></div>}
+ </section>
+ {(c.error || c.notice) && <div className={`standard-feedback ${c.error ? "standard-feedback-error" : ""}`} role={c.error ? "alert" : "status"}>{c.error ? <Warning size={18} /> : <Check size={18} />}<span>{c.error || c.notice}</span></div>}
+ <section className="surface standard-history"><header><h2>固定采用与本次历史</h2>{open("baseline", "对照原固定版", "并排看历史PLAN-v3、本次候选/新正式版与新检验固定采用，互不覆盖。")}</header><p>DEMO-HIST-INSP-09 固定 PLAN-v3（原下限0.88 mm / METHOD-v3）；原结果与当时来源保留。</p>{c.history.length ? <ol>{c.history.map((h, i) => <li key={i}><strong>{h.command}</strong><small>{h.draft || h.id}</small></li>)}</ol> : <small className="standard-no-events">暂无本次新登记事件。</small>}</section>
+ </div>
+ <aside className="surface standard-context"><header><ShieldCheck size={23} /><h2>本次正式效力</h2></header><p>{definition.summary}</p><div className="standard-context-facts"><Fact label="当前工作面">{definition.title}</Fact><Fact label="当前演示责任">{roles.find((x) => x.id === c.role).name}</Fact><Fact label="本轮查阅">{c.sourceRead ? "原来源已看" : "尚未看原来源"} / {c.confirmation?.resource === resource && c.confirmation?.revision === r.draft?.revision ? "本修订资料已看" : "本修订待核"}</Fact></div><Hint className="standard-full-hint" text="核完整范围、多标准真实来源、适用政策、当前方法与原版本差异。"><button type="button" className="button standard-full" onClick={() => setPanel("source")}>查看办理前来源</button></Hint><Hint className="standard-full-hint" text="只查看当前草稿修订的预置校验/必要批准，不签发新批准；编辑或重挂会清确认。"><button type="button" className="button standard-full" disabled={!r.draft || r.draft.converted} onClick={() => setPanel("review")}>核本草稿修订资料</button></Hint><Hint className="standard-full-hint" text={reason || `确认${actionLabel}的准确对象、版本及影响，不自动采样/测量。`}><button type="button" className="button primary standard-full" disabled={Boolean(reason)} onClick={() => setPanel("commit")}>{actionLabel}</button></Hint><p className="standard-block-reason">{reason || "本地模拟条件已齐；不是正式ACL或服务端核验通过。"}</p><div className="standard-boundary"><h3>四层分开看</h3><ul><li>候选/草稿：可编制，未正式。</li><li>发布版：内容固定，非全用途生效。</li><li>方法当前状态：独立control。</li><li>检验固定采用：不随新版自动替换。</li></ul></div>{open("coverage", "依据与未覆盖", "15个准确身份的有限分支与源指针见独立交付；不宣称全动作或六端完成。")}</aside></div>
+ <footer className="standard-footer">本地合成资料，应用会话内保草稿与记录；跨根路由重挂清查阅确认。无网络、无真实发布/开立或批准。</footer>
+ </div>
+ {panel && <Detail title={panel === "step" ? `${step + 1}. ${route[step].title}` : panel === "review" ? `${definition.title} · 本修订资料` : panelTitles[panel]} close={close}>
+ {panel === "source" && <><p>不是只看一个“最新标准”。按真实客户、规格、工序、用途与时窗，完整列出来源及解析政策。</p><dl className="facts"><dt>对象 / 范围</dt><dd>{task.object} / 华辰（演示）/ 终检STEP-FINAL / final；真实site/lot版本独立核。</dd><dt>已正式工程引用</dt><dd>published_spec SPEC-v5、published_route ROUTE-v2；本包不实现bundle_spec/bundle_route整包联发。</dd><dt>多标准来源</dt><dd>客户要求DEMO-CUSTOMER-SPEC-v6；企业记录DEMO-SOP-v4；覆盖COVERAGE-v2、解析RESOLVER-v4。两源不合并，不凭同名共享样件。</dd><dt>生效 / 使用窗</dt><dd>本例正式计划生效2026-10-26T13:00:00+08:00，检验计划14:00；实际服务核适用窗与当前准入。</dd><dt>当前缺项</dt><dd>{c.id === "missing" ? "客户证据访问/来源未确认，保草稿，不宣称可正式采用。" : c.id === "changed" ? "原准备后来源变化，既有方法v3当前suspended；回完整准备，不用今天状态抹过去。" : c.unknown ? "原openInspection结果未知；未查到不新开。" : "本例原资料预置完整，非运行校验或真实授权。"}</dd></dl><div className="inline-note"><Info size={19} />客户优先也须受准政策，不是任何客户备注覆盖全体标准；历史只按当时真实固定版解释。</div><button type="button" className="button primary wide" onClick={() => commit("read")}>已查看本轮来源，返回编制</button></>}
+ {panel === "journey" && <>{route.map((x, i) => <Hint className="standard-route-detail-hint" text={`${x.before} 完成证据：${x.done}`} key={x.title}><button type="button" className="standard-route-detail" onClick={() => showStep(i)}><span>{i + 1}</span><div><strong>{x.title}</strong><small>{x.who} · {x.before}</small></div><ArrowRight size={18} /></button></Hint>)}<div className="inline-note">缺源回准备，来源变化重新评估，原开立unknown核原key；不是一路默认成功。</div></>}
+ {panel === "step" && <><h3>谁负责</h3><p>{route[step].who}</p><h3>先有什么、怎样办理</h3><p>{route[step].before}</p><h3>完成证据</h3><p>{route[step].done}</p><div className="inline-note"><Info size={19} />{route[step].boundary}</div><button type="button" className="button primary wide" onClick={() => {
+    setResource(step >= 3 ? "inspection" : "plan");
+    close();
+  }}>返回对应工作面</button><button type="button" className="button wide" onClick={() => setPanel("journey")}><ArrowLeft size={16} />回全程路线</button></>}
+ {panel === "review" && <><p>这只是本轮查看已有资料，不是创建批准。修改草稿/切角色/重挂后必须重新核对。</p><dl className="facts"><dt>准确命令</dt><dd>{definition.commands[2]}</dd><dt>草稿 / 修订</dt><dd>{r.draft?.id} / {r.draft?.revision} / 版本 {r.draft?.version}</dd><dt>本动作原资料</dt><dd>{evidenceText}</dd><dt>完整摘要边界</dt><dd>真实contentDigest由完整正文/行/来源规范形成；本地DEMO码仅显示，不假造运行摘要或uuid。</dd></dl><button type="button" className="button primary wide" disabled={!r.draft || r.draft.converted} onClick={() => {
+    dispatch({ type: "confirm", resource });
+    close();
+  }}>已查看此修订既有资料，返回</button></>}
+ {panel === "commit" && <><p>这是单独的领域效力步骤；不是保存输入，也不是完成质量判定。</p><dl className="facts"><dt>本次动作</dt><dd>{definition.commands[2]}</dd><dt>采用原修订</dt><dd>{r.draft?.revision} / 版本 {r.draft?.version}</dd><dt>范围 / 结果</dt><dd>{resource === "inspection" ? `当前${task.object} / ${r.form.purpose} / 固定${referencePlan(c)?.id}` : resource === "availability" ? `仅 METHOD-v3 / control v${c.methodControlVersion} / ${r.form.action}` : "仅本次内容修订，不覆盖原PLAN-v3或已固定检验"}</dd><dt>原输入要求</dt><dd>{evidenceText}</dd><dt>不自动发生</dt><dd>采样、仪器开始、原值录入、判定、实物放行和库存转移。</dd></dl><p className="standard-block-reason">{reason || "仅改变本地合成状态，不发送正式请求。"}</p><button type="button" className="button primary wide" disabled={Boolean(reason)} onClick={() => commit("publish")}>模拟{actionLabel}</button></>}
+ {panel === "unknown" && <><div className="inline-note standard-warn"><Warning size={19} />原开立结果未知。不能改草稿/输入或换key再物化任务。</div><dl className="facts"><dt>原动作 / key</dt><dd>{c.unknown?.action}<br />{c.unknown?.key}</dd><dt>原草稿 / 固定版</dt><dd>{c.unknown?.draftId} / {c.unknown?.plan}</dd><dt>当前结果</dt><dd>尚未确认inspectionId；不补成功、不把不存在查询当失败。</dd></dl><button type="button" className="button primary wide" onClick={() => dispatch({ type: "query" })}><MagnifyingGlass size={17} />模拟查同一原开立回执</button>{c.queried && <p role="status">本次仍未确认，原key与输入保留；交有权责任人继续取证。</p>}</>}
+ {panel === "baseline" && <><dl className="facts"><dt>历史固定采用</dt><dd>DEMO-HIST-INSP-09 → PLAN-v3 / 下限0.88 mm / METHOD-v3，原发生事实保留。</dd><dt>本次候选</dt><dd>{c.resources.plan.draft?.revision || "无已记录草稿"} / 下限{c.resources.plan.form.lower} mm；未保存输入与已记录修订分开。</dd><dt>本次正式</dt><dd>{c.resources.plan.publications.at(-1)?.id || "尚未发布"}；新正式不覆盖旧固定版。</dd><dt>新开立固定采用</dt><dd>{c.resources.inspection.publications.at(-1)?.fixedPlan.id || "尚无新开立结果"}；采用哪版必须明确，不跟随“最新”。</dd><dt>方法当前控制</dt><dd>METHOD-v3：{c.methodStatus}；改变当前控制不改原方法内容或历史观察。</dd></dl></>}
+ {panel === "coverage" && <><p>QLT-01 page.actualActions与现行516交集15项：计划3、检验准备3、方法3、可用性3、特性字典3；后3为独立受权子任务。</p><p>本包每项只有限合成分支。未制作工程整包联发、全部typed判据/免检组、多客户/工序/适用窗冲突自动解析、完整仪器映射、多个方法控制周期、完整待检来源投影与实际准入。原B/R位置和未覆盖逐项详独立文档。</p><p>不得由本页面授予桌面/Web/触摸/移动或AI调用权限。不新建judge/approve命令，不把readonly记录、候选发布和真实运行验收混同。</p></>}
+ {panel !== "step" && <button type="button" className="button wide" onClick={close}><ArrowLeft size={16} />保留记录，返回原任务</button>}
+ </Detail>}
+ </div>;
+}

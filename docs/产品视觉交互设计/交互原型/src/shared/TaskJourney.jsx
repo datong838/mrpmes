@@ -44,7 +44,7 @@ export function TaskEntryCard() {
 export default function TaskJourneyWorkspace() {
   const { handoff, error, planning } = useTaskJourney();
   if(planning?.current.access===false)return <TaskUnavailable/>;
-  return <section className="task-journey"><header><small>生产计划 / 整件事路线</small><h1>把恢复的5支交给新排程与现场</h1><p>本次从原关闭形成新意图，经新冻结、仿真和独立审核，产生3支与2支两项新安排。现场逐项核当前条件后开始，保留其它未完责任。</p></header>
+  return <section className="task-journey"><header><small>生产计划 / 整件事路线</small><h1>把恢复的5支交给新排程与现场</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>本次从原关闭形成新意图，经新冻结、仿真和独立审核，产生3支与2支两项新安排。现场逐项核当前条件后开始，保留其它未完责任。</p></div></details></header>
     <div className="task-boundary"><strong>开始前明确范围</strong><p>原作业计划100、完成40、关闭20、移出10，旧余量30；此前恢复意图5支已用3支另列。本次恢复5支不会加回旧余量，也不会复活旧预约。日常路线与界面岗位选择不产生业务许可。</p></div>
     <ol className="task-steps">{recoverySteps.map((step, i) => <li key={step.id}>
       <span className="task-step-number">{i + 1}</span><div><small>{step.owner}</small><h2>{step.title}</h2><p>{step.note}</p>

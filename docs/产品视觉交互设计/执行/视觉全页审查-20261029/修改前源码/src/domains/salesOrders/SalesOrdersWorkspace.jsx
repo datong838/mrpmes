@@ -1,0 +1,206 @@
+import LocalOrderLifecycleWorkspace from './LocalOrderLifecycleWorkspace';
+import OrderConfirmationPreparationWorkspace from './OrderConfirmationPreparationWorkspace';
+import OrderMaterializationWorkspace from './OrderMaterializationWorkspace';
+import OrderDraftWorkspace from './OrderDraftWorkspace';
+import { createPortal } from "react-dom";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useId } from "react";
+import { ArrowRight, Info, X, ListChecks, Warning, Check } from "@phosphor-icons/react";
+import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
+import { actions, roles, tasks, initialOrdersState, ordersReducer, current, status, seriesTotals, bindingIssue, validate, draftBusiness, canonical, dec, fmt } from "./orderModel";
+import { approvalDocuments } from "./orderApprovals";
+import { uiText, commandLabel, orderName, batchName, readableRoute as route, actionExplanation } from "./orderPresentation";
+import { OriginalOrderRecord, OrderResultSummary } from "./orderResultPresentation";
+import "./salesOrders.css";
+let closeOrderTip = null;
+function Hint({ text: text2, children, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const ref = useRef(null), tipRef = useRef(null);
+  const [position, setPosition] = useState({ left: 8, top: 8 });
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const r = ref.current?.getBoundingClientRect(), t = tipRef.current?.getBoundingClientRect();
+      if (!r || !t) return;
+      if (r.bottom < 0 || r.top > window.innerHeight) {
+        setOpen(false);
+        return;
+      }
+      const below = r.bottom + 10;
+      setPosition({ left: Math.max(8, Math.min(r.left, window.innerWidth - t.width - 8)), top: Math.max(8, Math.min(below + t.height <= window.innerHeight - 8 ? below : r.top - t.height - 10, window.innerHeight - t.height - 8)) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+  const show = () => {
+    closeOrderTip?.();
+    setOpen(true);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    closeOrderTip = close;
+    const key = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("keydown", key, true);
+      if (closeOrderTip === close) closeOrderTip = null;
+    };
+  }, [open]);
+  return <span ref={ref} className={`sorder-hint ${className}`} tabIndex={children.props.disabled ? 0 : void 0} aria-describedby={open ? id : void 0} onMouseEnter={show} onFocus={show} onMouseLeave={() => {
+    if (!ref.current?.contains(document.activeElement)) setOpen(false);
+  }} onBlur={(e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+  }}>{React.cloneElement(children, { "aria-describedby": open ? id : void 0 })}{open && createPortal(<span ref={tipRef} id={id} role="tooltip" className="sorder-tooltip" style={position}>{uiText(text2)}</span>, document.body)}</span>;
+}
+function Detail({ title, close, children }) {
+  const ref = useRef(null), id = useId();
+  useEffect(() => {
+    const previous = document.activeElement, overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const key = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+      if (e.key !== "Tab") return;
+      const items = [...ref.current.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,[tabindex="0"]')];
+      if (!items.length) return;
+      if (e.shiftKey && document.activeElement === items[0]) {
+        e.preventDefault();
+        items.at(-1).focus();
+      } else if (!e.shiftKey && document.activeElement === items.at(-1)) {
+        e.preventDefault();
+        items[0].focus();
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", key);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [close]);
+  useEffect(() => {
+    ref.current?.querySelector("button:not(:disabled)")?.focus();
+  }, [title]);
+  return <div className="sorder-detail-layer"><div className="sorder-scrim" aria-hidden="true" onClick={close} /><section className="sorder-detail" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}><header><div><small>订单、批次与商业条款 · 合成资料</small><h2 id={id}>{title}</h2></div><Hint text="保留当前任务与记录，关闭详情返回原位置。"><button type="button" className="sorder-close" aria-label="关闭订单详情" onClick={close}><X size={22} /></button></Hint></header><div className="sorder-detail-body">{children}</div></section></div>;
+}
+function Fact({ label, children }) {
+  return <div className="sorder-fact"><small>{label}</small><strong>{children}</strong></div>;
+}
+export default function SalesOrdersWorkspace() {
+  const [localOrderLifecycleOpen,setLocalOrderLifecycleOpen]=useWorkspaceState("sales.order.local.lifecycle.open.v1",false);
+  const [confirmationPreparationOpen,setConfirmationPreparationOpen]=useWorkspaceState("sales.order.confirmation.open.v1",false);
+  const [materializationSourceOpen,setMaterializationSourceOpen]=useWorkspaceState("sales.order.materialization.open.v1",false);
+  const [completeOrderDraftOpen,setCompleteOrderDraftOpen]=useWorkspaceState("sales.order.completeDraft.open.v1",false);
+  const [state, dispatch] = useWorkspaceReducer("sales.orders.workspace.v1", ordersReducer, initialOrdersState), [tab, setTab] = useWorkspaceState("sales.orders.tab.v1", "task");
+  const [panel, setPanel] = useState(null), [action, setAction] = useState("confirm"), [step, setStep] = useState(0), [search, setSearch] = useState(""), [busy, setBusy] = useState(false);
+  const close = useCallback(() => setPanel(null), []), alive = useRef(true), busyRef = useRef(false), stateRef = useRef(state);
+  stateRef.current = state;
+  useLayoutEffect(() => {
+    dispatch({ type: "mount" });
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, [dispatch]);
+  const c = current(state), f = c.form, task = tasks.find((t) => t.id === c.id), proof = approvalDocuments[c.approvalKey], proofAction = proof ? Object.keys(actions).find((k) => actions[k][1] === proof.command) : null, locked = !!c.unknown || c.role === "reader", edit = (patch) => dispatch({ type: "edit", patch }), line = c.order?.lines[0];
+  const approvalIssue = proof ? c.unknown ? "原确认签收UNKNOWN；原件相符也不授重发，只查原key。" : bindingIssue(c, proofAction) : "没有本次独立批准原件。";
+  const field = (label, key) => <label className="sorder-field">{label}<input disabled={locked || busy} value={f[key] ?? ""} onChange={(e) => edit({ [key]: e.target.value })} /></label>;
+  const pick = (label, key, options) => <label className="sorder-field">{label}<select disabled={locked || busy} value={f[key] ?? ""} onChange={(e) => edit({ [key]: e.target.value })}>{options.map(([id, label2]) => <option value={id} key={id}>{label2}</option>)}</select></label>;
+  const act = (key) => <Hint text={actionExplanation(key)}><button className="button secondary" onClick={() => {
+    setAction(key);
+    setPanel("action");
+  }}>{uiText(actions[key][0])}</button></Hint>;
+  const open = (name, label, note) => <Hint text={note}><button className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={16} /></button></Hint>;
+  const execute = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    const identity = c.id, snapshot = canonical(f);
+    try {
+      let contentDigest = null;
+      if (["create", "revise"].includes(action)) {
+        const bytes = new TextEncoder().encode(canonical(draftBusiness(f))), hash = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+        contentDigest = [...new Uint8Array(hash)].map((v) => v.toString(16).padStart(2, "0")).join("");
+      }
+      if (alive.current && identity === current(stateRef.current).id && canonical(current(stateRef.current).form) === snapshot) {
+        dispatch({ type: action, contentDigest });
+        setPanel("result");
+      }
+    } catch {
+      if (alive.current) {
+        dispatch({ type: "localError" });
+        setPanel("result");
+      }
+    } finally {
+      busyRef.current = false;
+      if (alive.current) setBusy(false);
+    }
+  };
+  const sum = () => {
+    if (!c.source.complete || c.unknown) return "未知";
+    return fmt(c.series.filter((s) => s.status === "active").reduce((n, s) => n + dec(seriesTotals(s).R), 0n)) + "支";
+  };
+  if(localOrderLifecycleOpen)return <LocalOrderLifecycleWorkspace onBack={()=>setLocalOrderLifecycleOpen(false)}/>;
+  if(confirmationPreparationOpen)return <OrderConfirmationPreparationWorkspace onBack={()=>{setConfirmationPreparationOpen(false);setMaterializationSourceOpen(true);}}/>;
+  if(materializationSourceOpen)return <><button className="button secondary" onClick={()=>{setMaterializationSourceOpen(false);setCompleteOrderDraftOpen(false);}}>返回原订单任务工作区</button><button className="button secondary" onClick={()=>setConfirmationPreparationOpen(true)}>准备订单确认与分批候选</button><OrderMaterializationWorkspace onOpenDraft={()=>{setMaterializationSourceOpen(false);setCompleteOrderDraftOpen(true);}}/></>;
+  if(completeOrderDraftOpen)return <><button className="button secondary" onClick={()=>setCompleteOrderDraftOpen(false)}>返回原订单任务工作区</button><button className="button secondary" onClick={()=>setMaterializationSourceOpen(true)}>查看同稿订单物化来源</button><OrderDraftWorkspace/></>;
+  return <div className="sorder-workspace"><div className="sorder-main" inert={!!panel}>
+ <section className="surface"><h2>具名本地订单完整办理</h2><p>沿已收原稿，实际生产本地原件与独立核准，物化订单、确认全部分批，并核原结果恢复。</p><button className="button secondary" onClick={()=>setLocalOrderLifecycleOpen(true)}>办理这张本地订单</button></section>
+ <header className="sorder-heading"><div><small>销售工作台 · 订单与批次交付</small><h1>先形成订单，再逐批作出承诺</h1><p>订单稿件、商业条款和交付批次分别核对。确认交付承诺不代表已经完成生产或发货。</p></div><span className="sorder-demo">交互原型 · 演示资料</span></header>
+ <section className="surface"><h2>订单物化完整来源</h2><p>从已收原稿读全候选行与引用，核来源、长度差异与同稿办理材料，按准确映射接后继。</p><button className="button secondary" onClick={()=>setMaterializationSourceOpen(true)}>进入订单物化来源核对</button></section>
+ <section className="surface"><h2>完整订单草稿编制与修订</h2><p>沿原客户文件、准确版本和完整行保存，原输入结果与正式物化、确认分责。</p><button className="button secondary" onClick={()=>setCompleteOrderDraftOpen(true)}>进入完整订单草稿</button></section>
+ <div className="sorder-toolbar"><label className="sorder-field">本次演示岗位<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><p><Info size={18} />查阅不代替批准，切换演示岗位不授予实际业务权限。</p></div>
+ <section className="surface sorder-route"><Hint text="先看完整办理路线，了解每一步需要什么资料、由谁接手，以及怎样才算完成。"><button className="sorder-route-heading" onClick={() => setPanel("journey")}><ListChecks size={24} /><span><strong>办理前先看完整路线</strong><small>准备订单 · 独立审核 · 逐批承诺 · 履约跟踪</small></span></button></Hint><div className="sorder-route-steps">{route.map(([title, before, after], i) => <Hint key={title} text={before + " " + after}><button onClick={() => {
+    setStep(i);
+    setPanel("step");
+  }}><span>{i + 1}</span>{title}</button></Hint>)}</div></section>
+ <div className="sorder-layout"><aside className="surface sorder-queue"><h2>订单办理事项</h2><label className="sorder-field">查找事项<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="批次、条款、未确定的提交…" /></label><p>每个演示事项有独立资料和批准，不能相互挪用。</p>{tasks.filter((t) => (uiText(t.title) + t.title).includes(search)).map((t) => <Hint key={t.id} text={uiText(t.title) + "：先核对本事项的原记录、完整资料和批准范围。"}><button className={"sorder-task" + (c.id === t.id ? " selected" : "")} onClick={() => {
+    dispatch({ type: "select", id: t.id });
+    setTab("task");
+  }}><small>{t.kind === "history" ? "履约记录" : t.kind === "terms" ? "商业条款" : t.kind === "confirm" ? "批次承诺" : "订单编制与形成"}</small><strong>{uiText(t.title)}</strong><span>{uiText(status(state.cases[t.id]))}</span></button></Hint>)}</aside>
+ <div className="sorder-content"><section className="surface sorder-object"><div className="sorder-title"><div><small>明远门窗 / A法人 / 一厂 / 人民币结算</small><h2>{uiText(task.title)}</h2></div>{open("source", "核对资料与批准", "核对本次原记录、完整稿件、相关资料版本和独立批准；勾选查阅不会产生批准。")}</div><div className="sorder-facts"><Fact label="正式订单">{orderName(c.order)}<small>{c.order ? c.unknown ? "上次提交前为第" + c.order.version + "版，当前确认结果尚未确定" : "当前第" + c.order.version + "版 / " + (c.order.state === "confirmed" ? "已确认交付承诺" : "交付承诺尚未确认") : "形成订单后，由办理结果返回实际记录"}</small></Fact><Fact label="固定条款与约定量">{line ? line.quantity + "支 / 商业条款第" + line.termsNo + "版" : "草稿中的单位价和总额分别准备"}<small>支数、重量和计价数量分别核对</small></Fact><Fact label="交付批次">{c.unknown ? "上次确认结果尚未确定" : c.series.length ? c.series.filter((s) => s.status === "active").length + "个有效批次" : "尚未确认新批次"}<small>即使交期相同，批次仍分别保留</small></Fact><Fact label="有效批次的未履约量">{c.series.length ? sum() : c.unknown ? "暂时未知" : "尚无已确认承诺"}<small>承诺量减去净履约量和净关闭量；不代表可以立即发货</small></Fact></div></section>
+ {c.unknown && <section className="surface sorder-unknown"><h2>上次批次确认的结果尚未确定</h2><p>请先查询上次提交的原记录，不要重新提交另一组批次。</p>{open("unknown", "查询上次确认记录", "保持上次提交的订单、条款、批次和生效时间，先查询是否已经办成。")}</section>}
+ {!c.source.complete && <p className="sorder-block">相关客户、条款或履约资料未读完整，暂时无法确认余量和办理条件。请先联系跟单人员补齐，不能把缺记录当数量为零。</p>}
+ <nav className="sorder-tabs" aria-label="订单办理工作面">{[["task", "办理本事项"], ["batches", "交付承诺与履约"], ["terms", "商业条款与计量"], ["history", "办理结果与下一步"]].map(([id, label]) => <Hint key={id} text={{ task: "先核本步内容及独立批准，保存、形成订单、确认承诺分别办理。", batches: "逐批核对承诺量、净履约量、净关闭量和未履约量。普通退回不自动恢复承诺。", terms: "单位价与固定总额分开；历史接受和承诺不自动改用新条款。", history: "查看本步结果、原记录及下一责任，不自动完成生产或发货。" }[id]}><button className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button></Hint>)}</nav>
+ {tab === "task" && <section className="surface sorder-editor">
+ {["draft", "materialize"].includes(task.kind) && <><h2>核对两行订单内容</h2><div className="sorder-form">{field("客户订单号", "customerOrderNo")}{field("客户订单日期", "orderedOn")}{field("业务日期", "businessDate")}{pick("结算币种", "currency", [["CNY", "人民币（元）"]])}</div><div className="sorder-table-wrap"><table><thead><tr><th>物料与规格</th><th>约定数量</th><th>本行交期</th><th>计价方式</th></tr></thead><tbody><tr><td>型材订单行<br />6063型材 / 已批准规格第6版</td><td>{field("型材数量（支）", "quantityA")}</td><td>{field("型材交期", "dueA")}</td><td>单位计价 · 每支{field("每支单价（元，最多8位小数）", "unitPriceA")}</td></tr><tr><td>支架订单行<br />此物料不要求规格，本稿未填写</td><td>{field("支架数量（支）", "quantityB")}</td><td>{field("支架交期", "dueB")}</td><td>固定总额{field("本范围总额（元，最多4位小数）", "fixedAmountB")}</td></tr></tbody></table></div>{field("本次办理原因", "reason")}<p className="sorder-note">客户、法人、厂区、采购原件和编制规则已准备。固定总额不是单价乘件数。修改数量、交期、价格或原件后，应按当前完整稿件重新审核。</p><div className="sorder-actions">{act("create")}{act("revise")}{act("materialize")}{open("approval", "查看审核稿件与独立批准", "只有完整稿件、审核资料和本次事项与原批准一致，才能形成正式订单。")}</div>{c.order && <p className="sorder-ready">正式订单已形成，交付承诺尚未确认。请查看本步结果，再按该订单的获准批次继续办理。</p>}</>}
+ {task.kind === "confirm" && <><h2>按获准数量逐批确认</h2><p>{orderName(c.order)}的型材订单行采用第4版商业条款，100支分成两个独立批次。交期相同也不合并批次。</p><div className="sorder-table-wrap"><table><thead><tr><th>交付批次</th><th>订单行与单位</th><th>本批数量</th><th>交期</th><th>客户原件</th></tr></thead><tbody><tr><td>第一交付批</td><td>型材订单行 / 支</td><td>{field("第一批数量（支）", "batchA")}</td><td>{field("第一批交期", "dueA")}</td><td>第一批交付原件（第2版）</td></tr><tr><td>第二交付批</td><td>型材订单行 / 支</td><td>{field("第二批数量（支）", "batchB")}</td><td>{field("第二批交期", "dueB")}</td><td>第二批交付原件（第2版）</td></tr></tbody></table></div><div className="sorder-form">{field("本次生效时间（含时区）", "effectiveAt")}{field("业务日期", "businessDate")}{field("本次办理原因", "reason")}</div><p>生效时间中的“+08:00”表示北京时间，请按原批准时点填写。</p><div className="sorder-flow"><div>订单行获准100支</div><ArrowRight /><div>第一批 {f.batchA}支</div><span>＋</span><div>第二批 {f.batchB}支</div><ArrowRight /><div>合计{dec(f.batchA) !== null && dec(f.batchB) !== null ? fmt(dec(f.batchA) + dec(f.batchB)) : "待核"}支</div></div><p className="sorder-note">工程、信用、产能和客户用途条件须分别核齐。修改两批数量分配、任一交期、商业条款或生效时间后，须按修改内容重新审核；合计仍为100支也不能直接沿用旧批准。</p><div className="sorder-actions">{act("confirm")}{open("approval", "核对本次与原批准范围", "原批准需对应同一订单行、条款、两个批次及生效时点，不能跨事项使用。")}</div></>}
+ {task.kind === "terms" && <><h2>发布获准的商业条款</h2><p>型材订单行当前为第{line?.version}版，采用第{line?.termsNo}版商业条款。原接受和已确认批次继续使用当时的条款，新条款不覆盖历史。</p><div className="sorder-form">{pick("计价方式", "pricingMode", [["unit", "单位计价"], ["fixed_total", "固定总额"]])}{pick("计价依据", "priceBasis", [["piece", "每支"], ["fixed_total", "实际范围总额"]])}{field("适用数量（支）", "scopeQuantity")}{f.pricingMode === "unit" ? field("单价（元/支，最多8位小数）", "unitPrice") : field("范围总额（元，最多4位小数）", "fixedTotalAmount")}{pick("价税口径", "taxBasis", [["exclusive", "不含税"], ["inclusive", "含税"]])}{field("税率（例如0.13表示13%）", "taxRate")}{pick("结算币种", "currency", [["CNY", "人民币（元）"]])}{field("业务日期", "businessDate")}{field("本次办理原因", "reason")}</div><p className="sorder-note">单位计价与固定总额采用不同政策，不能混填。修改计价方式、价税、适用数量或订单行版本后，须重新审核。</p><div className="sorder-actions">{act("terms")}{open("approval", "查看原条款批准", "核对上一版条款、订单行修改版本、实际适用数量和价税资料。")}</div></>}
+ {task.kind === "history" && <><h2>查看原承诺与履约记录</h2><p>当前有效承诺100支：发货60支，错误发货已反向10支，另有5支实际退回已获准恢复承诺。关闭20支后又恢复5支，因此净履约45支、净关闭15支、未履约40支。</p><p>另有普通退回8支，不能再次自动恢复承诺。发货、关闭和重开由对应责任岗按各自流程办理。</p><button className="button secondary" onClick={() => setTab("batches")}>逐批查看履约与剩余数量</button></>}
+ </section>}
+ {tab === "batches" && <section className="surface sorder-editor"><h2>逐批核对承诺与未履约数量</h2><p>同一批次、同一订单行、同一计量单位：未履约量＝承诺量－净履约量－净关闭量。确认承诺不代表已经完工，也不代替实物发货许可。</p>{c.series.length ? <><div className="sorder-table-wrap"><table><thead><tr><th>交付批次</th><th>当前状态 / 交期</th><th>承诺量</th><th>净履约量</th><th>净关闭量</th><th>未履约量</th></tr></thead><tbody>{c.series.map((s) => {
+    const t = seriesTotals(s);
+    return <tr key={s.id}><td>{batchName(s.clientBatchKey)}</td><td>{t.active ? "当前有效" : "历史退役"}<small>{s.dueOn}</small></td><td>{t.Q}支</td><td>{t.F}支</td><td>{t.C}支</td><td>{t.R}支<small>{t.active ? "当前未履约量，不代表可立即发货" : "仅供查历史，不算当前可执行量"}</small></td></tr>;
+  })}</tbody></table></div><Fact label="有效批次未履约合计">{sum()}</Fact>{c.series.map((s) => <article className="sorder-history" key={s.id}><h3>{batchName(s.clientBatchKey)} · 原履约记录</h3><p>发货{s.ship}支－错误反向{s.reverseShipment}支－获准退回并恢复承诺{s.actualReturnReopen}支＝净履约{seriesTotals(s).F}支。</p><p>原关闭{s.closed}支－原恢复{s.reopened}支＝净关闭{seriesTotals(s).C}支。普通实际退回{s.ordinaryReturn}支单独保留，不自动恢复承诺。</p><p>承诺原记录保持不变，当前交付批次为第{s.version}版。</p><OriginalOrderRecord data={s} /></article>)}</> : <p>{c.unknown ? "上次确认结果尚未确定，不能认定没有批次或承诺量为零。" : "本事项尚未确认新的交付批次。不能用订单形成结果或报工数量推算承诺与未发量。"}</p>}</section>}
+ {tab === "terms" && <section className="surface sorder-editor"><h2>商业条款与计量口径</h2>{c.order ? c.order.lines.map((l, i) => <article className="sorder-history" key={l.id}><h3>{i === 0 ? "型材订单行" : "支架订单行"} · 第{l.version}版</h3><div className="sorder-compare"><Fact label="约定实际量">{l.quantity}支<small>约定支数：{l.contractPieces ?? "未填写"}；约定重量：{l.contractWeight === null ? "未填写，不表示零公斤" : l.contractWeight + "公斤"}</small></Fact><Fact label="当前商业条款">第{l.termsNo}版<small>原接受和承诺不自动改用新条款</small></Fact><Fact label="单位价">{l.unitPrice === null ? "不适用，不是零元" : l.unitPrice + "元/支"}</Fact><Fact label="固定总额">{l.fixedTotalAmount === null ? "不适用，不是零元" : l.fixedTotalAmount + "元"}</Fact></div><OriginalOrderRecord data={l} /></article>) : <p>正式订单与商业条款尚未形成，暂时没有可查的正式条款记录。</p>}<p>订单与报价的计价依据须按已批准规则对应。查看当前条款不会改变历史接受和承诺采用的版本。</p></section>}
+ {tab === "history" && <section className="surface sorder-editor"><h2>本步结果与下一责任</h2>{c.history.length ? c.history.map((h) => <article className="sorder-history" key={h.key}><OrderResultSummary entry={h} /></article>) : <p>本事项尚无新办理结果，已有演示原件不表示本轮已经完成。</p>}{open("handoff", "查看下一步由谁办理", "形成订单、确认承诺、计划、生产、发货和结算分别由对应责任岗位承接。")}</section>}
+ {(c.error || c.notice) && <p className={c.error ? "sorder-block" : "sorder-feedback"} role="status">{uiText(c.error || c.notice)}</p>}
+ </div></div></div>
+ {panel && <Detail title={panel === "action" ? uiText(actions[action][0]) : panel === "result" ? "本步办理结果" : panel === "journey" ? "订单完整办理路线" : panel === "step" ? route[step][0] : panel === "unknown" ? "查询上次提交结果" : panel === "approval" ? "核对审核稿与独立批准" : panel === "handoff" ? "下一责任与办理边界" : "核对本次资料"} close={close}>
+ {panel === "journey" && route.map(([title, before, after], i) => <section className="sorder-route-detail" key={title}><h3>{i + 1}. {title}</h3><p>{before}</p><p className="sorder-note">{after}</p></section>)}
+ {panel === "step" && <><p>{route[step][1]}</p><p className="sorder-note">{route[step][2]}</p><button className="button secondary" onClick={() => setPanel("journey")}>展开完整路线</button></>}
+ {(panel === "source" || panel === "approval") && <><dl className="sorder-source"><dt>本次订单</dt><dd>{orderName(c.order)}</dd><dt>当前记录版本</dt><dd>订单：{c.order?.version ?? "尚未形成"}；订单行：{line?.version ?? "尚未形成"}；草稿：{c.draft ? "第" + c.draft.version + "版" : "没有本次新草稿"}</dd><dt>资料是否齐全</dt><dd>{c.source.complete ? "本事项的演示原件已准备" : "相关记录或访问权限不完整，请补齐后核对"}</dd><dt>客户用途条件</dt><dd>{c.source.customerEligibility === "eligible" ? "本次范围已有用途核查资料" : "当前用途受限，请联系客户确认责任岗处理"}</dd><dt>独立审核</dt><dd>{proof ? "孟远 · 独立业务审核（演示已完成原件）" : "当前稿件没有对应的独立批准"}</dd><dt>审核报告与相关资料版本</dt><dd>{proof ? "原审核报告及当时的完整资料版本已保留，可展开核对" : "尚未具备，保存或查阅不会自动生成"}</dd></dl>{proof ? <><h3>本次内容是否与原批准相符</h3><p className={approvalIssue ? "sorder-block" : "sorder-ready"}>{approvalIssue ? uiText(approvalIssue) : "本次事项、记录版本、完整稿件或批次、生效时间及相关资料与原批准相符。批准只用于该具体范围。"}</p></> : <p className="sorder-block">新稿可以先保存，再提交独立审核。不能直接选择“已批准”来补齐手续。</p>}<OriginalOrderRecord title="展开原稿、批准与技术编号" data={{ workspace: "SAL-03", order: c.order, draft: c.draft, source: c.source, approval: proof || null }} /><p>资料读权不等办理权限。工程、信用、产能和客户用途须分别核齐；本页是演示资料，没有真实签发或访问实际业务系统。</p></>}
+ {panel === "unknown" && <><p>上次提交的是原订单的两个交付批次，数量为40支和60支。请保持原订单、商业条款、批次和生效时间，先查询上次是否已经办成。</p><button className="button" onClick={() => dispatch({ type: "query" })}>查询上次确认记录</button><p role="status">已查询{c.unknown?.queries || 0}次，结果仍未确定；没有新增另一组交付批次。</p><OriginalOrderRecord data={c.unknown} /></>}
+ {panel === "handoff" && <><h3>形成订单后：订单责任岗</h3><p>读取全部订单行与初始商业条款的对应记录，核对工程、信用、产能、客户用途和本次确认批准。订单形成成功不代表已作出交付承诺。</p><h3>确认承诺后：计划、生产与交付</h3><p>携实际交付批次、承诺原版、数量单位、交期和固定条款交接。生产、库存质量、实物发货与结算仍须各自办理。</p><h3>修改与余量处理</h3><p>普通编辑不能修改已发生事实。订单变更、暂停、关闭或重开须走对应流程，原预约、客户资格或质量限制不会自动恢复。</p></>}
+ {panel === "action" && <><p>{actionExplanation(action)}</p>{action === "confirm" && <div className="sorder-compare"><Fact label="本次订单行与条款">型材订单行<small>商业条款第{line?.termsNo ?? "待核"}版，原编号可在资料详情核对</small></Fact><Fact label="本次两个交付批次">第一批{f.batchA}支 / {f.dueA}<small>第二批{f.batchB}支 / {f.dueB}；交期相同也分别保留</small></Fact></div>}<div className="sorder-confirm"><h3>办理前再核对</h3><p>当前演示岗位：{roles.find((r) => r[0] === c.role)?.[1]}。{proof ? "原独立审核资料已保留，仅适用于其准确范围。" : "当前稿件没有对应的独立批准，勾选查阅不能补签。"}</p><label className="sorder-check"><input type="checkbox" checked={c.read} onChange={(e) => dispatch({ type: "read", value: e.target.checked })} />本轮已核对原记录、版本和完整资料（仅表示查阅）</label><label className="sorder-check"><input type="checkbox" checked={c.confirmation === action} onChange={(e) => dispatch({ type: "ack", action, value: e.target.checked })} />已了解本步会产生的结果及下一责任</label><p className={validate(c, action) ? "sorder-block" : "sorder-ready"}>{validate(c, action) ? uiText(validate(c, action)) : "本次演示资料和办理条件齐备，可以办理这一步。不会请求真实业务服务。"}</p><Hint text="只办理当前事项，不自动审批、确认其他批次或产生生产发货效果。"><button disabled={busy} className="button" onClick={execute}>{busy ? "正在核对并保存本地内容…" : uiText(actions[action][0]) + "（演示）"}</button></Hint></div></>}
+ {panel === "result" && <><h3>{c.error ? "本步未办成，原输入已保留" : "本步结果已保存"}</h3><p className={c.error ? "sorder-block" : "sorder-ready"}>{uiText(c.error || c.notice)}</p>{!c.error && c.history.at(-1) && <OrderResultSummary entry={c.history.at(-1)} />}<button className="button secondary" onClick={() => {
+    setTab("history");
+    close();
+  }}>返回本事项查看结果</button></>}
+ </Detail>}
+ </div>;
+}
