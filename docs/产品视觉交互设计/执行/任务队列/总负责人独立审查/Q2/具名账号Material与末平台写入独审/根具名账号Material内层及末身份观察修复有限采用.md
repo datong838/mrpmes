@@ -1,0 +1,15 @@
+# 根具名账号Material内层及末身份观察修复有限采用
+
+有限采用74acd58中的MaterialIdentity9a207与Materiald430内层差异，关闭Q2-MATERIAL-LAST-IDENTITY-CLONE-EXPIRY-01在本内层的修复范围。原入口包含的SourceAdoption b70外层最终资格仍不采用，Q2-SOURCE-ADOPTION-LAST-CLOCK-01继续开放。不能把本内层采用推广为287/Method/Quality、企业身份/岗位批准或完整工程任务通过；完整LOCAL仍23，返工下限26不因复核再增。
+
+根完整读identity binding及Material source/commit/read/inspect关键路径：新opaque binding持有实际M5 witness，以真实同父Spec/Route/BOM的origin摘要和tenant读三账号事实；summary保frozen角色引用，旧roleMap structuredClone已移除。所有域真实读及所需父围栏在最终平台读取之前取，随后private local/upstream/account pure围栏，所有写入用canIdentityCommit最后实际source当前观察；有identity的新输出在门前完成clone/ID准备，最后安装不再外调。inspect在完整snapshot clone后重新source/私有role与序列围栏，变化不返旧快照。pure是连续性，不替外层新的实际时间观察。
+
+原review_pending在自己新Spec→Route→BOM和内存四对Ed25519钥的真实新身份cohort上实际13组通过：原父观察含9007199254740993精确串；错tenant/正确签名但错父/跨owner/假witness拒；三actual account关联active employee；编制、独审、发行的actor与账号、registry和issuance关联；draft期间clone/UUID记录均早于末实际平台clock；最后平台读role ABA及body clone source ABA零安装；inspect clone角色ABA不返快照；composed pure0 clock；另新终态Material owner在epoch1不变情况下到期，seq0→0/history不变拒写。旧39181真实首红保原，不称旧代码安全。
+
+正常LOCAL UOM9列/characteristic11列及四287原件只是这次新世界实际产生的事实，B actor分别author/author/reviewer/issuer，原表无created_by列则从request.actorId核，不添列。自己的normal-chain raw3691939字节完整解码，20个实际登记正文标准及17事件行完整列/type/NULL/预算通过，17个encodedRow摘要独立重算；自己的双root与三人签名另核。三组作者public签材料只为出处，不混入本审新owner数，未读作者/tmp私钥。
+
+原固定58与本审副本首末稳定，实际加载33，不冒58全执行。业务PID73809/PTY42793真实终态exit0/error null，但因为特意观察外层红，exit0不等整体通过。根另实核58副本、13内层结果、epoch1到期拒、gzip原字节SHA/长度、17行摘要、20正文/17行及原nonNULL、两个材料body摘要、外层红仍存在等17条件，见根Material内层与外层分责原件末核.json。审查Schema不是发行新合同，不冒SQL FK/CHECK或native资格。
+
+外层SourceAdoption.finish同b70在末Material/M5观察后Date.now仍可让身份到期但epoch3保持，review写approved3/新R，根独审真实红已退M1另修。本内层的正常、拒绝和历史原件保真结论保持，但不授这个外层安全采用。旧37 Method镜像、全部Quality源/业务操作/发布、六端与57包仍待后继；M1正在新副本修外层，不热改旧58或旧R。
+
+helper误把React Route壳clone当私有能力、UUID hook丢this、标准解析registry形状等首误与修正另存，不计产品返工。完整独立报告见01-实际固定新owner-78506367-cf61-4179-b731-aac96b62e000/final-real-parent-and-outer-seam/07-Material内层有限通过与287外层真红结论.md。根只在以上范围采内层，不缩原工程长期目标。
