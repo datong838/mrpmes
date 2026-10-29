@@ -1,0 +1,28 @@
+import React,{useRef,useState} from 'react';
+import ProductionCandidateReview from './ProductionCandidateReview.jsx';
+import {useWorkspaceReducer} from '../../shared/WorkspaceSession';
+import {simulateProductionSnapshot,initialProductionSimulation,productionSimulationReducer} from './productionFrozenSimulationModel.js';
+import './productionFrozenSimulation.css';
+const time=x=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(x));
+export default function ProductionFrozenSimulation({snapshots,productionOrderId,canRead,currentInputs}){
+ const [s,dispatch]=useWorkspaceReducer(`pln02-simulation:${productionOrderId}`,productionSimulationReducer,()=>initialProductionSimulation(snapshots.at(-1)?.id)),[busy,setBusy]=useState(false),busyRef=useRef(false);
+ const snapshot=snapshots.find(x=>x.id===s.selectedSnapshotId),visible=s.results.filter(x=>x.id!==s.pending?.id),result=visible.find(x=>x.inputSnapshotId===snapshot?.id&&x.inputDigest===snapshot?.inputDigest),rules=snapshot?.sources?.simulationRules;
+ async function simulate(unknown){if(busyRef.current||!snapshot||!canRead||!s.canSimulate||s.pending||result)return;busyRef.current=true;setBusy(true);const frozen=snapshot;try{const outcome=await simulateProductionSnapshot(frozen);dispatch({type:'COMMIT',snapshot:frozen,inputDigest:frozen.inputDigest,result:outcome,unknown,canRead});}catch{dispatch({type:'ERROR',value:'本次仿真未形成确定结果，请保留所选固定输入核对。'});}finally{busyRef.current=false;setBusy(false);}}
+ if(!canRead)return <section className="surface intake-next"><h2>本单固定输入仿真</h2><p>当前无权读取原输入和仿真回执。</p></section>;
+ return <section className="surface intake-next intake-simulation"><div className="sources-section-heading"><h2>本单固定输入仿真</h2><span className="sources-state">{s.pending?'原仿真结果待核':result?.state==='feasible'?'可行候选 · 未正式安排':['blocked','infeasible'].includes(result?.state)?'原输入下无可用空档':result?.state==='incomplete'?'原仿真输入未齐':'尚未仿真'}</span></div>
+ <div className="sources-form-grid"><label>用于仿真的固定输入<select disabled={busy||!!s.pending} value={s.selectedSnapshotId} onChange={e=>dispatch({type:'SELECT',id:e.target.value})}>{snapshots.map((x,i)=><option key={x.id} value={x.id}>第{i+1}份 · {x.id}</option>)}</select></label></div>
+ <details className="product-page-intro"><summary>核对原算法、参数与仿真岗位</summary><p>仿真只使用所选快照当时固定的参数；不重新读取当前资源补旧输入。</p><label className="sources-confirm"><input type="checkbox" checked={s.canSimulate} onChange={e=>dispatch({type:'PERMISSION',value:e.target.checked})}/>本岗执行排程仿真</label>{rules?<><p>有限顺序算法 · 原交期 {time(rules.dueAt)}；能耗模型未提供，能耗不参与本例目标。</p><div className="sources-table-scroll"><table><thead><tr><th>工序</th><th>原速率</th><th>换型准备</th><th>前序后等待</th></tr></thead><tbody>{rules.profiles.map(p=><tr key={p.nodeKey}><td>{snapshot.sources.operations.find(x=>x.nodeKey===p.nodeKey)?.name??'未对应工序'}</td><td>{p.ratePerHour}支/小时</td><td><small className="simulation-mobile-label">换型准备</small>{p.setupMinutes}分钟</td><td><small className="simulation-mobile-label">前序后等待</small>{p.waitAfterPredecessorMinutes}分钟</td></tr>)}</tbody></table></div></>:<p>原快照没有固定本例可执行参数，仿真会明确返回输入不完整。</p>}</details>
+ {!s.canSimulate&&<p role="status">当前岗位不能执行新仿真，可在获权范围查看既有结果。</p>}
+ {s.pending?<div className="sources-alert" role="status"><h3>原仿真结果仍待核</h3><p>原尝试 {s.pending.key}；不得换快照重新计算来代替查询。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',completed:false,canRead})}>核对原仿真：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',completed:true,canRead})}>核对原仿真：取得原成功回执</button></div></div>:<div className="sources-actions"><button className="button primary" disabled={busy||!snapshot||!s.canSimulate||!!result} onClick={()=>simulate(false)}>{busy?'正在核原输入…':result?'本份输入已有原仿真':'按本份固定输入仿真'}</button><button className="button" disabled={busy||!snapshot||!s.canSimulate||!!result} onClick={()=>simulate(true)}>演示仿真后结果未知</button></div>}
+ {result&&<>
+ <p>候选编制人：{result.createdBy?.displayName??'原身份尚未取得'}</p>
+ <h3>{result.state==='feasible'?'本单候选安排':['blocked','infeasible'].includes(result.state)?'本次没有形成可用候选':'需要补齐原仿真输入'}</h3>
+ {result.blockers.length>0&&<div className="sources-alert" role="status"><ul>{result.blockers.map(x=><li key={x}>{x}</li>)}</ul></div>}
+ {result.state==='feasible'&&<><dl className="facts sources-facts"><div><dt>预测完工</dt><dd>{time(result.metrics.predictedFinish)}</dd></div><div><dt>预测逾期</dt><dd>{result.metrics.lateMinutes}分钟</dd></div><div><dt>换型准备合计</dt><dd>{result.metrics.setupMinutes}分钟</dd></div><div><dt>预测能耗</dt><dd>未提供 · 未参与目标</dd></div></dl><div className="sources-table-scroll"><table><thead><tr><th>生产工序</th><th>本次计划量</th><th>预测开始与结束</th><th>本候选所需资源</th></tr></thead><tbody>{result.assignments.map(a=><tr key={a.id}><td>{a.name}</td><td>{a.quantity.value}支</td><td><small>开始 {time(a.start)}</small><small>结束 {time(a.end)}</small></td><td><small className="simulation-mobile-label">所需资源</small>{a.resourceIds.map(id=>snapshot.sources.resources.find(x=>x.id===id)?.name??'原资源未核齐').join('、')}</td></tr>)}</tbody></table></div><p className="inline-note">这是原固定输入下的一份可行候选，未证明最优；尚未独立批准或正式释放，没有新增预约、材料预留或开工事实。</p></>}
+ <details className="sources-original"><summary>核对原仿真回执、候选编号与固定输入</summary><pre>{JSON.stringify(result,null,2)}</pre></details>
+ </>}
+ {s.error&&<p className="sources-alert" role="alert">{s.error}</p>}
+ {result?.state==='feasible'&&<ProductionCandidateReview snapshot={snapshot} result={result} currentInputs={currentInputs} canRead={canRead}/>}
+ <p>{result&&result.state!=='feasible'?'下一责任：计划岗处理阻断，重新取得完整输入后再仿真；当前无可供批准的候选。':'下一责任：独立排程主管核候选范围；批准后执行岗仍须重核当前条件，不把批准当已发布安排。'}</p>
+ </section>;
+}

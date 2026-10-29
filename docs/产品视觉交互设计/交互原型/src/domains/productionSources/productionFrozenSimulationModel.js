@@ -1,4 +1,5 @@
-import { inputDigest } from './productionPlanningInputs';
+import reviewPolicy from './planningReviewFixture.json';
+import { inputDigest, canonicalInput } from './productionPlanningInputs';
 const clone=x=>JSON.parse(JSON.stringify(x));
 const micro=x=>typeof x==='string'&&/^(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(x)?BigInt(x.split('.')[0])*1000000n+BigInt((x.split('.')[1]||'').padEnd(6,'0')):null;
 const minute=x=>Number.isSafeInteger(x)&&x>=0;
@@ -48,9 +49,9 @@ export function productionSimulationReducer(s,a){
   if(!a.canRead||!s.canSimulate)return {...s,error:'当前无权读取或执行本单仿真。'};
   if(!a.snapshot||a.snapshot.id!==s.selectedSnapshotId||a.snapshot.inputDigest!==a.inputDigest)return {...s,error:'所选固定输入已经变化，请重新核对原快照。'};
   if(s.results.some(x=>x.inputSnapshotId===a.snapshot.id&&x.inputDigest===a.inputDigest))return {...s,error:'本例同份固定输入已有原仿真，请查看原结果，不重复生成。'};
-  const n=s.results.length+1,id=`${a.snapshot.id}-SIM-${n}`,result={id,key:`${id}-KEY`,receiptId:`${id}-RECEIPT`,inputSnapshotId:a.snapshot.id,inputDigest:a.inputDigest,algorithmRevisionId:a.snapshot.sources.policies?.algorithm,seed:'fixed-local-1',...clone(a.result),localOnly:true};
+  const n=s.results.length+1,id=`${a.snapshot.id}-SIM-${n}`,result={id,key:`${id}-KEY`,receiptId:`${id}-RECEIPT`,inputSnapshotId:a.snapshot.id,inputDigest:a.inputDigest,algorithmRevisionId:a.snapshot.sources.policies?.algorithm,createdBy:clone(reviewPolicy.actors.planner),seed:'fixed-local-1',...clone(a.result),localOnly:true};
   result.assignments=result.assignments.map((x,i)=>({...x,id:`${id}-CAND-${i+1}`,inputSnapshotId:a.snapshot.id,simulationId:id}));
-  result.simulationId=id;result.candidateRevisionId=`${id}-REV`;result.terminationCode=result.termination;result.candidateCount=result.assignments.length;result.blockerCount=result.blockers.length;result.candidateRevision={id:result.candidateRevisionId,version:'1',state:'draft',simulationId:id,inputSnapshotId:a.snapshot.id,inputDigest:a.inputDigest,candidateAssignmentIds:result.assignments.map(x=>x.id)};
+  result.simulationId=id;result.candidateRevisionId=`${id}-REV`;result.terminationCode=result.termination;result.candidateCount=result.assignments.length;result.blockerCount=result.blockers.length;result.candidateRevision={id:result.candidateRevisionId,version:'1',state:'draft',simulationId:id,inputSnapshotId:a.snapshot.id,inputDigest:a.inputDigest,candidateAssignmentIds:result.assignments.map(x=>x.id),createdByCanonical:canonicalInput(result.createdBy),contentCanonical:canonicalInput(result.assignments.map(({id,inputSnapshotId,simulationId,...details})=>details))};
   return {...s,error:'',results:[...s.results,result],pending:a.unknown?{key:result.key,id}:null};
  }
  if(a.type==='QUERY'){if(!a.canRead)return {...s,error:'当前无权读取原仿真回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原仿真仍未取得确定回执，保留原键核对，不重新计算。'};}

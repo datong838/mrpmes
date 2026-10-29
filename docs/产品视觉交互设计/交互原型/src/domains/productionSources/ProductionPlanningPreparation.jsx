@@ -28,7 +28,7 @@ export default function ProductionPlanningPreparation({intake}){
 
  {s.error&&<div className="sources-alert" role="alert">{s.error}</div>}
  {snapshots.length>1&&<><p>保留{snapshots.length}份原冻结快照；新读取不改写旧版本。</p>{snapshots.slice(0,-1).map((x,i)=><details className="sources-original" key={x.id}><summary>查看第{i+1}份原冻结快照</summary><p>原冻结时刻 {x.createdAt} · {x.sources.operations.length}道工序 · {x.sources.resources.length}项资源，均为当时固定依据。</p><pre>{JSON.stringify(x,null,2)}</pre></details>)}</>}
- </div>{snapshots.length>0&&<div id="production-simulation-panel" role="tabpanel" aria-labelledby="production-simulation-tab" hidden={pane!=='simulate'}><ProductionFrozenSimulation snapshots={snapshots} productionOrderId={intake.productionOrderId} canRead={s.canRead}/></div>}
+ </div>{snapshots.length>0&&<div id="production-simulation-panel" role="tabpanel" aria-labelledby="production-simulation-tab" hidden={pane!=='simulate'}><ProductionFrozenSimulation snapshots={snapshots} productionOrderId={intake.productionOrderId} canRead={s.canRead} currentInputs={fresh?body:null}/></div>}
  </>}
  </section>;
 }
