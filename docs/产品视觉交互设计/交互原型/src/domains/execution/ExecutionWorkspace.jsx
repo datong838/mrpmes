@@ -1,3 +1,5 @@
+import {useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
+import SameOrderStart from '../productionSources/SameOrderStart.jsx';
 import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ArrowRight,Info,Clock,CheckCircle,CaretRight,Warning,ClipboardText} from '@phosphor-icons/react';
 import {useWorkspaceReducer} from '../../shared/WorkspaceSession';
@@ -9,7 +11,7 @@ const journey=[['核原派工与现场','班组与实际员工','按正式原派
 function Hint({text,children}){return <ContextHint text={text} className="execution-hint">{children}</ContextHint>;}
 
 const Field=({label,children})=><label className="execution-field"><span>{label}</span>{children}</label>;
-export default function ExecutionWorkspace(){
+function IndependentExecutionWorkspace(){
  const[s,dispatch]=useWorkspaceReducer('shop01.execution.v2',reducer,initial),[panel,setPanel]=useState(null);const ref=useRef(null),trigger=useRef(null),main=useRef(null);const c=s.cases[s.selected],f=c.form;const edit=patch=>dispatch({type:'EDIT',patch});const show=kind=>{trigger.current=document.activeElement;setPanel(kind);};const close=useCallback(()=>setPanel(null),[]);
  useLayoutEffect(()=>{dispatch({type:'RESET_REVIEW'});},[dispatch]);
  useEffect(()=>{if(!panel)return;const from=trigger.current;ref.current?.focus();ref.current?.scrollIntoView({block:'nearest'});const escape=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',escape);return()=>{document.removeEventListener('keydown',escape);if(from?.isConnected&&!from.disabled)from.focus();else main.current?.focus();};},[panel,close]);
@@ -30,4 +32,11 @@ export default function ExecutionWorkspace(){
  {panel&&<section className="surface execution-detail" role="region" aria-label="当前任务详情" tabIndex={-1} ref={ref}><header><h2>{({route:'整件事的办理路线',source:'原派工与真实现场依据',result:'本次作业登记结果',history:'作业登记历史',unknown:'只核原开始尝试',handoff:'未结责任交接'})[panel]}</h2><button className="link" onClick={close}>收起，返回原任务</button></header>{panel==='route'?journey.map((r,i)=><article key={r[0]}><h3>{i+1}. {r[0]} · {r[1]}</h3><p>{r[2]}</p></article>):panel==='source'?<><p>同一真实原派工、版7，三项计划片及当前实际状态必须完整读取。实际员工陈工与记录账号独立；客户范围/设备模具资格、既有证据与政策是本例预置资料，不是勾选签发的许可。</p><p>本例不连接排程演示结果。原资源版及当前hold集合、完整原事件、实际时点和必要批准须真实服务核，页面不能代替。结束只核原事实及当前记录权限，不以今天员工活跃状态抹历史。</p></>:panel==='result'&&c.result?<><div className="inline-note"><CheckCircle size={20}/>{c.result.title}</div><dl>{Object.entries(c.result).filter(([key])=>key!=='title').map(([key,value])=><React.Fragment key={key}><dt>{({command:'准确动作',execution:'原实际执行',phaseId:'新阶段标识',previousPhase:'原阶段标识',createdHoldCount:'本次建立占用',continuedHoldCount:'本次继续占用',clearedHoldCount:'本次清除占用',acquiredHoldCount:'本次新增占用',endId:'原结束记录',phaseEndId:'阶段结束记录',endKind:'结束类型',activeHoldCount:'结束后仍有效占用',time:'真实发生时刻（UTC+08:00）',reason:'本次原因'})[key]||key}</dt><dd>{key==='endKind'?({finished:'本段作业已结束',interrupted:'已中断',aborted:'已终止'})[value]:key==='command'?(actionNames[Object.keys(actions).find(key=>actions[key].code===value)]||String(value)):String(value)}</dd></React.Fragment>)}</dl><p>仅为本地演示结果，尚未连接正式业务服务。未发机器指令、未新增报工/物料耗用/工资；实际结束不自动清原占用。</p></>:panel==='history'?<>{c.history.length?c.history.map((h,i)=><article key={i}><strong>{actionNames[Object.keys(actions).find(key=>actions[key].code===h.command)]||'作业登记'} · {h.time} UTC+08:00</strong><p>{h.reason}</p></article>):<p>尚无本地追加事件；原已有执行与原来源仍保留。</p>}</>:panel==='unknown'?<><p>原 production.startExecution / DEMO-EXEC-START-UNKNOWN-01，原输入与准确AV {actions.start.av} 保留。</p><button className="button" onClick={()=>dispatch({type:'QUERY'})}>查询原开工回执（本地演示）</button>{c.queried&&<p role="status">仍未知。未查到不授重新开始、不猜executionId，不换键重做。</p>}</>:<><p>现场负责人：核剩余 {pending?'待核':c.holds.length} 项原占用及实际位置；没有全部清除的默认结果。</p><p>报工岗：核本段真实产出/原耗/劳动再分别报工；没有自动报工、扣料或工资。</p><p>仓储与班组：核原custody、实物受领/退料与后续接手；没有自动入库或签收。下一岗尚未受领。</p></>}<button className="link" onClick={()=>show('source')}>回看原来源与范围</button></section>}
  <p className="execution-footnote">三个准确身份仅有限代表分支。未实现全部端准入、共享占用、新资源取得/人员交接、真实IAM/当前源、并发与完整业务回执。全部DEMO资料不代表正式MES服务。</p>
  </section>;
+}
+
+
+export default function ExecutionWorkspace(){
+ const productionSource=useWorkspaceSnapshot('pln01-production-sources-v1'),order=productionSource?.released?.result?.productionOrderId,releaseLedger=useWorkspaceSnapshot('pln02-release:'+order);
+ const [mode,setMode]=useState(()=>releaseLedger?.releases?.length||releaseLedger?.pending?'actual':'independent');
+ return <><div className="same-order-execution-tabs" role="group" aria-label="现场执行来源"><button className="button" aria-pressed={mode==='actual'} onClick={()=>setMode('actual')}>本会话原生产单现场</button><button className="button" aria-pressed={mode==='independent'} onClick={()=>setMode('independent')}>查看独立现场案例</button></div>{mode==='actual'?<SameOrderStart productionSource={productionSource} order={order} releaseLedger={releaseLedger}/>:<IndependentExecutionWorkspace/>}</>;
 }

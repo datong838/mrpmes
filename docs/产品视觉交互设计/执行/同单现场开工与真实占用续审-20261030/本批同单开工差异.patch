@@ -1,0 +1,546 @@
+--- productionScheduleReleaseModel.js.修前
++++ productionScheduleReleaseModel.js.修后
+@@ -51,15 +51,15 @@
+  if(!s.read||s.read.frame!==frame||a.frame!==frame||canonicalInput(current)!==canonicalInput(s.read.body))return {...s,error:'当前依据或批准在核对后变化，请重读后确认。',ack:false};
+  if(!s.ack)return {...s,error:'请确认本次整单正式安排与资源材料承诺。'};
+  if(a.key!==`${current.productionOrderId}-SCHEDULE-RELEASE-${s.releases.length+1}`||a.intentCanonical!==canonicalInput(current.intent))return {...s,error:'本次执行编号或释放范围与原确认不一致。'};
+- const id=`${a.key}-RESULT`,revisionId=`${a.key}-REV-1`,assignments=[],bookings=[],reservations=[],items=[];
++ const id=`${a.key}-RESULT`,revisionId=`${a.key}-REV-1`,assignments=[],bookings=[],assignmentResources=[],reservations=[],items=[];
+  for(const [i,candidate] of current.intent.candidateDetails.entries()){
+   const assignmentId=`${id}-ASSIGNMENT-${i+1}`,itemId=`${id}-ITEM-${i+1}`;
+   assignments.push({id:assignmentId,version:'1',releaseId:id,releaseItemId:itemId,revisionId,candidateAssignmentId:candidate.id,workOperationId:candidate.workOperationId,name:candidate.name,quantity:clone(candidate.quantity),start:candidate.start,end:candidate.end,primaryResourceId:candidate.primaryResourceId,equipmentId:current.current.resources.find(r=>r.id===candidate.primaryResourceId)?.kind==='equipment'?candidate.primaryResourceId:null,state:'scheduled'});
+   items.push({id:itemId,releaseId:id,candidateAssignmentId:candidate.id,assignmentId,workOperationId:candidate.workOperationId});
+-  for(const resourceId of candidate.resourceIds)bookings.push({id:`${assignmentId}-BOOK-${bookings.length+1}`,resourceId,start:candidate.start,end:candidate.end,assignmentId,workOperationId:candidate.workOperationId,candidateAssignmentId:candidate.id,releaseItemId:itemId,state:'active'});
++  for(const resourceId of candidate.resourceIds){const bookingId=`${assignmentId}-BOOK-${bookings.length+1}`;bookings.push({id:bookingId,resourceId,start:candidate.start,end:candidate.end,assignmentId,workOperationId:candidate.workOperationId,candidateAssignmentId:candidate.id,releaseItemId:itemId,state:'active'});assignmentResources.push({id:`${assignmentId}-RESOURCE-${assignmentResources.length+1}`,version:'1',resourceId,bookingId,assignmentId,workOperationId:candidate.workOperationId,candidateAssignmentId:candidate.id,releaseItemId:itemId});}
+   if(candidate.material){const physical=current.current.material.physical,reservationId=`${assignmentId}-RESERVATION`,memberIds=[...physical.plannedMemberIds];reservations.push({id:reservationId,version:'1',assignmentId,workOperationId:candidate.workOperationId,candidateAssignmentId:candidate.id,releaseItemId:itemId,balanceId:candidate.material.balanceId,uom:candidate.material.uom,uomId:physical.uomId,reservedQuantity:candidate.material.quantity,fulfilledQuantity:'0',releasedQuantity:'0',initialPieceCount:String(memberIds.length),fulfilledPieceCount:'0',releasedPieceCount:'0',physicalMemberIds:memberIds,dimensionReservation:{id:`${reservationId}-DIMENSION`,version:'1',parentReservationId:reservationId,dimensionBalanceId:physical.dimensionBalance.id,dimensionGroupId:physical.dimensionGroup.id,initialPieceCount:String(memberIds.length),fulfilledPieceCount:'0',releasedPieceCount:'0',initialNativeQuantity:candidate.material.quantity,fulfilledNativeQuantity:'0',releasedNativeQuantity:'0',memberIds:[...memberIds],availabilityId:physical.availability.id,availabilityVersionBefore:physical.availability.version,availabilityVersionAfter:(BigInt(physical.availability.version)+1n).toString()},state:'active'});}
+  }
+  const consumedBinding={bindingId:current.approval.bindingId,expectedVersion:current.approval.bindingVersion,afterVersion:(BigInt(current.approval.bindingVersion)+1n).toString(),decisionId:current.approval.decisionId,reviewRequestId:current.reviewRequestId};
+- const release={id,key:a.key,receiptId:`${a.key}-RECEIPT`,productionOrderId:current.productionOrderId,releasedRevisionId:revisionId,candidateAssignmentIds:clone(current.intent.candidateAssignmentIds),candidateRevision:clone(current.intent.candidateRevision),inputSnapshotId:current.intent.inputSnapshotId,inputDigest:current.intent.inputDigest,simulationId:current.intent.simulationId,intentCanonical:a.intentCanonical,request:{business:{businessDate:current.intent.businessDate,reason:current.intent.reason,payload:releasePayload(current.intent)}},executedBy:clone(current.actor),completedAt:s.clock,consumedBinding,items,assignments,bookings,reservations,startConditions:[],customerEligibility:clone(current.customerEligibility),currentRead:clone(current),outbox:[{id:`${a.key}-EVENT`,type:'schedule.released',releaseId:id}],result:{releaseId:id,releasedRevisionId:revisionId,assignmentCount:assignments.length,bookingCount:bookings.length,reservationCount:reservations.length,conditionalAssignmentCount:0,customerEligibility:clone(current.customerEligibility)},localOnly:true};
++ const release={id,key:a.key,receiptId:`${a.key}-RECEIPT`,productionOrderId:current.productionOrderId,releasedRevisionId:revisionId,candidateAssignmentIds:clone(current.intent.candidateAssignmentIds),candidateRevision:clone(current.intent.candidateRevision),inputSnapshotId:current.intent.inputSnapshotId,inputDigest:current.intent.inputDigest,simulationId:current.intent.simulationId,intentCanonical:a.intentCanonical,request:{business:{businessDate:current.intent.businessDate,reason:current.intent.reason,payload:releasePayload(current.intent)}},executedBy:clone(current.actor),completedAt:s.clock,consumedBinding,items,assignments,bookings,assignmentResources,reservations,startConditions:[],customerEligibility:clone(current.customerEligibility),currentRead:clone(current),outbox:[{id:`${a.key}-EVENT`,type:'schedule.released',releaseId:id}],result:{releaseId:id,releasedRevisionId:revisionId,assignmentCount:assignments.length,bookingCount:bookings.length,reservationCount:reservations.length,conditionalAssignmentCount:0,customerEligibility:clone(current.customerEligibility)},localOnly:true};
+  return {...s,version:(BigInt(s.version)+1n).toString(),releases:[...s.releases,release],pending:a.unknown?{key:a.key,releaseId:id}:null,ack:false,error:''};
+ }
+--- productionReleasedHandoffModel.js.修前
++++ productionReleasedHandoffModel.js.修后
+@@ -24,8 +24,9 @@
+   if(!same(resourceRows.map(x=>x.resourceId).sort(),[...candidate.resourceIds].sort())||resourceRows.some(x=>x.workOperationId!==a.workOperationId||x.candidateAssignmentId!==candidate.id||x.releaseItemId!==item.id||x.start!==candidate.start||x.end!==candidate.end||x.state!=='active'))return invalid();
+   const materials=reservations.filter(x=>x.assignmentId===a.id);if(candidate.material){expectedReservations++;if(materials.length!==1)return invalid();const m=materials[0];if(m.workOperationId!==a.workOperationId||m.candidateAssignmentId!==candidate.id||m.releaseItemId!==item.id||m.balanceId!==candidate.material.balanceId||m.uom!==candidate.material.uom||m.reservedQuantity!==candidate.material.quantity||m.fulfilledQuantity!=='0'||m.state!=='active')return invalid();if(m.dimensionReservation||m.physicalMemberIds||m.initialPieceCount){const d=m.dimensionReservation,p=snapshot.sources.material.physical;if(!d||!p||!d.id||!(/^[1-9][0-9]*$/).test(d.version)||!(/^[1-9][0-9]*$/).test(m.version)||m.uomId!==p.uomId||!Array.isArray(m.physicalMemberIds)||!same(m.physicalMemberIds,p.plannedMemberIds)||!same(d.memberIds,m.physicalMemberIds)||m.initialPieceCount!==String(m.physicalMemberIds.length)||d.initialPieceCount!==m.initialPieceCount||d.parentReservationId!==m.id||d.dimensionBalanceId!==p.dimensionBalance.id||d.dimensionGroupId!==p.dimensionGroup.id||d.availabilityId!==p.availability.id||d.availabilityVersionBefore!==p.availability.version||!(/^[1-9][0-9]*$/).test(d.availabilityVersionAfter)||BigInt(d.availabilityVersionAfter)!==BigInt(d.availabilityVersionBefore)+1n||d.initialNativeQuantity!==m.reservedQuantity||d.fulfilledNativeQuantity!=='0'||d.fulfilledPieceCount!=='0'||m.fulfilledPieceCount!=='0')return invalid();}}else if(materials.length)return invalid();
+  }
++ if(release.assignmentResources!==undefined){const ar=release.assignmentResources;if(!Array.isArray(ar)||ar.length!==bookings.length||new Set(ar.map(x=>x.id)).size!==ar.length||new Set(ar.map(x=>x.bookingId)).size!==bookings.length||ar.some(x=>!x.id||x.version!=='1'||!bookings.some(b=>b.id===x.bookingId&&b.resourceId===x.resourceId&&b.assignmentId===x.assignmentId&&b.workOperationId===x.workOperationId&&b.candidateAssignmentId===x.candidateAssignmentId&&b.releaseItemId===x.releaseItemId)))return invalid();}
+  if(bookings.length!==expectedBookings||reservations.length!==expectedReservations||startConditions.length!==0)return invalid();
+- return {status:'confirmed',productionOrderId:intake.productionOrderId,releaseId:release.id,releaseReceiptId:release.receiptId,releasedRevisionId:release.releasedRevisionId,sourceReceiptId:intake.receiptId,inputSnapshotId:snapshot.id,inputDigest:snapshot.inputDigest,completedAt:release.completedAt,assignments:clone(assignments),bookings:clone(bookings),reservations:clone(reservations),sourceRows:clone(intake.rows),operations:clone(intake.production.operations),resources:snapshot.sources.resources.map(x=>({id:x.id,name:x.name,kind:x.kind})),materialAtRelease:clone(release.currentRead.current.material),localOnly:true};
++ return {status:'confirmed',productionOrderId:intake.productionOrderId,releaseId:release.id,releaseReceiptId:release.receiptId,releasedRevisionId:release.releasedRevisionId,sourceReceiptId:intake.receiptId,inputSnapshotId:snapshot.id,inputDigest:snapshot.inputDigest,completedAt:release.completedAt,assignments:clone(assignments),bookings:clone(bookings),assignmentResources:release.assignmentResources?clone(release.assignmentResources):null,reservations:clone(reservations),sourceRows:clone(intake.rows),operations:clone(intake.production.operations),resources:snapshot.sources.resources.map(x=>({id:x.id,name:x.name,kind:x.kind})),materialAtRelease:clone(release.currentRead.current.material),localOnly:true};
+ }
+ export function readReleasedProduction(input){try{return readReleasedProductionBody(input);}catch{return {status:'incomplete'};}}
+ export const handoffActors={warehouse:{actorId:'DEMO-PLN03-WH-ACTOR',employeeId:'DEMO-PLN03-WH-EMPLOYEE',displayName:'李仓管',roleName:'仓储接单岗'},shop:{actorId:'DEMO-PLN03-SHOP-ACTOR',employeeId:'DEMO-PLN03-SHOP-EMPLOYEE',displayName:'孙班长',roleName:'现场班组接单岗'}};
+@@ -33,7 +34,7 @@
+  if(read?.status!=='confirmed'||!handoffActors[role])return null;
+  const base={productionOrderId:read.productionOrderId,releaseId:read.releaseId,releaseReceiptId:read.releaseReceiptId,releasedRevisionId:read.releasedRevisionId,inputSnapshotId:read.inputSnapshotId,inputDigest:read.inputDigest,sourceReceiptId:read.sourceReceiptId,role};
+  if(role==='warehouse')return {...base,assignments:read.assignments.filter(a=>read.reservations.some(m=>m.assignmentId===a.id)).map(a=>({id:a.id,version:a.version,workOperationId:a.workOperationId,name:a.name})),reservations:clone(read.reservations)};
+- return {...base,assignments:clone(read.assignments),bookings:clone(read.bookings),requiredReservationIds:read.reservations.map(m=>m.id)};
++ return {...base,assignments:clone(read.assignments),bookings:clone(read.bookings),...(read.assignmentResources?{assignmentResources:clone(read.assignmentResources)}:{}),requiredReservationIds:read.reservations.map(m=>m.id)};
+ }
+ export function initialReleasedHandoff(){return {role:'warehouse',canRead:true,canAccept:true,note:'',ack:false,read:null,receipts:[],pending:null,error:''};}
+ export function releasedHandoffFrame(s,read){return canonicalInput({scope:releasedHandoffScope(read,s.role),actor:handoffActors[s.role],canRead:s.canRead,canAccept:s.canAccept});}
+--- ProductionReleasedHandoff.jsx.修前
++++ ProductionReleasedHandoff.jsx.修后
+@@ -10,16 +10,18 @@
+ const messages={missing:'尚未取得本会话的原排程释放',unreleased:'本会话尚无已确认排程释放',pending:'原排程释放仍待核，请先查原释放回执',restricted:'当前无权读取本单安排和原交接范围',incomplete:'原释放、批准或安排预约预留未准确对应，请交计划岗核清'};
+ export default function ProductionReleasedHandoff({productionSource,releaseLedger,order}){
+  const inputState=useWorkspaceSnapshot(`pln02-inputs:${order}`),simulationState=useWorkspaceSnapshot(`pln02-simulation:${order}`),reviewState=useWorkspaceSnapshot(`pln02-review:${order}`),read=readReleasedProduction({productionSource,releaseLedger,inputState,simulationState,reviewState});
++ const executionState=useWorkspaceSnapshot('pln04-execution:'+order);
+  const [issueState,issueDispatch]=useWorkspaceReducer('pln03-material-issues:'+order,stagedIssueReducer,initialStagedIssue);
+  const [s,dispatch]=useWorkspaceReducer(`pln03-released-handoffs:${order??'unavailable'}`,releasedHandoffReducer,initialReleasedHandoff),scope=releasedHandoffScope(read,s.role),fresh=s.read?.frame===releasedHandoffFrame(s,read),receipt=s.pending?null:s.receipts.find(x=>x.scope.releaseId===read.releaseId&&x.scope.role===s.role),role=handoffActors[s.role];
+  return <main className="sources-workspace intake-workspace actual-handoff"><header className="sources-heading"><div><p className="sources-eyebrow">本会话原安排 · 仓储与现场岗位接单</p><h1>本单派工接收</h1><details className="product-page-intro"><summary>页面简介</summary><p>沿刚才本单的原释放回执接收具体待办。接单记录不代表已经领料、实物受领或开工；任务保持待办，实际办理后再验完成条件。</p></details></div><span className="sources-badge">同单实际原件 · 本地合成</span></header>
+  <section className="surface handoff-role"><div className="sources-form-grid"><label>本次接单岗位<select value={s.role} disabled={!!s.pending} onChange={e=>dispatch({type:'CURRENT',role:e.target.value})}>{Object.entries(handoffActors).map(([key,a])=><option key={key} value={key}>{a.roleName} · {a.displayName}</option>)}</select></label></div><details className="product-page-intro"><summary>核对本岗读取与接单权限</summary><label className="sources-confirm"><input type="checkbox" checked={s.canRead} onChange={e=>dispatch({type:'CURRENT',canRead:e.target.checked})}/>本岗读取同单派工及原接单回执</label><label className="sources-confirm"><input type="checkbox" checked={s.canAccept} onChange={e=>dispatch({type:'CURRENT',canAccept:e.target.checked})}/>本岗确认接收职责内待办</label></details></section>
+  {!s.canRead||read.status!=='confirmed'?<section className="surface" role="status"><h2>{!s.canRead?'当前无权读取本单派工和接单回执':messages[read.status]}</h2><p>保留原安排与接单记录；未核齐不显示零任务，也不新建另一张工单。</p><a className="button" href="#production-plan-intake">返回本单排程核原回执</a></section>:<>
+  <section className="surface"><div className="sources-section-heading"><h2>{s.role==='warehouse'?'本单材料领用待办':'本单三工序现场准备待办'}</h2><span className="sources-state">{s.pending?'原接单结果待核':receipt?'本岗已接单 · 实际任务待办':'待本岗核范围并接单'}</span></div><p>生产单 {read.productionOrderId} · 原释放登记 {at(read.completedAt)} · {role.displayName}按本岗范围接单。</p>
+- {s.role==='warehouse'?<>{scope.reservations.map(m=><article className="surface handoff-material" key={m.id}><h3>{scope.assignments.find(a=>a.id===m.assignmentId)?.name}用料预留</h3><dl className="facts sources-facts"><div><dt>本单预留量</dt><dd>{m.reservedQuantity}千克</dd></div><div><dt>原释放时已履行量</dt><dd>{m.fulfilledQuantity}千克 · 当前办理见下方</dd></div><div><dt>原释放实物预约</dt><dd>{m.dimensionReservation?`${m.initialPieceCount}根 · 对应本单重量预留`:'实物预约明细尚未取得，不能只按重量领料'}</dd></div><div><dt>实际领料</dt><dd>{issueState.pending?'原领料结果待核':!issueState.canRead?'当前领料读取受限':issueState.receipts.length?'已登记本单领料，详见原回执':'尚未取得本单领料回执'}</dd></div><div><dt>原实物库存</dt><dd>{read.materialAtRelease.quantity}千克 · 释放时未扣减</dd></div></dl><p>原待办要求仓储核库存、完整预留、质量用途、库位/批次与实际受领责任。当前办理结果和余额见下方。</p></article>)}</>:<div className="handoff-operations">{scope.assignments.map(a=><article className="surface" key={a.id}><h3>{a.name} · {a.quantity.value}支</h3><p>计划 {at(a.start)}—{at(a.end)}</p><p>已预约：{scope.bookings.filter(b=>b.assignmentId===a.id).map(b=>read.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</p><p>实际开工：尚未取得本单开工回执。</p></article>)}</div>}
++ {s.role==='warehouse'?<>{scope.reservations.map(m=><article className="surface handoff-material" key={m.id}><h3>{scope.assignments.find(a=>a.id===m.assignmentId)?.name}用料预留</h3><dl className="facts sources-facts"><div><dt>本单预留量</dt><dd>{m.reservedQuantity}千克</dd></div><div><dt>原释放时已履行量</dt><dd>{m.fulfilledQuantity}千克 · 当前办理见下方</dd></div><div><dt>原释放实物预约</dt><dd>{m.dimensionReservation?`${m.initialPieceCount}根 · 对应本单重量预留`:'实物预约明细尚未取得，不能只按重量领料'}</dd></div><div><dt>实际领料</dt><dd>{issueState.pending?'原领料结果待核':!issueState.canRead?'当前领料读取受限':issueState.receipts.length?'已登记本单领料，详见原回执':'尚未取得本单领料回执'}</dd></div><div><dt>原实物库存</dt><dd>{read.materialAtRelease.quantity}千克 · 释放时未扣减</dd></div></dl><p>原待办要求仓储核库存、完整预留、质量用途、库位/批次与实际受领责任。当前办理结果和余额见下方。</p></article>)}</>:<div className="handoff-operations">{scope.assignments.map(a=><article className="surface" key={a.id}><h3>{a.name} · {a.quantity.value}支</h3><p>计划 {at(a.start)}—{at(a.end)}</p><p>已预约：{scope.bookings.filter(b=>b.assignmentId===a.id).map(b=>read.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</p><p>实际开工：{executionState?.pending?.assignmentId===a.id?'原开工结果待核':executionState?.canRead===false?'当前开工读取受限':executionState?.receipts.some(r=>r.assignmentId===a.id)?'本工序已登记准备开工，见现场原回执':'尚未取得本工序开工回执'}。</p></article>)}</div>}
++ {s.role==='shop'&&receipt&&<a className="button" href="#production">到本单现场核准备开工</a>}
+  {s.role==='shop'&&<p className="sources-alert">开工前仍须核前序实际交接、质量用途、真实员工与班次资格、模具到位、材料实际可用及当前完整占用；不能把计划预约当作当前空闲。</p>}
+  <details className="sources-original"><summary>核对本岗准确安排、预留与原释放范围</summary><pre>{JSON.stringify(scope,null,2)}</pre></details>
+- {s.pending?<div className="sources-alert" role="status"><h3>原接单结果仍待核</h3><p>原编号 {s.pending.key}；只能查原接单，不再登记。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',source:read,completed:false})}>核对原接单：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',source:read,completed:true})}>核对原接单：取得原确定回执</button></div></div>:receipt?<><p className="inline-note">{receipt.acceptedBy.displayName}已接收本岗待办：{receipt.note}。{s.role==='warehouse'&&issueState.receipts.length?'接单原件保持待办历史；本单实际领料及受领见下方原回执，尚无开工事实。':'实际任务尚未完成，未生成领料或开工事实。'}</p><details className="sources-original"><summary>核对本岗原接单回执与待办状态</summary><pre>{JSON.stringify(receipt,null,2)}</pre></details></>:<><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',source:read})}>核对本岗完整交接范围</button></div>{!fresh&&<p role="status">先核本次完整范围和原修订，再确认接单。</p>}<label>本岗接单说明<textarea value={s.note} maxLength={1000} onChange={e=>dispatch({type:'NOTE',value:e.target.value})}/></label><label className="sources-confirm"><input type="checkbox" checked={s.ack} disabled={!fresh||!s.canAccept} onChange={e=>dispatch({type:'ACK',value:e.target.checked})}/>确认只接收本岗待办，实际领料、受领和开工另按原件办理</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read})}>{s.role==='warehouse'?'接收本单仓储待办':'接收本单现场待办'}</button><button className="button" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read,unknown:true})}>演示接单后结果未知</button></div></>}
++ {s.pending?<div className="sources-alert" role="status"><h3>原接单结果仍待核</h3><p>原编号 {s.pending.key}；只能查原接单，不再登记。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',source:read,completed:false})}>核对原接单：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',source:read,completed:true})}>核对原接单：取得原确定回执</button></div></div>:receipt?<><p className="inline-note">{receipt.acceptedBy.displayName}已接收本岗待办：{receipt.note}。{s.role==='warehouse'&&issueState.receipts.length?'接单原件保持待办历史；本单实际领料及受领见下方原回执，开工另核现场原件。':'本次接单本身不生成领料、开工或业务完成事实；后续办理按本单各原回执核对。'}</p><details className="sources-original"><summary>核对本岗原接单回执与待办状态</summary><pre>{JSON.stringify(receipt,null,2)}</pre></details></>:<><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',source:read})}>核对本岗完整交接范围</button></div>{!fresh&&<p role="status">先核本次完整范围和原修订，再确认接单。</p>}<label>本岗接单说明<textarea value={s.note} maxLength={1000} onChange={e=>dispatch({type:'NOTE',value:e.target.value})}/></label><label className="sources-confirm"><input type="checkbox" checked={s.ack} disabled={!fresh||!s.canAccept} onChange={e=>dispatch({type:'ACK',value:e.target.checked})}/>确认只接收本岗待办，实际领料、受领和开工另按原件办理</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read})}>{s.role==='warehouse'?'接收本单仓储待办':'接收本单现场待办'}</button><button className="button" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read,unknown:true})}>演示接单后结果未知</button></div></>}
+  {s.error&&<p className="sources-alert" role="alert">{s.error}</p>}
+  </section>{s.role==='warehouse'&&receipt&&!s.pending&&<StagedMaterialIssue released={read} handoff={s} state={issueState} dispatch={issueDispatch}/>}</>}
+  </main>;
+--- StagedMaterialIssue.jsx.修前
++++ StagedMaterialIssue.jsx.修后
+@@ -9,7 +9,7 @@
+  <details className="product-page-intro"><summary>领料与受领说明</summary><p>先选本单预约的具体原料，核当前库存，再由受领员工核对实物。仓管登记时同时形成出库和在手责任。这里只办领出待用；报工耗用、返库和开工各按原件另办。</p><p>明确本地合成来源；未接真实仓储、受保护来源服务、企业账号或生产后台。</p></details>
+  <div className="sources-form-grid"><label>当前办理人<select value={s.role} disabled={!!s.pending} onChange={e=>send({type:'CURRENT',role:e.target.value})}><option value="warehouse">李仓管 · 仓储领料岗</option><option value="recipient">陈领料 · 实物受领员工</option></select></label><details className="product-page-intro"><summary>核对本次办理条件</summary><label>当前来源条件<select value={s.scenario} disabled={!!s.pending} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}><option value="normal">本单领料依据完整</option><option value="missing">完整来源未齐</option><option value="quality">原料生产用途受限</option><option value="period">业务期间关闭</option><option value="recipient">受领员工权限已撤销</option><option value="changed">原库存版本已变化</option></select></label><label>本次业务办理时点<input type="datetime-local" value={s.clock.slice(0,16)} disabled={!!s.pending} onChange={e=>send({type:'CURRENT',clock:e.target.value+':00+08:00'})}/></label>{[['canRead','读取本单领料与原回执'],['canIssue','仓储登记本单领料'],['canAccept','员工确认实物受领']].map(([key,name])=><label className="sources-confirm" key={key}><input type="checkbox" checked={s[key]} onChange={e=>send({type:'CURRENT',[key]:e.target.checked})}/>{name}</label>)}</details></div>
+  {!s.canRead?<p className="sources-alert" role="status">当前无权读取原库存、受领和领料回执。保留原编号与历史；恢复后仍须重新核对。</p>:s.pending?<div className="sources-alert" role="status"><h3>原领料结果尚未确定</h3><p>原编号 {s.pending.key}。不展示内部结果为已领出；不能改选原料或再领一次。</p><div className="sources-actions"><button className="button" onClick={()=>send({type:'QUERY',completed:false})}>查原领料：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原领料：取得确定回执</button></div></div>:read.status!=='ready'?<p className="sources-alert" role="status">{read.error||'本单原释放或仓储接单尚未核齐。'}</p>:<>
+- <dl className="facts sources-facts"><div><dt>当前在库</dt><dd>{current.balance.quantity}千克 · {current.dimensionBalance.pieceCount}根</dd></div><div><dt>本单还可领</dt><dd>{read.availableMemberIds.length}根 · {issueDecimal(issueUnits(current.parent.reservedQuantity)-issueUnits(current.parent.fulfilledQuantity))}千克</dd></div><div><dt>本单已领并受领</dt><dd>{current.issuedQuantity}千克 · {current.issuedPieceCount}根</dd></div><div><dt>他单仍预约</dt><dd>{issueDecimal(current.otherReservations.reduce((sum,r)=>sum+issueUnits(r.nativeQuantity),0n))}千克 · {current.otherReservations.reduce((sum,r)=>sum+r.memberIds.length,0)}根</dd></div><div><dt>未预约自由量</dt><dd>{read.freeQuantity}千克 · 不限制本单自有预约的履行</dd></div><div><dt>生产实际耗用</dt><dd>{current.productionUseQuantity}千克 · 未报工、未开工</dd></div></dl>
++ <dl className="facts sources-facts"><div><dt>当前在库</dt><dd>{current.balance.quantity}千克 · {current.dimensionBalance.pieceCount}根</dd></div><div><dt>本单还可领</dt><dd>{read.availableMemberIds.length}根 · {issueDecimal(issueUnits(current.parent.reservedQuantity)-issueUnits(current.parent.fulfilledQuantity))}千克</dd></div><div><dt>本单已领并受领</dt><dd>{current.issuedQuantity}千克 · {current.issuedPieceCount}根</dd></div><div><dt>他单仍预约</dt><dd>{issueDecimal(current.otherReservations.reduce((sum,r)=>sum+issueUnits(r.nativeQuantity),0n))}千克 · {current.otherReservations.reduce((sum,r)=>sum+r.memberIds.length,0)}根</dd></div><div><dt>未预约自由量</dt><dd>{read.freeQuantity}千克 · 不限制本单自有预约的履行</dd></div><div><dt>生产实际耗用</dt><dd>{current.productionUseQuantity}千克 · 未报工；开工另核现场原回执</dd></div></dl>
+  {read.availableMemberIds.length>0&&<><fieldset className="issue-members" disabled={s.role!=='warehouse'}><legend>选择本次实际交付的原料</legend><div className="sources-actions"><button type="button" className="button" onClick={()=>send({type:'SELECT_SET',ids:read.availableMemberIds.slice(0,12)})}>选择前12根待领原料</button><button type="button" className="button" onClick={()=>send({type:'SELECT_SET',ids:read.availableMemberIds})}>选择本单全部待领原料</button><button type="button" className="button" onClick={()=>send({type:'SELECT_SET',ids:[]})}>清空本次选择</button></div><div className="issue-member-grid">{current.members.filter(x=>read.availableMemberIds.includes(x.id)).map(row=><label className="sources-confirm" key={row.id}><input type="checkbox" checked={s.selectedIds.includes(row.id)} onChange={()=>send({type:'SELECT',id:row.id})}/><span>原料{row.id.split('-').at(-1)} · 实测{row.observedNativeQuantity}千克</span></label>)}</div></fieldset>
+  <p className="issue-selection" role="status">{selection?'本次准确选择 '+selection.pieceCount+'根，共'+selection.quantity+'千克':'尚未选择本单待领原料'}。重量按所选逐根实测合计，不由产品支数或总千克数反推。</p>
+  <label>本次领料用途说明<textarea maxLength={2000} value={s.note} disabled={s.role!=='warehouse'} onChange={e=>send({type:'NOTE',value:e.target.value})}/></label><div className="sources-actions"><button className="button" disabled={!selection||!s.note.trim()} onClick={()=>send({type:'READ'})}>核当前库存、预约与本次实物</button></div>
+@@ -17,7 +17,7 @@
+  <div className="sources-actions"><button className="button primary" disabled={s.role!=='warehouse'||!s.canIssue||!fresh||!s.acceptance} onClick={()=>send({type:'COMMIT'})}>登记本次领出与受领</button><button className="button" disabled={s.role!=='warehouse'||!s.canIssue||!fresh||!s.acceptance} onClick={()=>send({type:'COMMIT',unknown:true})}>演示领料后结果未知</button></div></>}
+  <details className="sources-original"><summary>核对当前库存、父子预约与质量原件</summary><pre>{JSON.stringify(current,null,2)}</pre></details>
+  </>}
+- {s.canRead&&!s.pending&&confirmed.length>0&&<div className="issue-history"><h3>本单原领料回执</h3>{confirmed.map(r=><article key={r.id}><strong>{r.pieceCount}根 · {r.quantity}千克</strong><p>李仓管登记领出；陈领料受领。原料在手待用，未生成生产耗用或开工。</p><details className="sources-original"><summary>核本次原出库、受领和预约履行</summary><pre>{JSON.stringify(r,null,2)}</pre></details></article>)}</div>}
++ {s.canRead&&!s.pending&&confirmed.length>0&&<div className="issue-history"><h3>本单原领料回执</h3>{confirmed.map(r=><article key={r.id}><strong>{r.pieceCount}根 · {r.quantity}千克</strong><p>李仓管登记领出；陈领料受领。原料在手待用，本次领料未生成生产耗用或开工。</p><details className="sources-original"><summary>核本次原出库、受领和预约履行</summary><pre>{JSON.stringify(r,null,2)}</pre></details></article>)}</div>}
+  {s.error&&<p className="sources-alert" role="alert">{s.error}</p>}
+  </section>;
+ }
+--- productionPlanningInputs.js.修前
++++ productionPlanningInputs.js.修后
+@@ -1,3 +1,4 @@
++import {sha256} from '../../shared/localDigest';
+ import {applyStagedIssueFacts} from './stagedIssueFacts';
+ import {planningPhysicalFixture,readPlanningPhysicalSource} from './planningPhysicalSource';
+ import {applyProductionReleaseFacts} from './productionReleaseFacts';
+@@ -8,7 +9,7 @@
+ const q=x=>typeof x==='string'&&/^(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(x)?BigInt(x.split('.')[0])*1000000n+BigInt((x.split('.')[1]||'').padEnd(6,'0')):null;
+ const decimal=x=>{const sign=x<0n?'-':'';if(x<0n)x=-x;const n=x/1000000n,f=(x%1000000n).toString().padStart(6,'0').replace(/0+$/,'');return sign+n.toString()+(f?'.'+f:'');};
+ export function initialProductionInputs(){return {scenario:'normal',clock:'2026-10-26T10:15:00+08:00',epoch:'1',canRead:true,canFreeze:true,read:null,ack:false,snapshots:[],pending:null,error:''};}
+-export function collectProductionInputs(intake,s,ledger,issueLedger){
++export function collectProductionInputs(intake,s,ledger,issueLedger,executionLedger){
+  if(ledger?.pending)return {complete:false,issues:['原排程释放结果未知，请先按原编号查询；当前预约和材料余额不作为确定结果展示。']};
+  const f=clone(fixture),issues=[];
+  if(!s.canRead)return {complete:false,issues:['当前无权读取本单排程依据，请联系权限责任岗。']};
+@@ -35,19 +36,25 @@
+  if(m.quality.state!=='eligible'||m.quality.purpose!=='production')issues.push('本单材料的生产用途受限，请交质量责任岗处理。');
+  if(m.recipe.id!==intake.engineering.bom?.id||m.recipe.forUom!=='DEMO-PLN01-UOM-PIECE'||m.recipe.requiredUom!==m.uom||!intake.production.operations.some(x=>x.nodeKey===m.recipe.forNode&&x.plannedQuantity.value===m.recipe.forQuantity&&x.plannedQuantity.uomId===m.recipe.forUom))issues.push('材料预算与本单工序、数量单位或物料清单未准确对应。');
+  const physicalRead=readPlanningPhysicalSource(m,intake.productionOrderId,{missing:s.scenario==='physicalMissing',clock:s.clock});issues.push(...physicalRead.issues);
+- return applyStagedIssueFacts(applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,physical:physicalRead.physical,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger),issueLedger,ledger);
++ const body=applyStagedIssueFacts(applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,physical:physicalRead.physical,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger),issueLedger,ledger);
++ if(executionLedger?.pending||executionLedger?.canRead===false)return {complete:false,issues:['本单原开工结果或读取权限待核，请到本单现场查原编号；不提前展示确定占用。']};
++ if(executionLedger?.receipts?.length&&body.resources){
++  for(const r of executionLedger.receipts){const {integrityDigest,...receiptBody}=r;if(integrityDigest!==sha256(canonicalInput(receiptBody)))return {complete:false,issues:['本单原开工回执内容校验不符，先核原件，不投影变造占用。']};if(r.productionOrderId!==body.productionOrderId||!ledger?.releases.some(v=>v.id===r.releaseId&&v.assignments.some(a=>a.id===r.assignmentId)))return {complete:false,issues:['本单原开工与排程安排不对应，先核原件。']};for(const h of r.holds){const resource=body.resources.find(v=>v.id===h.resourceId);if(!resource)return {complete:false,issues:['本单实际占用的资源不在原完整范围，先核原件。']};if(!resource.holds.some(v=>v.id===h.id))resource.holds.push(clone(h));}}
++  body.localExecutionReceiptIds=executionLedger.receipts.map(r=>r.id);body.actualExecutionAt=executionLedger.receipts.at(-1).execution.startedAt;body.complete=false;body.issues=[...body.issues,'本单已登记实际开工；此处保原排程依据与本单实际占用，不作为新一轮完整现场准入。'];
++ }
++ return body;
+ }
+-export function productionInputFrame(intake,s,ledger,issueLedger){return canonicalInput({issueState:issueLedger?{pending:issueLedger.pending,canRead:issueLedger.canRead,receiptIds:issueLedger.receipts.map(r=>r.id)}:null,physicalReadSource:planningPhysicalFixture,releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
++export function productionInputFrame(intake,s,ledger,issueLedger,executionLedger){return canonicalInput({executionState:executionLedger?{pending:executionLedger.pending,canRead:executionLedger.canRead,receiptIds:executionLedger.receipts.map(r=>r.id)}:null,issueState:issueLedger?{pending:issueLedger.pending,canRead:issueLedger.canRead,receiptIds:issueLedger.receipts.map(r=>r.id)}:null,physicalReadSource:planningPhysicalFixture,releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
+ export function productionInputReducer(s,a){
+  if(a.type==='ACK')return {...s,ack:a.value};
+  if(a.type==='ERROR')return {...s,error:a.value};
+  if(a.type==='CURRENT'){if(s.pending&&Object.keys(a.value).some(k=>!['canRead','canFreeze'].includes(k)))return {...s,error:'原冻结结果未知，只能核对原回执，不能换条件另做。'};return {...s,...a.value,epoch:(BigInt(s.epoch)+1n).toString(),ack:false,error:''};}
+- if(a.type==='READ'){if(s.pending)return {...s,error:'请先核清原冻结结果。'};return {...s,read:{frame:productionInputFrame(a.intake,s,a.ledger,a.issueLedger),body:collectProductionInputs(a.intake,s,a.ledger,a.issueLedger)},ack:false,error:''};}
++ if(a.type==='READ'){if(s.pending)return {...s,error:'请先核清原冻结结果。'};return {...s,read:{frame:productionInputFrame(a.intake,s,a.ledger,a.issueLedger,a.executionLedger),body:collectProductionInputs(a.intake,s,a.ledger,a.issueLedger,a.executionLedger)},ack:false,error:''};}
+  if(a.type==='FREEZE'){
+   if(s.pending)return {...s,error:'原冻结结果未知，请按原键查询。'};
+   if(!s.canRead||!s.canFreeze)return {...s,error:'当前无权冻结本单排程输入。'};
+   if(!s.ack)return {...s,error:'请确认本次仅冻结输入，不生成排程安排或资源材料承诺。'};
+-  const frame=productionInputFrame(a.intake,s,a.ledger,a.issueLedger),now=collectProductionInputs(a.intake,s,a.ledger,a.issueLedger);
++  const frame=productionInputFrame(a.intake,s,a.ledger,a.issueLedger,a.executionLedger),now=collectProductionInputs(a.intake,s,a.ledger,a.issueLedger,a.executionLedger);
+   if(!s.read?.body.complete||!now.complete||s.read.frame!==frame||a.frame!==frame||canonicalInput(now)!==canonicalInput(s.read.body))return {...s,ack:false,error:'当前依据不完整或读取后已变化，请重新读取核对后再冻结。'};
+   if(!/^[a-f0-9]{64}$/.test(a.digest||''))return {...s,error:'原输入摘要尚未生成，未创建快照。'};
+   const previous=s.snapshots.find(x=>x.frame===frame);if(previous)return {...s,ack:false,error:'这份完整输入已经冻结，请查看原快照，不重复生成。'};
+--- ProductionPlanningPreparation.jsx.修前
++++ ProductionPlanningPreparation.jsx.修后
+@@ -9,22 +9,24 @@
+  const [releaseLedger,releaseDispatch]=useWorkspaceReducer(`pln02-release:${intake.productionOrderId}`,productionReleaseReducer,initialProductionRelease);
+  const [pane,setPane]=useWorkspaceState(`pln02-pane:${intake.productionOrderId}`,'prepare');
+  const issueLedger=useWorkspaceSnapshot('pln03-material-issues:'+intake.productionOrderId);
+- const frame=productionInputFrame(intake,s,releaseLedger,issueLedger),alreadyFrozen=s.snapshots.some(x=>x.frame===frame),fresh=s.read?.frame===frame,body=s.read?.body,ready=!issueLedger?.pending&&!releaseLedger.pending&&s.canRead&&s.canFreeze&&fresh&&body?.complete&&!s.pending&&!alreadyFrozen;
++ const executionLedger=useWorkspaceSnapshot('pln04-execution:'+intake.productionOrderId);
++ const frame=productionInputFrame(intake,s,releaseLedger,issueLedger,executionLedger),alreadyFrozen=s.snapshots.some(x=>x.frame===frame),fresh=s.read?.frame===frame,body=s.read?.body,ready=!executionLedger?.pending&&!issueLedger?.pending&&!releaseLedger.pending&&s.canRead&&s.canFreeze&&fresh&&body?.complete&&!s.pending&&!alreadyFrozen;
+  const snapshots=s.snapshots.filter(x=>x.id!==s.pending?.snapshotId),currentSnapshot=snapshots.at(-1);
+- async function freeze(unknown){if(busyRef.current||!ready)return;busyRef.current=true;setBusy(true);const frozenFrame=frame,content=body;try{const digest=await inputDigest(content);dispatch({type:'FREEZE',intake,ledger:releaseLedger,issueLedger,frame:frozenFrame,digest,unknown});}catch{dispatch({type:'ERROR',value:'未能固定本次完整输入，请保留当前读取和原键核对。'});}finally{busyRef.current=false;setBusy(false);}}
++ async function freeze(unknown){if(busyRef.current||!ready)return;busyRef.current=true;setBusy(true);const frozenFrame=frame,content=body;try{const digest=await inputDigest(content);dispatch({type:'FREEZE',intake,ledger:releaseLedger,issueLedger,executionLedger,frame:frozenFrame,digest,unknown});}catch{dispatch({type:'ERROR',value:'未能固定本次完整输入，请保留当前读取和原键核对。'});}finally{busyRef.current=false;setBusy(false);}}
+  const change=(key,value)=>dispatch({type:'CURRENT',value:{[key]:value}});
+  return <section className="surface intake-next intake-preparation"><div className="sources-section-heading"><h2>{pane==='prepare'?'本单排程输入准备':'本单排程候选评审'}</h2><span className="sources-state">{pane==='simulate'?'按所选固定输入办理':releaseLedger.pending?'原排程释放待核':releaseLedger.releases.length?'本单已安排，保留原输入':s.pending?'原冻结结果待核':alreadyFrozen?'本份输入已冻结':!s.canRead?'当前读取受限':!s.read?'尚未读取':!fresh?'当前来源已变化，须重读':body?.complete?'完整依据已取得':'依据未齐，暂不能冻结'}</span></div>
+  <details className="product-page-intro"><summary>查看演示条件与岗位权限</summary><div className="sources-form-grid"><label>本单当前读取条件<select disabled={!!s.pending} value={s.scenario} onChange={e=>dispatch({type:'CURRENT',value:{scenario:e.target.value,clock:e.target.value==='expired'?'2026-10-26T11:11:00+08:00':'2026-10-26T10:15:00+08:00'}})}>{scenarios.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label><label className="sources-confirm"><input type="checkbox" checked={s.canRead} onChange={e=>change('canRead',e.target.checked)}/>本岗读取当前排程依据</label><label className="sources-confirm"><input type="checkbox" checked={s.canFreeze} onChange={e=>change('canFreeze',e.target.checked)}/>本岗冻结排程输入</label></div><p>本地合成当前来源；不连接真实资源或库存。改条件保留旧快照，新读取不能改写历史。</p></details>
+  {!s.canRead?<p role="status">当前无权读取本单资源、材料和原冻结回执，请核准本岗读取范围。</p>:<>
+  <div className="sources-actions" role="tablist" aria-label="本单排程办理阶段"><button id="production-input-tab" role="tab" aria-selected={pane==='prepare'} aria-controls="production-input-panel" className={`button ${pane==='prepare'?'primary':''}`} onClick={()=>setPane('prepare')}>读取与冻结输入</button><button id="production-simulation-tab" role="tab" aria-selected={pane==='simulate'} aria-controls="production-simulation-panel" disabled={!snapshots.length} className={`button ${pane==='simulate'?'primary':''}`} onClick={()=>setPane('simulate')}>查看候选仿真</button></div>
+  <div id="production-input-panel" role="tabpanel" aria-labelledby="production-input-tab" hidden={pane!=='prepare'}>
+- <div className="sources-actions"><button className="button" disabled={busy||!!s.pending||!!releaseLedger.pending} onClick={()=>dispatch({type:'READ',intake,ledger:releaseLedger,issueLedger})}>{s.read?'重新读取本单当前依据':'读取本单当前排程依据'}</button></div>
++ <div className="sources-actions"><button className="button" disabled={busy||!!s.pending||!!releaseLedger.pending} onClick={()=>dispatch({type:'READ',intake,ledger:releaseLedger,issueLedger,executionLedger})}>{s.read?'重新读取本单当前依据':'读取本单当前排程依据'}</button></div>
+  {s.read&&!fresh&&<p className="sources-alert" role="status">条件或权限在读取后发生变化；旧读取仅作参考，重新读取后才能冻结。</p>}
+  {body?.issues?.length>0&&<div className="sources-alert"><strong>当前需要先处理</strong><ul>{body.issues.map(x=><li key={x}>{x}</li>)}</ul></div>}
++ {executionLedger?.pending&&<p className="sources-alert">本单原开工结果未知，先到现场页核原编号，不展示当前占用为确定成功。</p>}
+  {issueLedger?.pending&&<p className="sources-alert">原领料结果未知，先到本单派工接收页按原编号核清，当前库存与预留不报确定量。</p>}
+  {releaseLedger.pending&&<p className="sources-alert">原排程释放结果未知，请到候选区按原编号查询；不把已更新的预约或预留提前展示成确定结果。</p>}
+- {!releaseLedger.pending&&!issueLedger?.pending&&body?.resources&&<><p className="sources-eyebrow">本次读取业务时点 {body.capture.readClock.replace('T',' ')} · 来源有效至 {body.capture.expiresAt.replace('T',' ')}</p><h3>{fresh?'本单资源与实际作业资格':'上次读取的资源与资格（已失效）'}</h3><div className="sources-table-scroll"><table><thead><tr><th>当前资源</th><th>承担工序</th><th>当前读取结果</th></tr></thead><tbody>{body.resources.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.nodes.map(n=>intake.production.operations.find(x=>x.nodeKey===n)?.name??'工序未核齐').join('、')}</td><td>{r.predicatesComplete?`已核完整预约${r.bookings.length}项、占用${r.holds.length}项`:'集合尚未读齐'}{r.qualification&&<small>资格{r.qualification.state==='qualified'?'有效':'失效'} · 任职{r.employment.state==='eligible'?'可用于本次生产':'未满足'}</small>}</td></tr>)}</tbody></table></div>
+- <h3>{fresh?'本单材料预算':'上次读取的材料预算（已失效）'}</h3><dl className="facts sources-facts"><div><dt>当前原库存</dt><dd>{body.material.quantity??'未知'} 千克</dd></div><div><dt>{body.localReleaseVersion?'当前全部有效预留':'其他有效预留'}</dt><dd>{body.material.otherReserved??'未知'} 千克</dd></div><div><dt>当前可用于预算</dt><dd>{body.material.available??'未知'} 千克</dd></div><div><dt>本单挤压需料</dt><dd>{body.material.recipe.requiredQuantity} 千克</dd></div></dl>{body.material.physical&&<><h3>本单领料实物依据</h3><p>原料当前实测{body.material.physical.pieceCount}根；{!body.material.physical.availability.complete?'已读部分实物预约':body.localReleaseVersion?'当前全部实物预约':'其他原预约占用'}{body.material.physical.availability.reservedPieceCount}根。{body.localReleaseVersion?(body.localIssueReceiptIds?.length?<>本单已发生{body.localIssueReceiptIds.length}次原领料，当前还持有{body.material.physical.currentReleaseMemberIds?.length??0}根实物预约；已领出的原料按原回执另列。</>:body.material.physical.currentReleaseMemberIds?.length?<>本单已按原释放固定{body.material.physical.currentReleaseMemberIds.length}根，不能再选同批原料。</>:<>原释放未提供实物子预约，不能补根数或办理领料。</>):<>本单明确选择{body.material.physical.plannedMemberIds.length}根，逐根实测合计{body.material.recipe.requiredQuantity}千克。</>}不按千克数折算根数或产品支数。</p></>}<p className="inline-note">320千克来自本例物料清单的100支生产需料，不是产品重量；只对挤压计一次，不把三工序相加成960千克。冻结不预留、不领料、不扣库存。</p>
++ {!releaseLedger.pending&&!issueLedger?.pending&&!executionLedger?.pending&&body?.resources&&<><p className="sources-eyebrow">{body.actualExecutionAt&&<>本单另有实际开工登记{body.actualExecutionAt.replace('T',' ')}；以下保原排程来源，不能冒全部现场当前读取。<br/></>}本次读取业务时点 {body.capture.readClock.replace('T',' ')} · 来源有效至 {body.capture.expiresAt.replace('T',' ')}</p><h3>{body.localExecutionReceiptIds?.length?'原排程资源与本单后续实际占用':fresh?'本单资源与实际作业资格':'上次读取的资源与资格（已失效）'}</h3><div className="sources-table-scroll"><table><thead><tr><th>当前资源</th><th>承担工序</th><th>当前读取结果</th></tr></thead><tbody>{body.resources.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.nodes.map(n=>intake.production.operations.find(x=>x.nodeKey===n)?.name??'工序未核齐').join('、')}</td><td>{r.predicatesComplete?`已核原预约${r.bookings.length}项、本单已登记占用${r.holds.length}项`:'集合尚未读齐'}{r.qualification&&<small>资格{r.qualification.state==='qualified'?'有效':'失效'} · 任职{r.employment.state==='eligible'?'可用于本次生产':'未满足'}</small>}</td></tr>)}</tbody></table></div>
++ <h3>{body.localExecutionReceiptIds?.length?'原排程预算与本单领料后余额':fresh?'本单材料预算':'上次读取的材料预算（已失效）'}</h3><dl className="facts sources-facts"><div><dt>当前原库存</dt><dd>{body.material.quantity??'未知'} 千克</dd></div><div><dt>{body.localReleaseVersion?'当前全部有效预留':'其他有效预留'}</dt><dd>{body.material.otherReserved??'未知'} 千克</dd></div><div><dt>当前可用于预算</dt><dd>{body.material.available??'未知'} 千克</dd></div><div><dt>本单挤压需料</dt><dd>{body.material.recipe.requiredQuantity} 千克</dd></div></dl>{body.material.physical&&<><h3>本单领料实物依据</h3><p>原料当前实测{body.material.physical.pieceCount}根；{!body.material.physical.availability.complete?'已读部分实物预约':body.localReleaseVersion?'当前全部实物预约':'其他原预约占用'}{body.material.physical.availability.reservedPieceCount}根。{body.localReleaseVersion?(body.localIssueReceiptIds?.length?<>本单已发生{body.localIssueReceiptIds.length}次原领料，当前还持有{body.material.physical.currentReleaseMemberIds?.length??0}根实物预约；已领出的原料按原回执另列。</>:body.material.physical.currentReleaseMemberIds?.length?<>本单已按原释放固定{body.material.physical.currentReleaseMemberIds.length}根，不能再选同批原料。</>:<>原释放未提供实物子预约，不能补根数或办理领料。</>):<>本单明确选择{body.material.physical.plannedMemberIds.length}根，逐根实测合计{body.material.recipe.requiredQuantity}千克。</>}不按千克数折算根数或产品支数。</p></>}<p className="inline-note">320千克来自本例物料清单的100支生产需料，不是产品重量；只对挤压计一次，不把三工序相加成960千克。冻结不预留、不领料、不扣库存。</p>
+  <details className="sources-original"><summary>核对本次来源、版本与完整集合</summary><pre>{JSON.stringify(body,null,2)}</pre></details></>}
+  {s.pending?<div className="sources-alert" role="status"><h3>原冻结结果仍待核</h3><p>原尝试 {s.pending.key}；保留原输入，不重新冻结。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',completed:false})}>核对原冻结：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',completed:true})}>核对原冻结：取得原成功回执</button></div></div>:<>
+  <p id="production-input-status" role="status">{ready?'本次完整来源已取得，可以冻结本单输入；冻结不会生成排程安排或独立批准。':alreadyFrozen?'本份输入已经冻结，请核原快照；继续仿真须沿本次固定输入。':'本单完整且有效的当前输入尚未就绪，暂不能冻结。'}</p>
+--- sameOrderStartReadFixture.json.修前
++++ sameOrderStartReadFixture.json.修后
+@@ -0,0 +1,211 @@
++{
++  "localOnly": true,
++  "scope": "本单挤压首次准备阶段明确当前合成现场来源，不沿用10-26排程冻结认知；未执行真实服务或机器指令",
++  "purpose": "production.startExecution",
++  "productionOrderId": "DEMO-PLN01-PRODUCTION-ORDER-A",
++  "nodeKey": "EXTRUDE",
++  "observedAt": "2026-11-02T08:00:00+08:00",
++  "validUntil": "2026-11-02T08:05:00+08:00",
++  "complete": true,
++  "businessDate": "2026-11-02",
++  "policy": {
++    "id": "DEMO-PLN04-START-POLICY-R1",
++    "phaseKind": "setup",
++    "requiredResourceIds": [
++      "DEMO-PLN01-PRESS-1",
++      "DEMO-PLN01-DIE-1",
++      "DEMO-PLN01-WORKER-1"
++    ],
++    "observationMaxAgeSeconds": "300",
++    "materialRequiredQuantity": "320",
++    "materialAvailability": "same_operation_confirmed_staging",
++    "startWindow": "within_assignment"
++  },
++  "actor": {
++    "actorId": "DEMO-PLN03-SHOP-ACTOR",
++    "employeeId": "DEMO-PLN03-SHOP-EMPLOYEE",
++    "displayName": "孙班长",
++    "read": true,
++    "recordStart": true
++  },
++  "employee": {
++    "id": "DEMO-PLN04-EMPLOYEE-CHEN",
++    "resourceId": "DEMO-PLN01-WORKER-1",
++    "displayName": "陈工",
++    "employment": {
++      "purpose": "production",
++      "state": "eligible",
++      "headVersion": "8",
++      "epoch": "5",
++      "validFrom": "2026-11-01T00:00:00+08:00",
++      "validUntil": "2026-11-03T00:00:00+08:00"
++    },
++    "shift": {
++      "id": "DEMO-PLN04-SHIFT-NOV02-AM",
++      "start": "2026-11-02T08:00:00+08:00",
++      "end": "2026-11-02T16:00:00+08:00",
++      "state": "assigned"
++    },
++    "qualification": {
++      "id": "DEMO-PLN04-CHEN-EXTRUDE-QUAL",
++      "nodeKey": "EXTRUDE",
++      "state": "qualified",
++      "validUntil": "2026-11-03T00:00:00+08:00"
++    }
++  },
++  "mold": {
++    "resourceId": "DEMO-PLN01-DIE-1",
++    "assetId": "DEMO-PLN04-MOLD-6063",
++    "locationId": "DEMO-PLN04-PRESS-1-LOADING",
++    "state": "ready",
++    "custodyReceiptId": "DEMO-PLN04-MOLD-RECEIVED-0755",
++    "evidenceRevisionId": "DEMO-PLN04-MOLD-ON-SITE-R1",
++    "observedAt": "2026-11-02T07:59:00+08:00"
++  },
++  "materialPlacement": {
++    "id": "DEMO-PLN04-MATERIAL-IN-POSITION-R1",
++    "workOperationId": "DEMO-PLN01-PRODUCTION-ORDER-A-OP-EXTRUDE",
++    "holderEmployeeId": "DEMO-PLN03-RECEIVER-EMPLOYEE",
++    "locationId": "DEMO-PLN04-PRESS-1-STAGING",
++    "state": "ready",
++    "qualityPurpose": "production",
++    "qualityState": "eligible",
++    "observedAt": "2026-11-02T07:59:00+08:00",
++    "memberIds": [
++      "DEMO-PLN01-RAW-BAR-19",
++      "DEMO-PLN01-RAW-BAR-20",
++      "DEMO-PLN01-RAW-BAR-21",
++      "DEMO-PLN01-RAW-BAR-22",
++      "DEMO-PLN01-RAW-BAR-23",
++      "DEMO-PLN01-RAW-BAR-24",
++      "DEMO-PLN01-RAW-BAR-25",
++      "DEMO-PLN01-RAW-BAR-26",
++      "DEMO-PLN01-RAW-BAR-27",
++      "DEMO-PLN01-RAW-BAR-28",
++      "DEMO-PLN01-RAW-BAR-29",
++      "DEMO-PLN01-RAW-BAR-30",
++      "DEMO-PLN01-RAW-BAR-31",
++      "DEMO-PLN01-RAW-BAR-32",
++      "DEMO-PLN01-RAW-BAR-33",
++      "DEMO-PLN01-RAW-BAR-34",
++      "DEMO-PLN01-RAW-BAR-35",
++      "DEMO-PLN01-RAW-BAR-36",
++      "DEMO-PLN01-RAW-BAR-37",
++      "DEMO-PLN01-RAW-BAR-38",
++      "DEMO-PLN01-RAW-BAR-39",
++      "DEMO-PLN01-RAW-BAR-40",
++      "DEMO-PLN01-RAW-BAR-41",
++      "DEMO-PLN01-RAW-BAR-42",
++      "DEMO-PLN01-RAW-BAR-43",
++      "DEMO-PLN01-RAW-BAR-44",
++      "DEMO-PLN01-RAW-BAR-45",
++      "DEMO-PLN01-RAW-BAR-46",
++      "DEMO-PLN01-RAW-BAR-47",
++      "DEMO-PLN01-RAW-BAR-48",
++      "DEMO-PLN01-RAW-BAR-49",
++      "DEMO-PLN01-RAW-BAR-50"
++    ]
++  },
++  "period": {
++    "id": "DEMO-PERIOD-202611",
++    "version": "1",
++    "state": "open"
++  },
++  "customerEligibility": {
++    "purpose": "production.startExecution",
++    "complete": true,
++    "customerState": "eligible",
++    "stockScopeState": "eligible"
++  },
++  "resources": [
++    {
++      "id": "DEMO-PLN01-PRESS-1",
++      "name": "挤压机1",
++      "mode": "exclusive",
++      "actualState": {
++        "id": "DEMO-PLN04-ACTUAL-STATE-1",
++        "version": "2",
++        "state": "idle",
++        "latestObservationId": "DEMO-PLN04-OBS-NOV02-1",
++        "observedAt": "2026-11-02T07:59:00+08:00"
++      },
++      "liveHolds": [],
++      "bookingsComplete": true,
++      "holdsComplete": true,
++      "capabilityState": "eligible",
++      "calendar": {
++        "start": "2026-11-02T08:00:00+08:00",
++        "end": "2026-11-02T16:00:00+08:00"
++      },
++      "constraintsEpoch": "8",
++      "otherBookings": []
++    },
++    {
++      "id": "DEMO-PLN01-DIE-1",
++      "name": "本单6063模具",
++      "mode": "exclusive",
++      "actualState": {
++        "id": "DEMO-PLN04-ACTUAL-STATE-2",
++        "version": "2",
++        "state": "idle",
++        "latestObservationId": "DEMO-PLN04-OBS-NOV02-2",
++        "observedAt": "2026-11-02T07:59:00+08:00"
++      },
++      "liveHolds": [],
++      "bookingsComplete": true,
++      "holdsComplete": true,
++      "capabilityState": "eligible",
++      "calendar": {
++        "start": "2026-11-02T08:00:00+08:00",
++        "end": "2026-11-02T16:00:00+08:00"
++      },
++      "constraintsEpoch": "8",
++      "otherBookings": []
++    },
++    {
++      "id": "DEMO-PLN01-WORKER-1",
++      "name": "陈工实际作业资源",
++      "mode": "exclusive",
++      "actualState": {
++        "id": "DEMO-PLN04-ACTUAL-STATE-3",
++        "version": "2",
++        "state": "idle",
++        "latestObservationId": "DEMO-PLN04-OBS-NOV02-3",
++        "observedAt": "2026-11-02T07:59:00+08:00"
++      },
++      "liveHolds": [],
++      "bookingsComplete": true,
++      "holdsComplete": true,
++      "capabilityState": "eligible",
++      "calendar": {
++        "start": "2026-11-02T08:00:00+08:00",
++        "end": "2026-11-02T16:00:00+08:00"
++      },
++      "constraintsEpoch": "8",
++      "otherBookings": []
++    }
++  ],
++  "custodyBudgetRead": {
++    "complete": true,
++    "scope": "本工序全部既有实际受领份额及其全部耗用返库转交和冲销后继",
++    "uses": [],
++    "returns": [],
++    "transfers": [],
++    "reversals": []
++  },
++  "startEvidence": {
++    "id": "DEMO-PLN04-START-EVIDENCE-0800-R1",
++    "complete": true,
++    "workOperationId": "DEMO-PLN01-PRODUCTION-ORDER-A-OP-EXTRUDE",
++    "actualEmployeeId": "DEMO-PLN04-EMPLOYEE-CHEN",
++    "recordedBy": "DEMO-PLN03-SHOP-ACTOR",
++    "startedAt": "2026-11-02T08:00:00+08:00",
++    "phaseKind": "setup",
++    "observedResourceIds": [
++      "DEMO-PLN01-PRESS-1",
++      "DEMO-PLN01-DIE-1",
++      "DEMO-PLN01-WORKER-1"
++    ],
++    "method": "onsite_witness"
++  }
++}
+--- sameOrderStartModel.js.修前
++++ sameOrderStartModel.js.修后
+@@ -0,0 +1,97 @@
++import fixture from './sameOrderStartReadFixture.json';
++import {canonicalInput} from './productionPlanningInputs';
++import {releasedHandoffScope} from './productionReleasedHandoffModel';
++import {readStagedIssueCurrent,issueUnits,issueDecimal} from './stagedIssueModel';
++import {sha256} from '../../shared/localDigest';
++const clone=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>canonicalInput(a)===canonicalInput(b),hash=x=>sha256(canonicalInput(x));
++const version=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
++const time=x=>Number.isFinite(Date.parse(x))?Date.parse(x):null;
++export function initialSameOrderStart(){return {canRead:true,canStart:true,scenario:'normal',clock:'2026-11-02T08:01:00+08:00',startedAt:'2026-11-02T08:00:00+08:00',reason:'按本单已安排挤压任务及当前现场原件登记准备开工',ack:false,read:null,receipts:[],pending:null,error:''};}
++export function readSameOrderStart(context,s){
++ try{
++  const {released,handoff,issueState}=context;
++  if(!s.canRead||released?.status==='restricted')return {status:'restricted',issues:['当前无权读取本单现场原件与原开工回执。']};
++  if(s.pending)return {status:'pending',issues:['原开工结果未知，只查原编号，不展示内部执行与占用为已成功。']};
++  if(released?.status!=='confirmed')throw Error('本会话原生产单与排程释放尚未确认，请先核原回执。');
++  if(!released.assignmentResources?.length)throw Error('原释放未提供真实派工资源片；不能用预约编号补造资源片后开工。');
++  const accepted=handoff?.receipts?.find(r=>r.scope.role==='shop'&&r.scope.releaseId===released.releaseId);
++  if(handoff?.pending||handoff?.canRead!==true||!accepted||accepted.state!=='accepted'||!same(accepted.scope,releasedHandoffScope(released,'shop')))throw Error('现场班组尚未接收这份准确派工范围；仓储接单不能代替现场接单。');
++  if(!issueState||issueState.pending||issueState.canRead!==true)throw Error('本单领料原结果或读取权限尚未核齐，不把在手量当零或默认到位。');
++  const material=readStagedIssueCurrent(released,handoff,issueState);
++  if(material.status!=='ready')throw Error(material.error||'本单真实领料与在手责任范围未核齐。');
++  const f=clone(fixture),assignment=released.assignments.find(a=>a.workOperationId===material.current.operation.id),op=released.operations.find(x=>x.id===assignment?.workOperationId);
++  if(!f.complete||f.purpose!=='production.startExecution'||f.productionOrderId!==released.productionOrderId||!assignment||!op||op.nodeKey!==f.nodeKey||op.predecessorOperationIds.length||!version(assignment.version))throw Error('本单首道挤压的原安排、工序或前序实际范围未核齐。后续工序另核前序交接。');
++  const bridges=released.assignmentResources.filter(r=>r.assignmentId===assignment.id),bookings=released.bookings.filter(b=>b.assignmentId===assignment.id),required=f.policy.requiredResourceIds;
++  if(!Array.isArray(required)||!required.length||new Set(required).size!==required.length||bridges.length!==required.length||new Set(bridges.map(x=>x.id)).size!==bridges.length||!same(bridges.map(x=>x.resourceId).sort(),[...required].sort())||bridges.some(r=>!version(r.version)||r.workOperationId!==op.id||!bookings.some(b=>b.id===r.bookingId&&b.resourceId===r.resourceId&&b.assignmentId===r.assignmentId))||bookings.length!==bridges.length)throw Error('设备、模具或实际员工的完整原派工资源片未准确对应，不能只开主机。');
++  const existing=s.receipts.filter(r=>r.assignmentId===assignment.id);if(existing.some(r=>r.integrityDigest!==startReceiptDigest(r)||r.holds.length!==r.result.createdHoldCount||r.holds.some(h=>h.assignmentId!==assignment.id||h.executionId!==r.execution.id||h.phaseId!==r.phase.id)))throw Error('原开工、阶段或占用回执不对应，请核原件，不重建执行。');if(existing.length)return {status:'started',receipts:clone(existing),issues:[],assignment:clone(assignment)};
++  if(s.scenario==='missing')f.complete=false;
++  if(s.scenario==='qualification')f.employee.qualification.state='expired';
++  if(s.scenario==='shift')f.employee.shift.state='unassigned';
++  if(s.scenario==='mold')f.mold.state='not_arrived';
++  if(s.scenario==='placement')f.materialPlacement.state='unknown';
++  if(s.scenario==='quality')f.materialPlacement.qualityState='held';
++  if(s.scenario==='customer')f.customerEligibility.customerState='restricted';
++  if(s.scenario==='period')f.period.state='closed';
++  if(s.scenario==='occupied')f.resources[0].liveHolds.push({id:'DEMO-PLN04-OTHER-LIVE-HOLD',active:true,attributed:false});
++  if(s.scenario==='unobserved')f.resources[0].actualState.state='unknown';
++  if(s.scenario==='incompleteHolds')f.resources[0].holdsComplete=false;
++  if(s.scenario==='stale')f.resources[0].actualState.observedAt='2026-11-02T07:00:00+08:00';
++  if(!f.complete)throw Error('当前现场来源未完整返回，不能沿旧排程快照开工。');
++  if(f.actor.read!==true||f.actor.recordStart!==true||f.actor.actorId!==accepted.acceptedBy.actorId||f.actor.employeeId!==accepted.acceptedBy.employeeId)throw Error('当前记录岗的读取、开工登记权限或原接单身份不对应。');
++  if(f.period.state!=='open'||!version(f.period.version)||!f.customerEligibility.complete||f.customerEligibility.purpose!=='production.startExecution'||f.customerEligibility.customerState!=='eligible'||f.customerEligibility.stockScopeState!=='eligible')throw Error('当前期间或客户、备库开工用途受限，不能沿旧释放批准继续。');
++  const at=time(s.startedAt),clock=time(s.clock),observed=time(f.observedAt),until=time(f.validUntil),freshness=Number(f.policy.observationMaxAgeSeconds)*1000;
++  if(at===null||clock===null||observed===null||until===null||clock<observed||clock>=until||at>clock||at<time(assignment.start)||at>=time(assignment.end)||f.policy.startWindow!=='within_assignment'||!(freshness>0))throw Error('实际开始、当前来源有效窗或原计划时段不满足，不能倒写或登记未来事实。');
++  const e=f.employee;
++  if([e.employment.validFrom,e.employment.validUntil,e.shift.start,e.shift.end,e.qualification.validUntil,f.mold.observedAt,f.materialPlacement.observedAt].some(x=>time(x)===null))throw Error('现场时效、班次或资格原时点未知，不能补默认许可。');
++  if(e.employment.state!=='eligible'||e.employment.purpose!=='production'||!version(e.employment.headVersion)||!version(e.employment.epoch)||time(e.employment.validFrom)>at||time(e.employment.validUntil)<=at||e.shift.state!=='assigned'||at<time(e.shift.start)||at>=time(e.shift.end)||e.qualification.state!=='qualified'||e.qualification.nodeKey!==op.nodeKey||time(e.qualification.validUntil)<=at||!bridges.some(r=>r.resourceId===e.resourceId))throw Error('实际作业员工的当前任职、班次或挤压资格不满足，请交班组与资格岗处理。');
++  const mold=f.mold;
++  if(mold.state!=='ready'||!mold.assetId||!mold.locationId||!mold.custodyReceiptId||!mold.evidenceRevisionId||!required.includes(mold.resourceId)||time(mold.observedAt)>clock||clock-time(mold.observedAt)>freshness)throw Error('实体模具尚未真实到位或受领证据过期；计划预约不能证明模具在机。');
++  if(!f.custodyBudgetRead.complete||['uses','returns','transfers','reversals'].some(k=>!Array.isArray(f.custodyBudgetRead[k])||f.custodyBudgetRead[k].length))throw Error('材料在手的完整后继预算未齐或已有后续处置，请核实际剩余份额，不沿旧领料量。');
++  const placement=f.materialPlacement,issued=material.current,actualMembers=issueState.receipts.flatMap(r=>r.selection);
++  if(issueUnits(issued.custodyQuantity)!==issueUnits(f.policy.materialRequiredQuantity))throw Error('本工序需到位'+f.policy.materialRequiredQuantity+'千克，本单当前在手'+issued.custodyQuantity+'千克；请先交仓储补齐本单剩余原料，不能把预留当已到位。');
++  if(placement.state!=='ready')throw Error('本单原料的现场到位尚未确认，请交陈领料核实际位置，不能只凭仓储领料回执开工。');
++  if(placement.qualityState!=='eligible'||placement.qualityPurpose!=='production')throw Error('本单原料当前生产用途受限，请交质量岗核清后重新读取。');
++  if(f.policy.materialAvailability!=='same_operation_confirmed_staging'||issued.productionUseQuantity!=='0'||placement.workOperationId!==op.id||placement.state!=='ready'||placement.qualityPurpose!=='production'||placement.qualityState!=='eligible'||!placement.locationId||!placement.id||!same([...placement.memberIds].sort(),[...actualMembers].sort())||issueState.receipts.some(r=>r.custody.toEmployeeId!==placement.holderEmployeeId||r.custody.toWorkOperationId!==op.id)||time(placement.observedAt)>clock||clock-time(placement.observedAt)>freshness)throw Error('本单材料真实在手、指定保管人、现场到位或当前质量用途未齐；不能只拿预留或领料量证明可开工。');
++  if(f.resources.length!==required.length||new Set(f.resources.map(r=>r.id)).size!==required.length||!same(f.resources.map(r=>r.id).sort(),[...required].sort()))throw Error('当前资源现场集合不完整，不能省略模具或人员。');
++  for(const r of f.resources){
++   const a=r.actualState,rows=released.bookings.filter(b=>b.resourceId===r.id);
++   if(r.mode!=='exclusive'||!r.holdsComplete||!r.bookingsComplete||!Array.isArray(r.liveHolds)||!Array.isArray(r.otherBookings)||r.liveHolds.some(h=>h.active)||r.otherBookings.some(b=>time(b.start)<time(assignment.end)&&time(b.end)>at)||rows.some(b=>b.assignmentId!==assignment.id&&time(b.start)<time(assignment.end)&&time(b.end)>at)||r.capabilityState!=='eligible'||time(r.calendar.start)===null||time(r.calendar.end)===null||time(r.calendar.start)>time(assignment.start)||time(r.calendar.end)<time(assignment.end)||a.state!=='idle'||!a.latestObservationId||!version(a.version)||!version(r.constraintsEpoch)||time(a.observedAt)===null||time(a.observedAt)>clock||clock-time(a.observedAt)>freshness)throw Error(r.name+'的当前认知、完整占用、预约、资格或日历不满足；未知不当空闲，旧占用不按预计结束自动清除。');
++  }
++  const evidence=f.startEvidence;if(!evidence?.complete||evidence.startedAt!==s.startedAt||evidence.workOperationId!==op.id||evidence.actualEmployeeId!==e.id||evidence.recordedBy!==f.actor.actorId||evidence.phaseKind!==f.policy.phaseKind||f.policy.phaseKind!=='setup'||!same([...evidence.observedResourceIds].sort(),[...required].sort()))throw Error('原现场开工证据的时点、员工、工序或资源范围不对应；不能预分配未来回执冒既有证据。');
++  if(s.scenario==='changed')f.resources[0].actualState.version=(BigInt(f.resources[0].actualState.version)+1n).toString();
++  const source={releaseId:released.releaseId,productionOrderId:released.productionOrderId,assignment:clone(assignment),operationId:op.id,handoffReceiptId:accepted.id,assignmentResources:clone(bridges),bookings:clone(bookings),resources:f.resources,policy:f.policy,startEvidence:clone(evidence),custodyBudgetRead:f.custodyBudgetRead,actor:f.actor,employee:f.employee,mold:f.mold,materialPlacement:f.materialPlacement,custodyReceiptIds:issueState.receipts.map(r=>r.id),custodyEventIds:issueState.receipts.map(r=>r.custody.id),custodyQuantity:issued.custodyQuantity,warehouseQuantity:issued.balance.quantity,customerEligibility:f.customerEligibility,period:f.period,sourceObservedAt:f.observedAt,validUntil:f.validUntil,startedAt:s.startedAt,clock:s.clock};
++
++  return {status:'ready',source,issues:[],localOnly:true};
++ }catch(e){return {status:'incomplete',issues:[e.message]};}
++}
++export function sameOrderStartFrame(context,s){return canonicalInput({read:readSameOrderStart(context,s),reason:s.reason,canRead:s.canRead,canStart:s.canStart});}
++export function sameOrderStartReducer(s,a){
++ const fail=error=>({...s,error});
++ if(a.type==='CURRENT'){
++  const change=Object.fromEntries(['canRead','canStart','scenario','clock','startedAt','reason'].filter(k=>k in a).map(k=>[k,a[k]]));
++  if(s.pending&&Object.keys(change).some(k=>!['canRead','canStart'].includes(k)))return fail('原开工未知，只能查原编号；不能改时间或上下文重开。');
++  return {...s,...change,read:null,ack:false,error:''};
++ }
++ if(a.type==='ACK')return {...s,ack:!!a.value};
++ if(a.type==='QUERY'){
++  if(!s.canRead||a.context?.released?.status!=='confirmed'||a.context?.handoff?.canRead!==true||a.context?.issueState?.canRead!==true)return fail('当前无权读取原开工回执或原释放尚未核齐。');
++  if(!s.pending)return s;
++  return a.completed?{...s,pending:null,read:null,ack:false,error:''}:fail('原开始仍未知，不增加执行或占用。');
++ }
++ if(s.pending)return fail('原开始结果未知，请只查原编号。');
++ const current=readSameOrderStart(a.context,s);
++ if(a.type==='READ')return current.status==='ready'?{...s,read:{frame:sameOrderStartFrame(a.context,s),body:clone(current.source)},ack:false,error:''}:fail(current.issues?.join(' ')||'原开始已存在，请核原执行，不重复开始。');
++ if(a.type!=='START')return s;
++ if(!s.canRead||!s.canStart)return fail('当前记录岗无本次开工读取或登记权限。');
++ if(current.status!=='ready')return fail(current.issues?.join(' ')||'本安排已经有原执行，不换键重开。');
++ if(!s.read||s.read.frame!==sameOrderStartFrame(a.context,s)||!same(s.read.body,current.source)||!s.ack||!s.reason.trim()||s.reason.length>2000)return fail('请先核本次完整当前原件并确认；版本、实物、权限或说明变化须重新读取。');
++ const c=current.source,key='DEMO-PLN04-START-'+c.assignment.id,executionId=key+'-EXECUTION',phaseId=key+'-PHASE-1';
++ const business={businessDate:fixture.businessDate,reason:s.reason.trim(),payload:{assignmentRef:{id:c.assignment.id,expectedVersion:c.assignment.version},actualStates:c.resources.map(r=>({resourceId:r.id,actualStateRef:{id:r.actualState.id,expectedVersion:r.actualState.version}})),actualEmployeeId:c.employee.id,startedAt:s.startedAt,policyRevisionId:c.policy.id,evidenceRevisionId:c.startEvidence.id,initialAssignmentResourceIds:c.assignmentResources.map(r=>r.id),initialPhaseKind:c.policy.phaseKind}};
++ const evidence=clone(c.startEvidence);
++ const holds=c.resources.map((r,i)=>({id:key+'-HOLD-'+(i+1),version:'1',resourceId:r.id,assignmentId:c.assignment.id,executionId,phaseId,mode:r.mode,quantity:null,uomId:null,active:true,startedAt:s.startedAt,actualEnd:null,assignmentResourceIds:c.assignmentResources.filter(b=>b.resourceId===r.id).map(b=>b.id),bookingIds:c.bookings.filter(b=>b.resourceId===r.id).map(b=>b.id)}));
++ const receipt={id:key+'-RECEIPT',key,productionOrderId:c.productionOrderId,releaseId:c.releaseId,assignmentId:c.assignment.id,business,evidence,sourceBefore:clone(c),sourceDigest:hash(c),recordedBy:clone(c.actor),execution:{id:executionId,version:'1',assignmentId:c.assignment.id,actualEmployeeId:c.employee.id,startedAt:s.startedAt,endedAt:null,currentPhaseId:phaseId},phase:{id:phaseId,executionId,kind:c.policy.phaseKind,number:'1',startedAt:s.startedAt,previousPhaseId:null},holds,phaseFacts:holds.map(h=>({id:h.id+'-FACT',kind:'acquire',phaseId,executionId,holdId:h.id,resourceId:h.resourceId,assignmentResourceIds:clone(h.assignmentResourceIds)})),currentResourceStates:c.resources.map(r=>({resourceId:r.id,id:r.actualState.id,beforeVersion:r.actualState.version,version:(BigInt(r.actualState.version)+1n).toString(),state:'occupied',observationId:key+'-OBS-'+r.id,observedAt:s.startedAt,constraintsEpoch:(BigInt(r.constraintsEpoch)+1n).toString()})),result:{executionId,executionVersion:'1',assignmentId:c.assignment.id,createdHoldCount:holds.length,phaseId,customerEligibility:clone(c.customerEligibility)},outbox:[{id:key+'-EVENT',type:'production.executionStarted',executionId,assignmentId:c.assignment.id}],stockTransactions:[],productionUses:[],productionReports:[],payrollFacts:[],localOnly:true};
++ receipt.integrityDigest=hash(receipt);
++ return {...s,receipts:[...s.receipts,receipt],pending:a.unknown?{key,receiptId:receipt.id,assignmentId:c.assignment.id}:null,read:null,ack:false,error:''};
++}
++
++export function startReceiptDigest(receipt){const {integrityDigest,...body}=receipt;return hash(body);}
+--- SameOrderStart.jsx.修前
++++ SameOrderStart.jsx.修后
+@@ -0,0 +1,20 @@
++import React from 'react';
++import {useWorkspaceReducer,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
++import {readReleasedProduction} from './productionReleasedHandoffModel';
++import {initialSameOrderStart,sameOrderStartReducer,readSameOrderStart,sameOrderStartFrame} from './sameOrderStartModel';
++import './productionSources.css';
++import './sameOrderStart.css';
++const at=x=>x?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(x)):'时点未核齐';
++const scenes=[['normal','当前现场依据完整'],['missing','完整现场来源未齐'],['qualification','实际员工资格失效'],['shift','实际员工不在当班'],['mold','实体模具未到位'],['placement','材料现场到位未知'],['quality','材料生产用途受限'],['customer','客户开工用途受限'],['period','业务期间关闭'],['occupied','资源有其他活跃占用'],['unobserved','当前现场认知未知'],['incompleteHolds','完整占用集合未齐'],['stale','现场观察已过期'],['changed','读取后现场版本变化']];
++export default function SameOrderStart({productionSource,order,releaseLedger}){
++ const inputState=useWorkspaceSnapshot('pln02-inputs:'+order),simulationState=useWorkspaceSnapshot('pln02-simulation:'+order),reviewState=useWorkspaceSnapshot('pln02-review:'+order),handoff=useWorkspaceSnapshot('pln03-released-handoffs:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order);
++ const released=readReleasedProduction({productionSource,releaseLedger,inputState,simulationState,reviewState}),context={released,handoff,issueState};
++ const [s,dispatch]=useWorkspaceReducer('pln04-execution:'+order,sameOrderStartReducer,initialSameOrderStart),read=readSameOrderStart(context,s),fresh=s.read?.frame===sameOrderStartFrame(context,s),source=read.source,receipt=read.status==='started'?read.receipts.at(-1):null,send=a=>dispatch({...a,context});
++ return <main className="sources-workspace same-order-start"><header className="sources-heading"><div><p className="sources-eyebrow">本会话原安排 · 现场执行</p><h1>本单现场开工</h1><details className="product-page-intro"><summary>页面简介</summary><p>沿原生产单、实际安排、资源片、现场接单及原领料办理。计划预约、领料与开工分别登记；本页记录实际准备开工，不发机器指令，不报产量或耗用。</p><p>本地合成业务时点为11月2日；现场原件是明确合成资料，不代表真实未来作业或真实服务已发生。</p></details></div><span className="sources-badge">同单实际原件 · 本地合成</span></header>
++ <details className="product-page-intro surface"><summary>办理前看完整现场路线</summary><ol><li>计划岗先沿原生产来源完成排程、独立审核和释放；保留本单真实安排、资源片与预约。</li><li>仓储岗按原预约实际领料，具名员工确认受领；现场班组独立接收本单待办。</li><li>现场记录岗核当前班次资格、模具受领、材料实际到位与用途、完整占用和真实开工证据。缺一项先交对应责任岗，不能把预留当在手或把未知当空闲。</li><li>本页登记实际准备开工，生成原执行、准备阶段和完整实际占用；未知只查询原编号。</li><li>后续实际换阶段、结束与逐项清空分别办理。结束不自动清占用；报工耗用、产出与工资各核原发生记录，不能由开工推出来。</li></ol></details>
++ <section className="surface"><div className="sources-section-heading"><h2>挤压准备开工</h2><span className="sources-state">{s.pending?'原开工结果待核':receipt?'本单准备已开工':s.receipts.length?'原开工已登记 · 当前读取待核':'待核现场实际条件'}</span></div><p>记录岗：孙班长 · 实际作业员工：陈工。原料仍由陈领料承担本工序在手责任；开工不转移或耗用材料。</p><details className="product-page-intro"><summary>核对本次现场条件与权限</summary><label>现场当前条件<select value={s.scenario} disabled={!!s.pending} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{scenes.map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label><label>现场记录业务时点<input type="datetime-local" value={s.clock.slice(0,16)} disabled={!!s.pending} onChange={e=>send({type:'CURRENT',clock:e.target.value+':00+08:00'})}/></label>{[['canRead','读取本单现场与原开工回执'],['canStart','登记本单实际开工']].map(([k,n])=><label className="sources-confirm" key={k}><input type="checkbox" checked={s[k]} onChange={e=>send({type:'CURRENT',[k]:e.target.checked})}/>{n}</label>)}</details>
++ {!s.canRead?<p className="sources-alert" role="status">当前无权读取现场与原执行，保留原编号与占用事实；恢复后核原回执，不重新开工。</p>:s.pending?<div className="sources-alert" role="status"><h3>原开始结果尚未确定</h3><p>原编号 {s.pending.key}；不把内部已应用的执行或占用提前显示为成功。</p><div className="sources-actions"><button className="button" onClick={()=>send({type:'QUERY',completed:false})}>查原开工：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原开工：取得确定回执</button></div></div>:receipt?<><dl className="facts sources-facts"><div><dt>实际阶段</dt><dd>准备／换模 · 已登记开始</dd></div><div><dt>实际作业员工</dt><dd>陈工 · 与孙班长记录账号分开</dd></div><div><dt>实际开始</dt><dd>{at(receipt.execution.startedAt)}</dd></div><div><dt>实际占用</dt><dd>{receipt.holds.length}项 · 挤压机、实体模具、实际员工</dd></div><div><dt>原料在手</dt><dd>{receipt.sourceBefore.custodyQuantity}千克 · 仍待实际耗用</dd></div><div><dt>本次库存与报工变化</dt><dd>均未发生 · 未清除原占用</dd></div></dl><div className="start-holds">{receipt.holds.map(h=><article key={h.id}><h3>{receipt.sourceBefore.resources.find(r=>r.id===h.resourceId)?.name}</h3><p>独占仍有效；按原派工资源片和预约关联。不会因计划结束时刻自动清除。</p></article>)}</div><details className="sources-original"><summary>核本单原开工、实际阶段与占用回执</summary><pre>{JSON.stringify(receipt,null,2)}</pre></details><p className="sources-alert">下一步：按实际作业证据办理阶段变更、结束和逐项清空；报工、材料耗用和工资各按原件另办。本页尚未接通这些后续办理。</p></>:<>
++ {read.status!=='ready'?<div className="sources-alert" role="status"><h3>开工前仍需处理</h3>{read.issues?.map(x=><p key={x}>{x}</p>)}<a className="button" href="#dispatch-commitments">回本单派工接收核原件</a></div>:<><dl className="facts sources-facts"><div><dt>本单安排</dt><dd>{source.assignment.name} · {source.assignment.quantity.value}支</dd></div><div><dt>原计划时段</dt><dd>{at(source.assignment.start)}—{at(source.assignment.end)}</dd></div><div><dt>当前实际员工</dt><dd>{source.employee.displayName} · 当班且挤压资格有效</dd></div><div><dt>实体模具</dt><dd>在机到位 · 原受领与观察已核</dd></div><div><dt>本工序实际材料</dt><dd>{source.custodyQuantity}千克 · 准确32根到位且用途有效</dd></div><div><dt>当前仓内库存</dt><dd>{source.warehouseQuantity}千克 · 开工不再扣库</dd></div></dl><div className="start-holds">{source.resources.map(r=><article key={r.id}><h3>{r.name}</h3><p>当前现场已确认空闲，完整活跃占用为0；本单原预约和资源片已核。</p><small>现场观察 {at(r.actualState.observedAt)}</small></article>)}</div><p>这是11月2日新读取的现场原件，不沿用10月26日冻结时的资格、材料到位或空闲认知。</p></>}
++ <label>本次登记原因<textarea maxLength={2000} disabled={read.status!=='ready'} value={s.reason} onChange={e=>send({type:'CURRENT',reason:e.target.value})}/></label><div className="sources-actions"><button className="button" disabled={read.status!=='ready'} onClick={()=>send({type:'READ'})}>核本单完整现场原件</button></div><label className="sources-confirm"><input type="checkbox" checked={s.ack} disabled={!fresh||read.status!=='ready'||!s.canStart} onChange={e=>send({type:'ACK',value:e.target.checked})}/>确认按原现场证据登记准备开工；不发机器指令、不领料、不报工</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!s.ack||!s.canStart||read.status!=='ready'} onClick={()=>send({type:'START'})}>登记本单实际准备开工</button><button className="button" disabled={!fresh||!s.ack||!s.canStart||read.status!=='ready'} onClick={()=>send({type:'START',unknown:true})}>演示开工后结果未知</button></div>{source&&<details className="sources-original"><summary>核原派工资源片、当前现场与实际材料来源</summary><pre>{JSON.stringify(source,null,2)}</pre></details>}
++ </>}{s.error&&<p className="sources-alert" role="alert">{s.error}</p>}</section></main>;
++}
+--- sameOrderStart.css.修前
++++ sameOrderStart.css.修后
+@@ -0,0 +1,14 @@
++.same-order-execution-tabs{display:flex;flex-wrap:wrap;gap:10px;margin:16px 24px 0}
++.same-order-start .surface{margin-bottom:18px}
++.same-order-start .start-holds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
++.same-order-start .start-holds article{border:1px solid var(--line,#dfe4ec);border-radius:10px;padding:16px}
++.same-order-start .start-holds h3{margin:0 0 10px}
++.same-order-start pre{max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
++.same-order-start p{overflow-wrap:anywhere}
++.same-order-start .sources-facts{border:0;gap:10px 18px;margin:14px 0 20px}
++.same-order-start .sources-facts>div{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:baseline;gap:8px;padding:10px 0;border-bottom:1px solid #e4ebf2}
++.same-order-start .sources-facts dt,.same-order-start .sources-facts dd{padding:0;border:0;margin:0;line-height:1.6}
++@media(max-width:760px){.same-order-start .sources-facts>div{grid-template-columns:76px minmax(0,1fr)}.same-order-start .sources-facts{gap:3px}}
++@media(max-width:760px){.same-order-start .start-holds,.same-order-start .sources-facts{grid-template-columns:minmax(0,1fr)}.same-order-start .sources-actions{flex-direction:column;align-items:stretch}.same-order-start button,.same-order-start select{min-height:44px}.same-order-start input[type=datetime-local]{max-width:100%;min-width:0}}
++
++@media(max-width:760px){.same-order-execution-tabs{margin:12px 16px 0}.same-order-execution-tabs button{min-height:44px}}
+--- ExecutionWorkspace.jsx.修前
++++ ExecutionWorkspace.jsx.修后
+@@ -1,3 +1,5 @@
++import {useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
++import SameOrderStart from '../productionSources/SameOrderStart.jsx';
+ import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
+ import {ArrowRight,Info,Clock,CheckCircle,CaretRight,Warning,ClipboardText} from '@phosphor-icons/react';
+ import {useWorkspaceReducer} from '../../shared/WorkspaceSession';
+@@ -9,7 +11,7 @@
+ function Hint({text,children}){return <ContextHint text={text} className="execution-hint">{children}</ContextHint>;}
+ 
+ const Field=({label,children})=><label className="execution-field"><span>{label}</span>{children}</label>;
+-export default function ExecutionWorkspace(){
++function IndependentExecutionWorkspace(){
+  const[s,dispatch]=useWorkspaceReducer('shop01.execution.v2',reducer,initial),[panel,setPanel]=useState(null);const ref=useRef(null),trigger=useRef(null),main=useRef(null);const c=s.cases[s.selected],f=c.form;const edit=patch=>dispatch({type:'EDIT',patch});const show=kind=>{trigger.current=document.activeElement;setPanel(kind);};const close=useCallback(()=>setPanel(null),[]);
+  useLayoutEffect(()=>{dispatch({type:'RESET_REVIEW'});},[dispatch]);
+  useEffect(()=>{if(!panel)return;const from=trigger.current;ref.current?.focus();ref.current?.scrollIntoView({block:'nearest'});const escape=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',escape);return()=>{document.removeEventListener('keydown',escape);if(from?.isConnected&&!from.disabled)from.focus();else main.current?.focus();};},[panel,close]);
+@@ -31,3 +33,10 @@
+  <p className="execution-footnote">三个准确身份仅有限代表分支。未实现全部端准入、共享占用、新资源取得/人员交接、真实IAM/当前源、并发与完整业务回执。全部DEMO资料不代表正式MES服务。</p>
+  </section>;
+ }
++
++
++export default function ExecutionWorkspace(){
++ const productionSource=useWorkspaceSnapshot('pln01-production-sources-v1'),order=productionSource?.released?.result?.productionOrderId,releaseLedger=useWorkspaceSnapshot('pln02-release:'+order);
++ const [mode,setMode]=useState(()=>releaseLedger?.releases?.length||releaseLedger?.pending?'actual':'independent');
++ return <><div className="same-order-execution-tabs" role="group" aria-label="现场执行来源"><button className="button" aria-pressed={mode==='actual'} onClick={()=>setMode('actual')}>本会话原生产单现场</button><button className="button" aria-pressed={mode==='independent'} onClick={()=>setMode('independent')}>查看独立现场案例</button></div>{mode==='actual'?<SameOrderStart productionSource={productionSource} order={order} releaseLedger={releaseLedger}/>:<IndependentExecutionWorkspace/>}</>;
++}
