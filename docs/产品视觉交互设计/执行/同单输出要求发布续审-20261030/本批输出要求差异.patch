@@ -1,0 +1,138 @@
+--- ReportingWorkspace.jsx.修前
++++ ReportingWorkspace.jsx.修后
+@@ -1,5 +1,6 @@
++import SameOrderOutputPlan from './SameOrderOutputPlan';
+ import React,{useLayoutEffect,useState,useRef} from 'react';
+-import {useWorkspaceReducer,useWorkspaceState} from '../../shared/WorkspaceSession';
++import {useWorkspaceReducer,useWorkspaceState,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
+ import {initial,current,reducer,routes,identities,measurements} from './reportModel';
+ import ContextHint from '../../shared/ContextHint';
+ import '../../shared/BusinessWorkAreas.css';
+@@ -10,7 +11,7 @@
+ 
+ const steps=[['核原执行和发生','看真实工序、执行绑定、班次及设备源；人工账号不代实际劳动者。'],['核产出与耗用','逐条看实测批次、去向和完成分配；三种材料来源不能互换。'],['核人员与质量责任','人工工时与自动政策分开。产出分类pending，不因此变成合格可用库存。'],['登记同一真实发生','完整来源与独立准入由原材料承担；同设备事件跨人工/自动不能重复。'],['交后继岗位','质量另检、计划读完成量、工资成本各自核算。更正不等退库或退款。']];
+ const rowNames={warehouse:'来源仓库实物',holding:'原受领材料份额',residual:'已确认现场余料',nativeUsed:'规范原量净耗用',pendingOutput:'本例待检产出'};
+-export default function ReportingWorkspace(){const[s,dispatch]=useWorkspaceReducer('shop02-reporting.v1',reducer,initial);const[area,setArea]=useWorkspaceState('shop02.report-area.v1','report');const[detail,setDetail]=useState(null),detailRef=useRef(null),fromRef=useRef(null),resultRef=useRef(null),correctionRef=useRef(null);useLayoutEffect(()=>{if(area==='correction'){correctionRef.current?.focus();correctionRef.current?.scrollIntoView({block:'start'});}},[area]);const showDetail=v=>{fromRef.current=document.activeElement;setDetail(v);};useLayoutEffect(()=>{if(!detail)return;detailRef.current?.focus();detailRef.current?.scrollIntoView({block:'start'});return()=>{if(fromRef.current?.isConnected)fromRef.current.focus();};},[detail]);useLayoutEffect(()=>dispatch({type:'RESET_TRANSIENT'}),[dispatch]);const c=current(s),f=c.form,locked=!!c.report||!!c.pending,shownMode=c.report?.inputMode||s.inputMode;const edit=(key,value)=>dispatch({type:'FORM',key,value});const value=(key,x)=>(key==='holding'&&c.route!=='staged_use'||key==='residual'&&c.route!=='direct_remainder')?'不适用':x??'不适用';const source=c.route==='staged_use'?'原受领 CUSTODY-DEMO / 原issue 2026-10-25T08:30+08:00':c.route==='direct_issue'?'库存余额与原预约 / 本次实测出库':'原直接锚 / 原净耗60 / 有据现场余料40';
++function IndependentReportingWorkspace(){const[s,dispatch]=useWorkspaceReducer('shop02-reporting.v1',reducer,initial);const[area,setArea]=useWorkspaceState('shop02.report-area.v1','report');const[detail,setDetail]=useState(null),detailRef=useRef(null),fromRef=useRef(null),resultRef=useRef(null),correctionRef=useRef(null);useLayoutEffect(()=>{if(area==='correction'){correctionRef.current?.focus();correctionRef.current?.scrollIntoView({block:'start'});}},[area]);const showDetail=v=>{fromRef.current=document.activeElement;setDetail(v);};useLayoutEffect(()=>{if(!detail)return;detailRef.current?.focus();detailRef.current?.scrollIntoView({block:'start'});return()=>{if(fromRef.current?.isConnected)fromRef.current.focus();};},[detail]);useLayoutEffect(()=>dispatch({type:'RESET_TRANSIENT'}),[dispatch]);const c=current(s),f=c.form,locked=!!c.report||!!c.pending,shownMode=c.report?.inputMode||s.inputMode;const edit=(key,value)=>dispatch({type:'FORM',key,value});const value=(key,x)=>(key==='holding'&&c.route!=='staged_use'||key==='residual'&&c.route!=='direct_remainder')?'不适用':x??'不适用';const source=c.route==='staged_use'?'原受领 CUSTODY-DEMO / 原issue 2026-10-25T08:30+08:00':c.route==='direct_issue'?'库存余额与原预约 / 本次实测出库':'原直接锚 / 原净耗60 / 有据现场余料40';
+  useLayoutEffect(()=>{if(c.report||c.pending){resultRef.current?.focus();resultRef.current?.scrollIntoView({block:'start'});}},[c.report?.id,c.pending?.key]);
+  return <section className="report-workspace"><header className="report-heading"><div><small>生产工作区 · SHOP-02</small><h1>生产报工</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>先看这次发生，再分别看物量、完成量、质量与劳动。没有一键替所有岗位结案。</p></div></details></div><span className="report-demo">交互评审 · 独立合成任务</span></header>
+  <nav className="business-work-areas" aria-label="报工办理区">{[['draft','编制报工草稿'],['report','实际报工登记'],['correction','原报告更正']].map(([id,name])=><button key={id} type="button" aria-pressed={area===id} onClick={()=>{setArea(id);setDetail(null);}}>{name}</button>)}</nav>
+@@ -31,3 +32,9 @@
+  {detail&&<section ref={detailRef} tabIndex={-1} onKeyDown={e=>{if(e.key==='Escape')setDetail(null);}} className="surface report-detail" role="region" aria-label={detail.title}><header><h2>{detail.title}</h2><button className="button" onClick={()=>setDetail(null)}>收起说明</button></header><p>{detail.body}</p></section>}
+  </section>;
+ }
++
++export default function ReportingWorkspace(){
++ const production=useWorkspaceSnapshot('pln01-production-sources-v1');
++ const[mode,setMode]=useWorkspaceState('shop02-source-mode.v1',()=>production?.released?'sameOrder':'independent');
++ return <><nav className="business-work-areas" aria-label="报工来源"><button type="button" aria-pressed={mode==='sameOrder'} onClick={()=>setMode('sameOrder')}>本会话原生产单</button><button type="button" aria-pressed={mode==='independent'} onClick={()=>setMode('independent')}>查看独立报工案例</button></nav><section hidden={mode!=='sameOrder'}><SameOrderOutputPlan/></section><section hidden={mode!=='independent'}><IndependentReportingWorkspace/></section></>;
++}
+--- SameOrderOutputPlan.jsx.修前
++++ SameOrderOutputPlan.jsx.修后
+@@ -0,0 +1,24 @@
++import React from 'react';
++import {useWorkspaceSnapshot,useWorkspaceReducer} from '../../shared/WorkspaceSession';
++import {readProductionPlanIntake} from '../productionSources/productionPlanIntake';
++import {initialOutputPlan,outputPlanReducer,outputPlanConditions,readSameOrderOutputPlan,confirmedOutputPlan} from './outputPlanModel';
++import './outputPlan.css';
++export default function SameOrderOutputPlan(){
++ const production=useWorkspaceSnapshot('pln01-production-sources-v1'),intake=readProductionPlanIntake(production),order=intake.productionOrderId||'unavailable';
++ if(intake.status!=='confirmed'||!intake.production?.complete)return <section className="surface report-section"><h1>本单报工准备</h1><p role="status">尚未取得本会话已发布生产单与完整工序。请先核生产来源，不套用独立报工案例。</p><a className="button" href="#production-sources">查看生产来源与发布回执</a></section>;
++ return <OutputPlanTask key={order} production={production} intake={intake} order={order}/>;
++}
++function OutputPlanTask({production,intake,order}){
++ const start=useWorkspaceSnapshot('pln04-execution:'+order),life=useWorkspaceSnapshot('pln05-execution-lifecycle:'+order);
++ const[s,dispatch]=useWorkspaceReducer('pln06-output-plan:'+order,outputPlanReducer,initialOutputPlan),send=a=>dispatch({...a,production,start,life}),view=readSameOrderOutputPlan(production,start,life,s),receipt=confirmedOutputPlan(s),locked=!!s.pending||s.receipts.length>0;
++ return <main className="report-workspace output-plan-workspace"><header className="report-heading"><div><small>本会话原生产单 · 产出要求与报工准备</small><h1>挤压产出要求</h1></div><span className="report-demo">同单实际原件 · 本地合成</span></header>
++ <details className="product-full-guide"><summary>办理前看输出要求与报工全程</summary><p>工程岗核同工序完整产出槽、单位、完成算法、当前影响及独立批准，再发布要求版。现场岗沿真实执行、实测产出和在手材料报工。发布要求只定义“应产什么”，没有实际产出、耗料或劳动；质量、计划完成和工资分别办理。</p></details>
++ <section className="surface report-section"><header><h2>本单挤压工序</h2><span>{s.pending?'原发布待核':receipt?'输出要求初版已发布':'待核输出要求'}</span></header><dl className="output-plan-facts"><div><dt>生产单</dt><dd>{intake.productionOrderId}</dd></div><div><dt>生产工序</dt><dd>挤压 · 原计划100支</dd></div><div><dt>来源生产回执</dt><dd>{intake.receiptId}</dd></div><div><dt>本次发布内容</dt><dd>主产要求与完成依据，不是实际产量</dd></div></dl>
++ <details className="product-page-intro"><summary>{receipt?'核原发布依据与当前读取权限':'核本次来源与发布权限'}</summary><div className="output-plan-conditions"><label>当前发布条件<select value={s.scenario} disabled={locked} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{Object.entries(outputPlanConditions).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label><input type="checkbox" checked={s.canRead} onChange={e=>send({type:'CURRENT',canRead:e.target.checked})}/>读取本单要求与工程批准</label><label><input type="checkbox" checked={s.canWrite} onChange={e=>send({type:'CURRENT',canWrite:e.target.checked})}/>发布职责内输出要求</label>{s.canRead&&<p>独立合成工程批准覆盖本单挤压、6063规格第7版、100支主产和同单位完成算法。不是生产来源或排程批准，也不由员工生产资格推得。</p>}</div></details>
++ {!s.canRead?<p role="status">当前读取受限，原要求、批准和发布编号保持，恢复读取后核原件。</p>:s.pending?<section role="status"><h3>原输出要求发布结果尚未确定</h3><p className="output-plan-id">原编号 {s.pending.key}</p><div className="report-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原发布：仍未确定</button><button className="button" onClick={()=>send({type:'QUERY',completed:true})}>查原发布：取得确定回执</button></div></section>:receipt?<><h3>已发布的挤压产出要求</h3><dl className="output-plan-facts"><div><dt>要求版本</dt><dd>第{receipt.plan.revisionNo}版 · {receipt.result.slotCount}项</dd></div><div><dt>主产要求</dt><dd>6063型材 · 100支</dd></div><div><dt>完成口径</dt><dd>主产驱动，同单位原量；重量另按实测</dd></div><div><dt>实际产出与耗用</dt><dd>本次未登记</dd></div></dl><p>本次只追加要求版；既有执行、原占用、库存、在手材料和原历史不改。没有生成实际报告、完成分量或工资。</p><details><summary>核原输出要求、逐槽身份与原发布回执</summary><pre className="report-correction-code">{JSON.stringify(receipt,null,2)}</pre></details><p className="inline-note">下一步沿本要求版、同单真实执行、实际测量、材料当前份额和普通质量选择登记报工。该同单报工接合仍在制作，不能借独立报工区的报告作为本单结果。</p></>:<><h3>本次完整输出要求</h3><div className="output-plan-grid"><label>主产物料<output>6063型材 · 规格第7版</output></label><label>主产要求数量（支）<input disabled={locked} value={s.quantity} inputMode="decimal" onChange={e=>send({type:'CURRENT',quantity:e.target.value})}/></label><label>产出角色<output>主产 · 驱动计划完成</output></label><label>完成算法<output>已准主产同单位原量，不将重量或工时加成支数</output></label></div><p>本例独立批准只有这项主产要求；副产、废料或共同完成槽须另取完整工程批准，不默认塞成0。本次没有独立重量目标，不用320千克领料反推产出重量。</p>
++ {view.issues.length>0&&<div className="inline-note" role="status"><strong>本次发布需先处理</strong><ul>{view.issues.map(x=><li key={x}>{x}</li>)}</ul></div>}
++ {view.source&&<details><summary>核独立工程批准、算法与完整影响</summary><p>独立工程审核岗王主管批准，林工发布。首次定义，不改已发生事实；本会话原执行{view.source.existingLocalExecutions.length}项、原报告{view.source.existingReports.length}项、既有要求版{view.source.priorOutputPlans.length}项。此为本地具名完整范围，不代全企业实时服务。</p><pre className="report-correction-code">{JSON.stringify(view.source,null,2)}</pre></details>}
++ <label className="report-reason">本次发布原因<textarea disabled={locked} maxLength={2000} value={s.reason} onChange={e=>send({type:'CURRENT',reason:e.target.value})}/></label><div className="report-actions"><button className="button" disabled={view.status!=='ready'||!s.canWrite} onClick={()=>send({type:'READ'})}>核本单完整要求与独立批准</button></div><label className="report-check"><input type="checkbox" disabled={!s.read||locked} checked={s.ack} onChange={e=>send({type:'ACK',value:e.target.checked})}/>确认仅发布本工序完整输出要求；不登记产量、耗料、完成量或工时</label><div className="report-actions"><button className="button primary" disabled={!s.read||!s.ack||!s.canWrite} onClick={()=>send({type:'COMMIT'})}>发布本单挤压输出要求</button><button className="button" disabled={!s.read||!s.ack||!s.canWrite} onClick={()=>send({type:'COMMIT',unknown:true})}>演示输出要求发布后未知</button></div></>}
++ {s.error&&<p role="alert" className="report-error">{s.error}</p>}
++ </section></main>;
++}
+--- outputPlanModel.js.修前
++++ outputPlanModel.js.修后
+@@ -0,0 +1,48 @@
++import fixture from './outputPlanReadFixture.json';
++import {readProductionPlanIntake} from '../productionSources/productionPlanIntake';
++import {lifecycleCanonical as canonical,lifecycleDigest as digest,projectExecutionLifecycle} from '../productionSources/executionLifecycleState';
++const clone=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>canonical(a)===canonical(b);
++export const outputPlanConditions={normal:'本次独立工程批准与来源齐备',missing:'完整影响来源未齐',approval:'原工程批准已撤销',engineering:'当前规格已变更',algorithm:'完成算法已换版',prior:'已有输出要求版，不能另发初版',period:'发布业务期间关闭',expired:'当前读取已过期',changed:'读取后工序版本变化'};
++export const initialOutputPlan=()=>({quantity:'100',reason:'按独立工程批准发布本单挤压完整产出要求',scenario:'normal',canRead:true,canWrite:true,ack:false,read:null,receipts:[],pending:null,error:''});
++export function readSameOrderOutputPlan(production,startState,lifeState,s){
++ if(!s.canRead)return {status:'restricted',issues:['当前无权读取本单输出定义与原批准。']};
++ if(s.pending)return {status:'pending',issues:['原发布结果未知，只查原编号，不再发布。']};
++ const intake=readProductionPlanIntake(production),issues=[];
++ if(intake.status!=='confirmed'||!intake.production?.complete)return {status:'incomplete',issues:['先取得本会话真实已发布生产单、完整工序和工程引用。']};
++ const op=intake.production.operations.find(x=>x.nodeKey==='EXTRUDE');if(!op||op.id!==fixture.workOperationId||intake.productionOrderId!==fixture.productionOrderId)return {status:'incomplete',issues:['本例工程批准只覆盖这张生产单的挤压工序，不能套用其它生产单。']};
++ if(!op.version||op.version!=='1')issues.push('工序当前版本与本次工程批准不一致。');
++ if(startState?.pending||startState?.canRead===false)issues.push('本单原执行结果待核或读取受限，完整影响不能确认。');
++ const executions=[];for(const start of startState?.receipts||[]){if(start.productionOrderId!==intake.productionOrderId||!start.sourceBefore?.operationId||start.sourceBefore.assignment?.id!==start.assignmentId){issues.push('实际执行与本单工序原父链未齐，不能按编号格式猜归属。');continue;}if(start.sourceBefore.operationId!==op.id)continue;const v=projectExecutionLifecycle(start,lifeState);if(v.status!=='ready')issues.push('本单原执行、阶段或结束当前读取未齐。');else executions.push({id:v.current.execution.id,version:v.current.execution.version,endedAt:v.current.execution.endedAt,activeHolds:v.current.holds.filter(h=>h.active).map(h=>h.id)});}
++ const source=clone(fixture);if(s.scenario==='missing')source.scopeComplete=false;if(s.scenario==='approval')source.approval.state='revoked';if(s.scenario==='engineering')source.specRevisionId='DEMO-OTHER-SPEC';if(s.scenario==='algorithm')source.algorithm.id='DEMO-OTHER-ALGORITHM';if(s.scenario==='prior')source.priorOutputPlans=[{id:'DEMO-EXISTING-PLAN',revisionNo:'1'}];if(s.scenario==='period')source.periodOpen=false;if(s.scenario==='expired')source.capturedAt='2026-11-02T10:22:00+08:00';if(s.scenario==='changed')source.workOperationVersion='2';
++ if(!source.scopeComplete||!source.policy.fullImpactRead)issues.push('输出定义、既存报告及影响集合尚未完整返回，不能把缺读当空。');
++ if(source.approval.state!=='approved')issues.push('原独立工程批准已撤销，交工程审核岗重新处理。');
++ if(!source.periodOpen)issues.push('当前发布期间关闭，交期间责任岗处理。');if(Date.parse(source.capturedAt)>Date.parse(source.validUntil))issues.push('本次输出定义读取已超过有效期。');
++ if(source.priorOutputPlans.length||s.receipts.length)issues.push('本工序已有输出要求原件；初版不重复发布，后续修订须核真实前版与影响。');
++ if(source.existingReports.length||!source.policy.allowInitialDefinitionForExistingExecution)issues.push('已发生报告或执行影响不在本次初版批准范围，须走工程变更。');
++ if(source.workOperationVersion&&source.workOperationVersion!==op.version)issues.push('本次工序版本变化，请重新核完整影响与批准。');
++ const a=source.approval,engineering=intake.engineering;
++ if(source.itemId!==engineering.item.id||source.specRevisionId!==engineering.spec.id||a.itemId!==source.itemId||a.specRevisionId!==source.specRevisionId||a.uomId!==op.plannedQuantity.uomId)issues.push('本单当前产品、规格或计量单位不匹配原工程批准。');
++ if(source.algorithm.state!=='approved'||source.policy.state!=='approved'||a.algorithmRevisionId!==source.algorithm.id||a.policyRevisionId!==source.policy.id||source.algorithm.conversion!=='identity_same_uom'||source.algorithm.nativeUomId!==a.uomId||source.algorithm.completionUomId!==op.plannedQuantity.uomId)issues.push('当前已准完成算法、政策或单位与原批准不一致。');
++ if(!/^(?:[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(s.quantity))issues.push('主产要求量须为正数，最多6位小数。');
++ if(s.quantity!==a.plannedQuantity||a.plannedQuantity!==op.plannedQuantity.value)issues.push('当前独立批准仅覆盖100支主产；改量须取得相应完整工程批准，不能沿用旧批准。');
++ if(!s.reason.trim()||s.reason.length>2000)issues.push('填写本次发布原因，最多2000字。');
++ const business={businessDate:'2026-11-02',reason:s.reason,payload:{workOperation:{id:op.id,expectedVersion:op.version},algorithmRevisionId:source.algorithm.id,policyRevisionId:source.policy.id,slots:[{clientSlotKey:'MAIN',slotCode:'MAIN',itemId:source.itemId,specRevisionId:source.specRevisionId,uomId:source.uomId,outputRole:'main',completionRole:'driver',plannedQuantity:s.quantity}]}};
++ return {status:issues.length?'incomplete':'ready',issues,intake,op,business,source:{...source,sourceProductionReceiptId:intake.receiptId,sourceProductionDigest:intake.sourceSnapshotDigest,existingLocalExecutions:executions},noPhysicalEffects:true};
++}
++export const outputPlanFrame=(production,start,life,s)=>canonical({read:readSameOrderOutputPlan(production,start,life,s),canWrite:s.canWrite});
++export function outputPlanReducer(s,a){
++ const fail=error=>({...s,error});
++ if(a.type==='CURRENT'){if(s.pending&&Object.keys(a).some(k=>!['type','canRead','canWrite','production','start','life'].includes(k)))return fail('原发布结果未知，不更改条件或意图。');return {...s,...Object.fromEntries(['canRead','canWrite','scenario','quantity','reason'].filter(k=>k in a).map(k=>[k,a[k]])),read:null,ack:false,error:''};}
++ if(a.type==='ACK')return {...s,ack:!!a.value};
++ if(a.type==='QUERY'){if(!s.canRead||readProductionPlanIntake(a.production).status!=='confirmed')return fail('当前读取受限或本单来源未确定，保留原发布编号。');if(!s.pending)return s;if(a.production?.released?.result?.productionOrderId!==s.pending.productionOrderId)return fail('原编号不属于当前生产单，不能套取其它单结果。');return a.completed?{...s,pending:null,read:null,ack:false,error:''}:fail('原发布仍未知，只核这一笔，不另起编号。');}
++ if(s.pending)return fail('原发布未知，只查原编号。');
++ const v=readSameOrderOutputPlan(a.production,a.start,a.life,s);
++ if(a.type==='READ')return v.status==='ready'?{...s,read:{frame:outputPlanFrame(a.production,a.start,a.life,s),source:clone(v.source)},ack:false,error:''}:fail(v.issues.join(' '));
++ if(a.type!=='COMMIT')return s;
++ if(!s.canWrite||!fixture.actor.mayPublish)return fail('当前无输出要求发布权限，不由员工生产资格代替。');
++ if(s.receipts.length)return fail('本单本工序初版已发布，保留原回执，不重复追加初版。');
++ if(v.status!=='ready'||!s.read||!same(s.read.source,v.source)||s.read.frame!==outputPlanFrame(a.production,a.start,a.life,s)||!s.ack)return fail(v.issues.join(' ')||'当前范围、原版本、批准或权限已变化，请重新核完整原件并确认。');
++ const key='DEMO-PLN06-OUTPUT-'+v.op.id+'-INITIAL',id=key+'-REVISION',body={id:key+'-RECEIPT',key,commandCode:'production.publishOutputPlan',actionVariantKey:'AV458-2fb786ea29bf7cce10ab',productionOrderId:v.intake.productionOrderId,business:clone(v.business),sourceBefore:clone(v.source),plan:{id,workOperationId:v.op.id,revisionNo:'1',previousPlanRevisionId:null,algorithmRevisionId:v.source.algorithm.id,policyRevisionId:v.source.policy.id,slots:v.business.payload.slots.map((x,i)=>({...x,id:key+'-LINE-'+(i+1)})),approvedBy:v.source.approval.approvedBy,publishedBy:v.source.actor.id,publishedAt:v.source.capturedAt},result:{planRevisionId:id,workOperationId:v.op.id,revisionNo:'1',slotCount:v.business.payload.slots.length},effects:{physicalOutput:null,inventory:null,consumption:null,completion:null,labor:null,payroll:null,execution:null},outbox:{receiptId:key+'-RECEIPT',resultId:key+'-RESULT'}};body.integrityDigest=digest(body);
++ return {...s,receipts:[...s.receipts,body],pending:a.unknown?{key,productionOrderId:v.intake.productionOrderId,receiptId:body.id}:null,read:null,ack:false,error:''};
++}
++export function confirmedOutputPlan(s){if(!s||!s.canRead||s.pending||s.receipts.length!==1)return null;const r=s.receipts[0],{integrityDigest,...body}=r;return digest(body)===integrityDigest?r:null;}
+--- outputPlanReadFixture.json.修前
++++ outputPlanReadFixture.json.修后
+@@ -0,0 +1,22 @@
++{
++  "localOnly": true,
++  "scope": "explicit synthetic first output definition for same-order extrusion; no real service admission",
++  "captureId": "DEMO-PLN06-OUTPUT-SOURCE-1",
++  "capturedAt": "2026-11-02T10:16:00+08:00",
++  "validUntil": "2026-11-02T10:21:00+08:00",
++  "productionOrderId": "DEMO-PLN01-PRODUCTION-ORDER-A",
++  "workOperationId": "DEMO-PLN01-PRODUCTION-ORDER-A-OP-EXTRUDE",
++  "itemId": "DEMO-PLN01-ITEM-6063",
++  "specRevisionId": "DEMO-PLN01-SPEC-R7",
++  "uomId": "DEMO-PLN01-UOM-PIECE",
++  "algorithm": {"id": "DEMO-PLN06-SELECTED-OUTPUT-ALG-R1", "version": "1", "state": "approved", "mode": "selected_output", "driverSlot": "MAIN", "nativeUomId": "DEMO-PLN01-UOM-PIECE", "completionUomId": "DEMO-PLN01-UOM-PIECE", "conversion": "identity_same_uom"},
++  "policy": {"id": "DEMO-PLN06-OUTPUT-POLICY-R1", "version": "1", "state": "approved", "initialOnly": true, "noPriorOutputPlan": true, "fullImpactRead": true, "allowInitialDefinitionForExistingExecution": true, "changesExistingProductionFacts": false},
++  "approval": {"id": "DEMO-PLN06-OUTPUT-APPROVAL-R1", "approvedBy": "DEMO-PLN06-ENGINEERING-REVIEWER-WANG", "approvedAt": "2026-11-02T10:15:00+08:00", "state": "approved", "workOperationId": "DEMO-PLN01-PRODUCTION-ORDER-A-OP-EXTRUDE", "slotCode": "MAIN", "itemId": "DEMO-PLN01-ITEM-6063", "specRevisionId": "DEMO-PLN01-SPEC-R7", "uomId": "DEMO-PLN01-UOM-PIECE", "plannedQuantity": "100", "outputRole": "main", "completionRole": "driver", "algorithmRevisionId": "DEMO-PLN06-SELECTED-OUTPUT-ALG-R1", "policyRevisionId": "DEMO-PLN06-OUTPUT-POLICY-R1", "existingExecutionImpact": "first_definition_only_no_rewrite"},
++  "actor": {"id": "DEMO-PLN06-ENGINEERING-PUBLISHER-LIN", "name": "林工", "mayRead": true, "mayPublish": true},
++  "scopeComplete": true,
++  "periodOpen": true,
++  "priorOutputPlans": [],
++  "existingReports": [],
++  "otherImpactedObjects": [],
++  "note": "预置独立工程批准只覆盖本次具名100支主产定义。不是从生产来源批准、排程批准或员工任职推得；本页不签批准、不产生实际产量。"
++}
+--- outputPlan.css.修前
++++ outputPlan.css.修后
+@@ -0,0 +1,3 @@
++.output-plan-workspace{max-width:1280px}.output-plan-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;margin:20px 0}.output-plan-facts>div{min-width:0;border-bottom:1px solid #edf0f4;padding:10px 0}.output-plan-facts dt{color:#7689a2;font-size:12px}.output-plan-facts dd{margin:6px 0 0;overflow-wrap:anywhere;font-size:13px}.output-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}.output-plan-grid label,.output-plan-conditions>label{display:flex;flex-direction:column;gap:7px;font-size:13px}.output-plan-grid input,.output-plan-conditions select{min-width:0;width:100%;box-sizing:border-box;min-height:44px;border:1px solid #dce4ee;border-radius:6px;padding:10px;color:#405976;background:white}.output-plan-conditions{display:grid;gap:14px}.output-plan-conditions>label:has(input[type=checkbox]){flex-direction:row;align-items:center}.output-plan-id{overflow-wrap:anywhere}.output-plan-workspace summary{cursor:pointer}.output-plan-workspace textarea{box-sizing:border-box;width:100%;min-height:80px}.output-plan-workspace .report-actions{flex-wrap:wrap}.output-plan-workspace .report-actions .button{min-height:44px;white-space:normal}@media(max-width:700px){.output-plan-facts,.output-plan-grid{grid-template-columns:minmax(0,1fr)}.output-plan-workspace .report-section{padding:16px}.output-plan-workspace .report-heading{flex-wrap:wrap}.output-plan-workspace .report-actions .button{width:100%}.output-plan-workspace .report-check{line-height:1.8}}
++
++.output-plan-grid output{display:block;box-sizing:border-box;border:1px solid #dce4ee;border-radius:6px;background:#f8faff;min-height:44px;padding:10px;line-height:1.8;overflow-wrap:anywhere;color:#405976}

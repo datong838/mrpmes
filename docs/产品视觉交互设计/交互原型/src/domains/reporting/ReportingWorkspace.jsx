@@ -1,5 +1,6 @@
+import SameOrderOutputPlan from './SameOrderOutputPlan';
 import React,{useLayoutEffect,useState,useRef} from 'react';
-import {useWorkspaceReducer,useWorkspaceState} from '../../shared/WorkspaceSession';
+import {useWorkspaceReducer,useWorkspaceState,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
 import {initial,current,reducer,routes,identities,measurements} from './reportModel';
 import ContextHint from '../../shared/ContextHint';
 import '../../shared/BusinessWorkAreas.css';
@@ -10,7 +11,7 @@ function Hint({text,children}){return <ContextHint text={text} className="report
 
 const steps=[['核原执行和发生','看真实工序、执行绑定、班次及设备源；人工账号不代实际劳动者。'],['核产出与耗用','逐条看实测批次、去向和完成分配；三种材料来源不能互换。'],['核人员与质量责任','人工工时与自动政策分开。产出分类pending，不因此变成合格可用库存。'],['登记同一真实发生','完整来源与独立准入由原材料承担；同设备事件跨人工/自动不能重复。'],['交后继岗位','质量另检、计划读完成量、工资成本各自核算。更正不等退库或退款。']];
 const rowNames={warehouse:'来源仓库实物',holding:'原受领材料份额',residual:'已确认现场余料',nativeUsed:'规范原量净耗用',pendingOutput:'本例待检产出'};
-export default function ReportingWorkspace(){const[s,dispatch]=useWorkspaceReducer('shop02-reporting.v1',reducer,initial);const[area,setArea]=useWorkspaceState('shop02.report-area.v1','report');const[detail,setDetail]=useState(null),detailRef=useRef(null),fromRef=useRef(null),resultRef=useRef(null),correctionRef=useRef(null);useLayoutEffect(()=>{if(area==='correction'){correctionRef.current?.focus();correctionRef.current?.scrollIntoView({block:'start'});}},[area]);const showDetail=v=>{fromRef.current=document.activeElement;setDetail(v);};useLayoutEffect(()=>{if(!detail)return;detailRef.current?.focus();detailRef.current?.scrollIntoView({block:'start'});return()=>{if(fromRef.current?.isConnected)fromRef.current.focus();};},[detail]);useLayoutEffect(()=>dispatch({type:'RESET_TRANSIENT'}),[dispatch]);const c=current(s),f=c.form,locked=!!c.report||!!c.pending,shownMode=c.report?.inputMode||s.inputMode;const edit=(key,value)=>dispatch({type:'FORM',key,value});const value=(key,x)=>(key==='holding'&&c.route!=='staged_use'||key==='residual'&&c.route!=='direct_remainder')?'不适用':x??'不适用';const source=c.route==='staged_use'?'原受领 CUSTODY-DEMO / 原issue 2026-10-25T08:30+08:00':c.route==='direct_issue'?'库存余额与原预约 / 本次实测出库':'原直接锚 / 原净耗60 / 有据现场余料40';
+function IndependentReportingWorkspace(){const[s,dispatch]=useWorkspaceReducer('shop02-reporting.v1',reducer,initial);const[area,setArea]=useWorkspaceState('shop02.report-area.v1','report');const[detail,setDetail]=useState(null),detailRef=useRef(null),fromRef=useRef(null),resultRef=useRef(null),correctionRef=useRef(null);useLayoutEffect(()=>{if(area==='correction'){correctionRef.current?.focus();correctionRef.current?.scrollIntoView({block:'start'});}},[area]);const showDetail=v=>{fromRef.current=document.activeElement;setDetail(v);};useLayoutEffect(()=>{if(!detail)return;detailRef.current?.focus();detailRef.current?.scrollIntoView({block:'start'});return()=>{if(fromRef.current?.isConnected)fromRef.current.focus();};},[detail]);useLayoutEffect(()=>dispatch({type:'RESET_TRANSIENT'}),[dispatch]);const c=current(s),f=c.form,locked=!!c.report||!!c.pending,shownMode=c.report?.inputMode||s.inputMode;const edit=(key,value)=>dispatch({type:'FORM',key,value});const value=(key,x)=>(key==='holding'&&c.route!=='staged_use'||key==='residual'&&c.route!=='direct_remainder')?'不适用':x??'不适用';const source=c.route==='staged_use'?'原受领 CUSTODY-DEMO / 原issue 2026-10-25T08:30+08:00':c.route==='direct_issue'?'库存余额与原预约 / 本次实测出库':'原直接锚 / 原净耗60 / 有据现场余料40';
  useLayoutEffect(()=>{if(c.report||c.pending){resultRef.current?.focus();resultRef.current?.scrollIntoView({block:'start'});}},[c.report?.id,c.pending?.key]);
  return <section className="report-workspace"><header className="report-heading"><div><small>生产工作区 · SHOP-02</small><h1>生产报工</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>先看这次发生，再分别看物量、完成量、质量与劳动。没有一键替所有岗位结案。</p></div></details></div><span className="report-demo">交互评审 · 独立合成任务</span></header>
  <nav className="business-work-areas" aria-label="报工办理区">{[['draft','编制报工草稿'],['report','实际报工登记'],['correction','原报告更正']].map(([id,name])=><button key={id} type="button" aria-pressed={area===id} onClick={()=>{setArea(id);setDetail(null);}}>{name}</button>)}</nav>
@@ -30,4 +31,10 @@ export default function ReportingWorkspace(){const[s,dispatch]=useWorkspaceReduc
  </section><section className="business-work-panel" hidden={area!=='correction'}><p className="inline-note">本区更正所选的既有原报告，与实际报工登记区的演示记录相互独立。</p><div ref={correctionRef} tabIndex={-1}><CorrectionPanel/></div></section>
  {detail&&<section ref={detailRef} tabIndex={-1} onKeyDown={e=>{if(e.key==='Escape')setDetail(null);}} className="surface report-detail" role="region" aria-label={detail.title}><header><h2>{detail.title}</h2><button className="button" onClick={()=>setDetail(null)}>收起说明</button></header><p>{detail.body}</p></section>}
  </section>;
+}
+
+export default function ReportingWorkspace(){
+ const production=useWorkspaceSnapshot('pln01-production-sources-v1');
+ const[mode,setMode]=useWorkspaceState('shop02-source-mode.v1',()=>production?.released?'sameOrder':'independent');
+ return <><nav className="business-work-areas" aria-label="报工来源"><button type="button" aria-pressed={mode==='sameOrder'} onClick={()=>setMode('sameOrder')}>本会话原生产单</button><button type="button" aria-pressed={mode==='independent'} onClick={()=>setMode('independent')}>查看独立报工案例</button></nav><section hidden={mode!=='sameOrder'}><SameOrderOutputPlan/></section><section hidden={mode!=='independent'}><IndependentReportingWorkspace/></section></>;
 }
