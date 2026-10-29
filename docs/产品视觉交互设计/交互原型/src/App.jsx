@@ -120,6 +120,11 @@ export function App() {
   const route=location.route;
   useEffect(()=>{window.scrollTo(0,0);},[route]);
   const [collapsed,setCollapsed]=useState(()=>{try{return localStorage.getItem('mes-visual-nav')!=='expanded';}catch{return true;}});
+  useEffect(()=>{
+    const nav=document.querySelector('.workspace-sections');if(!nav)return;
+    const reveal=()=>{if(!window.matchMedia('(max-width:760px)').matches)return;const active=nav.querySelector('a[aria-current="page"]');if(!active)return;const n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.left<n.left)nav.scrollLeft+=a.left-n.left;else if(a.right>n.right)nav.scrollLeft+=a.right-n.right;};
+    reveal();window.addEventListener('resize',reveal);return()=>window.removeEventListener('resize',reveal);
+  },[route,collapsed]);
   const [scenario,setScenario]=useState('feasible');
   const [done,setDone]=useState({});
   const [released,setReleased]=useState(false);
