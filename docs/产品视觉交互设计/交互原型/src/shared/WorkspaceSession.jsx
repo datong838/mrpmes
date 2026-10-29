@@ -23,3 +23,9 @@ export function useWorkspaceReducer(key, reducer, initialize) {
   useLayoutEffect(() => { values.set(key, value); }, [values, key, value]);
   return [value, dispatch];
 }
+
+// Read only: never initialize a second reducer or write back a producer's state.
+// Consumers mount after route navigation; this is an app-session snapshot, not a live service read.
+export function useWorkspaceSnapshot(key) {
+  return useSession().get(key);
+}
