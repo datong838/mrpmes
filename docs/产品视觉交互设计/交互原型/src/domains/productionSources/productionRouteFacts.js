@@ -13,7 +13,7 @@ export function productionRouteErrors(route,body){
 export function createProductionFacts(route,body,orderId,key,at){
   const errors=productionRouteErrors(route,body);if(errors.length)throw new Error(errors[0]);
   const idFor=nodeKey=>`${orderId}-OP-${nodeKey}`;
-  return {localOnly:true,productionOrderId:orderId,releaseKey:key,createdAt:at,routeSnapshot:JSON.parse(JSON.stringify(route)),workOperations:route.nodes.map(node=>({id:idFor(node.key),productionOrderId:orderId,nodeKey:node.key,name:node.name,routeRevision:{...route.routeRevision},plannedQuantity:{...body.plannedQuantity},predecessorOperationIds:node.predecessors.map(idFor),state:'created',scheduleAssignmentId:null}))};
+  return {localOnly:true,productionOrderId:orderId,releaseKey:key,createdAt:at,routeSnapshot:JSON.parse(JSON.stringify(route)),workOperations:route.nodes.map(node=>({id:idFor(node.key),version:'1',productionOrderId:orderId,nodeKey:node.key,name:node.name,routeRevision:{...route.routeRevision},plannedQuantity:{...body.plannedQuantity},predecessorOperationIds:node.predecessors.map(idFor),state:'created',scheduleAssignmentId:null}))};
 }
 export function readProductionOperations(facts,intake){
   const missing={complete:false,operations:[]};

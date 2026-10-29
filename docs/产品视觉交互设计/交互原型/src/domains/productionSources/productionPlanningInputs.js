@@ -1,3 +1,4 @@
+import {applyStagedIssueFacts} from './stagedIssueFacts';
 import {planningPhysicalFixture,readPlanningPhysicalSource} from './planningPhysicalSource';
 import {applyProductionReleaseFacts} from './productionReleaseFacts';
 import fixture from './planningInputReadFixture.json';
@@ -7,7 +8,7 @@ export async function inputDigest(x){return [...new Uint8Array(await crypto.subt
 const q=x=>typeof x==='string'&&/^(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(x)?BigInt(x.split('.')[0])*1000000n+BigInt((x.split('.')[1]||'').padEnd(6,'0')):null;
 const decimal=x=>{const sign=x<0n?'-':'';if(x<0n)x=-x;const n=x/1000000n,f=(x%1000000n).toString().padStart(6,'0').replace(/0+$/,'');return sign+n.toString()+(f?'.'+f:'');};
 export function initialProductionInputs(){return {scenario:'normal',clock:'2026-10-26T10:15:00+08:00',epoch:'1',canRead:true,canFreeze:true,read:null,ack:false,snapshots:[],pending:null,error:''};}
-export function collectProductionInputs(intake,s,ledger){
+export function collectProductionInputs(intake,s,ledger,issueLedger){
  if(ledger?.pending)return {complete:false,issues:['原排程释放结果未知，请先按原编号查询；当前预约和材料余额不作为确定结果展示。']};
  const f=clone(fixture),issues=[];
  if(!s.canRead)return {complete:false,issues:['当前无权读取本单排程依据，请联系权限责任岗。']};
@@ -34,19 +35,19 @@ export function collectProductionInputs(intake,s,ledger){
  if(m.quality.state!=='eligible'||m.quality.purpose!=='production')issues.push('本单材料的生产用途受限，请交质量责任岗处理。');
  if(m.recipe.id!==intake.engineering.bom?.id||m.recipe.forUom!=='DEMO-PLN01-UOM-PIECE'||m.recipe.requiredUom!==m.uom||!intake.production.operations.some(x=>x.nodeKey===m.recipe.forNode&&x.plannedQuantity.value===m.recipe.forQuantity&&x.plannedQuantity.uomId===m.recipe.forUom))issues.push('材料预算与本单工序、数量单位或物料清单未准确对应。');
  const physicalRead=readPlanningPhysicalSource(m,intake.productionOrderId,{missing:s.scenario==='physicalMissing',clock:s.clock});issues.push(...physicalRead.issues);
- return applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,physical:physicalRead.physical,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger);
+ return applyStagedIssueFacts(applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,physical:physicalRead.physical,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger),issueLedger,ledger);
 }
-export function productionInputFrame(intake,s,ledger){return canonicalInput({physicalReadSource:planningPhysicalFixture,releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
+export function productionInputFrame(intake,s,ledger,issueLedger){return canonicalInput({issueState:issueLedger?{pending:issueLedger.pending,canRead:issueLedger.canRead,receiptIds:issueLedger.receipts.map(r=>r.id)}:null,physicalReadSource:planningPhysicalFixture,releaseLedger:ledger?{version:ledger.version,pending:ledger.pending}:null,source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
 export function productionInputReducer(s,a){
  if(a.type==='ACK')return {...s,ack:a.value};
  if(a.type==='ERROR')return {...s,error:a.value};
  if(a.type==='CURRENT'){if(s.pending&&Object.keys(a.value).some(k=>!['canRead','canFreeze'].includes(k)))return {...s,error:'原冻结结果未知，只能核对原回执，不能换条件另做。'};return {...s,...a.value,epoch:(BigInt(s.epoch)+1n).toString(),ack:false,error:''};}
- if(a.type==='READ'){if(s.pending)return {...s,error:'请先核清原冻结结果。'};return {...s,read:{frame:productionInputFrame(a.intake,s,a.ledger),body:collectProductionInputs(a.intake,s,a.ledger)},ack:false,error:''};}
+ if(a.type==='READ'){if(s.pending)return {...s,error:'请先核清原冻结结果。'};return {...s,read:{frame:productionInputFrame(a.intake,s,a.ledger,a.issueLedger),body:collectProductionInputs(a.intake,s,a.ledger,a.issueLedger)},ack:false,error:''};}
  if(a.type==='FREEZE'){
   if(s.pending)return {...s,error:'原冻结结果未知，请按原键查询。'};
   if(!s.canRead||!s.canFreeze)return {...s,error:'当前无权冻结本单排程输入。'};
   if(!s.ack)return {...s,error:'请确认本次仅冻结输入，不生成排程安排或资源材料承诺。'};
-  const frame=productionInputFrame(a.intake,s,a.ledger),now=collectProductionInputs(a.intake,s,a.ledger);
+  const frame=productionInputFrame(a.intake,s,a.ledger,a.issueLedger),now=collectProductionInputs(a.intake,s,a.ledger,a.issueLedger);
   if(!s.read?.body.complete||!now.complete||s.read.frame!==frame||a.frame!==frame||canonicalInput(now)!==canonicalInput(s.read.body))return {...s,ack:false,error:'当前依据不完整或读取后已变化，请重新读取核对后再冻结。'};
   if(!/^[a-f0-9]{64}$/.test(a.digest||''))return {...s,error:'原输入摘要尚未生成，未创建快照。'};
   const previous=s.snapshots.find(x=>x.frame===frame);if(previous)return {...s,ack:false,error:'这份完整输入已经冻结，请查看原快照，不重复生成。'};
