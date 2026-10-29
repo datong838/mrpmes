@@ -1,3 +1,4 @@
+import { readProductionOperations } from './productionRouteFacts';
 // Projection of the producer's confirmed local receipt. This module performs no writes.
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const positive = value => typeof value === 'string' && /^(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(value) && BigInt(value.replace('.', '').replace(/^0+/, '') || '0') > 0n;
@@ -28,5 +29,6 @@ export function readProductionPlanIntake(source) {
     seenKeys.add(m.clientLineKey); seenOrigins.add(m.sourceOriginId); seenDraftLines.add(m.sourceDraftLineId);
     rows.push({ key: m.clientLineKey, kind: m.sourceKind, quantity: { ...m.sourceQuantity }, originId: m.sourceOriginId, sourceDraftLineId: m.sourceDraftLineId, orderAllocationId: m.orderAllocationId, orderLineId: line.salesOrderLine?.id ?? null, stockReason: line.stockIntent?.reason ?? null });
   }
-  return { status: 'confirmed', productionOrderId: result.productionOrderId, sourceDraftId: result.sourceDraftId, draftRevisionId: scope.draftRevisionId, receiptId: receipt.id, releaseKey: release.idempotencyKey, releasedAt: receipt.completedAt, sourceSnapshotDigest: result.sourceSnapshotDigest, engineering: { site: scope.site, item: scope.item, spec: scope.specRevision, route: scope.routeRevision, bom: scope.bomRevision }, rows };
+  const intake = { status: 'confirmed', productionOrderId: result.productionOrderId, sourceDraftId: result.sourceDraftId, draftRevisionId: scope.draftRevisionId, receiptId: receipt.id, releaseKey: release.idempotencyKey, releasedAt: receipt.completedAt, sourceSnapshotDigest: result.sourceSnapshotDigest, engineering: { site: scope.site, item: scope.item, spec: scope.specRevision, route: scope.routeRevision, bom: scope.bomRevision }, rows };
+  return {...intake, production:readProductionOperations(release.productionFacts,intake)};
 }
