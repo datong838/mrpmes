@@ -1,0 +1,346 @@
+diff --git a/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderSamplingCollection.jsx b/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderSamplingCollection.jsx
+index fe89904b..4b1dc8e1 100644
+--- a/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderSamplingCollection.jsx
++++ b/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderSamplingCollection.jsx
+@@ -1,3 +1,5 @@
++import SameOrderMeasurementStart from './SameOrderMeasurementStart';
++import {readMeasurementStartedFacts,initialMeasurementStart,measurementStartReducer} from './sameOrderMeasurementStartModel';
+ import SameOrderMeasurementPreparation from './SameOrderMeasurementPreparation';
+ import {readMeasurementPreparationFacts,initialMeasurementPreparation,measurementPreparationReducer} from './sameOrderMeasurementModel';
+ import React from 'react';
+@@ -9,9 +11,10 @@ const localTime=value=>new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Sh
+ function SampleLabel({code,number}){return <><strong>样件{String(number).padStart(2,'0')}</strong><details className="sampling-piece-label"><summary>完整标签</summary><span>{code}</span></details></>;}
+ export default function SameOrderSamplingCollection({order}){
+  const taskState=useWorkspaceSnapshot('pln09-inspection-task:'+order),reportState=useWorkspaceSnapshot('pln07-actual-report:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order),ctx={taskState,reportState,issueState};
++ const[startState,startDispatch]=useWorkspaceReducer('pln12-measurement-start:'+order,measurementStartReducer,initialMeasurementStart);
+  const[measurementState,measurementDispatch]=useWorkspaceReducer('pln11-measurement-preparation:'+order,measurementPreparationReducer,initialMeasurementPreparation);
+  const[s,dispatch]=useWorkspaceReducer('pln10-sampling-collection:'+order,sameOrderSamplingReducer,initialSameOrderSampling),send=a=>dispatch({...a,ctx}),v=readSameOrderSampling(ctx,s),locked=!!s.pending||s.receipts.length>0,facts=v.facts,receipt=v.status==='recorded'?s.receipts[0]:null;
+- const measurementCtx={...ctx,samplingState:s},measurementFacts=readMeasurementPreparationFacts(measurementCtx,measurementState),measurementText=measurementFacts.status==='known'?'测量准备已登记 · 尚未实际开始':measurementFacts.status==='none'?'尚未准备测量':'测量准备原件或结果待核';
++ const measurementCtx={...ctx,samplingState:s},measurementFacts=readMeasurementPreparationFacts(measurementCtx,measurementState),startCtx={...measurementCtx,measurementState},startFacts=readMeasurementStartedFacts(startCtx,startState),measurementText=startFacts.status==='known'?'实际测量已开始 · 效果待核':startFacts.status!=='none'?'实际开始原件或结果待核':measurementFacts.status==='known'?'测量准备已登记 · 尚未实际开始':measurementFacts.status==='none'?'尚未准备测量':'测量准备原件或结果待核';
+  return <main className="same-return-workspace same-sampling-workspace"><header className="same-return-heading"><div><small>本会话原检验任务 · 样件登记</small><h1>本单实际样件与采样用途</h1></div><span className="badge">{s.pending?'原采样登记待核':receipt?'实际采样集合已登记':'待核原采样资料'}</span></header><details className="product-full-guide"><summary>办理前看实际采样、实物保管与后续测量</summary><p>登记已发生的原采样资料，核真实样件、采样人和时点，再核原标准每个来源的方法绑定、时窗及样件用途。登记不会再次现场取样、发仪器指令或创建测量结果；未知交接不能补成已入留样柜。后续测量岗仍须另核原用途、实物、人员、仪器校准和当前占用。</p></details>
+  <section className="surface same-return-panel"><header><h2>{receipt?'本次样件与原来源':'核对已发生的实际采样'}</h2><span>本地合成 · 林记录登记</span></header><details className="product-page-intro"><summary>核原采样资料、当前条件与登记权限</summary><div className="same-return-grid"><label>当前采样登记条件<select disabled={locked} value={s.scenario} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{Object.entries(samplingConditions).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label><label className="same-return-check"><input type="checkbox" checked={s.canRead} onChange={e=>send({type:'CURRENT',canRead:e.target.checked})}/>读取本单实际采样与原件</label><label className="same-return-check"><input type="checkbox" checked={s.canRecord} onChange={e=>send({type:'CURRENT',canRecord:e.target.checked})}/>登记职责内已发生采样资料</label></div></details>
+  {v.status==='restricted'?<p role="status">当前原件读取受限，保原采样资料与原编号；恢复后只核原登记，不重建样件或再次取样。</p>:s.pending?<section role="status"><h3>原采样登记结果尚未确定</h3><p className="same-return-id">原编号 {s.pending.key}</p><p>当前不确认样件数量或集合已登记；原现场资料保留，不因为登记未知再次取样。</p><div className="same-return-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原采样登记：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原采样登记：取得确定回执</button></div></section>:receipt?<><dl className="same-return-facts"><div><dt>实际样件</dt><dd>{facts.pieceCount}件 · {facts.groupCount}个相容组</dd></div><div><dt>逐标准来源用途</dt><dd>{facts.requirementCount}条要求 · {facts.useCount}个用途，分别2件、5件</dd></div><div><dt>实际采样与登记</dt><dd>刘采样取样 · 林记录登记，身份分开</dd></div><div><dt>保管已确认</dt><dd>{facts.confirmedCustodyCount}件 · 实验室留样柜，非库存库位</dd></div><div><dt>保管待核</dt><dd>{facts.unknownCustodyCount}件 · 未确认者不准据此准备测量</dd></div><div><dt>测量与质量结果</dt><dd>{measurementText} · 0原值、0结果，无放行</dd></div></dl><table className="same-return-table"><caption>本次真实样件及原保管状态</caption><thead><tr><th>样件标签</th><th>逐来源用途</th><th>保管状态</th></tr></thead><tbody>{receipt.content.pieces.map(p=>{const c=receipt.pieceControls.find(x=>x.pieceId===p.id);return <tr key={p.id}><th><SampleLabel code={p.sampleCode} number={p.pieceNo}/></th><td>{p.pieceNo<=2?'产品尺寸、车间控制':'车间控制'}<br/>原件{p.pieceNo<=2?'2':'1'}个用途</td><td>{c.custodyStatus==='in_storage'?'周保管已接收 · 留样柜A':'交接待确认 · 保管未知'}<br/>{measurementText}</td></tr>;})}</tbody></table>{facts.unknownCustodyCount>0&&<p role="status" className="inline-note">有{facts.unknownCustodyCount}件保管未知。登记保留原事实，不能凭实物未破坏便启动测量；交接责任岗另核原证据。</p>}<p>本集合沿原待检任务与原采样资料登记，原任务、原报工和产出库存保持原样。下一岗先核实际样件、每个用途和当前测量准入，再单独准备测量。</p><a className="button" href="#inspection-standards">返回本单原检验任务</a><details><summary>核实际样件、逐条用途与本次登记原回执</summary><pre className="same-return-code">{JSON.stringify(receipt,null,2)}</pre></details></>:<>
+@@ -19,5 +22,5 @@ export default function SameOrderSamplingCollection({order}){
+  {v.source&&<><dl className="same-return-facts"><div><dt>原实际采样</dt><dd>{localTime(v.source.current.input.collectedAt)} · 刘采样</dd></div><div><dt>原资料与实样</dt><dd>{v.source.current.pieces.length}件 · 原收件和本次登记各留回执</dd></div><div><dt>本次采样方法</dt><dd>固定壁厚非破坏方法 · 两原来源允许绑定分别核</dd></div></dl><table className="same-return-table"><caption>原资料内的实际样件</caption><thead><tr><th>样件标签</th><th>真实采样时点</th><th>原保管来源</th></tr></thead><tbody>{v.source.current.pieces.map((p,index)=><tr key={p.clientPieceKey}><th><SampleLabel code={p.sampleCode} number={index+1}/></th><td>{localTime(p.collectedAt)}</td><td>{p.custody.kind==='confirmed_storage'?'周保管 · 实验室留样柜A':'交接尚未确认，保留未知'}</td></tr>)}</tbody></table><p>产品尺寸来源使用第1—2件，车间控制来源使用第1—5件；原实物仍为5件，不重复取样或把每条来源都算作5件。</p><details><summary>核原资料、完整方法绑定和两条来源要求</summary><pre className="same-return-code">{JSON.stringify(v.source,null,2)}</pre></details></>}
+  <label className="same-return-reason">本次登记原因<textarea maxLength={2000} disabled={locked} value={s.reason} onChange={e=>send({type:'CURRENT',reason:e.target.value})}/></label><div className="same-return-actions"><button className="button" disabled={v.status!=='ready'||!s.canRecord} onClick={()=>send({type:'READ'})}>核原实际采样、全部用途与逐件保管</button></div><label className="same-return-check"><input type="checkbox" disabled={!s.read} checked={s.ack} onChange={e=>send({type:'ACK',value:e.target.checked})}/>确认只登记已发生的原采样资料；5件实物、2条要求和7个用途一同保存，不再现场取样</label><div className="same-return-actions"><button className="button primary" disabled={!s.read||!s.ack||!s.canRecord||v.status!=='ready'} onClick={()=>send({type:'COMMIT'})}>登记本单实际采样集合</button><button className="button" disabled={!s.read||!s.ack||!s.canRecord||v.status!=='ready'} onClick={()=>send({type:'COMMIT',unknown:true})}>演示采样登记后未知</button></div>
+  </>}{s.error&&<p role="alert" className="same-return-error">{s.error}</p>}
+- </section>{receipt&&<SameOrderMeasurementPreparation order={order} ctx={measurementCtx} state={measurementState} dispatch={measurementDispatch}/>}</main>;
++ </section>{receipt&&<SameOrderMeasurementPreparation order={order} ctx={measurementCtx} state={measurementState} dispatch={measurementDispatch} startFacts={startFacts}/>}{receipt&&measurementFacts.status==='known'&&<SameOrderMeasurementStart ctx={startCtx} state={startState} dispatch={startDispatch}/>}</main>;
+ }
+diff --git a/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderInspectionTask.jsx b/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderInspectionTask.jsx
+index 8a2676ad..b6f3e3c0 100644
+--- a/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderInspectionTask.jsx
++++ b/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderInspectionTask.jsx
+@@ -1,3 +1,4 @@
++import {readMeasurementStartedFacts} from './sameOrderMeasurementStartModel';
+ import {readMeasurementPreparationFacts} from './sameOrderMeasurementModel';
+ import {readSamplingFacts} from './sameOrderSamplingFacts';
+ import React from 'react';
+@@ -6,14 +7,15 @@ import {initialSameOrderInspection,sameOrderInspectionReducer,readSameOrderInspe
+ import '../inventory/sameOrderReturn.css';
+ export default function SameOrderInspectionTask({order}){
+  const reportState=useWorkspaceSnapshot('pln07-actual-report:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order),ctx={reportState,issueState};
+- const samplingState=useWorkspaceSnapshot('pln10-sampling-collection:'+order),measurementState=useWorkspaceSnapshot('pln11-measurement-preparation:'+order);
++ const samplingState=useWorkspaceSnapshot('pln10-sampling-collection:'+order),measurementState=useWorkspaceSnapshot('pln11-measurement-preparation:'+order),startState=useWorkspaceSnapshot('pln12-measurement-start:'+order);
+  const[,setSamplingSource]=useWorkspaceState('quality.sampling.source.mode.v1','same-order');
+  const[s,dispatch]=useWorkspaceReducer('pln09-inspection-task:'+order,sameOrderInspectionReducer,initialSameOrderInspection),send=a=>dispatch({...a,ctx}),v=readSameOrderInspection(ctx,s),task=v.task,locked=!!s.pending||!!s.draft,actorNames={compiler:'林质检 · 任务编制岗',approver:'王质管 · 独立审核岗',executor:'周分派 · 任务开启岗'};
+  const sampling=readSamplingFacts(samplingState,task),measurement=readMeasurementPreparationFacts({...ctx,taskState:s,samplingState},measurementState);
++ const startFacts=readMeasurementStartedFacts({...ctx,taskState:s,samplingState,measurementState},startState);
+  return <main className="same-return-workspace"><header className="same-return-heading"><div><small>本会话挤压产出 · 质量任务分派</small><h1>建立本单待检任务</h1></div><span className="badge">{s.pending?'原任务办理待核':task?'待检任务已开启':s.draft?'原任务草稿已保存':'尚未建立任务'}</span></header><details className="product-full-guide"><summary>办理前看待检任务、实际采样与质量许可的分别办理</summary><p>核实际产出批和适用固定检验标准，保存完整任务草稿，再核完整依赖、独立审核、开启待检任务。任务开启没有采样、测量、结果或质量放行；预定检验员不是实际测量人。原报工、隔离余料和后继时效各保其原责任。</p></details>
+  <section className="surface same-return-panel"><header><h2>{task?'本批检验任务':'本次过程检验准备'}</h2><span>本地合成 · 本单质量任务</span></header><label className="same-return-reason">当前办理岗位<select className="inspection-task-role" disabled={!!s.pending} value={s.role} onChange={e=>send({type:'CURRENT',role:e.target.value})}>{Object.entries(actorNames).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label>
+  <details className="product-page-intro"><summary>核当前标准、来源和本岗权限</summary><div className="same-return-grid"><label>当前任务条件<select disabled={!!s.pending||!!task} value={s.scenario} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{Object.entries(inspectionTaskConditions).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label><label className="same-return-check"><input type="checkbox" checked={s.canRead} onChange={e=>send({type:'CURRENT',canRead:e.target.checked})}/>读取本单检验准备与原件</label><label className="same-return-check"><input type="checkbox" checked={s.canWrite} onChange={e=>send({type:'CURRENT',canWrite:e.target.checked})}/>办理职责内本单检验任务</label></div></details>
+- {v.status==='restricted'?<p role="status">当前原件读取受限，保留草稿、任务与原编号；恢复读取后核原结果，不重建任务。</p>:s.pending?<section role="status"><h3>原检验任务办理结果未知</h3><p className="same-return-id">原编号 {s.pending.key}</p><p>当前不确认新任务已经开启，不能再次保存同一草稿或重复开立任务。</p><div className="same-return-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原任务：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原任务：取得确定回执</button></div></section>:task?<><dl className="same-return-facts"><div><dt>本次实际产出批</dt><dd>挤压产出100支 · 实测300千克，仍待检</dd></div><div><dt>固定检验标准</dt><dd>本单挤压第3版 · 壁厚一项、两条原要求</dd></div><div><dt>当前任务状态</dt><dd>{sampling.status==='known'?(measurement.status==='known'?'测量准备已登记 · 尚未实际开始':measurement.status==='none'?'实际采样已登记 · 尚未测量':'测量准备原件或结果待核'):sampling.status==='none'?'已开启待测 · 尚未采样':'后续采样读取或结果待核'}</dd></div><div><dt>预定检验员</dt><dd>陈检验 · 11月2日10:50计划办理</dd></div><div><dt>实际检验人和完成时间</dt><dd>尚未发生 · 原字段保持为空</dd></div><div><dt>当前质量决定</dt><dd>待判定 · 没有合格量或放行</dd></div></dl>{sampling.status==='known'?<p role="status">实际采样{sampling.pieceCount}件已登记，按两条来源分别2件、5件形成{sampling.useCount}个用途；{sampling.unknownCustodyCount}件保管待核。{measurement.status==='known'?'首次测量准备已登记，尚未实际开始或生成原值。':measurement.status==='none'?'尚未准备测量或生成原值。':'测量准备原件或结果待核，不确认准备成功或未发生。'}当前质量仍未放行。</p>:sampling.status==='none'?<p>采样岗下一步须登记真实样件；两条来源分别要求2件、5件，满足共享条件时计划至少5件。当前本单尚无采样登记原件，不能拿计划件数当实际发生。</p>:<p role="status">后续采样原件读取或登记结果待核，当前样件数量不按0或5确认；保留原任务与原采样编号。</p>}<div className="same-return-actions"><a className="button" href="#inspection" onClick={()=>setSamplingSource('same-order')}>{sampling.status==='known'?'查看本单实际样件与用途':'核本单实际采样登记'}</a></div><p>后续测量要另核当前方法、人员、仪器校准和真实实物状态；任务或采样登记不授测量与放行许可。</p><p className="same-return-id">检验任务编号 {task.inspection.id}</p><a className="button" href="#reporting">返回本单原报工与产出</a><details><summary>核原待检任务、固定采用及开启回执</summary><pre className="same-return-code">{JSON.stringify(task,null,2)}</pre></details><details><summary>核本单草稿及全部办理历史</summary><pre className="same-return-code">{JSON.stringify(s.receipts,null,2)}</pre></details></>:<>
++ {v.status==='restricted'?<p role="status">当前原件读取受限，保留草稿、任务与原编号；恢复读取后核原结果，不重建任务。</p>:s.pending?<section role="status"><h3>原检验任务办理结果未知</h3><p className="same-return-id">原编号 {s.pending.key}</p><p>当前不确认新任务已经开启，不能再次保存同一草稿或重复开立任务。</p><div className="same-return-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原任务：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原任务：取得确定回执</button></div></section>:task?<><dl className="same-return-facts"><div><dt>本次实际产出批</dt><dd>挤压产出100支 · 实测300千克，仍待检</dd></div><div><dt>固定检验标准</dt><dd>本单挤压第3版 · 壁厚一项、两条原要求</dd></div><div><dt>当前任务状态</dt><dd>{sampling.status==='known'?(measurement.status==='known'?(startFacts.status==='known'?'测量已开始 · 效果与原值待核':startFacts.status==='none'?'测量准备已登记 · 尚未实际开始':'实际开始读取或结果待核'):measurement.status==='none'?'实际采样已登记 · 尚未测量':'测量准备原件或结果待核'):sampling.status==='none'?'已开启待测 · 尚未采样':'后续采样读取或结果待核'}</dd></div><div><dt>预定检验员</dt><dd>陈检验 · 11月2日10:50计划办理</dd></div><div><dt>实际检验人和完成时间</dt><dd>尚未发生 · 原字段保持为空</dd></div><div><dt>当前质量决定</dt><dd>待判定 · 没有合格量或放行</dd></div></dl>{sampling.status==='known'?<p role="status">实际采样{sampling.pieceCount}件已登记，按两条来源分别2件、5件形成{sampling.useCount}个用途；{sampling.unknownCustodyCount}件保管待核。{measurement.status==='known'?(startFacts.status==='known'?'实际开始已登记，物理效果待逐件核实，尚无原值。':startFacts.status==='none'?'首次测量准备已登记，尚未实际开始或生成原值。':'原实际开始读取或登记结果待核。'):measurement.status==='none'?'尚未准备测量或生成原值。':'测量准备原件或结果待核，不确认准备成功或未发生。'}当前质量仍未放行。</p>:sampling.status==='none'?<p>采样岗下一步须登记真实样件；两条来源分别要求2件、5件，满足共享条件时计划至少5件。当前本单尚无采样登记原件，不能拿计划件数当实际发生。</p>:<p role="status">后续采样原件读取或登记结果待核，当前样件数量不按0或5确认；保留原任务与原采样编号。</p>}<div className="same-return-actions"><a className="button" href="#inspection" onClick={()=>setSamplingSource('same-order')}>{sampling.status==='known'?'查看本单实际样件与用途':'核本单实际采样登记'}</a></div><p>后续测量要另核当前方法、人员、仪器校准和真实实物状态；任务或采样登记不授测量与放行许可。</p><p className="same-return-id">检验任务编号 {task.inspection.id}</p><a className="button" href="#reporting">返回本单原报工与产出</a><details><summary>核原待检任务、固定采用及开启回执</summary><pre className="same-return-code">{JSON.stringify(task,null,2)}</pre></details><details><summary>核本单草稿及全部办理历史</summary><pre className="same-return-code">{JSON.stringify(s.receipts,null,2)}</pre></details></>:<>
+  {v.status!=='ready'&&<div role="status" className="inline-note"><strong>任务办理前需先处理</strong><ul>{v.issues.map(x=><li key={x}>{x}</li>)}</ul><a className="button" href="#reporting">核本单实际报工与待检产出</a></div>}
+  {v.source&&<><dl className="same-return-facts"><div><dt>实际待检产出</dt><dd>{v.source.output.quantity.value}支 · 实测{v.source.output.weightKg}千克</dd></div><div><dt>本次标准与用途</dt><dd>挤压标准第3版 · 本批过程检验</dd></div><div><dt>计划采样义务</dt><dd>至少{v.source.expectedSampleCount}件 · 当前没有实际样件</dd></div></dl><table className="same-return-table"><caption>本单固定标准的逐来源要求</caption><thead><tr><th>要求来源</th><th>壁厚判据</th><th>最低采样</th></tr></thead><tbody>{v.source.completePlan.items[0].sources.map(x=><tr key={x.id}><th>{x.label}</th><td>{x.lower}—{x.upper}毫米</td><td>{x.minimumSampleSize}件 · 必检</td></tr>)}</tbody></table><details><summary>核本单产出、固定标准和完整方法依据</summary><pre className="same-return-code">{JSON.stringify(v.source,null,2)}</pre></details></>}
+  <div className="same-return-grid"><label>计划检验时刻<input type="datetime-local" value={s.scheduledAt.slice(0,16)} disabled={locked} onChange={e=>send({type:'CURRENT',scheduledAt:e.target.value+':00+08:00'})}/></label><label>预定检验员<output>陈检验 · 仅计划分派，尚未实际检验</output></label></div><label className="same-return-reason">本次任务原因<textarea disabled={locked} maxLength={2000} value={s.reason} onChange={e=>send({type:'CURRENT',reason:e.target.value})}/></label>
+diff --git a/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderMeasurementPreparation.jsx b/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderMeasurementPreparation.jsx
+index cad1a5e4..29ac6a38 100644
+--- a/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderMeasurementPreparation.jsx
++++ b/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderMeasurementPreparation.jsx
+@@ -1,9 +1,9 @@
+ import React from 'react';
+ import {readMeasurementPreparation,measurementPreparationConditions} from './sameOrderMeasurementModel';
+-export default function SameOrderMeasurementPreparation({ctx,state:s,dispatch}){
++export default function SameOrderMeasurementPreparation({ctx,state:s,dispatch,startFacts}){
+  const send=a=>dispatch({...a,ctx}),v=readMeasurementPreparation(ctx,s),done=v.status==='reserved'?s.receipts[0]:null,locked=!!s.pending||s.receipts.length>0;
+- return <section className="surface same-return-panel" aria-label="本单首次测量准备"><header><h2>本单壁厚测量准备</h2><span>{s.pending?'原准备结果待核':done?'5件准备已登记 · 尚未实际测量':'实验室岗 · 待核当前条件'}</span></header><details className="product-full-guide"><summary>准备后由谁接着办理</summary><p>一次核原5件样件、7个用途和当前方法、人员、千分尺校准与完整占用，登记排他准备。样件仍按真实保管位置保留，不因准备便假称已取出。后续须另有受控派工与实际开始证据，逐件记录物理结果，再录原值；登记成功不能当检测完成，未知只查原编号。</p></details><details><summary>核本次测量条件与本岗权限</summary><div className="same-return-grid"><label>当前测量准备条件<select value={s.scenario} disabled={locked} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{Object.entries(measurementPreparationConditions).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label><label className="same-return-check"><input type="checkbox" checked={s.canRead} onChange={e=>send({type:'CURRENT',canRead:e.target.checked})}/>读取本单测量准备原件</label><label className="same-return-check"><input type="checkbox" checked={s.canReserve} onChange={e=>send({type:'CURRENT',canReserve:e.target.checked})}/>登记职责内测量准备</label></div></details>
+- {v.status==='restricted'?<p role="status">当前原准备或采样读取受限。保原样件与编号，不另建准备、不据此重测。</p>:s.pending?<section role="status"><h3>原测量准备登记结果尚未确定</h3><p className="same-return-id">原编号 {s.pending.key}</p><p>尚不能确认准备成功或样件可重新使用，原5件和7用途不拆开再次提交。</p><div className="same-return-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原测量准备：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原测量准备：取得确定回执</button></div></section>:done?<><dl className="same-return-facts"><div><dt>原样件准备范围</dt><dd>5件 · 7个逐来源用途</dd></div><div><dt>样件控制</dt><dd>5件原控制第1→2版，排他准备</dd></div><div><dt>检测与保管</dt><dd>陈检验负责 · 样件仍在原留样柜，未证明已取出</dd></div><div><dt>实际测量</dt><dd>尚未开始 · 没有原值或放行</dd></div></dl><p role="status">测量准备已登记，原采样与报工保持原字节。接下来须核本次受控人工派工和逐件实际开始证据；不能仅凭准备回执操作仪器或登记检测完成。</p><details><summary>核本次完整测量准备与原回执</summary><pre className="same-return-code">{JSON.stringify(done,null,2)}</pre></details></>:<>
++ return <section className="surface same-return-panel" aria-label="本单首次测量准备"><header><h2>本单壁厚测量准备</h2><span>{s.pending?'原准备结果待核':done?(startFacts?.status==='known'?'原准备已登记 · 实际开始见下方':startFacts?.status!=='none'?'原准备已登记 · 后续开始待核':'5件准备已登记 · 尚未实际测量'):'实验室岗 · 待核当前条件'}</span></header><details className="product-full-guide"><summary>准备后由谁接着办理</summary><p>一次核原5件样件、7个用途和当前方法、人员、千分尺校准与完整占用，登记排他准备。样件仍按真实保管位置保留，不因准备便假称已取出。后续须另有受控派工与实际开始证据，逐件记录物理结果，再录原值；登记成功不能当检测完成，未知只查原编号。</p></details><details><summary>核本次测量条件与本岗权限</summary><div className="same-return-grid"><label>当前测量准备条件<select value={s.scenario} disabled={locked} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{Object.entries(measurementPreparationConditions).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label><label className="same-return-check"><input type="checkbox" checked={s.canRead} onChange={e=>send({type:'CURRENT',canRead:e.target.checked})}/>读取本单测量准备原件</label><label className="same-return-check"><input type="checkbox" checked={s.canReserve} onChange={e=>send({type:'CURRENT',canReserve:e.target.checked})}/>登记职责内测量准备</label></div></details>
++ {v.status==='restricted'?<p role="status">当前原准备或采样读取受限。保原样件与编号，不另建准备、不据此重测。</p>:s.pending?<section role="status"><h3>原测量准备登记结果尚未确定</h3><p className="same-return-id">原编号 {s.pending.key}</p><p>尚不能确认准备成功或样件可重新使用，原5件和7用途不拆开再次提交。</p><div className="same-return-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原测量准备：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原测量准备：取得确定回执</button></div></section>:done?<><dl className="same-return-facts"><div><dt>原样件准备范围</dt><dd>5件 · 7个逐来源用途</dd></div><div><dt>样件控制</dt><dd>5件原控制第1→2版，排他准备</dd></div><div><dt>检测与保管</dt><dd>陈检验负责 · 原保管由周保管负责，本次准备未记取出</dd></div><div><dt>后续实际测量</dt><dd>{startFacts?.status==='known'?'实际开始已登记 · 效果待核':startFacts?.status==='none'?'尚未开始 · 没有原值或放行':'原开始读取或结果待核'}</dd></div></dl><p role="status">测量准备已登记，原采样与报工保持原字节。实际开始另见下方原件；不能仅凭准备回执操作仪器或登记检测完成。</p><details><summary>核本次完整测量准备与原回执</summary><pre className="same-return-code">{JSON.stringify(done,null,2)}</pre></details></>:<>
+  {v.issues.length>0&&<div role="status" className="inline-note"><strong>准备前待处理</strong><ul>{v.issues.map(x=><li key={x}>{x}</li>)}</ul></div>}
+  {v.source&&<><dl className="same-return-facts"><div><dt>实际样件与用途</dt><dd>原5件 · 产品尺寸2件、车间控制5件，共7用途</dd></div><div><dt>本次责任检测人</dt><dd>陈检验 · 当前壁厚方法资格有效</dd></div><div><dt>测量仪器与当前校准</dt><dd>壁厚千分尺1 · 第2版校准有效，无其它占用</dd></div><div><dt>逐件保管与留样</dt><dd>5件均已确认在留样柜，当前留样窗内</dd></div><div><dt>准备动作</dt><dd>只登记首次排他准备 · 不发仪器指令</dd></div></dl><details><summary>核当前逐件原版、仪器及完整用途资料</summary><pre className="same-return-code">{JSON.stringify(v.source,null,2)}</pre></details></>}
+  <label className="same-return-reason">本次测量准备原因<textarea maxLength={2000} value={s.reason} onChange={e=>send({type:'CURRENT',reason:e.target.value})}/></label><div className="same-return-actions"><button className="button" disabled={v.status!=='ready'||!s.canReserve} onClick={()=>send({type:'READ'})}>核本单完整样件与当前测量条件</button></div><label className="same-return-check"><input type="checkbox" disabled={!s.read} checked={s.ack} onChange={e=>send({type:'ACK',value:e.target.checked})}/>确认一次准备原5件与7用途；未实际开始、未取出保管、不产生原值或放行</label><div className="same-return-actions"><button className="button primary" disabled={v.status!=='ready'||!s.canReserve||!s.read||!s.ack} onClick={()=>send({type:'RESERVE'})}>登记本单首次测量准备</button><button className="button" disabled={v.status!=='ready'||!s.canReserve||!s.read||!s.ack} onClick={()=>send({type:'RESERVE',unknown:true})}>演示测量准备登记后未知</button></div></>}{s.error&&<p role="alert" className="same-return-error">{s.error}</p>}
+diff --git a/docs/产品视觉交互设计/交互原型/src/domains/reporting/SameOrderReport.jsx b/docs/产品视觉交互设计/交互原型/src/domains/reporting/SameOrderReport.jsx
+index fd8123d9..b6eb742f 100644
+--- a/docs/产品视觉交互设计/交互原型/src/domains/reporting/SameOrderReport.jsx
++++ b/docs/产品视觉交互设计/交互原型/src/domains/reporting/SameOrderReport.jsx
+@@ -1,3 +1,4 @@
++import {readMeasurementStartedFacts} from '../quality/sameOrderMeasurementStartModel';
+ import {readSamplingFacts} from '../quality/sameOrderSamplingFacts';
+ import {confirmedInspectionTask} from '../quality/sameOrderInspectionModel';
+ import {readMaterialReturnFacts} from '../inventory/sameOrderReturnFacts';
+@@ -9,16 +10,16 @@ import './sameOrderReport.css';
+ export default function SameOrderReport({production,outputState,order}){
+  const releaseLedger=useWorkspaceSnapshot('pln02-release:'+order),inputState=useWorkspaceSnapshot('pln02-inputs:'+order),simulationState=useWorkspaceSnapshot('pln02-simulation:'+order),reviewState=useWorkspaceSnapshot('pln02-review:'+order),handoff=useWorkspaceSnapshot('pln03-released-handoffs:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order),start=useWorkspaceSnapshot('pln04-execution:'+order),life=useWorkspaceSnapshot('pln05-execution-lifecycle:'+order);
+  const released=readReleasedProduction({productionSource:production,releaseLedger,inputState,simulationState,reviewState}),ctx={production,outputState,released,handoff,issueState,start,life};
+- const inspectionState=useWorkspaceSnapshot('pln09-inspection-task:'+order),samplingState=useWorkspaceSnapshot('pln10-sampling-collection:'+order);
++ const inspectionState=useWorkspaceSnapshot('pln09-inspection-task:'+order),samplingState=useWorkspaceSnapshot('pln10-sampling-collection:'+order),measurementState=useWorkspaceSnapshot('pln11-measurement-preparation:'+order),startState=useWorkspaceSnapshot('pln12-measurement-start:'+order);
+  const[,setQualitySource]=useWorkspaceState('quality.source.mode.v1','same-order');
+  const returnState=useWorkspaceSnapshot('pln08-material-return:'+order);
+  const[,setInventorySource]=useWorkspaceState('inventory.source.mode.v1','same-order');
+  const[s,dispatch]=useWorkspaceReducer('pln07-actual-report:'+order,sameOrderReportReducer,initialSameOrderReport),send=a=>dispatch({...a,ctx}),view=readSameOrderReport(ctx,s),receipt=confirmedSameOrderReport(s),locked=!!s.pending||s.receipts.length>0,returnFacts=readMaterialReturnFacts(returnState,s,issueState),inspectionTask=inspectionState?confirmedInspectionTask({reportState:s,issueState},inspectionState):null;
+- const samplingFacts=readSamplingFacts(samplingState,inspectionTask);
++ const samplingFacts=readSamplingFacts(samplingState,inspectionTask),startFacts=readMeasurementStartedFacts({taskState:inspectionState,reportState:s,issueState,samplingState,measurementState},startState);
+  return <section className="same-report-workspace"><details className="product-full-guide"><summary>办理前看本单报工与后继责任</summary><p>核这张生产单的真实执行、已发布要求、实测产出、原受领材料及其当前质量份额；按原量登记产出、完成分配、实际耗用和两段劳动。结果未知只查原编号。产出仍待检，原在手余料、后继工序、成本和工资分别办理，报工不一键结案。</p></details>
+  <section className="surface report-section"><header><h2>登记本次挤压实际发生</h2><span>{s.pending?'原报告待核':receipt?'本次原报告已登记':'待核实际来源'}</span></header>
+  <details className="product-page-intro"><summary>{receipt?'核原报工条件与当前读取权限':'核本次来源与报工权限'}</summary><div className="output-plan-conditions"><label>当前报工条件<select disabled={locked} value={s.scenario} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{Object.entries(sameReportConditions).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label><input type="checkbox" checked={s.canRead} onChange={e=>send({type:'CURRENT',canRead:e.target.checked})}/>读取本单实际报工原件</label><label><input type="checkbox" checked={s.canWrite} onChange={e=>send({type:'CURRENT',canWrite:e.target.checked})}/>登记职责内本单实际报工</label></div></details>
+- {view.status==='restricted'?<p role="status">当前原件读取受限，保留报告与原编号；恢复后只核原结果，不重复登记。</p>:s.pending?<section role="status"><h3>原实际报工结果尚未确定</h3><p className="output-plan-id">原编号 {s.pending.key}</p><div className="report-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原报工：仍未确定</button><button className="button" onClick={()=>send({type:'QUERY',completed:true})}>查原报工：取得确定回执</button></div></section>:receipt?<><h3>本次产出、耗用与后续责任</h3><dl className="output-plan-facts"><div><dt>待检产出</dt><dd>{receipt.after.pendingOutputQuantity}支 · 独立实测{receipt.after.pendingOutputWeightKg}千克</dd></div><div><dt>本次完成分量</dt><dd>{receipt.after.assignmentCompletionFromThisReport}支 · 本单挤压原执行</dd></div><div><dt>原受领实际耗用</dt><dd>{receipt.after.actualUseQuantity}千克 · 30根原料准确子集</dd></div><div><dt>原报工时在手</dt><dd>{receipt.after.custodyQuantity}千克 · 陈领料原责任</dd></div><div><dt>原报工时来源仓库存量</dt><dd>{receipt.after.rawWarehouseQuantity}千克 · 本次不再出库</dd></div><div><dt>实际人工</dt><dd>{receipt.after.actualLaborMinutes}分钟 · 暂停15分钟未计入</dd></div></dl>{returnFacts.status==='known'?<p role="status">原余料{ returnFacts.returnedQuantity }千克已实际退入隔离位，陈领料当前在手{ returnFacts.custodyQuantity }千克；原仓A位{returnFacts.originalRawWarehouseQuantity}千克与隔离位{returnFacts.quarantineQuantity}千克分列，尚未授新生产用途。</p>:returnFacts.status!=='none'?<p role="status">后续退料原件读取或结果待核，当前在手和隔离库存不按0或原20千克确认。</p>:<p>陈领料原报工时仍有20千克余料，真实退料或交接另办。</p>}<div className="report-actions"><a className="button" href="#inventory" onClick={()=>setInventorySource('same-order')}>{returnFacts.status==='known'?'查看本单原退料结果':'办理本单余料退库'}</a></div><div className="report-actions"><a className="button" href="#inspection-standards" onClick={()=>setQualitySource('same-order')}>{inspectionTask?'查看本单待检任务':inspectionState?'核本单原检验任务':'建立本单待检任务'}</a></div>{inspectionTask&&<p role="status">{samplingFacts.status==='known'?`本批过程检验任务已开启；实际采样${samplingFacts.pieceCount}件、${samplingFacts.useCount}个用途已登记，尚未测量或放行。`:samplingFacts.status==='none'?'本批过程检验任务已开启，尚无实际采样登记；预定检验员不代实际检验人。':'本批过程检验任务已开启；后续采样读取或登记结果待核，不按0件或已完成确认。'}</p>}<p>质量岗接待检产出；计划岗核本次100支完成分量。工资、成本尚未计算，资源当前认知未因此改成空闲，工序任务未关闭。</p><details><summary>核原实际报告、逐笔耗用与报工回执</summary><pre className="report-correction-code">{JSON.stringify(receipt,null,2)}</pre></details></>:<>
++ {view.status==='restricted'?<p role="status">当前原件读取受限，保留报告与原编号；恢复后只核原结果，不重复登记。</p>:s.pending?<section role="status"><h3>原实际报工结果尚未确定</h3><p className="output-plan-id">原编号 {s.pending.key}</p><div className="report-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原报工：仍未确定</button><button className="button" onClick={()=>send({type:'QUERY',completed:true})}>查原报工：取得确定回执</button></div></section>:receipt?<><h3>本次产出、耗用与后续责任</h3><dl className="output-plan-facts"><div><dt>待检产出</dt><dd>{receipt.after.pendingOutputQuantity}支 · 独立实测{receipt.after.pendingOutputWeightKg}千克</dd></div><div><dt>本次完成分量</dt><dd>{receipt.after.assignmentCompletionFromThisReport}支 · 本单挤压原执行</dd></div><div><dt>原受领实际耗用</dt><dd>{receipt.after.actualUseQuantity}千克 · 30根原料准确子集</dd></div><div><dt>原报工时在手</dt><dd>{receipt.after.custodyQuantity}千克 · 陈领料原责任</dd></div><div><dt>原报工时来源仓库存量</dt><dd>{receipt.after.rawWarehouseQuantity}千克 · 本次不再出库</dd></div><div><dt>实际人工</dt><dd>{receipt.after.actualLaborMinutes}分钟 · 暂停15分钟未计入</dd></div></dl>{returnFacts.status==='known'?<p role="status">原余料{ returnFacts.returnedQuantity }千克已实际退入隔离位，陈领料当前在手{ returnFacts.custodyQuantity }千克；原仓A位{returnFacts.originalRawWarehouseQuantity}千克与隔离位{returnFacts.quarantineQuantity}千克分列，尚未授新生产用途。</p>:returnFacts.status!=='none'?<p role="status">后续退料原件读取或结果待核，当前在手和隔离库存不按0或原20千克确认。</p>:<p>陈领料原报工时仍有20千克余料，真实退料或交接另办。</p>}<div className="report-actions"><a className="button" href="#inventory" onClick={()=>setInventorySource('same-order')}>{returnFacts.status==='known'?'查看本单原退料结果':'办理本单余料退库'}</a></div><div className="report-actions"><a className="button" href="#inspection-standards" onClick={()=>setQualitySource('same-order')}>{inspectionTask?'查看本单待检任务':inspectionState?'核本单原检验任务':'建立本单待检任务'}</a></div>{inspectionTask&&<p role="status">{samplingFacts.status==='known'?`本批过程检验任务已开启；实际采样${samplingFacts.pieceCount}件、${samplingFacts.useCount}个用途已登记，${startFacts.status==='known'?'实际测量已开始，效果与原值待核':startFacts.status==='none'?'尚未实际测量':'原实际开始读取或结果待核'}，尚未放行。`:samplingFacts.status==='none'?'本批过程检验任务已开启，尚无实际采样登记；预定检验员不代实际检验人。':'本批过程检验任务已开启；后续采样读取或登记结果待核，不按0件或已完成确认。'}</p>}<p>质量岗接待检产出；计划岗核本次100支完成分量。工资、成本尚未计算，资源当前认知未因此改成空闲，工序任务未关闭。</p><details><summary>核原实际报告、逐笔耗用与报工回执</summary><pre className="report-correction-code">{JSON.stringify(receipt,null,2)}</pre></details></>:<>
+  {view.status!=='ready'&&<div role="status" className="inline-note"><strong>本次报工需先处理</strong><ul>{view.issues.map(x=><li key={x}>{x}</li>)}</ul><div className="report-actions"><a className="button" href="#production">查看本单执行与实际阶段</a><a className="button" href="#dispatch-commitments">查看本单领料与受领</a></div></div>}
+  {view.source&&<><dl className="output-plan-facts"><div><dt>本单生产工序</dt><dd>挤压 · 本单已发布输出要求</dd></div><div><dt>实际发生</dt><dd>11月2日10:10 · 原执行已结束，按原事实迟报</dd></div><div><dt>实际作业与代录</dt><dd>陈工作业 · 孙班长记录</dd></div><div><dt>材料保管与原量</dt><dd>陈领料 · 320千克在手，仓内180千克不借用</dd></div></dl><details><summary>核本次独立实测与原材料份额</summary><p>独立测量记录100支、300千克产出及300千克实际耗用；不按计划或领料比例换算。本次原料19—48共30根，各有原逐根测量；按实际原受领分笔扣份额，原料49—50共20千克仍在手。全部沿本单已转保管位置的受准质量账户；没有造普通质量证明或分类flow。</p><pre className="report-correction-code">{JSON.stringify(view.source,null,2)}</pre></details></>}
+  <div className="output-plan-grid"><label>实际产出（支）<input disabled={locked} value={s.output} inputMode="decimal" onChange={e=>send({type:'CURRENT',output:e.target.value})}/></label><label>产出实测重量（千克）<input disabled={locked} value={s.weightKg} inputMode="decimal" onChange={e=>send({type:'CURRENT',weightKg:e.target.value})}/></label><label>本次实际耗用（千克）<input disabled={locked} value={s.use} inputMode="decimal" onChange={e=>send({type:'CURRENT',use:e.target.value})}/></label><label>产出批与质量去向<output>本单挤压产出批 · 待检位置，尚未质量放行</output></label></div>
+diff --git a/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/sameOrderMeasurementStartReadFixture.json b/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/sameOrderMeasurementStartReadFixture.json
+new file mode 100644
+index 00000000..f3aad61a
+--- /dev/null
++++ b/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/sameOrderMeasurementStartReadFixture.json
+@@ -0,0 +1,166 @@
++{
++  "localOnly": true,
++  "scope": "显式合成受控人工派工与已发生开始证据；本例留样区原位非破坏测量，无样件保管交接或真实仪器指令",
++  "capturedAt": "2026-11-02T02:59:00.000000Z",
++  "validUntil": "2026-11-02T03:05:00.000000Z",
++  "recordedAt": "2026-11-02T02:59:30.000000Z",
++  "actor": {
++    "id": "DEMO-PLN12-STATE-OBSERVER-ZHOU-ACCOUNT",
++    "employeeId": "DEMO-PLN12-STATE-OBSERVER-ZHOU",
++    "mayRecord": true
++  },
++  "manual": {
++    "id": "DEMO-PLN12-CONTROLLED-MANUAL-INPUT-R1",
++    "receiptId": "DEMO-PLN12-CONTROLLED-MANUAL-RECEIPT",
++    "state": "issued",
++    "attemptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT",
++    "reservationReceiptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-RECEIPT",
++    "executionKey": "PLN12-WALL-MANUAL-20261102-01",
++    "dispatchFenceId": "DEMO-PLN12-MANUAL-FENCE-1",
++    "fenceStatus": "executed_once",
++    "actualDispatcherId": "DEMO-PLN12-DISPATCHER-WANG",
++    "operatorId": "DEMO-PLN11-OPERATOR-CHEN",
++    "preparedAt": "2026-11-02T02:57:00.000000Z",
++    "authorizedStartNotBefore": "2026-11-02T02:57:00.000000Z",
++    "authorizedStartBefore": "2026-11-02T03:00:00.000000Z",
++    "attemptPieceIds": [
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-1",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-2",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-3",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-4",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-5"
++    ],
++    "attemptCoverageIds": [
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-COVERAGE-1",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-COVERAGE-2",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-COVERAGE-3",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-COVERAGE-4",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-COVERAGE-5",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-COVERAGE-6",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-COVERAGE-7"
++    ],
++    "instrumentId": "DEMO-PLN11-WALL-MICROMETER-1",
++    "methodRevisionId": "DEMO-PLN09-WALL-METHOD-R2",
++    "mode": "in_place_nondestructive_under_original_custody"
++  },
++  "actual": {
++    "id": "DEMO-PLN12-ACTUAL-START-INPUT-R1",
++    "receiptId": "DEMO-PLN12-ACTUAL-START-RECEIPT",
++    "state": "received",
++    "attemptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT",
++    "manualAssignmentId": "DEMO-PLN12-CONTROLLED-MANUAL-INPUT-R1",
++    "executionKey": "PLN12-WALL-MANUAL-20261102-01",
++    "dispatchFenceId": "DEMO-PLN12-MANUAL-FENCE-1",
++    "actualStartedById": "DEMO-PLN11-OPERATOR-CHEN",
++    "actualStateOperatorId": "DEMO-PLN12-STATE-OBSERVER-ZHOU",
++    "startedAt": "2026-11-02T02:58:00.000000Z",
++    "observedAt": "2026-11-02T02:58:30.000000Z",
++    "startedAttemptPieceIds": [
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-1",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-2",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-3",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-4",
++      "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-MEMBER-5"
++    ],
++    "instrumentId": "DEMO-PLN11-WALL-MICROMETER-1",
++    "custodyChanged": false,
++    "finishedAt": null
++  },
++  "current": {
++    "complete": true,
++    "periodOpen": true,
++    "attemptControlId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-CONTROL",
++    "attemptVersion": "1",
++    "attemptStatus": "reserved",
++    "methodRevisionId": "DEMO-PLN09-WALL-METHOD-R2",
++    "methodStatusAtStart": "active",
++    "methodObservedVersion": "4",
++    "instrumentControlKnown": true,
++    "instrumentId": "DEMO-PLN11-WALL-MICROMETER-1",
++    "competingInstrumentOccupancies": [],
++    "pieceControls": [
++      {
++        "id": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-1-CONTROL",
++        "pieceId": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-1",
++        "version": "2",
++        "physicalStatus": "reserved",
++        "custodyStatus": "in_storage",
++        "activeAttemptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT",
++        "currentEventId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-RESERVE-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-1"
++      },
++      {
++        "id": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-2-CONTROL",
++        "pieceId": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-2",
++        "version": "2",
++        "physicalStatus": "reserved",
++        "custodyStatus": "in_storage",
++        "activeAttemptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT",
++        "currentEventId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-RESERVE-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-2"
++      },
++      {
++        "id": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-3-CONTROL",
++        "pieceId": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-3",
++        "version": "2",
++        "physicalStatus": "reserved",
++        "custodyStatus": "in_storage",
++        "activeAttemptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT",
++        "currentEventId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-RESERVE-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-3"
++      },
++      {
++        "id": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-4-CONTROL",
++        "pieceId": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-4",
++        "version": "2",
++        "physicalStatus": "reserved",
++        "custodyStatus": "in_storage",
++        "activeAttemptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT",
++        "currentEventId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-RESERVE-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-4"
++      },
++      {
++        "id": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-5-CONTROL",
++        "pieceId": "DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-5",
++        "version": "2",
++        "physicalStatus": "reserved",
++        "custodyStatus": "in_storage",
++        "activeAttemptId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT",
++        "currentEventId": "DEMO-PLN11-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-COLLECTION-INITIAL-1-ATTEMPT-RESERVE-DEMO-PLN10-DEMO-PLN01-PRODUCTION-ORDER-A-COLLECTION-1-PIECE-5"
++      }
++    ],
++    "otherResolutions": [],
++    "operatorDuty": {
++      "id": "DEMO-PLN12-OPERATOR-DUTY-R1",
++      "employeeId": "DEMO-PLN11-OPERATOR-CHEN",
++      "methodRevisionId": "DEMO-PLN09-WALL-METHOD-R2",
++      "state": "eligible",
++      "validFrom": "2026-11-02T00:00:00.000000Z",
++      "validTo": "2026-11-02T08:00:00.000000Z"
++    },
++    "observerDuty": {
++      "id": "DEMO-PLN12-STATE-OBSERVER-DUTY-R1",
++      "employeeId": "DEMO-PLN12-STATE-OBSERVER-ZHOU",
++      "methodRevisionId": "DEMO-PLN09-WALL-METHOD-R2",
++      "state": "eligible",
++      "validFrom": "2026-11-02T00:00:00.000000Z",
++      "validTo": "2026-11-02T08:00:00.000000Z"
++    },
++    "dispatcherDuty": {
++      "id": "DEMO-PLN12-DISPATCHER-DUTY-R1",
++      "employeeId": "DEMO-PLN12-DISPATCHER-WANG",
++      "methodRevisionId": "DEMO-PLN09-WALL-METHOD-R2",
++      "state": "eligible",
++      "validFrom": "2026-11-02T00:00:00.000000Z",
++      "validTo": "2026-11-02T08:00:00.000000Z"
++    },
++    "instrument": {
++      "id": "DEMO-PLN11-WALL-MICROMETER-1",
++      "name": "壁厚千分尺1",
++      "methodRevisionId": "DEMO-PLN09-WALL-METHOD-R2",
++      "measurementUomId": "DEMO-PLN09-UOM-MM",
++      "calibrationRevisionId": "DEMO-PLN11-MICROMETER-CALIBRATION-R2",
++      "calibrationStatus": "valid",
++      "validFrom": "2026-11-01T00:00:00.000000Z",
++      "validTo": "2026-12-01T00:00:00.000000Z",
++      "completeOccupancies": true,
++      "activeOccupancies": []
++    }
++  }
++}
+diff --git a/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/sameOrderMeasurementStartModel.js b/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/sameOrderMeasurementStartModel.js
+new file mode 100644
+index 00000000..0a878b98
+--- /dev/null
++++ b/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/sameOrderMeasurementStartModel.js
+@@ -0,0 +1,49 @@
++import fixture from './sameOrderMeasurementStartReadFixture.json';
++import {readMeasurementPreparationFacts} from './sameOrderMeasurementModel';
++import {lifecycleDigest as digest,lifecycleCanonical as canonical} from '../productionSources/executionLifecycleState';
++import {utc6,instant,inWindow} from '../inspection/physicalCodec';
++const clone=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>canonical(a)===canonical(b),exact=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&same([...a].sort(),[...b].sort());
++export const measurementStartConditions={normal:'本次人工派工与完整实际开始证据齐备',actor:'记录账号与观察员工映射不符',manual:'尚未取得受控人工派工原件',execution:'原实际开始与原执行定位不符',pieces:'原开始证据缺一件成员',coverage:'原派工遗漏一条用途',early:'原开始时点早于独立派工',late:'原开始已到派工许可右边界',observer:'实际观察员工资格未齐',operator:'实际开始员工方法资格失效',calibration:'原开始时千分尺校准已过期',fence:'原派工执行栅栏尚未确证',unknown:'原尝试当前状态未知',version:'原尝试控制版本已变化',missing:'完整当前尝试与成员未齐',custody:'发生保管交接但缺原交接资料',stale:'当前记录读取已过期'};
++export const initialMeasurementStart=()=>({canRead:true,canRecord:true,scenario:'normal',reason:'按原受控派工登记已发生的留样区原位壁厚测量开始，不发仪器指令',read:null,ack:false,receipts:[],pending:null,error:''});
++const readable=(ctx,s)=>s.canRead&&ctx.measurementState?.canRead===true&&ctx.samplingState?.canRead===true&&ctx.taskState?.canRead===true&&ctx.reportState?.canRead===true&&ctx.issueState?.canRead===true;
++const parent=ctx=>readMeasurementPreparationFacts(ctx,ctx.measurementState).status==='known'?ctx.measurementState.receipts[0]:null;
++export function measurementStartCurrent(s){const f=clone(fixture),c=f.current;if(s.scenario==='actor')f.actor.employeeId='DEMO-PLN12-ANOTHER-EMPLOYEE';if(s.scenario==='manual')f.manual.state='missing';if(s.scenario==='execution')f.actual.executionKey+='-OTHER';if(s.scenario==='pieces')f.actual.startedAttemptPieceIds.pop();if(s.scenario==='coverage')f.manual.attemptCoverageIds.pop();if(s.scenario==='early')f.actual.startedAt='2026-11-02T02:56:30.000000Z';if(s.scenario==='late')f.actual.startedAt=f.manual.authorizedStartBefore;if(s.scenario==='observer')c.observerDuty.state='unknown';if(s.scenario==='operator')c.operatorDuty.state='ineligible';if(s.scenario==='calibration')c.instrument.validTo=f.actual.startedAt;if(s.scenario==='fence')f.manual.fenceStatus='unknown';if(s.scenario==='unknown')c.attemptStatus='unknown';if(s.scenario==='version')c.attemptVersion='2';if(s.scenario==='missing')c.complete=false;if(s.scenario==='custody')f.actual.custodyChanged=true;if(s.scenario==='stale')f.capturedAt='2026-11-02T03:06:00.000000Z';return f;}
++function admit(p,f,reason){const m=f.manual,a=f.actual,c=f.current,ap=p.attempt,started=a.startedAt,original=p.sourceBefore.current;
++ if(!c.complete||!c.periodOpen||c.otherResolutions.length||c.attemptControlId!==p.attemptControl.id||c.attemptVersion!==p.attemptControl.version||c.attemptStatus!=='reserved')throw Error('原完整尝试/期间未齐，或控制已变化、已开始、未知；保原准备，不另派检测。');
++ if(![f.capturedAt,f.validUntil,f.recordedAt,m.preparedAt,m.authorizedStartNotBefore,m.authorizedStartBefore,started,a.observedAt].every(utc6)||instant(f.capturedAt)>instant(f.recordedAt)||instant(f.recordedAt)>instant(f.validUntil))throw Error('实际时点或当前记录读取无效/过期；保原发生资料，不能改成今天新测量。');
++ if(m.state!=='issued'||!m.id||!m.receiptId||m.id===m.receiptId||m.attemptId!==ap.id||m.reservationReceiptId!==p.id||!m.executionKey||m.executionKey.length>128||m.operatorId!==ap.actualOperatorId||m.methodRevisionId!==ap.methodRevisionId||m.instrumentId!==original.instrument.id||m.fenceStatus!=='executed_once'||!m.dispatchFenceId||m.mode!=='in_place_nondestructive_under_original_custody')throw Error('独立受控人工派工、责任人或原执行栅栏证据未齐，不以准备回执自授开始。');
++ if(f.actor.employeeId!==a.actualStateOperatorId||!f.actor.mayRecord)throw Error('记录账号与原观察员工映射不符，不借他人资格代记实际开始。');
++ if(a.state!=='received'||!a.id||!a.receiptId||a.id===a.receiptId||a.attemptId!==ap.id||a.manualAssignmentId!==m.id||a.executionKey!==m.executionKey||a.dispatchFenceId!==m.dispatchFenceId||a.actualStartedById!==m.operatorId||a.instrumentId!==m.instrumentId||a.finishedAt!==null)throw Error('已发生开始原件与同派工、原执行、人员或仪器不符，不填完成时刻。');
++ if(!exact(m.attemptPieceIds,p.attemptPieces.map(x=>x.id))||!exact(a.startedAttemptPieceIds,p.attemptPieces.map(x=>x.id))||!exact(m.attemptCoverageIds,p.coverages.map(x=>x.id)))throw Error('本次原派工和实际开始须覆盖完整5件与7用途，不漏件或拆半次。');
++ if(instant(m.preparedAt)<instant(p.recordedAt)||instant(m.preparedAt)>instant(m.authorizedStartNotBefore)||!inWindow(started,m.authorizedStartNotBefore,m.authorizedStartBefore)||instant(started)<instant(m.preparedAt)||instant(started)>instant(a.observedAt)||instant(a.observedAt)>instant(f.capturedAt))throw Error('实际开始须在原准备与独立派工之后、原半开许可窗内，且不晚于原观察/记录。');
++ for(const [d,id,at] of [[c.dispatcherDuty,m.actualDispatcherId,m.preparedAt],[c.operatorDuty,a.actualStartedById,started],[c.observerDuty,a.actualStateOperatorId,a.observedAt]])if(!d.id||d.employeeId!==id||d.state!=='eligible'||d.methodRevisionId!==ap.methodRevisionId||!inWindow(at,d.validFrom,d.validTo))throw Error('原派工、实际作业或观察员工在发生时的具名资格未齐，登记账号不补实际员工。');
++ const i=c.instrument;if(c.methodRevisionId!==ap.methodRevisionId||c.methodStatusAtStart!=='active'||c.methodObservedVersion!==original.method.controlVersion||!c.instrumentControlKnown||i.id!==a.instrumentId||i.methodRevisionId!==ap.methodRevisionId||i.measurementUomId!==original.instrument.measurementUomId||!i.completeOccupancies||i.methodRevisionId!==ap.methodRevisionId||i.calibrationRevisionId!==original.instrument.calibrationRevisionId||i.calibrationStatus!=='valid'||!inWindow(started,i.validFrom,i.validTo)||c.competingInstrumentOccupancies.length)throw Error('原开始时的固定方法、仪器原校准或完整实际占用未核齐。');
++ if(!inWindow(started,p.sourceBefore.group.windowStart,p.sourceBefore.group.windowEnd)||p.pieceControls.some(q=>instant(started)>=instant(q.retentionUntil)))throw Error('原开始已超原方法时窗或样件留样期，不能以原准备代当时准入。');
++ if(a.custodyChanged!==false)throw Error('本例只登记原位测量开始；已取出或交接须先核原交接事实，不能自动改保管。');
++ if(c.pieceControls.length!==p.pieceControls.length||new Set(c.pieceControls.map(x=>x.id)).size!==p.pieceControls.length)throw Error('原完整逐件控制未齐。');
++ for(const q of p.pieceControls){const v=c.pieceControls.find(x=>x.id===q.id);if(!v||v.pieceId!==q.pieceId||v.version!==q.lifecycleVersion||v.physicalStatus!=='reserved'||v.custodyStatus!==q.custodyStatus||v.activeAttemptId!==ap.id||v.currentEventId!==q.currentEventId)throw Error('实际开始前原样件排他准备/控制或保管已变化，不能覆盖后继。');}
++ if(!reason.trim()||reason.length>2000)throw Error('填写实际开始记录原因，最多2000字。');
++ return {businessDate:'2026-11-02',reason,payload:{attemptControl:{id:p.attemptControl.id,expectedVersion:p.attemptControl.version},sourceInputRevisionId:a.id,actualStateOperatorId:a.actualStateOperatorId,startedAt:started,startedAttemptPieceIds:clone(a.startedAttemptPieceIds),startAuthority:{kind:'controlled_manual',manualAssignmentInputRevisionId:m.id}}};
++}
++export function readMeasurementStartedFacts(ctx,s){
++ if(!s)return {status:'none'};if(!readable(ctx,s))return {status:'restricted'};if(s.pending||[ctx.measurementState,ctx.samplingState,ctx.taskState,ctx.reportState,ctx.issueState].some(x=>x?.pending))return {status:'pending'};if(!s.receipts?.length)return {status:'none'};
++ try{const p=parent(ctx),r=s.receipts[0],{integrityDigest,...body}=r;if(!p||s.receipts.length!==1||digest(body)!==integrityDigest||r.commandCode!=='quality.measurementAttempt.recordStarted'||r.reservationReceiptId!==p.id||r.reservationReceiptDigest!==p.integrityDigest||r.sourceBefore.reservationReceiptId!==p.id||r.sourceBefore.reservationReceiptDigest!==p.integrityDigest||!same(admit(p,r.sourceBefore.current,r.business.reason),r.business))throw Error('parent');const v=r.result,control=r.attemptControl,res=r.resolution;if(control.id!==p.attemptControl.id||control.attemptId!==p.attempt.id||control.version!==(BigInt(p.attemptControl.version)+1n).toString()||control.status!=='started'||control.currentResolutionId!==res.id||v.attempt.attemptId!==p.attempt.id||v.attempt.controlId!==control.id||v.attempt.version!==control.version||v.attempt.status!=='started'||v.resolutionId!==res.id||res.attemptId!==p.attempt.id||res.controlId!==p.attemptControl.id||res.beforeVersion!==p.attemptControl.version||res.afterVersion!==control.version||res.beforeStatus!=='reserved'||res.afterStatus!=='started'||res.physicalEffect!=='unknown'||res.startedAt!==r.business.payload.startedAt||res.finishedAt!==null||res.previousResolutionId!==p.resolution.id||res.actualOperatorId!==r.business.payload.actualStateOperatorId||res.receiptId!==r.id||res.sourceInputRevisionId!==r.business.payload.sourceInputRevisionId||res.contentDigest!==digest(res.typedOutcome))throw Error('resolution');
++ if(res.typedOutcome.kind!=='controlled_manual_started'||res.typedOutcome.actualStartInputRevisionId!==r.business.payload.sourceInputRevisionId||res.typedOutcome.manualAssignmentInputRevisionId!==r.business.payload.startAuthority.manualAssignmentInputRevisionId||res.typedOutcome.actualStartedById!==r.sourceBefore.current.actual.actualStartedById||res.typedOutcome.executionKey!==r.sourceBefore.current.actual.executionKey||res.typedOutcome.dispatchFenceId!==r.sourceBefore.current.actual.dispatchFenceId||!exact(res.typedOutcome.startedAttemptPieceIds,r.business.payload.startedAttemptPieceIds)||res.typedOutcome.custodyChanged!==false)throw Error('typed source');
++ if([r.pieceControls.length,r.pieceEvents.length,v.pieceStates.length].some(n=>n!==p.pieceControls.length))throw Error('count');
++ for(const old of p.pieceControls){const qs=r.pieceControls.filter(x=>x.id===old.id),es=r.pieceEvents.filter(x=>x.pieceId===old.pieceId),vs=v.pieceStates.filter(x=>x.pieceId===old.pieceId),ap=p.attemptPieces.find(x=>x.pieceId===old.pieceId);if(qs.length!==1||es.length!==1||vs.length!==1)throw Error('member');const q=qs[0],e=es[0],out=vs[0];if(q.pieceId!==old.pieceId||q.collectionId!==old.collectionId||q.inspectionId!==old.inspectionId||q.lifecycleVersion!==(BigInt(old.lifecycleVersion)+1n).toString()||q.physicalStatus!=='reserved'||q.activeAttemptId!==p.attempt.id||q.custodyStatus!==old.custodyStatus||q.keeperId!==old.keeperId||q.storageLocationId!==old.storageLocationId||q.completedPhysicalAttempts!==old.completedPhysicalAttempts||e.id!==q.currentEventId||e.controlId!==old.id||e.collectionId!==old.collectionId||e.inspectionId!==old.inspectionId||e.action!=='started'||e.beforeVersion!==old.lifecycleVersion||e.afterVersion!==q.lifecycleVersion||e.previousEventId!==old.currentEventId||e.beforePhysicalStatus!=='reserved'||e.afterPhysicalStatus!=='reserved'||e.beforeCustodyStatus!==old.custodyStatus||e.afterCustodyStatus!==old.custodyStatus||e.attemptId!==p.attempt.id||e.attemptPieceId!==ap.id||e.pieceOutcomeId!==null||e.occurredAt!==res.startedAt||e.actualOperatorId!==res.actualOperatorId||e.sourceInputRevisionId!==res.sourceInputRevisionId||e.receiptId!==r.id||out.controlId!==q.id||out.version!==q.lifecycleVersion||out.physicalStatus!=='reserved'||out.custodyStatus!==old.custodyStatus)throw Error('piece');}
++ if(['instrumentTriggered','custodyTransferred','outcomeCreated','rawValuesCreated','qualityReleased','reservationRewritten'].some(k=>r.effects[k]!==false))throw Error('effects');return {status:'known',attemptId:p.attempt.id,receiptId:r.id,pieceCount:r.pieceControls.length,useCount:p.coverages.length,startedAt:res.startedAt,attemptStatus:'started',physicalEffect:'unknown',finished:false,rawValues:0};
++ }catch{return {status:'incomplete'};}
++}
++export function readMeasurementStart(ctx,s){
++ if(!readable(ctx,s))return {status:'restricted',issues:['当前原准备、采样或开始资料读取受限，保原编号。']};if(s.pending||[ctx.measurementState,ctx.samplingState,ctx.taskState,ctx.reportState,ctx.issueState].some(x=>x?.pending))return {status:'pending',issues:['原准备或开始登记结果未知，只查原编号，不再次派工或测量。']};const p=parent(ctx);if(!p)return {status:'incomplete',issues:['先取得同单确定的完整测量准备，不把采样登记当开始许可。']};if(s.receipts.length){const facts=readMeasurementStartedFacts(ctx,s);return {status:facts.status==='known'?'started':'incomplete',facts,issues:facts.status==='known'?[]:['原实际开始与原准备待核，不另建尝试。']};}
++ try{const current=measurementStartCurrent(s),business=admit(p,current,s.reason),source={reservationReceiptId:p.id,reservationReceiptDigest:p.integrityDigest,current};return {status:'ready',issues:[],business,source,sourceDigest:digest(source)};}catch(e){return {status:'incomplete',issues:[e.message]};}
++}
++const frame=(ctx,s)=>canonical({v:readMeasurementStart(ctx,s),canRecord:s.canRecord});
++export function measurementStartReducer(s,a){const ctx=a.ctx,fail=error=>({...s,error});if(a.type==='CURRENT'){if((s.pending||s.receipts.length)&&Object.keys(a).some(k=>!['type','ctx','canRead','canRecord'].includes(k)))return fail('保原开始证据与编号，不改来源再派工。');return {...s,...Object.fromEntries(['canRead','canRecord','scenario','reason'].filter(k=>k in a).map(k=>[k,a[k]])),read:null,ack:false,error:''};}if(a.type==='ACK')return {...s,ack:!!a.value};if(a.type==='QUERY'){if(!readable(ctx,s))return fail('当前读取受限，保原开始编号。');if(!s.pending)return s;if(readMeasurementStartedFacts(ctx,{...s,pending:null}).status!=='known')return fail('原开始与完整准备未齐，不清未知或释放样件。');return a.completed?{...s,pending:null,error:''}:fail('原开始登记仍未知，不再次执行仪器或重建尝试。');}if(s.pending)return fail('原开始登记未知，只查原编号。');const v=readMeasurementStart(ctx,s);if(a.type==='READ')return v.status==='ready'?{...s,read:{frame:frame(ctx,s)},ack:false,error:''}:fail(v.issues.join(' '));if(a.type!=='START')return s;if(s.receipts.length)return fail('本尝试实际开始已登记，不重复开始。');if(!s.canRecord||!fixture.actor.mayRecord)return fail('当前无职责内实际开始记录权限。');if(v.status!=='ready'||!s.read||!s.ack||s.read.frame!==frame(ctx,s))return fail(v.issues.join(' ')||'先核原派工、全成员与真实开始证据，再按同一来源确认。');
++ const p=parent(ctx),f=v.source.current,key='DEMO-PLN12-'+p.attempt.id+'-START-1',receiptId=key+'-RECEIPT',resolutionId=key+'-RESOLUTION',version=(BigInt(p.attemptControl.version)+1n).toString();
++ const typedOutcome={kind:'controlled_manual_started',manualAssignmentInputRevisionId:f.manual.id,actualStartInputRevisionId:f.actual.id,executionKey:f.actual.executionKey,dispatchFenceId:f.actual.dispatchFenceId,startedAttemptPieceIds:clone(f.actual.startedAttemptPieceIds),actualStartedById:f.actual.actualStartedById,custodyChanged:false};
++ const resolution={id:resolutionId,attemptId:p.attempt.id,controlId:p.attemptControl.id,beforeVersion:p.attemptControl.version,afterVersion:version,beforeStatus:'reserved',afterStatus:'started',physicalEffect:'unknown',startedAt:f.actual.startedAt,finishedAt:null,actualOperatorId:f.actual.actualStateOperatorId,sourceInputRevisionId:f.actual.id,receiptId,approvalBindingId:null,typedOutcome,contentDigest:digest(typedOutcome),previousResolutionId:p.resolution.id};
++ const pieceControls=p.pieceControls.map(q=>({...clone(q),lifecycleVersion:(BigInt(q.lifecycleVersion)+1n).toString(),currentEventId:key+'-PIECE-'+q.pieceId}));const pieceEvents=pieceControls.map(q=>{const old=p.pieceControls.find(x=>x.id===q.id),ap=p.attemptPieces.find(x=>x.pieceId===q.pieceId);return {id:q.currentEventId,action:'started',pieceId:q.pieceId,controlId:q.id,collectionId:q.collectionId,inspectionId:q.inspectionId,beforeVersion:old.lifecycleVersion,afterVersion:q.lifecycleVersion,beforePhysicalStatus:old.physicalStatus,afterPhysicalStatus:q.physicalStatus,beforeCustodyStatus:old.custodyStatus,afterCustodyStatus:q.custodyStatus,attemptId:p.attempt.id,attemptPieceId:ap.id,pieceOutcomeId:null,previousEventId:old.currentEventId,sourceInputRevisionId:f.actual.id,actualOperatorId:f.actual.actualStateOperatorId,createdBy:f.actor.id,occurredAt:f.actual.startedAt,receiptId};});
++ const result={attempt:{attemptId:p.attempt.id,controlId:p.attemptControl.id,version,status:'started'},resolutionId,pieceStates:pieceControls.map(q=>({pieceId:q.pieceId,controlId:q.id,version:q.lifecycleVersion,physicalStatus:q.physicalStatus,custodyStatus:q.custodyStatus}))};
++ const receipt={id:receiptId,key,commandCode:'quality.measurementAttempt.recordStarted',actionVariantKey:'AV458-8cece25a405c3911a4cb',reservationReceiptId:p.id,reservationReceiptDigest:p.integrityDigest,business:clone(v.business),sourceBefore:clone(v.source),attemptControl:{...clone(p.attemptControl),version,status:'started',currentResolutionId:resolutionId},resolution,pieceControls,pieceEvents,result,createdBy:f.actor.id,recordedAt:f.recordedAt,effects:{instrumentTriggered:false,custodyTransferred:false,outcomeCreated:false,rawValuesCreated:false,qualityReleased:false,reservationRewritten:false},outbox:{id:key+'-EVENT',receiptId},localOnly:true};receipt.integrityDigest=digest(receipt);return {...s,receipts:[receipt],pending:a.unknown?{key,receiptId}:null,read:null,ack:false,error:''};
++}
+diff --git a/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderMeasurementStart.jsx b/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderMeasurementStart.jsx
+new file mode 100644
+index 00000000..ec92218b
+--- /dev/null
++++ b/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/quality/SameOrderMeasurementStart.jsx
+@@ -0,0 +1,11 @@
++import React from 'react';
++import {readMeasurementStart,measurementStartConditions} from './sameOrderMeasurementStartModel';
++export default function SameOrderMeasurementStart({ctx,state:s,dispatch}){
++ const send=a=>dispatch({...a,ctx}),v=readMeasurementStart(ctx,s),done=v.status==='started'?s.receipts[0]:null,locked=!!s.pending||s.receipts.length>0;
++ return <section className="surface same-return-panel" aria-label="本单实际测量开始"><header><h2>登记本单壁厚测量实际开始</h2><span>{s.pending?'原开始记录待核':done?'实际开始已登记 · 未记结果':'周观察记录岗 · 核已发生证据'}</span></header><details className="product-full-guide"><summary>实际开始之后如何接结果</summary><p>本页记录已经发生的测量开始，核原准备、独立人工派工、原执行定位及完整5件。登记不发仪器指令，不能由此重新检测。物理效果仍待逐件核实，实际完成、原值和逐用途结果分别办理；未知只查原开始编号，不能重新派工或释放样件。</p></details><details><summary>核原派工、开始证据与记录权限</summary><div className="same-return-grid"><label>当前实际开始条件<select disabled={locked} value={s.scenario} onChange={e=>send({type:'CURRENT',scenario:e.target.value})}>{Object.entries(measurementStartConditions).map(([k,name])=><option key={k} value={k}>{name}</option>)}</select></label><label className="same-return-check"><input type="checkbox" checked={s.canRead} onChange={e=>send({type:'CURRENT',canRead:e.target.checked})}/>读取本单实际开始原件</label><label className="same-return-check"><input type="checkbox" checked={s.canRecord} onChange={e=>send({type:'CURRENT',canRecord:e.target.checked})}/>登记职责内实际开始</label></div></details>
++ {v.status==='restricted'?<p role="status">当前原开始或父件读取受限。保原编号与样件状态，不另行启动检测。</p>:s.pending?<section role="status"><h3>原实际开始登记结果尚未确定</h3><p className="same-return-id">原编号 {s.pending.key}</p><p>不能确认记录成功或尚未开始；原执行资料保留，不重复检测。</p><div className="same-return-actions"><button className="button" onClick={()=>send({type:'QUERY'})}>查原实际开始：仍未确定</button><button className="button primary" onClick={()=>send({type:'QUERY',completed:true})}>查原实际开始：取得确定回执</button></div></section>:done?<><dl className="same-return-facts"><div><dt>实际开始</dt><dd>11月2日10:58 · 原5件开始已记录</dd></div><div><dt>原准备与当前版本</dt><dd>同一尝试第1→2版，5件控制第2→3版</dd></div><div><dt>作业与观察责任</dt><dd>陈检验开始作业 · 周观察核发生并用本人账号记录</dd></div><div><dt>当前物理效果</dt><dd>待逐件核实 · 原占用保留，不当已完成</dd></div><div><dt>原值与质量</dt><dd>没有原值、结果或放行</dd></div></dl><p role="status">已登记原位非破坏测量开始，未记样件交接或取出。原保管确证继续保留，不能补作已经回库；下一步核5件各自实际效果与检测人、开始结束时点，再接原值。</p><details><summary>核原派工、实际开始和本次原回执</summary><pre className="same-return-code">{JSON.stringify(done,null,2)}</pre></details></>:<>
++ {v.issues.length>0&&<div className="inline-note" role="status"><strong>开始记录前待处理</strong><ul>{v.issues.map(x=><li key={x}>{x}</li>)}</ul></div>}
++ {v.source&&<><dl className="same-return-facts"><div><dt>独立人工派工</dt><dd>王派工 · 11月2日10:57，许可开始至11:00前</dd></div><div><dt>原实际开始</dt><dd>陈检验 · 10:58，原5件及7用途</dd></div><div><dt>发生观察</dt><dd>周观察 · 10:58:30，非登录账号代填</dd></div><div><dt>方法、仪器与当时校准</dt><dd>固定壁厚方法 · 千分尺1第2版校准有效</dd></div><div><dt>原位保管方式</dt><dd>留样区原位非破坏测量，本次没有样件交接</dd></div></dl><details><summary>核完整派工、成员及原执行证据</summary><pre className="same-return-code">{JSON.stringify(v.source,null,2)}</pre></details></>}
++ <label className="same-return-reason">本次实际开始记录原因<textarea value={s.reason} maxLength={2000} onChange={e=>send({type:'CURRENT',reason:e.target.value})}/></label><div className="same-return-actions"><button className="button" disabled={v.status!=='ready'||!s.canRecord} onClick={()=>send({type:'READ'})}>核原派工与5件实际开始</button></div><label className="same-return-check"><input type="checkbox" checked={s.ack} disabled={!s.read} onChange={e=>send({type:'ACK',value:e.target.checked})}/>确认只记录原已发生开始；不重发检测、不确认物理结果、不生成原值或放行</label><div className="same-return-actions"><button className="button primary" disabled={v.status!=='ready'||!s.canRecord||!s.read||!s.ack} onClick={()=>send({type:'START'})}>登记本单实际测量开始</button><button className="button" disabled={v.status!=='ready'||!s.canRecord||!s.read||!s.ack} onClick={()=>send({type:'START',unknown:true})}>演示实际开始登记后未知</button></div></>}{s.error&&<p role="alert" className="same-return-error">{s.error}</p>}
++ </section>;
++}
