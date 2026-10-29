@@ -1,0 +1,239 @@
+--- planningInputReadFixture.json.修前
++++ planningInputReadFixture.json.修后
+@@ -20,7 +20,7 @@
+   "capture": {
+     "observedAt": "2026-10-26T10:10:00+08:00",
+     "expiresAt": "2026-10-26T11:10:00+08:00",
+-    "epoch": "1",
++    "epoch": "2",
+     "complete": true
+   },
+   "resources": [
+@@ -31,7 +31,7 @@
+       "version": "1",
+       "capacityRevision": "DEMO-PLN01-PRESS-CAP-R2",
+       "calendarRevision": "DEMO-PLN01-PRESS-CAL-R3",
+-      "capabilityRevision": "DEMO-PLN01-EXTRUDE-CAP-R4",
++      "capabilityRevision": "DEMO-PLN01-EXTRUDE-CAP-R5",
+       "nodes": [
+         "EXTRUDE"
+       ],
+@@ -49,7 +49,7 @@
+       "version": "2",
+       "capacityRevision": "DEMO-PLN01-AGE-CAP-R1",
+       "calendarRevision": "DEMO-PLN01-AGE-CAL-R2",
+-      "capabilityRevision": "DEMO-PLN01-AGE-CAPABILITY-R1",
++      "capabilityRevision": "DEMO-PLN01-AGE-CAPABILITY-R2",
+       "nodes": [
+         "AGE"
+       ],
+@@ -150,7 +150,7 @@
+   "policies": {
+     "schedule": "DEMO-PLN01-SCHEDULE-POLICY-R1",
+     "completion": "DEMO-PLN01-COMPLETION-POLICY-R1",
+-    "algorithm": "DEMO-PLN01-SIMULATION-ALGORITHM-R1",
++    "algorithm": "DEMO-PLN01-SIMULATION-ALGORITHM-R2",
+     "objectives": {
+       "dueDate": "1",
+       "changeover": "0",
+@@ -159,5 +159,49 @@
+   },
+   "siteVersion": "2",
+   "itemId": "DEMO-PLN01-ITEM-6063",
+-  "itemVersion": "8"
++  "itemVersion": "8",
++  "simulationRules": {
++    "localOnly": true,
++    "algorithmRevisionId": "DEMO-PLN01-SIMULATION-ALGORITHM-R2",
++    "method": "finite_serial_earliest_slot_v1",
++    "dueAt": "2026-11-02T17:00:00+08:00",
++    "energyModel": null,
++    "profiles": [
++      {
++        "nodeKey": "EXTRUDE",
++        "primaryResourceId": "DEMO-PLN01-PRESS-1",
++        "capabilityRevisionId": "DEMO-PLN01-EXTRUDE-CAP-R5",
++        "ratePerHour": "50",
++        "quantityUom": "DEMO-PLN01-UOM-PIECE",
++        "setupMinutes": 15,
++        "waitAfterPredecessorMinutes": 0,
++        "auxiliaryResourceIds": [
++          "DEMO-PLN01-DIE-1",
++          "DEMO-PLN01-WORKER-1"
++        ]
++      },
++      {
++        "nodeKey": "AGE",
++        "primaryResourceId": "DEMO-PLN01-AGE-1",
++        "capabilityRevisionId": "DEMO-PLN01-AGE-CAPABILITY-R2",
++        "ratePerHour": "100",
++        "quantityUom": "DEMO-PLN01-UOM-PIECE",
++        "setupMinutes": 0,
++        "waitAfterPredecessorMinutes": 60,
++        "auxiliaryResourceIds": [
++          "DEMO-PLN01-WORKER-1"
++        ]
++      },
++      {
++        "nodeKey": "PACK",
++        "primaryResourceId": "DEMO-PLN01-WORKER-1",
++        "capabilityRevisionId": null,
++        "ratePerHour": "100",
++        "quantityUom": "DEMO-PLN01-UOM-PIECE",
++        "setupMinutes": 0,
++        "waitAfterPredecessorMinutes": 0,
++        "auxiliaryResourceIds": []
++      }
++    ]
++  }
+ }
+--- productionPlanningInputs.js.修前
++++ productionPlanningInputs.js.修后
+@@ -30,7 +30,7 @@
+  else {available=stock-reserved;if(available<0n||need===null||available<need)issues.push('本单材料预算不足，请交物料责任岗补齐；冻结不产生预留或领料。');}
+  if(m.quality.state!=='eligible'||m.quality.purpose!=='production')issues.push('本单材料的生产用途受限，请交质量责任岗处理。');
+  if(m.recipe.id!==intake.engineering.bom?.id||m.recipe.forUom!=='DEMO-PLN01-UOM-PIECE'||m.recipe.requiredUom!==m.uom||!intake.production.operations.some(x=>x.nodeKey===m.recipe.forNode&&x.plannedQuantity.value===m.recipe.forQuantity&&x.plannedQuantity.uomId===m.recipe.forUom))issues.push('材料预算与本单工序、数量单位或物料清单未准确对应。');
+- return {complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true};
++ return {complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true};
+ }
+ export function productionInputFrame(intake,s){return canonicalInput({source:intake,readSource:fixture,scenario:s.scenario,clock:s.clock,epoch:s.epoch,canRead:s.canRead,canFreeze:s.canFreeze});}
+ export function productionInputReducer(s,a){
+--- ProductionPlanningPreparation.jsx.修前
++++ ProductionPlanningPreparation.jsx.修后
+@@ -1,16 +1,20 @@
+ import React,{useState,useRef} from 'react';
+-import {useWorkspaceReducer} from '../../shared/WorkspaceSession';
++import ProductionFrozenSimulation from './ProductionFrozenSimulation.jsx';
++import {useWorkspaceReducer,useWorkspaceState} from '../../shared/WorkspaceSession';
+ import {initialProductionInputs,productionInputReducer,productionInputFrame,inputDigest} from './productionPlanningInputs';
+ const scenarios=[['normal','当前依据完整'],['missing','来源集合未完整返回'],['changed','当前规格已变更'],['qualification','实际员工资格失效'],['unknown','库存原量未知'],['short','其他预留增加，材料不足'],['quality','材料生产用途受限'],['newBooking','读取后新增资源预约（须重读）'],['expired','来源已超过有效时段']];
+ export default function ProductionPlanningPreparation({intake}){
+  const [s,dispatch]=useWorkspaceReducer(`pln02-inputs:${intake.productionOrderId}`,productionInputReducer,initialProductionInputs),[busy,setBusy]=useState(false),busyRef=useRef(false);
++ const [pane,setPane]=useWorkspaceState(`pln02-pane:${intake.productionOrderId}`,'prepare');
+  const frame=productionInputFrame(intake,s),alreadyFrozen=s.snapshots.some(x=>x.frame===frame),fresh=s.read?.frame===frame,body=s.read?.body,ready=s.canRead&&s.canFreeze&&fresh&&body?.complete&&!s.pending&&!alreadyFrozen;
+  const snapshots=s.snapshots.filter(x=>x.id!==s.pending?.snapshotId),currentSnapshot=snapshots.at(-1);
+  async function freeze(unknown){if(busyRef.current||!ready)return;busyRef.current=true;setBusy(true);const frozenFrame=frame,content=body;try{const digest=await inputDigest(content);dispatch({type:'FREEZE',intake,frame:frozenFrame,digest,unknown});}catch{dispatch({type:'ERROR',value:'未能固定本次完整输入，请保留当前读取和原键核对。'});}finally{busyRef.current=false;setBusy(false);}}
+  const change=(key,value)=>dispatch({type:'CURRENT',value:{[key]:value}});
+- return <section className="surface intake-next intake-preparation"><div className="sources-section-heading"><h2>本单排程输入准备</h2><span className="sources-state">{s.pending?'原冻结结果待核':alreadyFrozen?'本份输入已冻结':!s.canRead?'当前读取受限':!s.read?'尚未读取':!fresh?'当前来源已变化，须重读':body?.complete?'完整依据已取得':'依据未齐，暂不能冻结'}</span></div>
++ return <section className="surface intake-next intake-preparation"><div className="sources-section-heading"><h2>{pane==='prepare'?'本单排程输入准备':'本单排程候选评审'}</h2><span className="sources-state">{pane==='simulate'?'按所选固定输入办理':s.pending?'原冻结结果待核':alreadyFrozen?'本份输入已冻结':!s.canRead?'当前读取受限':!s.read?'尚未读取':!fresh?'当前来源已变化，须重读':body?.complete?'完整依据已取得':'依据未齐，暂不能冻结'}</span></div>
+  <details className="product-page-intro"><summary>查看演示条件与岗位权限</summary><div className="sources-form-grid"><label>本单当前读取条件<select disabled={!!s.pending} value={s.scenario} onChange={e=>dispatch({type:'CURRENT',value:{scenario:e.target.value,clock:e.target.value==='expired'?'2026-10-26T11:11:00+08:00':'2026-10-26T10:15:00+08:00'}})}>{scenarios.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label><label className="sources-confirm"><input type="checkbox" checked={s.canRead} onChange={e=>change('canRead',e.target.checked)}/>本岗读取当前排程依据</label><label className="sources-confirm"><input type="checkbox" checked={s.canFreeze} onChange={e=>change('canFreeze',e.target.checked)}/>本岗冻结排程输入</label></div><p>本地合成当前来源；不连接真实资源或库存。改条件保留旧快照，新读取不能改写历史。</p></details>
+  {!s.canRead?<p role="status">当前无权读取本单资源、材料和原冻结回执，请核准本岗读取范围。</p>:<>
++ <div className="sources-actions" role="tablist" aria-label="本单排程办理阶段"><button id="production-input-tab" role="tab" aria-selected={pane==='prepare'} aria-controls="production-input-panel" className={`button ${pane==='prepare'?'primary':''}`} onClick={()=>setPane('prepare')}>读取与冻结输入</button><button id="production-simulation-tab" role="tab" aria-selected={pane==='simulate'} aria-controls="production-simulation-panel" disabled={!snapshots.length} className={`button ${pane==='simulate'?'primary':''}`} onClick={()=>setPane('simulate')}>查看候选仿真</button></div>
++ <div id="production-input-panel" role="tabpanel" aria-labelledby="production-input-tab" hidden={pane!=='prepare'}>
+  <div className="sources-actions"><button className="button" disabled={busy||!!s.pending} onClick={()=>dispatch({type:'READ',intake})}>{s.read?'重新读取本单当前依据':'读取本单当前排程依据'}</button></div>
+  {s.read&&!fresh&&<p className="sources-alert" role="status">条件或权限在读取后发生变化；旧读取仅作参考，重新读取后才能冻结。</p>}
+  {body?.issues?.length>0&&<div className="sources-alert"><strong>当前需要先处理</strong><ul>{body.issues.map(x=><li key={x}>{x}</li>)}</ul></div>}
+@@ -20,9 +24,11 @@
+  {s.pending?<div className="sources-alert" role="status"><h3>原冻结结果仍待核</h3><p>原尝试 {s.pending.key}；保留原输入，不重新冻结。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',completed:false})}>核对原冻结：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',completed:true})}>核对原冻结：取得原成功回执</button></div></div>:<>
+  <p id="production-input-status" role="status">{ready?'本次完整来源已取得，可以冻结本单输入；冻结不会生成排程安排或独立批准。':alreadyFrozen?'本份输入已经冻结，请核原快照；继续仿真须沿本次固定输入。':'本单完整且有效的当前输入尚未就绪，暂不能冻结。'}</p>
+  <label className="sources-confirm"><input type="checkbox" checked={s.ack} disabled={!ready||busy} onChange={e=>dispatch({type:'ACK',value:e.target.checked})}/>确认本次仅冻结输入，后续仿真、独立批准和正式释放另办</label><div className="sources-actions"><button className="button primary" aria-describedby="production-input-status" disabled={!ready||!s.ack||busy} onClick={()=>freeze(false)}>冻结本单排程输入</button><button className="button" disabled={!ready||!s.ack||busy} onClick={()=>freeze(true)}>演示冻结后结果未知</button></div></>}
+- {currentSnapshot&&<section className="intake-frozen-result"><h3>已冻结本单输入</h3><p>{currentSnapshot.id}</p><p>{currentSnapshot.sources.operations.length}道工序 · {currentSnapshot.sources.resources.length}项资源 · 1项材料预算；本次来源保存为固定快照。</p><p>本单尚未仿真或发布排程；本次冻结没有创建资源预约或材料预留。</p><details className="sources-original"><summary>核对原冻结回执与固定输入</summary><pre>{JSON.stringify(currentSnapshot,null,2)}</pre></details></section>}
++ {currentSnapshot&&<section className="intake-frozen-result"><h3>已冻结本单输入</h3><p>{currentSnapshot.id}</p><p>{currentSnapshot.sources.operations.length}道工序 · {currentSnapshot.sources.resources.length}项资源 · 1项材料预算；本次来源保存为固定快照。</p><p>本单已有固定输入，可在候选仿真区选择对应快照；本次冻结没有发布排程、创建资源预约或材料预留。</p><details className="sources-original"><summary>核对原冻结回执与固定输入</summary><pre>{JSON.stringify(currentSnapshot,null,2)}</pre></details></section>}
++
+  {s.error&&<div className="sources-alert" role="alert">{s.error}</div>}
+  {snapshots.length>1&&<><p>保留{snapshots.length}份原冻结快照；新读取不改写旧版本。</p>{snapshots.slice(0,-1).map((x,i)=><details className="sources-original" key={x.id}><summary>查看第{i+1}份原冻结快照</summary><p>原冻结时刻 {x.createdAt} · {x.sources.operations.length}道工序 · {x.sources.resources.length}项资源，均为当时固定依据。</p><pre>{JSON.stringify(x,null,2)}</pre></details>)}</>}
++ </div>{snapshots.length>0&&<div id="production-simulation-panel" role="tabpanel" aria-labelledby="production-simulation-tab" hidden={pane!=='simulate'}><ProductionFrozenSimulation snapshots={snapshots} productionOrderId={intake.productionOrderId} canRead={s.canRead}/></div>}
+  </>}
+  </section>;
+ }
+--- ProductionFrozenSimulation.jsx.修前
++++ ProductionFrozenSimulation.jsx.修后
+@@ -0,0 +1,25 @@
++import React,{useRef,useState} from 'react';
++import {useWorkspaceReducer} from '../../shared/WorkspaceSession';
++import {simulateProductionSnapshot,initialProductionSimulation,productionSimulationReducer} from './productionFrozenSimulationModel.js';
++import './productionFrozenSimulation.css';
++const time=x=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(x));
++export default function ProductionFrozenSimulation({snapshots,productionOrderId,canRead}){
++ const [s,dispatch]=useWorkspaceReducer(`pln02-simulation:${productionOrderId}`,productionSimulationReducer,()=>initialProductionSimulation(snapshots.at(-1)?.id)),[busy,setBusy]=useState(false),busyRef=useRef(false);
++ const snapshot=snapshots.find(x=>x.id===s.selectedSnapshotId),visible=s.results.filter(x=>x.id!==s.pending?.id),result=visible.find(x=>x.inputSnapshotId===snapshot?.id&&x.inputDigest===snapshot?.inputDigest),rules=snapshot?.sources?.simulationRules;
++ async function simulate(unknown){if(busyRef.current||!snapshot||!canRead||!s.canSimulate||s.pending||result)return;busyRef.current=true;setBusy(true);const frozen=snapshot;try{const outcome=await simulateProductionSnapshot(frozen);dispatch({type:'COMMIT',snapshot:frozen,inputDigest:frozen.inputDigest,result:outcome,unknown,canRead});}catch{dispatch({type:'ERROR',value:'本次仿真未形成确定结果，请保留所选固定输入核对。'});}finally{busyRef.current=false;setBusy(false);}}
++ if(!canRead)return <section className="surface intake-next"><h2>本单固定输入仿真</h2><p>当前无权读取原输入和仿真回执。</p></section>;
++ return <section className="surface intake-next intake-simulation"><div className="sources-section-heading"><h2>本单固定输入仿真</h2><span className="sources-state">{s.pending?'原仿真结果待核':result?.state==='feasible'?'可行候选 · 未正式安排':['blocked','infeasible'].includes(result?.state)?'原输入下无可用空档':result?.state==='incomplete'?'原仿真输入未齐':'尚未仿真'}</span></div>
++ <div className="sources-form-grid"><label>用于仿真的固定输入<select disabled={busy||!!s.pending} value={s.selectedSnapshotId} onChange={e=>dispatch({type:'SELECT',id:e.target.value})}>{snapshots.map((x,i)=><option key={x.id} value={x.id}>第{i+1}份 · {x.id}</option>)}</select></label></div>
++ <details className="product-page-intro"><summary>核对原算法、参数与仿真岗位</summary><p>仿真只使用所选快照当时固定的参数；不重新读取当前资源补旧输入。</p><label className="sources-confirm"><input type="checkbox" checked={s.canSimulate} onChange={e=>dispatch({type:'PERMISSION',value:e.target.checked})}/>本岗执行排程仿真</label>{rules?<><p>有限顺序算法 · 原交期 {time(rules.dueAt)}；能耗模型未提供，能耗不参与本例目标。</p><div className="sources-table-scroll"><table><thead><tr><th>工序</th><th>原速率</th><th>换型准备</th><th>前序后等待</th></tr></thead><tbody>{rules.profiles.map(p=><tr key={p.nodeKey}><td>{snapshot.sources.operations.find(x=>x.nodeKey===p.nodeKey)?.name??'未对应工序'}</td><td>{p.ratePerHour}支/小时</td><td><small className="simulation-mobile-label">换型准备</small>{p.setupMinutes}分钟</td><td><small className="simulation-mobile-label">前序后等待</small>{p.waitAfterPredecessorMinutes}分钟</td></tr>)}</tbody></table></div></>:<p>原快照没有固定本例可执行参数，仿真会明确返回输入不完整。</p>}</details>
++ {!s.canSimulate&&<p role="status">当前岗位不能执行新仿真，可在获权范围查看既有结果。</p>}
++ {s.pending?<div className="sources-alert" role="status"><h3>原仿真结果仍待核</h3><p>原尝试 {s.pending.key}；不得换快照重新计算来代替查询。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',completed:false,canRead})}>核对原仿真：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',completed:true,canRead})}>核对原仿真：取得原成功回执</button></div></div>:<div className="sources-actions"><button className="button primary" disabled={busy||!snapshot||!s.canSimulate||!!result} onClick={()=>simulate(false)}>{busy?'正在核原输入…':result?'本份输入已有原仿真':'按本份固定输入仿真'}</button><button className="button" disabled={busy||!snapshot||!s.canSimulate||!!result} onClick={()=>simulate(true)}>演示仿真后结果未知</button></div>}
++ {result&&<>
++ <h3>{result.state==='feasible'?'本单候选安排':['blocked','infeasible'].includes(result.state)?'本次没有形成可用候选':'需要补齐原仿真输入'}</h3>
++ {result.blockers.length>0&&<div className="sources-alert" role="status"><ul>{result.blockers.map(x=><li key={x}>{x}</li>)}</ul></div>}
++ {result.state==='feasible'&&<><dl className="facts sources-facts"><div><dt>预测完工</dt><dd>{time(result.metrics.predictedFinish)}</dd></div><div><dt>预测逾期</dt><dd>{result.metrics.lateMinutes}分钟</dd></div><div><dt>换型准备合计</dt><dd>{result.metrics.setupMinutes}分钟</dd></div><div><dt>预测能耗</dt><dd>未提供 · 未参与目标</dd></div></dl><div className="sources-table-scroll"><table><thead><tr><th>生产工序</th><th>本次计划量</th><th>预测开始与结束</th><th>本候选所需资源</th></tr></thead><tbody>{result.assignments.map(a=><tr key={a.id}><td>{a.name}</td><td>{a.quantity.value}支</td><td><small>开始 {time(a.start)}</small><small>结束 {time(a.end)}</small></td><td><small className="simulation-mobile-label">所需资源</small>{a.resourceIds.map(id=>snapshot.sources.resources.find(x=>x.id===id)?.name??'原资源未核齐').join('、')}</td></tr>)}</tbody></table></div><p className="inline-note">这是原固定输入下的一份可行候选，未证明最优；尚未独立批准或正式释放，没有新增预约、材料预留或开工事实。</p></>}
++ <details className="sources-original"><summary>核对原仿真回执、候选编号与固定输入</summary><pre>{JSON.stringify(result,null,2)}</pre></details>
++ </>}
++ {s.error&&<p className="sources-alert" role="alert">{s.error}</p>}
++ <p>下一责任：计划主管核候选与独立批准；正式释放时再核当前来源。不能用“仿真可行”代替释放许可。</p>
++ </section>;
++}
+--- productionFrozenSimulationModel.js.修前
++++ productionFrozenSimulationModel.js.修后
+@@ -0,0 +1,58 @@
++import { inputDigest } from './productionPlanningInputs';
++const clone=x=>JSON.parse(JSON.stringify(x));
++const micro=x=>typeof x==='string'&&/^(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(x)?BigInt(x.split('.')[0])*1000000n+BigInt((x.split('.')[1]||'').padEnd(6,'0')):null;
++const minute=x=>Number.isSafeInteger(x)&&x>=0;
++export async function simulateProductionSnapshot(snapshot){
++ const incomplete=message=>({state:'incomplete',termination:'missing_or_invalid_input',assignments:[],blockers:[message],metrics:null});
++ if(!snapshot||snapshot.state!=='ready'||!snapshot.sources?.complete)return incomplete('所选固定输入尚未完整，不能生成可行候选。');
++ if(await inputDigest(snapshot.sources)!==snapshot.inputDigest)return incomplete('固定输入摘要与原内容不一致，请核原冻结回执。');
++ const src=snapshot.sources,rules=src.simulationRules;
++ if(!rules||rules.localOnly!==true||rules.algorithmRevisionId!==src.policies?.algorithm||rules.method!=='finite_serial_earliest_slot_v1'||!Array.isArray(rules.profiles))return incomplete('本快照未固定可执行的原算法与速率参数；请另取完整依据冻结新输入，不能用今天参数补旧快照。');
++ if(!Array.isArray(src.operations)||!src.operations.length||!Array.isArray(src.resources)||rules.profiles.length!==src.operations.length)return incomplete('工序、资源或算法参数集合不完整。');
++ const start=Date.parse(src.horizon?.start),limit=Date.parse(src.horizon?.end),due=Date.parse(rules.dueAt);
++ if(!Number.isFinite(start)||!Number.isFinite(limit)||start>=limit||!Number.isFinite(due))return incomplete('排程时段或原交期未完整取得。');
++ if(!src.material||micro(src.material.available)===null||micro(src.material.recipe?.requiredQuantity)===null||micro(src.material.available)<micro(src.material.recipe.requiredQuantity)||src.material.quality?.state!=='eligible')return incomplete('原材料预算或生产用途不满足本次输入。');
++ const energyWeight=micro(src.policies?.objectives?.energy);if(energyWeight===null||energyWeight>0n)return incomplete('本例未固定能耗模型，不能把缺失能耗当零参与优化。');
++ const completed=new Map(),resourceWindows=new Map(),assignments=[];let setupTotal=0;
++ for(const op of src.operations){
++  const matches=rules.profiles.filter(x=>x.nodeKey===op.nodeKey);if(matches.length!==1||completed.has(op.id)||op.productionOrderId!==src.productionOrderId)return incomplete('工序原身份、所属生产单或参数映射未准确对应。');
++  const p=matches[0],rate=micro(p.ratePerHour),quantity=micro(op.plannedQuantity?.value),primary=src.resources.find(x=>x.id===p.primaryResourceId);
++  if(!primary||!rate||!quantity||op.plannedQuantity.uomId!==p.quantityUom||!minute(p.setupMinutes)||!minute(p.waitAfterPredecessorMinutes)||!Array.isArray(p.auxiliaryResourceIds))return incomplete(`${op.name}的原速率、单位或等待参数未取得。`);
++  if(!primary.nodes?.includes(op.nodeKey)||(primary.kind==='equipment'&&primary.capabilityRevision!==p.capabilityRevisionId))return incomplete(`${op.name}的主资源能力版与原冻结不一致。`);
++  const ids=[p.primaryResourceId,...p.auxiliaryResourceIds];if(new Set(ids).size!==ids.length)return incomplete(`${op.name}重复声明同一资源，不能重复计能力。`);
++  const resources=ids.map(id=>src.resources.find(x=>x.id===id));if(resources.some(x=>!x||!x.nodes?.includes(op.nodeKey)||!x.predicatesComplete||!Array.isArray(x.bookings)||!Array.isArray(x.holds)))return incomplete(`${op.name}的完整资源需求或原预约占用集合未取得。`);
++  if(resources.some(x=>x.kind==='employee'&&(x.qualification?.state!=='qualified'||!x.qualification.nodes?.includes(op.nodeKey)||x.employment?.state!=='eligible'||x.employment?.purpose!=='production'||!Number.isFinite(Date.parse(x.qualification?.validUntil))||Date.parse(x.qualification.validUntil)<limit||!Number.isFinite(Date.parse(x.employment?.validFrom))||Date.parse(x.employment.validFrom)>start||!Number.isFinite(Date.parse(x.employment?.validUntil))||Date.parse(x.employment.validUntil)<limit)))return incomplete(`${op.name}的实际员工原资格或任职未满足。`);
++  const predecessors=op.predecessorOperationIds;if(!Array.isArray(predecessors)||predecessors.some(id=>!completed.has(id)))return incomplete(`${op.name}的前序工序或顺序未完整取得。`);
++  const durationBig=(quantity*3600000n+rate-1n)/rate+BigInt(p.setupMinutes)*60000n;if(durationBig<=0n||durationBig>BigInt(Number.MAX_SAFE_INTEGER))return incomplete(`${op.name}的预测时长超出本例预算。`);
++  const duration=Number(durationBig);let cursor=Math.max(start,...predecessors.map(id=>completed.get(id)))+p.waitAfterPredecessorMinutes*60000;
++  const windows=[];let calendarEnd=limit;
++  for(const r of resources){
++   const calStart=Date.parse(r.calendarStart),calEnd=Date.parse(r.calendarEnd);if(!Number.isFinite(calStart)||!Number.isFinite(calEnd))return incomplete(`${r.name}的原日历未完整取得。`);cursor=Math.max(cursor,calStart);calendarEnd=Math.min(calendarEnd,calEnd);
++   for(const w of [...r.bookings,...r.holds,...(resourceWindows.get(r.id)||[])]){const a=typeof w.start==='number'?w.start:Date.parse(w.start),b=typeof w.end==='number'?w.end:Date.parse(w.end);if(!Number.isFinite(a)||!Number.isFinite(b)||a>=b)return incomplete(`${r.name}存在未核清时段的预约或实际占用，不能当空闲。`);windows.push({start:a,end:b});}
++  }
++  for(let n=0;n<=windows.length;n++){const conflicts=windows.filter(x=>cursor<x.end&&cursor+duration>x.start);if(!conflicts.length)break;cursor=Math.max(...conflicts.map(x=>x.end));}
++  if(cursor+duration>calendarEnd)return {state:'blocked',termination:'no_slot_in_frozen_horizon',assignments:[],blockers:[`${op.name}在原排程时段内没有满足完整资源及前后序的空档。`],metrics:null};
++  const end=cursor+duration;completed.set(op.id,end);setupTotal+=p.setupMinutes;
++  assignments.push({workOperationId:op.id,nodeKey:op.nodeKey,name:op.name,quantity:{...op.plannedQuantity},primaryResourceId:p.primaryResourceId,resourceIds:ids,start:new Date(cursor).toISOString(),end:new Date(end).toISOString(),setupMinutes:p.setupMinutes,waitAfterPredecessorMinutes:p.waitAfterPredecessorMinutes,capabilityRevisionId:p.capabilityRevisionId,material:op.nodeKey===src.material.recipe.forNode?{balanceId:src.material.balanceId,quantity:src.material.recipe.requiredQuantity,uom:src.material.uom}:null});
++  for(const id of ids){const a=resourceWindows.get(id)||[];resourceWindows.set(id,[...a,{start:cursor,end}]);}
++ }
++ const finish=Math.max(...completed.values());return {state:'feasible',termination:'finite_serial_solution',assignments,blockers:[],metrics:{predictedFinish:new Date(finish).toISOString(),lateMinutes:Math.max(0,Math.ceil((finish-due)/60000)),setupMinutes:setupTotal,energyKwh:null,energyState:'unavailable'},optimality:'not_proven'};
++}
++export function initialProductionSimulation(snapshotId){return {selectedSnapshotId:snapshotId,canSimulate:true,results:[],pending:null,error:''};}
++export function productionSimulationReducer(s,a){
++ if(a.type==='PERMISSION')return {...s,canSimulate:a.value,error:''};
++ if(a.type==='SELECT'){if(s.pending)return {...s,error:'原仿真结果未知，只能核原回执，不能切换输入另做。'};return {...s,selectedSnapshotId:a.id,error:''};}
++ if(a.type==='ERROR')return {...s,error:a.value};
++ if(a.type==='COMMIT'){
++  if(s.pending)return {...s,error:'原仿真结果未知，请按原键查询。'};
++  if(!a.canRead||!s.canSimulate)return {...s,error:'当前无权读取或执行本单仿真。'};
++  if(!a.snapshot||a.snapshot.id!==s.selectedSnapshotId||a.snapshot.inputDigest!==a.inputDigest)return {...s,error:'所选固定输入已经变化，请重新核对原快照。'};
++  if(s.results.some(x=>x.inputSnapshotId===a.snapshot.id&&x.inputDigest===a.inputDigest))return {...s,error:'本例同份固定输入已有原仿真，请查看原结果，不重复生成。'};
++  const n=s.results.length+1,id=`${a.snapshot.id}-SIM-${n}`,result={id,key:`${id}-KEY`,receiptId:`${id}-RECEIPT`,inputSnapshotId:a.snapshot.id,inputDigest:a.inputDigest,algorithmRevisionId:a.snapshot.sources.policies?.algorithm,seed:'fixed-local-1',...clone(a.result),localOnly:true};
++  result.assignments=result.assignments.map((x,i)=>({...x,id:`${id}-CAND-${i+1}`,inputSnapshotId:a.snapshot.id,simulationId:id}));
++  result.simulationId=id;result.candidateRevisionId=`${id}-REV`;result.terminationCode=result.termination;result.candidateCount=result.assignments.length;result.blockerCount=result.blockers.length;result.candidateRevision={id:result.candidateRevisionId,version:'1',state:'draft',simulationId:id,inputSnapshotId:a.snapshot.id,inputDigest:a.inputDigest,candidateAssignmentIds:result.assignments.map(x=>x.id)};
++  return {...s,error:'',results:[...s.results,result],pending:a.unknown?{key:result.key,id}:null};
++ }
++ if(a.type==='QUERY'){if(!a.canRead)return {...s,error:'当前无权读取原仿真回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原仿真仍未取得确定回执，保留原键核对，不重新计算。'};}
++ return s;
++}
+--- productionFrozenSimulation.css.修前
++++ productionFrozenSimulation.css.修后
+@@ -0,0 +1,9 @@
++.intake-simulation h3{margin-top:18px}
++.intake-simulation p{overflow-wrap:anywhere}
++.intake-simulation select{min-width:0;max-width:100%}
++.intake-simulation td small{display:block;white-space:normal}
++@media(max-width:760px){.intake-simulation tbody td:nth-child(3){grid-column:1/-1}.intake-simulation .sources-actions{align-items:stretch}.intake-simulation .sources-actions .button{min-height:44px}}
++
++.intake-preparation .intake-simulation.surface{padding:0;border:0;box-shadow:none;background:transparent;margin:18px 0 0}
++.intake-simulation .simulation-mobile-label{display:none}
++@media(max-width:760px){.intake-simulation .simulation-mobile-label{display:block;color:#68798c;margin-bottom:3px}}
