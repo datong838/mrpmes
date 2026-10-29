@@ -1,0 +1,31 @@
+import {productionReleaseTotals} from './productionReleaseFacts';
+import React from 'react';
+import {canonicalInput} from './productionPlanningInputs';
+import {releaseFrame} from './productionScheduleReleaseModel';
+const businessTime=x=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(x));
+export default function ProductionScheduleRelease({snapshot,result,request,reviewPending,current,productionSource,canRead,ledger,dispatch}){
+ if(!ledger||!canRead)return null;
+ const context={snapshot,result,request,reviewPending,current,productionSource,canRead},frame=releaseFrame(ledger,context),fresh=ledger.read?.frame===frame,body=ledger.read?.body,release=!ledger.pending?ledger.releases.find(x=>x.simulationId===result.id):null;
+ const totals=release?productionReleaseTotals(release):null;
+ const key=`${snapshot.sources.productionOrderId}-SCHEDULE-RELEASE-${ledger.releases.length+1}`;
+ const scenarios=[['normal','本次执行来源完整'],['customer','订单客户排程用途受限'],['scope','执行受权集合未完整'],['policy','执行命令政策已换版'],['expired','执行读取已过期']];
+ const action=unknown=>dispatch({type:'COMMIT',context,frame,key,intentCanonical:canonicalInput(body?.intent),unknown});
+ return <section className="candidate-release"><div className="sources-section-heading"><h3>本单正式排程释放</h3><span className="sources-state">{ledger.pending?'原释放结果待核':release?'安排已生成 · 未开工':'待执行岗核当前条件'}</span></div>
+ <p>执行岗位：赵调度 · 排程执行岗（合成）；本次沿原批准范围整单采纳，不能在此编辑候选时间、资源或数量。</p>
+ <details className="product-page-intro"><summary>核对执行条件与本岗权限</summary><div className="sources-form-grid"><label>执行条件案例<select value={ledger.scenario} disabled={!!ledger.pending} onChange={e=>dispatch({type:'CURRENT',value:{scenario:e.target.value}})}>{scenarios.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label className="sources-confirm"><input type="checkbox" checked={ledger.canRead} onChange={e=>dispatch({type:'CURRENT',value:{canRead:e.target.checked}})}/>执行岗读取原排程释放回执</label><label className="sources-confirm"><input type="checkbox" checked={ledger.canRelease} onChange={e=>dispatch({type:'CURRENT',value:{canRelease:e.target.checked}})}/>执行岗整单释放权限</label></div><p>独立的本地合成排程用途准入/权限读取，不复用生产来源发布时的客户准入；不是正式IAM或现代读取服务。缺项、变化、未知一律先核清。</p></details>
+ {!ledger.canRead?<p role="status">当前执行岗无权读取原排程释放回执，原安排与回执仍保留。</p>:ledger.pending?<div className="sources-alert" role="status"><h4>原排程释放结果仍待核</h4><p>原执行编号 {ledger.pending.key}；不展示猜测数量、不重新安排或预留。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',canRead,completed:false})}>核对原释放：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',canRead,completed:true})}>核对原释放：取得原确定回执</button></div></div>:release?<>
+ <h4>本单三道工序已安排</h4><dl className="facts sources-facts"><div><dt>正式安排</dt><dd>{release.result.assignmentCount}条</dd></div><div><dt>资源预约</dt><dd>{release.result.bookingCount}项</dd></div><div><dt>材料预留</dt><dd>{totals.reserved}千克 · {release.result.reservationCount}项</dd></div><div><dt>原实物库存</dt><dd>{release.currentRead.current.material.quantity}千克 · 未因预留扣减</dd></div></dl>
+ <div className="sources-table-scroll"><table><thead><tr><th>已安排工序</th><th>计划主量</th><th>正式起止</th><th>预约资源</th></tr></thead><tbody>{release.assignments.map(x=><tr key={x.id}><td>{x.name}</td><td>{x.quantity.value}支</td><td><small>{businessTime(x.start)}</small><small>{businessTime(x.end)}</small></td><td>{release.bookings.filter(b=>b.assignmentId===x.id).map(b=>release.currentRead.current.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</td></tr>)}</tbody></table></div>
+ <p className="inline-note">本次已预留{totals.reserved}千克，原其他有效预留{totals.otherReserved}千克，加总{totals.totalReserved}千克；实物仍{totals.stock}千克，剩余可分配{totals.available}。预留不是领料、实际耗用或开工。</p>
+ <p>下一责任：仓储岗核本单预留及质量后另办领用；现场岗核正式安排、实际员工与当前占用，再登记接受和开工。当前没有实际开工或实物出库。</p>
+ <details className="sources-original"><summary>核对本次原释放回执、安排与预约预留</summary><pre>{JSON.stringify(release,null,2)}</pre></details>
+ </>:<>
+ <div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',context})}>重核本单当前释放条件</button></div>
+ {!fresh&&<p className="sources-alert">尚未取得本次完整且未变化的执行读取。即使已经独立批准，也不能直接安排。</p>}
+ {body&&<><p>执行读取业务时点 {body.clock.replace('T',' ')} · 有效至 {body.capture.expiresAt.replace('T',' ')}</p>{body.issues.length>0?<div className="sources-alert"><ul>{body.issues.map(x=><li key={x}>{x}</li>)}</ul></div>:<p className="inline-note">本次客户/备库用途、任务及受权范围、原候选批准、当前资源和材料完整集合已核齐；尚未提交正式安排。</p>}
+ <details className="sources-original"><summary>核对本次执行读取与原批准范围</summary><pre>{JSON.stringify(body,null,2)}</pre></details></>}
+ <label className="sources-confirm"><input type="checkbox" checked={ledger.ack} disabled={!fresh||!body?.complete||!ledger.canRelease} onChange={e=>dispatch({type:'ACK',value:e.target.checked})}/>确认整单生成安排、资源预约和材料预留；不领料、不扣库存、不开工</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!body?.complete||!ledger.ack||!ledger.canRelease} onClick={()=>action(false)}>确认整单排程释放（本地演示）</button><button className="button" disabled={!fresh||!body?.complete||!ledger.ack||!ledger.canRelease} onClick={()=>action(true)}>演示释放后结果未知</button></div>
+ </>}
+ {ledger.error&&<p className="sources-alert" role="alert">{ledger.error}</p>}
+ </section>;
+}
