@@ -1,0 +1,50 @@
+--- e1b0112e6f0f7fe015e9fbd6a3ddeffaf83db7672b2d277d3618461ce9a94f20
++++ 604543b9ae1d7f6e14d7b269a6828795233938ae5f2fb5de3efec931f312272e
+@@ -31,6 +31,7 @@
+  type:'object',additionalProperties:false,required:['namespace','tenantId','draftId','draftRevisionId','contentDigest','actorId','scopeDigest','dependencyDigests'],properties:{namespace:{const:'LOCAL-PURCHASE-CHECKER-DEPENDENCIES.1'},tenantId:id,draftId:id,draftRevisionId:id,contentDigest:digest,actorId:id,scopeDigest:digest,dependencyDigests:{type:'array',items:digest,minItems:1}}});
+ export function inspectActualLocalPurchaseNamedChecker(service){const s=services.get(service);must(s,'actual_named_purchase_checker_required');return s.descriptor;}
+ export function qualifyActualLocalPurchaseNamedCheckerInput(service,frame){const s=services.get(service);must(s,'actual_named_purchase_checker_required');return s.qualify(frame);}
++export function assertActualLocalPurchaseNamedCheckerInputAt(service,frame,at,jointDigest,authorDigest){const s=services.get(service);must(s,'actual_named_purchase_checker_required');return s.assertAt(frame,at,jointDigest,authorDigest);}
+ export function prepareActualLocalPurchaseNamedCheckerExecution(service,frame){const s=services.get(service);must(s,'actual_named_purchase_checker_required');return s.prepare(frame);}
+ export function executeActualLocalPurchaseNamedChecker(service,frame){const s=services.get(service);must(s,'actual_named_purchase_checker_required');return s.run(frame);}
+ function base64(s){must(typeof s==='string'&&s.length>0,'canonical_base64_required');const b=atob(s);must(btoa(b)===s,'canonical_base64_required');return Uint8Array.from(b,x=>x.charCodeAt(0));}
+@@ -91,7 +92,7 @@
+   must(!periodObservation||(period.observationDigest===hash(periodObservation)&&periodObservation.namespaceId===sd.namespaceId&&periodObservation.tenantId===c.tenantId&&periodObservation.legalEntityId===selected.revision.legal_entity_id&&periodObservation.actorId===grant.body.actorId&&periodObservation.draftId===selected.head.id&&periodObservation.draftRevisionId===selected.revision.id&&periodObservation.draftVersion===selected.head.version&&periodObservation.targetCommandRevisionId===r.registrations.targetCommand.id&&periodObservation.logicalRequestDigest===projection.logicalRequestDigest&&periodObservation.eventDate===projection.B.businessDate&&periodObservation.jointObservationDigest===last.observationDigest),'same_actual_period_plan_scope_required');
+   const roleRows=author.observation.sets.policies.filter(x=>x.sourceName==='role_registry').map(x=>JSON.parse(x.rowBytes));must(roleRows.length===1,'actual_original_author_registry_required');
+   const sourceCommand=roleRows[0].commands.find(x=>x.commandRevisionId===selected.revision.command_revision_id);must(sourceCommand,'actual_immutable_revision_source_command_required');
+-  return {at,last,resource,registry:r.registrations,permission:grant.body,references:ref,policies,sourceCommand,materialization:material,period:periodObservation,validUntil:[c.validUntil,last.validUntil,permission.body.validUntil,registry.validUntil,references.validUntil,policy.validUntil,...(materialization?[materialization.validUntil]:[]),...(period?[period.validUntil]:[])].sort()[0]};
++  return {at,last,resource,registry:r.registrations,permission:grant.body,actualPermissionOriginal:grant.original,references:ref,policies,sourceCommand,materialization:material,period:periodObservation,validUntil:[c.validUntil,last.validUntil,permission.body.validUntil,registry.validUntil,references.validUntil,policy.validUntil,...(materialization?[materialization.validUntil]:[]),...(period?[period.validUntil]:[])].sort()[0]};
+  }
+  function build(live){
+   const s=live.resource.selected,revision=s.revision,p={draftId:s.head.id,draftRevisionId:revision.id,targetCommandRevisionId:live.registry.targetCommand.id,tenantId:c.tenantId,siteId:revision.payload.site.id,legalEntityId:revision.legal_entity_id};
+@@ -117,7 +118,7 @@
+   capture(handle,input){must(handle===collector,'actual_private_checker_collector_required');const fixed=privateInput(input),first=current(fixed),prepared=build(first),savedEpoch=epoch,last=current(fixed);
+    must(active&&epoch===savedEpoch&&last.last.observationDigest===first.last.observationDigest&&hash(last.references)===hash(first.references)&&hash(last.materialization)===hash(first.materialization)&&hash(last.period)===hash(first.period),'checker_sources_changed_during_capture');
+    const stamped=coreCopy(prepared);stamped.capture.context.capturedAt=last.at;for(const set of stamped.capture.sourceSets){set.capturedAt=last.at;for(const member of set.members)member.observedAt=last.at;set.setDigest=purchaseCandidateSetDigest(set);}
+-   const finalPrepared=freeze(stamped),frame=Object.freeze({});frames.set(frame,{input:fixed,epoch,prepared:finalPrepared,evaluatedAt:last.at,validUntil:last.validUntil});return freeze({frame,capture:finalPrepared.capture,comparison:finalPrepared.comparison,validUntil:last.validUntil,...flags});},
++   const finalPrepared=freeze(stamped),frame=Object.freeze({});frames.set(frame,{input:fixed,permissionOriginal:last.actualPermissionOriginal,epoch,prepared:finalPrepared,evaluatedAt:last.at,validUntil:last.validUntil});return freeze({frame,capture:finalPrepared.capture,comparison:finalPrepared.comparison,validUntil:last.validUntil,...flags});},
+   run(handle,frame){must(handle===collector,'actual_private_checker_runner_required');return run(frame);}
+ 
+  }});
+@@ -125,9 +126,20 @@
+   return {saved,value:freeze({capture:saved.prepared.capture,comparison:saved.prepared.comparison,requestProjection:projectActualGenericOrdinaryRequest({registry:genericRegistry,commandCode:'draft.validateCurrent',request:saved.input.request}),checkerDefinition,algorithm:registration.algorithm,dependencyDocument:saved.prepared.dependency,dependencySchema:registration.dependencySchema,
+    checkerRevisionId,algorithmRevisionId,evaluatedAt:live.at,validUntil:saved.validUntil,...flags})};
+  }
++ // Pure continuation only after a genuine final same-origin joint observation.
++ function assertInputAt(frame,at,jointDigest,authorDigest){const saved=frames.get(frame);must(saved&&active&&saved.epoch===epoch&&String(dependencySubjects.get(saved.prepared.dependencyKey)?.epoch)===saved.prepared.dependencyEpoch&&utc6(at)&&saved.evaluatedAt<=at&&at<saved.validUntil&&c.validFrom<=at&&at<c.validUntil,'actual_current_checker_input_private_fence_required');const input=saved.input;
++  assertActualGenericDraftPermissionAt(permissionIssuer,input.permissionOwner,saved.permissionOriginal,at,jointDigest);
++  assertActualLocalPurchaseNamedCheckerRegistryFrameAt(checkerRegistry,input.registryFrame,at,jointDigest);
++  assertActualLocalPurchaseReferenceFrameAt(referenceSource,input.referenceFrame,at,authorDigest);
++  assertActualLocalPurchaseGovernancePolicyFrameAt(policySource,input.policyFrame,at,authorDigest);
++  if(md)assertActualLocalPurchaseMaterializationFrameAt(materializationSource,input.materializationFrame,at,jointDigest);
++  if(sd)assertActualLocalPurchasePeriodFrameAt(periodSource,input.periodFrame,at,jointDigest);
++  assertGenericDraftAuthorityRegistry(genericRegistry,generic.binding);
++  return freeze({evaluatedAt:at,validUntil:saved.validUntil,captureDigest:hash(saved.prepared.capture),comparisonDigest:coreDigest('comparison',saved.prepared.comparison),resultDigest:saved.result?hash(saved.result):null});
++ }
+  function prepareExecution(frame){return preparedExecution(frame).value;}
+  function run(frame){const {saved,value}=preparedExecution(frame);if(!saved.result){saved.result=evaluateNamedPurchaseChecker(saved.prepared.capture,saved.prepared.comparison,saved.prepared.evidence);algorithmExecutions++;}
+   return freeze({...value,result:saved.result,actualAlgorithmExecuted:true});
+  }
+- services.set(service,{run,prepare:prepareExecution,descriptor:freeze({namespace:NS,namespaceId:c.namespaceId,tenantId:c.tenantId,runtimeTrustRootSHA256:jd.runtimeTrustRootSHA256,checkerRevisionId,algorithmRevisionId,registration}),qualify(frame){const saved=frames.get(frame);must(saved,'actual_private_checker_input_required');const live=current(saved.input);must(active&&epoch===saved.epoch&&String(dependencySubjects.get(saved.prepared.dependencyKey)?.epoch)===saved.prepared.dependencyEpoch&&saved.evaluatedAt<=live.at&&live.at<saved.validUntil,'actual_checker_input_no_longer_current');return freeze({evaluatedAt:live.at,validUntil:saved.validUntil,captureDigest:hash(saved.prepared.capture),comparisonDigest:coreDigest('comparison',saved.prepared.comparison),resultDigest:saved.result?hash(saved.result):null});}});return service;
++ services.set(service,{run,assertAt:assertInputAt,prepare:prepareExecution,descriptor:freeze({namespace:NS,namespaceId:c.namespaceId,tenantId:c.tenantId,runtimeTrustRootSHA256:jd.runtimeTrustRootSHA256,checkerRevisionId,algorithmRevisionId,registration}),qualify(frame){const saved=frames.get(frame);must(saved,'actual_private_checker_input_required');const live=current(saved.input);must(active&&epoch===saved.epoch&&String(dependencySubjects.get(saved.prepared.dependencyKey)?.epoch)===saved.prepared.dependencyEpoch&&saved.evaluatedAt<=live.at&&live.at<saved.validUntil,'actual_checker_input_no_longer_current');return freeze({evaluatedAt:live.at,validUntil:saved.validUntil,captureDigest:hash(saved.prepared.capture),comparisonDigest:coreDigest('comparison',saved.prepared.comparison),resultDigest:saved.result?hash(saved.result):null});}});return service;
+ }
