@@ -18,6 +18,7 @@ export default function ProductionScheduleRelease({snapshot,result,request,revie
  <div className="sources-table-scroll"><table><thead><tr><th>已安排工序</th><th>计划主量</th><th>正式起止</th><th>预约资源</th></tr></thead><tbody>{release.assignments.map(x=><tr key={x.id}><td>{x.name}</td><td>{x.quantity.value}支</td><td><small>{businessTime(x.start)}</small><small>{businessTime(x.end)}</small></td><td>{release.bookings.filter(b=>b.assignmentId===x.id).map(b=>release.currentRead.current.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</td></tr>)}</tbody></table></div>
  <p className="inline-note">本次已预留{totals.reserved}千克，原其他有效预留{totals.otherReserved}千克，加总{totals.totalReserved}千克；实物仍{totals.stock}千克，剩余可分配{totals.available}。预留不是领料、实际耗用或开工。</p>
  <p>下一责任：仓储岗核本单预留及质量后另办领用；现场岗核正式安排、实际员工与当前占用，再登记接受和开工。当前没有实际开工或实物出库。</p>
+ <a className="button primary" href="#dispatch-commitments">交仓储与现场接收本单待办</a>
  <details className="sources-original"><summary>核对本次原释放回执、安排与预约预留</summary><pre>{JSON.stringify(release,null,2)}</pre></details>
  </>:<>
  <div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',context})}>重核本单当前释放条件</button></div>

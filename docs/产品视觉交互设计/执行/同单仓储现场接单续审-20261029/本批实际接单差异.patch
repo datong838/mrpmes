@@ -1,0 +1,132 @@
+--- DispatchCommitmentsWorkspace.jsx.修前
++++ DispatchCommitmentsWorkspace.jsx.修后
+@@ -1,3 +1,5 @@
++import {useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
++import ProductionReleasedHandoff from '../productionSources/ProductionReleasedHandoff.jsx';
+ import React,{useCallback,useLayoutEffect,useRef,useState}from'react';import{useWorkspaceReducer}from'../../shared/WorkspaceSession';import{cases}from'./dispatchFixtures';import{initial,reducer,readCase,visibleTasks,routeSteps,successors,collectionState,rowsOf,subset,resourceView,materialView,concerns}from'./dispatchModel';import ContextHint from '../../shared/ContextHint';import'./dispatchCommitments.css';
+ const labels={equipment:'设备',mold:'实体模具',person:'实际人员',team:'班组',pool:'容量池'},tabs=[['overview','任务分解'],['resources','资源预约与占用'],['materials','材料预留与领用'],['conditions','开工待核条件'],['handoffs','跨岗责任交接'],['sources','来源完整性']];
+ const at=x=>x?x.replace('2026-','').replace('T',' ').replace(':00+08:00','（东八区）'):'未取得时点';
+@@ -6,7 +8,7 @@
+ function Original({value,label='展开原记录与技术标识'}){return <details className="dispatch-original"><summary>{label}</summary><p>以下保留只读原字段与合成标识，用于核对来源；不是业务命令或真实服务回执。</p><pre>{JSON.stringify(value,null,2)}</pre></details>;}
+ function Panel({title,close,children}){const ref=useRef(null),restore=useRef(null);useLayoutEffect(()=>{restore.current=document.activeElement;return()=>restore.current?.isConnected&&restore.current?.focus?.();},[]);useLayoutEffect(()=>{ref.current?.focus();},[title,close]);return <div className="dispatch-overlay" onMouseDown={e=>e.target===e.currentTarget&&close()}><section className="dispatch-panel" tabIndex="-1" ref={ref} role="dialog" aria-modal="true" aria-label={title} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close();}if(e.key==='Tab'){const a=[...ref.current.querySelectorAll('button,a[href],input,select,summary,[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length),first=a[0],last=a.at(-1);if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===ref.current)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===ref.current)){e.preventDefault();first.focus();}}}}><header><h2>{title}</h2><button className="button" onClick={close}>关闭并返回</button></header>{children}</section></div>;}
+ function SourceStamp({source}){return <p className="dispatch-source-stamp"><strong>{collectionState(source)}</strong><span>读取时点：{at(source?.asOf)}</span>{source?.cursor&&<span>后续页尚待读取，本页不推断全量</span>}</p>;}
+-export default function DispatchCommitmentsWorkspace(){const[s,dispatch]=useWorkspaceReducer('pln03-dispatch-commitments-v1',reducer,initial);useLayoutEffect(()=>{dispatch({type:'RESET_TRANSIENT'});},[]);const close=useCallback(()=>dispatch({type:'PANEL',value:null}),[]),c=readCase(s),tasks=visibleTasks(s,c),selected=tasks?.find(a=>a.id===s.selected)||tasks?.[0]||null;const select=(id,tab)=>{dispatch({type:'SELECT',id});if(tab)dispatch({type:'FILTER',key:'tab',value:tab});};
++function IndependentDispatchCommitmentsWorkspace(){const[s,dispatch]=useWorkspaceReducer('pln03-dispatch-commitments-v1',reducer,initial);useLayoutEffect(()=>{dispatch({type:'RESET_TRANSIENT'});},[]);const close=useCallback(()=>dispatch({type:'PANEL',value:null}),[]),c=readCase(s),tasks=visibleTasks(s,c),selected=tasks?.find(a=>a.id===s.selected)||tasks?.[0]||null;const select=(id,tab)=>{dispatch({type:'SELECT',id});if(tab)dispatch({type:'FILTER',key:'tab',value:tab});};
+ return <main className="dispatch-workspace"><header className="dispatch-heading"><div><p className="dispatch-eyebrow">计划与班组岗位 · 派工分解与资源材料承诺</p><h1>派工与资源承诺</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>看清原安排、资源材料承诺与当前未完条件，再进入责任工作区。</p></div></details></div><span className="dispatch-badge">派工查询 · 合成数据</span></header>
+ <div className="dispatch-toolbar"><button className="button" onClick={()=>dispatch({type:'PANEL',value:'route'})}>查看派工全程 <Tip text="从原释放范围、工序分解到资源/材料/现场与责任交接；本页不再次派工。"/></button><details className="product-page-intro dispatch-demo-settings"><summary>演示条件：{cases[s.caseId].label} · {s.privacy==='denied'?'无权读取':s.privacy==='full'?'含个人资格原件':'个人原件受限'}</summary><div><label>独立合成案例<select value={s.caseId} onChange={e=>dispatch({type:'CASE',value:e.target.value})}>{Object.entries(cases).map(([id,x])=><option key={id} value={id}>{x.label}</option>)}</select></label><label>读取权限演示<select value={s.privacy} onChange={e=>dispatch({type:'PRIVACY',value:e.target.value})}><option value="limited">岗位范围：个人原件受限</option><option value="full">有权查看：含个人资格原件</option><option value="denied">无权读取任务依据</option></select></label></div></details></div>
+ <details className="product-page-intro"><summary>查看查询范围与独立案例说明</summary><div><p>本页查询已发布派工，核对资源预约、材料预留和未完条件；不在此重复派工、领料或登记开工。各合成案例和其它工作区彼此独立，切换不改变业务原记录。</p></div></details>
+@@ -40,3 +42,9 @@
+ function handoffs(a){const hs=subset(c.handoffs,x=>x.assignmentId===a.id);return <><SourceStamp source={c.handoffs}/><h3>发出 → 受领 → 实际解决：三种事实分别看</h3>{hs===null?<p>交接来源未知，不能显示已完成。</p>:hs.length===0?<p>此工序交接范围为有据空集；没有交接记录不等已接收。</p>:<div className="dispatch-table-scroll"><table><thead><tr><th>责任关系</th><th>发出</th><th>对方受领</th><th>实际解决</th><th>未完条件</th></tr></thead><tbody>{hs.map(h=><tr key={h.id}><td>{h.from} → {h.to}</td><td>{h.issued?'有原发出记录':'未发出'}</td><td>{h.accepted?'有原受领记录':'未受领'}</td><td>{h.resolved?'仅该交接事项已解决':'尚未解决'}</td><td>{h.unresolved.join('；')||'本事项无未完项；不覆盖其它事项'}<Original value={h}/></td></tr>)}</tbody></table></div>}<p>消息已读、任务看过、物料受领和实际耗用各自留源；不能用一个“完成交接”按钮代全部职责。</p><button className="button" onClick={()=>dispatch({type:'PANEL',value:'successors'})}>选择责任岗位工作区 <Tip text="列准确工作区与当前已存在路由，不携本页假授权，不生成新业务。"/></button></>;}
+ function sources(a){const keys=['assignments','assignmentResources','resources','bookings','materials','issues','holds','observations','qualifications','tooling','conditions','handoffs'];return <><p>完整性逐集合独立，不把一行详情冒全量。每个原集合的计数、游标与时点不同效力分别保留。</p><div className="dispatch-table-scroll"><table><thead><tr><th>原集合</th><th>读取状态</th><th>已知原计数</th><th>时点</th><th>原依据</th></tr></thead><tbody>{keys.map(k=><tr key={k}><td>{c[k].label}</td><td>{collectionState(c[k])}</td><td>{c[k].countKnown?c[k].count:'未知'}</td><td>{at(c[k].asOf)}</td><td><Original value={c[k]} label="逐源展开"/></td></tr>)}</tbody></table></div><Original label="核本工序准确主字段与关联来源" value={{assignment:{starts_at:a.starts_at,ends_at:a.ends_at,work_operation_id:a.work_operation_id},materials:subset(c.materials,x=>x.assignment_id===a.id),resources:resourceView(c,a),reader:{readViewId:c.readViewId,executionAuthorized:false,actionHints:[]}}}/></>;}
+ }
++
++export default function DispatchCommitmentsWorkspace(){
++ const productionSource=useWorkspaceSnapshot('pln01-production-sources-v1'),order=productionSource?.released?.result?.productionOrderId,releaseLedger=useWorkspaceSnapshot(`pln02-release:${order}`);
++ const [sourceMode,setSourceMode]=useState(()=>releaseLedger?.releases?.length||releaseLedger?.pending?'actual':'independent');
++ return <><div className="dispatch-toolbar released-source-tabs" role="group" aria-label="派工来源"><button className="button" aria-pressed={sourceMode==='actual'} onClick={()=>setSourceMode('actual')}>本会话原生产单</button><button className="button" aria-pressed={sourceMode==='independent'} onClick={()=>setSourceMode('independent')}>查看独立条件案例</button></div>{sourceMode==='actual'?<ProductionReleasedHandoff productionSource={productionSource} releaseLedger={releaseLedger} order={order}/>:<IndependentDispatchCommitmentsWorkspace/>}</>;
++}
+--- ProductionScheduleRelease.jsx.修前
++++ ProductionScheduleRelease.jsx.修后
+@@ -18,6 +18,7 @@
+  <div className="sources-table-scroll"><table><thead><tr><th>已安排工序</th><th>计划主量</th><th>正式起止</th><th>预约资源</th></tr></thead><tbody>{release.assignments.map(x=><tr key={x.id}><td>{x.name}</td><td>{x.quantity.value}支</td><td><small>{businessTime(x.start)}</small><small>{businessTime(x.end)}</small></td><td>{release.bookings.filter(b=>b.assignmentId===x.id).map(b=>release.currentRead.current.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</td></tr>)}</tbody></table></div>
+  <p className="inline-note">本次已预留{totals.reserved}千克，原其他有效预留{totals.otherReserved}千克，加总{totals.totalReserved}千克；实物仍{totals.stock}千克，剩余可分配{totals.available}。预留不是领料、实际耗用或开工。</p>
+  <p>下一责任：仓储岗核本单预留及质量后另办领用；现场岗核正式安排、实际员工与当前占用，再登记接受和开工。当前没有实际开工或实物出库。</p>
++ <a className="button primary" href="#dispatch-commitments">交仓储与现场接收本单待办</a>
+  <details className="sources-original"><summary>核对本次原释放回执、安排与预约预留</summary><pre>{JSON.stringify(release,null,2)}</pre></details>
+  </>:<>
+  <div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',context})}>重核本单当前释放条件</button></div>
+--- productionReleasedHandoffModel.js.修前
++++ productionReleasedHandoffModel.js.修后
+@@ -0,0 +1,54 @@
++import {canonicalInput} from './productionPlanningInputs';
++import {readProductionPlanIntake} from './productionPlanIntake';
++const clone=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>canonicalInput(a)===canonicalInput(b);
++function readReleasedProductionBody(input){
++ const {productionSource,releaseLedger,inputState,simulationState,reviewState}=input;
++ if(!productionSource||!releaseLedger)return {status:'missing'};
++ if(productionSource.permissions?.read!==true||releaseLedger.canRead!==true||inputState?.canRead!==true)return {status:'restricted'};
++ const intake=readProductionPlanIntake(productionSource);if(intake.status!=='confirmed')return {status:intake.status==='pending'?'pending':intake.status==='restricted'?'restricted':'incomplete'};
++ if(releaseLedger.pending)return {status:'pending'};
++ const release=releaseLedger.releases?.filter(x=>x.productionOrderId===intake.productionOrderId).at(-1);if(!release)return {status:'unreleased'};
++ const invalid=()=>({status:'incomplete'}),snapshot=inputState.snapshots?.find(x=>x.id===release.inputSnapshotId),simulation=simulationState?.results?.find(x=>x.id===release.simulationId),request=reviewState?.requests?.find(x=>x.id===release.consumedBinding?.reviewRequestId),intent=release.currentRead?.intent;
++ if(!snapshot||!simulation||!request||!intent||!release.receiptId||!release.releasedRevisionId||!Number.isFinite(Date.parse(release.completedAt))||!intake.production?.complete||release.currentRead?.complete!==true||snapshot.sources.productionOrderId!==intake.productionOrderId||snapshot.inputDigest!==release.inputDigest||simulation.inputDigest!==release.inputDigest||simulation.inputSnapshotId!==snapshot.id||simulation.state!=='feasible')return invalid();
++ if(request.intentCanonical!==release.intentCanonical||!same(intent,JSON.parse(release.intentCanonical))||request.status!=='approved'||!request.decisions.some(x=>x.id===release.consumedBinding.decisionId&&x.status==='approved')||request.approval?.bindingId!==release.consumedBinding.bindingId||!(/^[1-9][0-9]*$/).test(release.consumedBinding.expectedVersion)||!(/^[1-9][0-9]*$/).test(release.consumedBinding.afterVersion)||BigInt(release.consumedBinding.afterVersion)!==BigInt(release.consumedBinding.expectedVersion)+1n)return invalid();
++ const fields=['candidateRevision','simulationId','inputSnapshotId','inputDigest','candidateAssignmentIds','materialReservationPolicyRevisionId','startPolicyRevisionId','commitmentMode','cutoverAt'],payload=Object.fromEntries(fields.map(k=>[k,intent[k]]));
++ if(!same(release.request?.business,{businessDate:intent.businessDate,reason:intent.reason,payload})||!same(release.candidateRevision,intent.candidateRevision)||release.candidateRevision.id!==simulation.candidateRevision?.id||release.candidateRevision.expectedVersion!==simulation.candidateRevision?.version||!same(release.candidateAssignmentIds,simulation.candidateRevision.candidateAssignmentIds)||!same(intent.candidateDetails,simulation.assignments))return invalid();
++ const {assignments,bookings,reservations,items,startConditions}=release;
++ if(!Array.isArray(assignments)||!Array.isArray(bookings)||!Array.isArray(reservations)||!Array.isArray(items)||!Array.isArray(startConditions)||!assignments.length||assignments.length!==simulation.assignments.length||items.length!==assignments.length||new Set(assignments.map(x=>x.id)).size!==assignments.length||new Set(items.map(x=>x.id)).size!==items.length||new Set(bookings.map(x=>x.id)).size!==bookings.length||new Set(reservations.map(x=>x.id)).size!==reservations.length)return invalid();
++ if(!same(release.result,{releaseId:release.id,releasedRevisionId:release.releasedRevisionId,assignmentCount:assignments.length,bookingCount:bookings.length,reservationCount:reservations.length,conditionalAssignmentCount:startConditions.length,customerEligibility:release.customerEligibility}))return invalid();
++ let expectedBookings=0,expectedReservations=0;
++ for(const candidate of simulation.assignments){
++  const rows=assignments.filter(x=>x.candidateAssignmentId===candidate.id);if(rows.length!==1)return invalid();const a=rows[0],item=items.find(x=>x.id===a.releaseItemId),op=intake.production.operations.find(x=>x.id===a.workOperationId);
++  if(!op||a.releaseId!==release.id||a.revisionId!==release.releasedRevisionId||a.version!=='1'||a.state!=='scheduled'||a.workOperationId!==candidate.workOperationId||!same(a.quantity,candidate.quantity)||a.start!==candidate.start||a.end!==candidate.end||a.name!==candidate.name||a.primaryResourceId!==candidate.primaryResourceId||a.equipmentId!==(snapshot.sources.resources.find(r=>r.id===candidate.primaryResourceId)?.kind==='equipment'?candidate.primaryResourceId:null)||!item||item.releaseId!==release.id||item.assignmentId!==a.id||item.candidateAssignmentId!==candidate.id||item.workOperationId!==a.workOperationId)return invalid();
++  const resourceRows=bookings.filter(x=>x.assignmentId===a.id);expectedBookings+=candidate.resourceIds.length;
++  if(!same(resourceRows.map(x=>x.resourceId).sort(),[...candidate.resourceIds].sort())||resourceRows.some(x=>x.workOperationId!==a.workOperationId||x.candidateAssignmentId!==candidate.id||x.releaseItemId!==item.id||x.start!==candidate.start||x.end!==candidate.end||x.state!=='active'))return invalid();
++  const materials=reservations.filter(x=>x.assignmentId===a.id);if(candidate.material){expectedReservations++;if(materials.length!==1)return invalid();const m=materials[0];if(m.workOperationId!==a.workOperationId||m.candidateAssignmentId!==candidate.id||m.releaseItemId!==item.id||m.balanceId!==candidate.material.balanceId||m.uom!==candidate.material.uom||m.reservedQuantity!==candidate.material.quantity||m.fulfilledQuantity!=='0'||m.state!=='active')return invalid();}else if(materials.length)return invalid();
++ }
++ if(bookings.length!==expectedBookings||reservations.length!==expectedReservations||startConditions.length!==0)return invalid();
++ return {status:'confirmed',productionOrderId:intake.productionOrderId,releaseId:release.id,releaseReceiptId:release.receiptId,releasedRevisionId:release.releasedRevisionId,sourceReceiptId:intake.receiptId,inputSnapshotId:snapshot.id,inputDigest:snapshot.inputDigest,completedAt:release.completedAt,assignments:clone(assignments),bookings:clone(bookings),reservations:clone(reservations),sourceRows:clone(intake.rows),operations:clone(intake.production.operations),resources:snapshot.sources.resources.map(x=>({id:x.id,name:x.name,kind:x.kind})),materialAtRelease:clone(release.currentRead.current.material),localOnly:true};
++}
++export function readReleasedProduction(input){try{return readReleasedProductionBody(input);}catch{return {status:'incomplete'};}}
++export const handoffActors={warehouse:{actorId:'DEMO-PLN03-WH-ACTOR',employeeId:'DEMO-PLN03-WH-EMPLOYEE',displayName:'李仓管',roleName:'仓储接单岗'},shop:{actorId:'DEMO-PLN03-SHOP-ACTOR',employeeId:'DEMO-PLN03-SHOP-EMPLOYEE',displayName:'孙班长',roleName:'现场班组接单岗'}};
++export function releasedHandoffScope(read,role){
++ if(read?.status!=='confirmed'||!handoffActors[role])return null;
++ const base={productionOrderId:read.productionOrderId,releaseId:read.releaseId,releaseReceiptId:read.releaseReceiptId,releasedRevisionId:read.releasedRevisionId,inputSnapshotId:read.inputSnapshotId,inputDigest:read.inputDigest,sourceReceiptId:read.sourceReceiptId,role};
++ if(role==='warehouse')return {...base,assignments:read.assignments.filter(a=>read.reservations.some(m=>m.assignmentId===a.id)).map(a=>({id:a.id,version:a.version,workOperationId:a.workOperationId,name:a.name})),reservations:clone(read.reservations)};
++ return {...base,assignments:clone(read.assignments),bookings:clone(read.bookings),requiredReservationIds:read.reservations.map(m=>m.id)};
++}
++export function initialReleasedHandoff(){return {role:'warehouse',canRead:true,canAccept:true,note:'',ack:false,read:null,receipts:[],pending:null,error:''};}
++export function releasedHandoffFrame(s,read){return canonicalInput({scope:releasedHandoffScope(read,s.role),actor:handoffActors[s.role],canRead:s.canRead,canAccept:s.canAccept});}
++export function releasedHandoffReducer(s,a){
++ if(a.type==='CURRENT'){if(s.pending&&a.role)return {...s,error:'本岗接单结果未知，请先按原编号查询。'};return {...s,...(handoffActors[a.role]?{role:a.role,note:'',read:null}:{}),...(typeof a.canRead==='boolean'?{canRead:a.canRead}:{}),...(typeof a.canAccept==='boolean'?{canAccept:a.canAccept}:{}),read:null,ack:false,error:''};}
++ if(a.type==='NOTE')return s.pending?s:{...s,note:a.value,error:''};
++ if(a.type==='ACK')return {...s,ack:!!a.value};
++ if(a.type==='READ'){if(!s.canRead)return {...s,error:'当前无权读取本岗原交接范围。'};if(s.pending)return {...s,error:'原接单未知，只查原回执。'};const scope=releasedHandoffScope(a.source,s.role);return scope?{...s,read:{frame:releasedHandoffFrame(s,a.source),scope},ack:false,error:''}:{...s,read:null,ack:false,error:'原释放或本岗完整范围尚未核齐，不生成接单记录。'};}
++ if(a.type==='QUERY'){if(!s.canRead||a.source?.status==='restricted')return {...s,error:'当前无权查询原接单回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原接单仍未取得确定回执，不能再接一次。'};}
++ if(a.type!=='ACCEPT')return s;
++ if(!s.canRead||!s.canAccept)return {...s,error:'当前岗位无本次读取或接单权限。'};
++ if(s.pending)return {...s,error:'原接单结果未知，先查原回执。'};
++ const scope=releasedHandoffScope(a.source,s.role);if(!scope||!s.read||s.read.frame!==releasedHandoffFrame(s,a.source)||!same(scope,s.read.scope))return {...s,ack:false,error:'原释放范围、修订或权限在核对后变化，请重新读取。'};
++ const previous=s.receipts.find(x=>x.scope.releaseId===scope.releaseId&&x.scope.role===s.role);if(previous)return {...s,error:same(previous.scope,scope)?'本岗已有原接单回执，未重复登记。':'本岗原接单范围与当前不一致，请交计划岗核清，不覆盖原记录。'};
++ if(!s.ack||!s.note.trim()||s.note.length>1000)return {...s,error:'请填写本岗接单说明并确认待办范围，最多1000字。'};
++ const key=`${scope.releaseId}-HANDOFF-${s.role.toUpperCase()}`,receipt={id:`${key}-RECEIPT`,key,scope:clone(scope),acceptedBy:clone(handoffActors[s.role]),acceptedAt:'2026-10-26T10:30:00+08:00',note:s.note,state:'accepted',taskState:'open',completionReceiptId:null,localOnly:true};
++ return {...s,receipts:[...s.receipts,receipt],pending:a.unknown?{key,receiptId:receipt.id,role:s.role}:null,ack:false,error:''};
++}
+--- ProductionReleasedHandoff.jsx.修前
++++ ProductionReleasedHandoff.jsx.修后
+@@ -0,0 +1,23 @@
++import React from 'react';
++import {useWorkspaceReducer,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
++import {readReleasedProduction,handoffActors,initialReleasedHandoff,releasedHandoffReducer,releasedHandoffScope,releasedHandoffFrame} from './productionReleasedHandoffModel';
++import './productionSources.css';
++import './productionPlanIntake.css';
++import './productionReleasedHandoff.css';
++const at=x=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(x));
++const messages={missing:'尚未取得本会话的原排程释放',unreleased:'本会话尚无已确认排程释放',pending:'原排程释放仍待核，请先查原释放回执',restricted:'当前无权读取本单安排和原交接范围',incomplete:'原释放、批准或安排预约预留未准确对应，请交计划岗核清'};
++export default function ProductionReleasedHandoff({productionSource,releaseLedger,order}){
++ const inputState=useWorkspaceSnapshot(`pln02-inputs:${order}`),simulationState=useWorkspaceSnapshot(`pln02-simulation:${order}`),reviewState=useWorkspaceSnapshot(`pln02-review:${order}`),read=readReleasedProduction({productionSource,releaseLedger,inputState,simulationState,reviewState});
++ const [s,dispatch]=useWorkspaceReducer(`pln03-released-handoffs:${order??'unavailable'}`,releasedHandoffReducer,initialReleasedHandoff),scope=releasedHandoffScope(read,s.role),fresh=s.read?.frame===releasedHandoffFrame(s,read),receipt=s.pending?null:s.receipts.find(x=>x.scope.releaseId===read.releaseId&&x.scope.role===s.role),role=handoffActors[s.role];
++ return <main className="sources-workspace intake-workspace actual-handoff"><header className="sources-heading"><div><p className="sources-eyebrow">本会话原安排 · 仓储与现场岗位接单</p><h1>本单派工接收</h1><details className="product-page-intro"><summary>页面简介</summary><p>沿刚才本单的原释放回执接收具体待办。接单记录不代表已经领料、实物受领或开工；任务保持待办，实际办理后再验完成条件。</p></details></div><span className="sources-badge">同单实际原件 · 本地合成</span></header>
++ <section className="surface handoff-role"><div className="sources-form-grid"><label>本次接单岗位<select value={s.role} disabled={!!s.pending} onChange={e=>dispatch({type:'CURRENT',role:e.target.value})}>{Object.entries(handoffActors).map(([key,a])=><option key={key} value={key}>{a.roleName} · {a.displayName}</option>)}</select></label></div><details className="product-page-intro"><summary>核对本岗读取与接单权限</summary><label className="sources-confirm"><input type="checkbox" checked={s.canRead} onChange={e=>dispatch({type:'CURRENT',canRead:e.target.checked})}/>本岗读取同单派工及原接单回执</label><label className="sources-confirm"><input type="checkbox" checked={s.canAccept} onChange={e=>dispatch({type:'CURRENT',canAccept:e.target.checked})}/>本岗确认接收职责内待办</label></details></section>
++ {!s.canRead||read.status!=='confirmed'?<section className="surface" role="status"><h2>{!s.canRead?'当前无权读取本单派工和接单回执':messages[read.status]}</h2><p>保留原安排与接单记录；未核齐不显示零任务，也不新建另一张工单。</p><a className="button" href="#production-plan-intake">返回本单排程核原回执</a></section>:<>
++ <section className="surface"><div className="sources-section-heading"><h2>{s.role==='warehouse'?'本单材料领用待办':'本单三工序现场准备待办'}</h2><span className="sources-state">{s.pending?'原接单结果待核':receipt?'本岗已接单 · 实际任务待办':'待本岗核范围并接单'}</span></div><p>生产单 {read.productionOrderId} · 原释放登记 {at(read.completedAt)} · {role.displayName}按本岗范围接单。</p>
++ {s.role==='warehouse'?<>{scope.reservations.map(m=><article className="surface handoff-material" key={m.id}><h3>{scope.assignments.find(a=>a.id===m.assignmentId)?.name}用料预留</h3><dl className="facts sources-facts"><div><dt>本单预留量</dt><dd>{m.reservedQuantity}千克</dd></div><div><dt>预留已履行量</dt><dd>{m.fulfilledQuantity}千克</dd></div><div><dt>实际领料</dt><dd>尚未取得本单领料回执</dd></div><div><dt>原实物库存</dt><dd>{read.materialAtRelease.quantity}千克 · 释放时未扣减</dd></div></dl><p>待仓储岗核当前原库存、完整预留、质量用途、库位/批次及实际受领责任，再办理这份预留的领用。</p></article>)}</>:<div className="handoff-operations">{scope.assignments.map(a=><article className="surface" key={a.id}><h3>{a.name} · {a.quantity.value}支</h3><p>计划 {at(a.start)}—{at(a.end)}</p><p>已预约：{scope.bookings.filter(b=>b.assignmentId===a.id).map(b=>read.resources.find(r=>r.id===b.resourceId)?.name??'原资源未齐').join('、')}</p><p>实际开工：尚未取得本单开工回执。</p></article>)}</div>}
++ {s.role==='shop'&&<p className="sources-alert">开工前仍须核前序实际交接、质量用途、真实员工与班次资格、模具到位、材料实际可用及当前完整占用；不能把计划预约当作当前空闲。</p>}
++ <details className="sources-original"><summary>核对本岗准确安排、预留与原释放范围</summary><pre>{JSON.stringify(scope,null,2)}</pre></details>
++ {s.pending?<div className="sources-alert" role="status"><h3>原接单结果仍待核</h3><p>原编号 {s.pending.key}；只能查原接单，不再登记。</p><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'QUERY',source:read,completed:false})}>核对原接单：仍未确定</button><button className="button primary" onClick={()=>dispatch({type:'QUERY',source:read,completed:true})}>核对原接单：取得原确定回执</button></div></div>:receipt?<><p className="inline-note">{receipt.acceptedBy.displayName}已接收本岗待办：{receipt.note}。实际任务尚未完成，未生成领料或开工事实。</p><details className="sources-original"><summary>核对本岗原接单回执与待办状态</summary><pre>{JSON.stringify(receipt,null,2)}</pre></details></>:<><div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',source:read})}>核对本岗完整交接范围</button></div>{!fresh&&<p role="status">先核本次完整范围和原修订，再确认接单。</p>}<label>本岗接单说明<textarea value={s.note} maxLength={1000} onChange={e=>dispatch({type:'NOTE',value:e.target.value})}/></label><label className="sources-confirm"><input type="checkbox" checked={s.ack} disabled={!fresh||!s.canAccept} onChange={e=>dispatch({type:'ACK',value:e.target.checked})}/>确认只接收本岗待办，实际领料、受领和开工另按原件办理</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read})}>{s.role==='warehouse'?'接收本单仓储待办':'接收本单现场待办'}</button><button className="button" disabled={!fresh||!s.canAccept||!s.ack||!s.note.trim()} onClick={()=>dispatch({type:'ACCEPT',source:read,unknown:true})}>演示接单后结果未知</button></div></>}
++ {s.error&&<p className="sources-alert" role="alert">{s.error}</p>}
++ </section></>}
++ </main>;
++}
+--- productionReleasedHandoff.css.修前
++++ productionReleasedHandoff.css.修后
+@@ -0,0 +1,9 @@
++.released-source-tabs{display:flex;flex-wrap:wrap;gap:10px;margin:16px 24px 0}
++.actual-handoff .handoff-role{padding:14px 20px;margin-bottom:16px}
++.actual-handoff .handoff-role .sources-form-grid{max-width:540px;display:block}
++.actual-handoff .handoff-role .product-page-intro{margin:8px 0 0}
++.actual-handoff .handoff-operations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
++.actual-handoff .handoff-operations .surface,.actual-handoff .handoff-material{padding:16px;box-shadow:none}
++.actual-handoff .handoff-operations h3,.actual-handoff .handoff-material h3{margin:0 0 12px}
++.actual-handoff p,.actual-handoff pre{overflow-wrap:anywhere}
++@media(max-width:760px){.actual-handoff .handoff-operations{grid-template-columns:minmax(0,1fr)}.actual-handoff .handoff-role{padding:12px 16px}.actual-handoff .sources-actions{align-items:stretch}.actual-handoff button,.actual-handoff select,.released-source-tabs button{min-height:44px}.released-source-tabs{margin:12px 16px 0}.actual-handoff .sources-facts{grid-template-columns:minmax(0,1fr)}}
