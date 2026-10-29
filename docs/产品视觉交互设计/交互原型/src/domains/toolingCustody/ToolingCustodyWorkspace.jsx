@@ -127,7 +127,7 @@ export default function ToolingCustodyWorkspace() {
  {["evidence", "execute"].includes(panel) && <><p>{evidence}</p><dl className="facts"><dt>原control / head</dt><dd>{c.control ? `${c.control.id} / v${c.control.version} / ${c.control.head}` : "未知，不造版本"}</dd><dt>同原任务</dt><dd>{t ? `${t.id} / v${t.version} / ${t.state}` : "prepare前无原transfer"}<br />原dispatch={t?.dispatch || "NULL"}</dd><dt>方向 / 实际人</dt><dd>{t?.direction || c.form.direction}；发出{c.form.dispatcher} / 接收{c.form.receiver}</dd><dt>本步不授</dt><dd>technicalEligibilityEffect=unchanged、financialEffect=false；不改使用寿命或现场hold。</dd></dl>{action === "receive" && <div className="custody-self-proof"><strong>本人受领，不因角色视图获得</strong><p>本地示例只预置王工账号/员工本人对应材料DEMO-SELF-BINDING-08及实际受领凭据；当前浏览器展示不意味着真实身份或权限已验。其它人/同发出人无本包例外材料。</p><label className="custody-checkbox"><input type="checkbox" checked={c.selfProof} onChange={(e) => dispatch({ type: "selfProof", value: e.target.checked })} />已核上列预置本人绑定与实际受领材料（不生成授权）</label></div>}{panel === "evidence" ? <button type="button" className="button primary wide" onClick={() => {
     dispatch({ type: "confirm", action });
     setPanel("execute");
-  }}>已看同原对象资料，核本步效力</button> : <><p className="custody-block-reason">{issue(c, action) || "仅改变本地合成状态，不发真实命令。"}</p><button type="button" className="button primary wide" disabled={Boolean(issue(c, action))} onClick={() => {
+  }}>已查阅本次模具交接资料，核对当前办理条件</button> : <><p className="custody-block-reason">{issue(c, action) || "仅改变本地合成状态，不发真实命令。"}</p><button type="button" className="button primary wide" disabled={Boolean(issue(c, action))} onClick={() => {
     dispatch({ type: action });
     close();
   }}>模拟{labels[action]}</button><button type="button" className="button wide" onClick={() => setPanel("evidence")}>返回本步原资料</button></>}</>}
