@@ -1,0 +1,47 @@
+--- App.jsx.修前
++++ App.jsx.修后
+@@ -1,6 +1,7 @@
+ import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
+ import { House, Wrench, CalendarBlank, ClipboardText, Cube, ChartBar, ShareNetwork, Tray, GearSix, SidebarSimple, CaretRight, CaretLeft, CaretDown, X, Check, Info, Factory, Buildings, FileText, Users, ShieldCheck, Warning, ArrowRight, Sparkle, MagnifyingGlass, ArrowCounterClockwise, Clock, CheckCircle, Circle, ArrowSquareOut } from '@phosphor-icons/react';
+ import { tasks, journey, checks, scenarios } from './data/scheduling';
++import ContextHint from './shared/ContextHint';
+ import TaskJourneyWorkspace, { TaskContextBar, TaskUnavailable } from './shared/TaskJourney';
+ import { readTaskRoute } from './shared/taskRoute';
+ const RoleTaskHome = lazy(() => import('./domains/roleTaskHome/RoleTaskHome'));
+@@ -102,10 +103,10 @@
+   return route;
+ }
+ function Hint({ text, children, className='' }) {
+-  const id=React.useId(); const [dismissed,setDismissed]=useState(false); const [hovered,setHovered]=useState(false);
+-  useEffect(()=>{if(!hovered||dismissed)return;const hide=e=>{if(e.key==='Escape'){setDismissed(true);e.stopPropagation();e.preventDefault();}};document.addEventListener('keydown',hide,true);return()=>document.removeEventListener('keydown',hide,true);},[hovered,dismissed]);
+-  return <span className={`hint ${className}`} data-dismissed={dismissed||undefined} onBlur={()=>setDismissed(false)} onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>{setHovered(false);setDismissed(false);}} onKeyDown={e=>{if(e.key==='Escape'&&!dismissed){setDismissed(true);e.stopPropagation();}}}>{React.isValidElement(children)?React.cloneElement(children,{'aria-describedby':id}):children}<span id={id} role="tooltip" className="tooltip">{text}</span></span>;
++  // Preserve the host stylesheet's nav/grid/timeline wrapper layout.
++  return <ContextHint text={text} className={`hint ${className}`} style={{display:undefined}} anchorToChild>{children}</ContextHint>;
+ }
++
+ function IconButton({ icon:Icon,label,onClick,...props }) { return <Hint text={label}><button type="button" className="icon-button" aria-label={label} onClick={onClick} {...props}><Icon size={20}/></button></Hint>; }
+ function Drawer({ panel,close,children }) {
+   const node=useRef(null);
+--- shared/ContextHint.jsx.修前
++++ shared/ContextHint.jsx.修后
+@@ -2,9 +2,16 @@
+ import {createPortal} from 'react-dom';
+ import {hintPlacement} from './hintPlacement';
+ // Explanations accompany the parent control; they do not replace its visible label.
+-export default function ContextHint({text,children,className,tabIndex}){
++export default function ContextHint({text,children,className,tabIndex,style,anchorToChild=false}){
+  const id=useId(),[open,setOpen]=useState(false),anchor=useRef(null),tip=useRef(null),[position,setPosition]=useState({left:12,top:12});
+- useLayoutEffect(()=>{if(!open)return;const a=anchor.current?.getBoundingClientRect(),t=tip.current?.getBoundingClientRect();if(a&&t)setPosition(hintPlacement(a,t,{width:innerWidth,height:innerHeight}));},[open,text]);
+- useEffect(()=>{if(!open)return;const hide=()=>setOpen(false),key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();hide();}};document.addEventListener('keydown',key,true);document.addEventListener('scroll',hide,true);window.addEventListener('resize',hide);return()=>{document.removeEventListener('keydown',key,true);document.removeEventListener('scroll',hide,true);window.removeEventListener('resize',hide);};},[open]);
+- return <span ref={anchor} className={className} tabIndex={tabIndex} aria-label={tabIndex!==undefined?text:undefined} aria-describedby={tabIndex!==undefined&&open?id:undefined} style={{display:'inline-flex',minWidth:0}} onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)} onFocus={()=>setOpen(true)} onBlur={()=>setOpen(false)}>{React.cloneElement(children,{'aria-describedby':open?id:undefined})}{open&&createPortal(<span ref={tip} role="tooltip" id={id} style={{position:'fixed',left:position.left,top:position.top,pointerEvents:position.overlapsAnchor?'none':'auto',zIndex:900,width:'min(330px, calc(100vw - 24px))',boxSizing:'border-box',padding:12,borderRadius:8,background:'#233b50',color:'#fff',fontSize:13,lineHeight:1.7,boxShadow:'0 8px 24px #172d4026'}}>{text}</span>,document.body)}</span>;
++ useLayoutEffect(()=>{if(!open)return;const target=anchorToChild?(anchor.current?.contains(document.activeElement)?document.activeElement:anchor.current?.firstElementChild):anchor.current,a=target?.getBoundingClientRect(),t=tip.current?.getBoundingClientRect();if(a&&t)setPosition(hintPlacement(a,t,{width:innerWidth,height:innerHeight}));},[open,text,anchorToChild]);
++ useEffect(()=>{if(!open)return;const hide=()=>setOpen(false),key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();hide();}},scroll=()=>{
++  // Keyboard focus can scroll its own control into view. Keep that help readable.
++  if(!anchor.current?.contains(document.activeElement)){hide();return;}
++  const target=anchorToChild?(anchor.current?.contains(document.activeElement)?document.activeElement:anchor.current?.firstElementChild):anchor.current,a=target?.getBoundingClientRect(),t=tip.current?.getBoundingClientRect();
++  if(!a||!t||a.bottom<=0||a.top>=innerHeight||a.right<=0||a.left>=innerWidth){hide();return;}
++  setPosition(hintPlacement(a,t,{width:innerWidth,height:innerHeight}));
++ };document.addEventListener('keydown',key,true);document.addEventListener('scroll',scroll,true);window.addEventListener('resize',hide);return()=>{document.removeEventListener('keydown',key,true);document.removeEventListener('scroll',scroll,true);window.removeEventListener('resize',hide);};},[open,anchorToChild]);
++
++ return <span ref={anchor} className={className} tabIndex={tabIndex} aria-label={tabIndex!==undefined?text:undefined} aria-describedby={tabIndex!==undefined&&open?id:undefined} style={{display:'inline-flex',minWidth:0,...style}} onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)} onFocus={e=>{setOpen(true);if(anchorToChild&&tip.current){const a=e.target.getBoundingClientRect(),t=tip.current.getBoundingClientRect();setPosition(hintPlacement(a,t,{width:innerWidth,height:innerHeight}));}}} onBlur={e=>{if(!anchor.current?.contains(e.relatedTarget))setOpen(false);}}>{React.Children.map(children,child=>React.isValidElement(child)?React.cloneElement(child,{'aria-describedby':open?id:undefined}):child)}{open&&createPortal(<span ref={tip} role="tooltip" id={id} style={{position:'fixed',left:position.left,top:position.top,pointerEvents:position.overlapsAnchor?'none':'auto',zIndex:900,width:'min(330px, calc(100vw - 24px))',boxSizing:'border-box',padding:12,borderRadius:8,background:'#233b50',color:'#fff',fontSize:13,lineHeight:1.7,boxShadow:'0 8px 24px #172d4026'}}>{text}</span>,document.body)}</span>;
+ }

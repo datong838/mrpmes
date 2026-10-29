@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { House, Wrench, CalendarBlank, ClipboardText, Cube, ChartBar, ShareNetwork, Tray, GearSix, SidebarSimple, CaretRight, CaretLeft, CaretDown, X, Check, Info, Factory, Buildings, FileText, Users, ShieldCheck, Warning, ArrowRight, Sparkle, MagnifyingGlass, ArrowCounterClockwise, Clock, CheckCircle, Circle, ArrowSquareOut } from '@phosphor-icons/react';
 import { tasks, journey, checks, scenarios } from './data/scheduling';
+import ContextHint from './shared/ContextHint';
 import TaskJourneyWorkspace, { TaskContextBar, TaskUnavailable } from './shared/TaskJourney';
 import { readTaskRoute } from './shared/taskRoute';
 const RoleTaskHome = lazy(() => import('./domains/roleTaskHome/RoleTaskHome'));
@@ -102,10 +103,10 @@ function useHash() {
   return route;
 }
 function Hint({ text, children, className='' }) {
-  const id=React.useId(); const [dismissed,setDismissed]=useState(false); const [hovered,setHovered]=useState(false);
-  useEffect(()=>{if(!hovered||dismissed)return;const hide=e=>{if(e.key==='Escape'){setDismissed(true);e.stopPropagation();e.preventDefault();}};document.addEventListener('keydown',hide,true);return()=>document.removeEventListener('keydown',hide,true);},[hovered,dismissed]);
-  return <span className={`hint ${className}`} data-dismissed={dismissed||undefined} onBlur={()=>setDismissed(false)} onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>{setHovered(false);setDismissed(false);}} onKeyDown={e=>{if(e.key==='Escape'&&!dismissed){setDismissed(true);e.stopPropagation();}}}>{React.isValidElement(children)?React.cloneElement(children,{'aria-describedby':id}):children}<span id={id} role="tooltip" className="tooltip">{text}</span></span>;
+  // Preserve the host stylesheet's nav/grid/timeline wrapper layout.
+  return <ContextHint text={text} className={`hint ${className}`} style={{display:undefined}} anchorToChild>{children}</ContextHint>;
 }
+
 function IconButton({ icon:Icon,label,onClick,...props }) { return <Hint text={label}><button type="button" className="icon-button" aria-label={label} onClick={onClick} {...props}><Icon size={20}/></button></Hint>; }
 function Drawer({ panel,close,children }) {
   const node=useRef(null);
