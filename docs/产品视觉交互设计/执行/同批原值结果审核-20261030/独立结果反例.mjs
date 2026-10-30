@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {readStandardResultSource as sourceFor,createStandardResult as create,chooseResultScene as scene,stepStandardResult as step} from '../../交互原型/src/domains/inspection/standardTaskResultModel.js';
+const base='/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/执行/';
+const task=JSON.parse(fs.readFileSync(base+'标准到批次检验准备-20261030/05-实际六步办理原记录.json')).task,sampling=JSON.parse(fs.readFileSync(base+'同标准任务采样原值-20261030/05-实际六步采样测量原记录.json'));
+const current={...task.fixedStandard,standard:{...task.fixedStandard.standard,criterionMode:'range',required:true}};const src=sourceFor(task,sampling,current),now=Date.parse('2026-10-30T15:00:00+08:00');
+let fields={inspector:'演示实际检验丁',measurer:'演示测量丙',measuredAt:'2026-10-30T12:55',inspectedAt:'2026-10-30T13:10',calibrationCode:'CAL-VIS-030',calibrationFrom:'2026-10-30T00:00',calibrationTo:'2026-10-31T00:00',policy:'独立合成初始采用全部原测',reason:'按固定标准完整采用五个原值，保留1.20超范围值',sourceConfirmed:true,selectedPieceIds:src.rows.map(x=>x.pieceId)};
+let n=0,checks=[];
+const call=(s,a,role,e={})=>step(s,a,{source:src,fields,role,key:'key'+(++n),expectedVersion:s.version,reviewNote:'核同一原值、完整采用及校准来源，保留本批不通过事实',...e},now);
+function good(s,a,role,e={}){const r=call(s,a,role,e);assert.equal(r.ok,true,r.message);return r.state;}
+function bad(label,s,a,role,e={}){assert.equal(call(s,a,role,e).ok,false,label);checks.push(label);}
+let s=create(task);
+bad('缺真实人员声明拒绝',s,'save','compiler',{fields:{...fields,measurer:''}});
+bad('漏选超范围值拒绝',s,'save','compiler',{fields:{...fields,selectedPieceIds:fields.selectedPieceIds.slice(0,4)}});
+bad('同样件不能重复计义务',s,'save','compiler',{fields:{...fields,selectedPieceIds:[...fields.selectedPieceIds.slice(0,4),fields.selectedPieceIds[0]]}});
+bad('校准终点不含',s,'save','compiler',{fields:{...fields,calibrationTo:fields.measuredAt}});
+bad('校准不覆盖实际时刻拒绝',s,'save','compiler',{fields:{...fields,calibrationFrom:'2026-10-30T13:00'}});
+bad('测量不在物理区间拒绝',s,'save','compiler',{fields:{...fields,measuredAt:'2026-10-30T12:57'}});
+bad('不将检验时刻当测量时刻',s,'save','compiler',{fields:{...fields,inspectedAt:'2026-10-30T12:54'}});
+bad('非法日历拒绝',s,'save','compiler',{fields:{...fields,calibrationFrom:'2026-02-30T00:00'}});
+bad('移动不编制',s,'save','compiler',{endpoint:'mobile'});
+s=good(s,'save','compiler');bad('缺核对不送审',s,'submit','compiler');bad('权限不足不校验',scene(s,'denied'),'validate','compiler');
+s=good(s,'validate','compiler');s=good(s,'submit','compiler');bad('复核必须保明确意见',s,'review','reviewer',{decision:'approve',reviewNote:''});bad('编制不能代复核',s,'review','compiler',{decision:'approve'});bad('同员工不独立复核',{...s,actors:{...s.actors,reviewer:s.actors.compiler}},'review','reviewer',{decision:'approve'});
+s=good(s,'review','reviewer',{decision:'return',endpoint:'mobile'});assert.equal(s.stage,'returned');checks.push('退回保原值并重编新稿');
+s=good(s,'save','compiler');s=good(s,'validate','compiler');s=good(s,'submit','compiler');s=good(s,'review','reviewer',{decision:'approve',endpoint:'mobile'});
+bad('条件恢复不能复用旧批准',scene(scene(s,'calibration'),'ready'),'publish','publisher');bad('隔离集合不准新消费',scene(s,'quarantine'),'publish','publisher');bad('集合失效不可恢复',scene(scene(s,'invalidated'),'ready'),'publish','publisher');bad('原值变化拒绝旧批准',s,'publish','publisher',{source:{...src,sourceDigest:'changed'}});
+s=good(s,'publish','publisher',{endpoint:'web',delivery:'unknown'});bad('unknown只查原结果',s,'publish','publisher');bad('撤读不查原结果',scene(s,'read_denied'),'recover','publisher');const id=s.publication.id;s=good(s,'recover','publisher');assert.equal(s.publication.id,id);assert.equal(s.publication.resultState,'rejected');assert.equal(s.publication.rows[4].value,'1.20');assert.equal(s.publication.qualityReleased,false);assert.equal(s.publication.stockStateChanged,false);checks.push('原结果恢复保1.20不通过且不放行不改库存');bad('不覆盖已登记结果',s,'save','compiler');
+assert.throws(()=>sourceFor(task,{...sampling,pending:{key:'unknown'}},current));checks.push('未决物理原值不得冒完整来源');assert.throws(()=>sourceFor(task,{...sampling,attempt:{...sampling.attempt,status:'unknown'}},current));checks.push('实物未知不生成完整结果');assert.throws(()=>sourceFor(task,{...sampling,raw:{...sampling.raw,rows:[...sampling.raw.rows].reverse()}},current));checks.push('错样件原值对应拒绝');
+assert.throws(()=>sourceFor(task,{...sampling,collection:{...sampling.collection,methodId:'wrong'}},current));checks.push('固定方法错配拒绝');assert.throws(()=>sourceFor(task,sampling,{...current,standard:{...current.standard,sampleSize:4}}));checks.push('原标准与任务逐来源义务不一致拒绝');assert.throws(()=>sourceFor(task,{...sampling,attempt:{...sampling.attempt,effects:sampling.attempt.effects.map((x,i)=>i===0?{...x,effect:'invented'}:x)}},current));checks.push('未知物理效果码不冒已确认');
+console.log(JSON.stringify({passed:checks.length,checks},null,2));

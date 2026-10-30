@@ -35,7 +35,7 @@ const SalesOrdersWorkspace = lazy(() => import('./domains/salesOrders/SalesOrder
 const QuotationWorkspace = lazy(() => import('./domains/quotation/QuotationWorkspace'));
 const KnowledgeWikiWorkspace = lazy(() => import('./domains/knowledgeWiki/KnowledgeWikiWorkspace'));
 const QualityCaseWorkspace = lazy(() => import('./domains/qualityCase/QualityCaseWorkspace'));
-const QualityWorkspace = lazy(() => import('./domains/quality/QualityWorkspace'));
+const QualityWorkspace = lazy(() => import('./domains/quality/QualityEntry'));
 const ProcurementWorkspace = lazy(() => import('./domains/procurement/ProcurementWorkspace'));
 const PeriodCloseWorkspace = lazy(() => import('./domains/periodClose/PeriodCloseWorkspace'));
 const FinanceWorkspace = lazy(() => import('./domains/finance/FinanceWorkspace'));
