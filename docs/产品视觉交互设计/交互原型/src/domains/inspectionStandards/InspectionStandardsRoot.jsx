@@ -1,3 +1,4 @@
+import '../../shared/workspaceSourceSwitch.css';
 import MethodStandardVisualExampleWorkspace from './MethodStandardVisualExampleWorkspace.jsx';
 import MethodStandardVisualWorkspace from './MethodStandardVisualWorkspace.jsx';
 import FixedMethodHandoff from '../quality/FixedMethodHandoff.jsx';

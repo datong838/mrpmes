@@ -1,3 +1,4 @@
+import '../../shared/workspaceSourceSwitch.css';
 import React from 'react';
 import {useWorkspaceSnapshot,useWorkspaceState} from '../../shared/WorkspaceSession';
 import {readProductionPlanIntake} from '../productionSources/productionPlanIntake';
