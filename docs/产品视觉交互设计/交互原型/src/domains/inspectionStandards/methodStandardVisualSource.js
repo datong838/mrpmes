@@ -1,6 +1,8 @@
+import {readMethodStandardVisualExample} from './methodStandardVisualExample.js';
 import {readLocalEngineeringExactMethodDraft,readLocalEngineeringMethodTask} from '../engineeringBundle/localEngineeringMethodTask.js';
 import {checkSavedSamplingMethodDraft161} from '../quality/samplingMethodDraftReadCheck161.js';
 export function readMethodStandardVisualSource(handoff){
+ if(handoff?.profile==='quality.method-standard.example.1'){const value=readMethodStandardVisualExample(handoff.exampleReader);if(!value)throw Error('本独立样例会话不可达，不能从归档复生');return value;}
  if(!handoff?.task||!handoff.method?.simulation)throw Error('尚未收到本次合成固定方法');
  const state=readLocalEngineeringExactMethodDraft(handoff.task),check=checkSavedSamplingMethodDraft161(state);if(check.fingerprint!==handoff.method.sourceFingerprint)throw Error('原方法草稿已经变化，请保留标准并重核方法来源');
  const original=readLocalEngineeringMethodTask(handoff.task);if(!original?.readAllowed)throw Error('当前方法与原计量资料读取受限');
