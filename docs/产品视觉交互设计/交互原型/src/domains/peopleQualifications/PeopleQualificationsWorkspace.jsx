@@ -1,11 +1,28 @@
-import React,{useLayoutEffect,useRef} from 'react';
+import {DesignTool} from '../../shared/DesignReviewTools';
+import React,{useLayoutEffect,useRef,useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {identities} from './identities';
 import {initial,execute,names,masterDefaults,currentSegments,memberSegments,instant} from './peopleModel';
 import {Hint,Field,Read,Receipt} from './PeopleUI';
 import './people.css';
+import AssignmentCasePanel from './AssignmentCasePanel';
+import RenewalCasePanel from './RenewalCasePanel';
+import QualificationCasePanel from './QualificationCasePanel';
+import MembershipCasePanel from './MembershipCasePanel';
+import EmployeeArchiveCasePanel from './EmployeeArchiveCasePanel';
+import OrganizationCaseWorkspace from './OrganizationCasePanel';
+import PeopleFlowPanel from './PeopleFlowPanel';
 const registerAV='AV458-36e838ff3b457c700b52',resolveAV='AV458-8460028c393f71c2f110';
 export default function PeopleQualificationsWorkspace(){
+ const[view,setView]=useWorkspaceState('hr01-original-case-view-v1',()=> 'flow'),[restricted,setRestricted]=useWorkspaceState('hr01-flow-restricted-v1',()=>false),[busy,setBusy]=useState(false),[caseTarget,setCaseTarget]=useState(null);
+ const taskContent=useRef(null),pendingFocus=useRef(null);
+ const open=(key,slot,focus='heading')=>{if(restricted&&key!=='flow')return;pendingFocus.current=focus;setCaseTarget(slot?{profile:slot.split(':')[1]}:null);setView(key);};
+ useLayoutEffect(()=>{if(!pendingFocus.current)return;const target=(pendingFocus.current==='flow-entry'?taskContent.current?.querySelector('[data-people-flow-employee-entry]'):null)??taskContent.current?.querySelector('.assignment-case h1');pendingFocus.current=null;if(target){if(target.tagName==='H1')target.tabIndex=-1;target.scrollIntoView({block:'start'});target.focus({preventScroll:true});}},[view]);
+ const tasks=[['flow','人事待办与交接'],['employee','员工档案'],['organization','部门与班组'],['existing','任职变更'],['renewal','合同续签'],['qualification','资格认证'],['membership','资源成员']];
+ const selected=view==='employeeAmend'?'employee':view==='bootstrap'?'existing':view==='renewal64'?'renewal':view;
+ return <><nav className="assignment-case-tabs people-task-nav" aria-label="人事岗位任务">{tasks.map(([key,label])=><button className="button" key={key} disabled={busy||restricted&&key!=='flow'} aria-pressed={selected===key} onClick={()=>open(key)}>{label}</button>)}</nav><DesignTool title="独立案例与历史验证入口"><details className="people-validation"><summary>演示案例与验证详情</summary><p>以下保留独立案例和旧验证入口；选择案例不代表业务步骤完成。各原身份、原键和未知状态分别保留。</p><nav className="assignment-case-tabs" aria-label="人事演示案例">{[['legacy','原14身份任务区'],['existing','已有控制记录任职原包'],['bootstrap','首次控制记录任职原包'],['renewal','合同连续续签原包'],['renewal64','长合同号续签独立例'],['qualification','资格日窗认证原包'],['membership','资源成员处置原包'],['employee','新员工档案原包'],['employeeAmend','原员工归口变更原包'],['organization','部门与行政班组原包']].map(([key,label])=><button className="button" key={key} disabled={busy||restricted} aria-pressed={view===key} onClick={()=>open(key)}>{label}</button>)}</nav></details></DesignTool><div className="people-task-content" ref={taskContent}>{view==='flow'?<PeopleFlowPanel onBusyChange={setBusy} onRestrictedChange={setRestricted} onOpenCase={open}/>:view==='legacy'?<LegacyPeopleQualificationsWorkspace/>:view.startsWith('renewal')?<RenewalCasePanel key={view} profile={view==='renewal64'?'boundary64':'chain'} onBusyChange={setBusy}/>:view==='organization'?<OrganizationCaseWorkspace requestedCase={caseTarget} onBusyChange={setBusy}/>:view.startsWith('employee')?<EmployeeArchiveCasePanel key={view} profile={view==='employeeAmend'?'amend':'new'} onBusyChange={setBusy} onReturnToTasks={()=>open('flow',undefined,'flow-entry')}/>:view==='membership'?<MembershipCasePanel onBusyChange={setBusy}/>:view==='qualification'?<QualificationCasePanel onBusyChange={setBusy}/>:<AssignmentCasePanel key={view} profile={view} onBusyChange={setBusy}/>}</div></>;
+}
+function LegacyPeopleQualificationsWorkspace(){
  const[s,set]=useWorkspaceState('hr01-people-qualifications-v1',initial);const trigger=useRef(null),detail=useRef(null),stable=useRef(null),lastMessage=useRef(s.message),editTitle=useRef(null);
  useLayoutEffect(()=>{set(x=>({...x,read:{}}));},[]);
  useLayoutEffect(()=>{if(s.message&&s.message!==lastMessage.current){stable.current?.focus();stable.current?.scrollIntoView({block:'nearest'});}lastMessage.current=s.message;},[s.message]);
@@ -26,7 +43,7 @@ export default function PeopleQualificationsWorkspace(){
  const approveQualification=(unknown=false)=>run('qualification.approve','qualification',{...s.qualification,to:s.qualification.unlimited?null:s.qualification.to},unknown);
  const resolveMember=(unknown=false)=>run('resource.resolveTeamMembership','membership',{...s.membership},unknown);
  const receipt=s.receipts.find(r=>s.detail===`receipt:${r.key}`);
- return <section className="people-workspace" aria-label="人员任职合同与资格"><header className="people-heading"><div><p className="people-eyebrow">HR-01 · 人事任职与资格</p><h1>身份、任职、合同、作业资格各有依据</h1><p>先核真实员工与时间范围，再办理准确任务。行政归口不代雇主或工资归属。</p></div><span className="people-badge">具名合成资料 · 无真实请求</span></header>
+ return <section className="people-workspace" aria-label="人员任职合同与资格"><header className="people-heading"><div><p className="people-eyebrow">HR-01 · 人事任职与资格</p><h1>身份、任职、合同、作业资格各有依据</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>先核真实员工与时间范围，再办理准确任务。行政归口不代雇主或工资归属。</p></div></details></div><span className="people-badge">具名合成资料 · 无真实请求</span></header>
  <nav className="people-route" aria-label="办理前完整路线">{[['核身份与目的','员工、自然人、账号、partner不同；本人/代办另核范围'],['补齐原源与范围','完整旧任职、合同、政策、认证证据及真实雇主'],['准确修订和批准','档案/组织草稿先固定原件，发布另核批准；任务不混'],['按时间生效','任职半开时刻，资格日窗含终日/NULL，历史不可覆盖'],['交接下一责任','排程/开工另核资源资格，工资/付款各自流程']].map(([name,text],i)=><Hint key={name} text={text}><button className="people-route-step" onClick={e=>open(e,`route:${i}`)}><b>{i+1}</b><span>{name}<small>{text}</small></span><i aria-hidden>›</i></button></Hint>)}</nav>
  <div className="people-toolbar"><Field label="受准会话案例（演示范围，不是权限开关）"><select disabled={pending} value={s.actor} onChange={e=>update({actor:e.target.value,detail:''})}><option value="hr">获授人事经办 / 独立复核目的</option><option value="self">本人 · 有限摘要只读</option><option value="represented">受准代办 · 有限窗口摘要</option></select></Field><Field label="来源资料夹"><select disabled={pending} value={s.source} onChange={e=>update({source:e.target.value,detail:''})}><option value="complete">完整受准原件</option><option value="missing">旧集合/签署/证据缺页</option><option value="noRight">当前目的读取权不足</option></select></Field></div>
  {s.source==='missing'&&<p className="people-alert">原源未读齐：以下仅为已载获权摘要，不称当前完整集合；正式动作全部阻断，缺失不补0。</p>}<p className="inline-note">ROLE-20组织视图不授全工资/银行或本人独立批准权；演示会话保人事目的边界，全部真实权源与六端准入仍回可信云端。</p>
