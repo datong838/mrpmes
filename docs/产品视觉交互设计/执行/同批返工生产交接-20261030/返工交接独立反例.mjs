@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+import {createReworkHandoff as make,readReworkHandoff as read,receiveReworkHandoff as receive} from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/execution/reworkDispositionHandoff.js';
+const p='/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/执行/同批剩余缺陷多决定-20261030/';
+const q=JSON.parse(fs.readFileSync(p+'10-本批十九条含返工决定原件.json')),source={task:JSON.parse(fs.readFileSync(p+'18-本次四条检验准备原记录.json')).task,result:JSON.parse(fs.readFileSync(p+'16-本次五条结果原记录.json')).publication};
+const qualityOffer={profile:'quality.same-result.disposition.offer.1',simulation:true,resultId:q.resultId,taskId:q.taskId};
+const id=q.followupDecisions[0].id,offer=make(q,qualityOffer,id,source),before=structuredClone(q);let checks=[];
+const bad=(name,fn)=>{assert.throws(fn);checks.push(name);};
+assert.equal(offer.decisionId,id);assert.equal(offer.qualityCaseKey,'quality.same-result.disposition.case:'+q.resultId);checks.push('交接沿原批次与原决定，不另建批准或执行');
+bad('质量待核不交接',()=>make({...q,pending:{key:'pending'}},qualityOffer,id,source));bad('源读取撤回不交接',()=>make({...q,scene:'read_denied'},qualityOffer,id,source));bad('原结果不对应拒绝',()=>make(q,qualityOffer,id,{...source,result:{...source.result,id:'foreign'}}));bad('缺决定拒绝',()=>make(q,qualityOffer,'foreign',source));
+for(const [name,patch] of [['不接报废决定',{type:'scrap'}],['不接非指定工序',{purpose:'specified_customer'}],['返工须有任务',{operation:''}],['编审不能同人',{approverId:q.followupDecisions[0].compilerId}],['不能冒实际执行已发生',{physicalExecutionCreated:true}],['不能把真实运行源冒合成入口',{runtimeRegistered:true}]])bad(name,()=>make({...q,followupDecisions:[{...q.followupDecisions[0],...patch}]},qualityOffer,id,source));
+bad('固定来源被改拒绝',()=>make({...q,source:{...q.source,owner:'foreign'}},qualityOffer,id,source));bad('不是本批offer拒绝',()=>make(q,{...qualityOffer,taskId:'foreign'},id,source));
+const c=read(offer,q,source);assert.equal(c.task.id,q.taskId);assert.equal(c.decision.quantity,'10');assert.equal(c.currentIsolated,'60');checks.push('接手分量10与当前隔离60分别保留');
+bad('外批case拒绝',()=>read(offer,{...q,id:'foreign'},source));bad('交接后质量版本变化须重交',()=>read(offer,{...q,version:String(BigInt(q.version)+1n)},source));bad('交接后来源条件变化须重交',()=>read(offer,{...q,epoch:q.epoch+1},source));bad('交接后决定条件变化拒绝',()=>read(offer,{...q,followupDecisions:[{...q.followupDecisions[0],conditions:'changed'}]},source));
+const args={person:'合成工程接手人己',role:'engineer',endpoint:'desktop',confirmed:true,existing:null};
+for(const [name,patch] of [['接手人必填',{person:''}],['观察岗不接收',{role:'observer'}],['移动端只观察',{endpoint:'mobile'}],['未确认原范围不接收',{confirmed:false}],['已有原结果不重复接收',{existing:{id:'previous'}}]])bad(name,()=>receive(c,{...args,...patch}));
+const receipt=receive(c,args);assert.equal(receipt.decisionId,id);assert.equal(receipt.quantity,'10');assert.equal(receipt.operation,q.followupDecisions[0].operation);assert.equal(receipt.actualExecutionCreated,false);assert.equal(receipt.stockStateChanged,false);assert.equal(receipt.outputCreated,false);assert.equal(receipt.reinspectionCreated,false);assert.deepEqual(q,before);checks.push('接收只具名留据，原批准/结果/库存/执行均不改');
+bad('原接收后不能换人重建',()=>receive(c,{...args,person:'另一个人',existing:receipt}));
+console.log(JSON.stringify({passed:checks.length,checks},null,2));

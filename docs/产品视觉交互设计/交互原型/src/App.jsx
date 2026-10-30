@@ -45,7 +45,7 @@ const PaymentsWorkspace = lazy(() => import('./domains/payments/PaymentsWorkspac
 const ReceivingWorkspace = lazy(() => import('./domains/receiving/ReceivingWorkspace'));
 const InspectionStandardsWorkspace = lazy(() => import('./domains/inspectionStandards/InspectionStandardsRoot'));
 const SalesSettlementWorkspace = lazy(() => import('./domains/salesSettlement/SalesSettlementWorkspace'));
-const ExecutionWorkspace = lazy(() => import('./domains/execution/ExecutionWorkspace'));
+const ExecutionWorkspace = lazy(() => import('./domains/execution/ExecutionEntry'));
 const ActualObservationWorkspace = lazy(() => import('./domains/actualObservation/ActualObservationWorkspace'));
 const ReportingWorkspace = lazy(() => import('./domains/reporting/ReportingWorkspace'));
 const InventoryWorkspace = lazy(() => import('./domains/inventory/InventoryWorkspace'));

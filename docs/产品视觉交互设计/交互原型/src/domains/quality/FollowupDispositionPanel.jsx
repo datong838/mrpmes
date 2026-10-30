@@ -1,7 +1,7 @@
 import React from 'react';
 import {followupTypes,unassignedDispositionQuantity} from './followupDispositionModel.js';
 
-export default function FollowupDispositionPanel({state:s,fields:f,onEdit,canCompile,canReview,allowed,onAction,note,onNote}){
+export default function FollowupDispositionPanel({state:s,fields:f,onEdit,canCompile,canReview,allowed,onAction,onHandoff,handoffDecisionId,note,onNote}){
   const remaining=unassignedDispositionQuantity(s),d=s.followupDraft,a=s.followupApproval;
   const dirty=!!d&&!f.followupConfirmed||!!d&&[['followupType','type'],['followupQuantity','quantity'],['followupIsolated','isolated'],['followupUnassigned','unassigned'],['followupEvidence','evidence'],['followupConditions','conditions'],['followupReason','reason']].some(([key,body])=>f[key]!==d[body])||!!d&&d.type==='rework'&&f.followupOperation!==d.operation;
   const editable=canCompile&&a?.state!=='pending',current=!!d&&d.binding.epoch===s.epoch&&d.binding.releaseCount===s.releases.length;
@@ -9,7 +9,7 @@ export default function FollowupDispositionPanel({state:s,fields:f,onEdit,canCom
   return <section className="msv-card" aria-label="本批剩余缺陷处置">
     <h2>继续处置本批剩余缺陷</h2>
     <p>尚未分配处置决定：<strong>{String(remaining)}支</strong>。原让步决定及已放行分量保留；新决定不自动返工、报废、退供或解除隔离。</p>
-    {(s.followupDecisions||[]).map(x=><article className="same-followup-decision" key={x.id}><h3>{followupTypes[x.type].label} · 已批准{x.quantity}支（合成）</h3><p>{x.operation?`指定返工任务：${x.operation}`:'仅按本次批准处置用途办理。'}</p><p>{x.conditions}</p><p>{followupTypes[x.type].next}</p><details><summary>本次处置决定与批准依据</summary><dl className="same-disposition-facts"><dt>处置证据</dt><dd>{x.evidence}</dd><dt>决定原因</dt><dd>{x.reason}</dd><dt>独立审核意见</dt><dd>{x.reviewNote}</dd></dl></details></article>)}
+    {(s.followupDecisions||[]).map(x=><article className="same-followup-decision" key={x.id}><h3>{followupTypes[x.type].label} · 已批准{x.quantity}支（合成）</h3><p>{x.operation?`指定返工任务：${x.operation}`:'仅按本次批准处置用途办理。'}</p><p>{x.conditions}</p><p>{followupTypes[x.type].next}</p>{x.type==='rework'&&<div className="msv-actions"><button disabled={!canReview||!allowed} onClick={()=>onHandoff(x)}>交本次返工决定给生产工程</button>{handoffDecisionId===x.id&&<a href="#production">前往本批返工接手</a>}</div>}<details><summary>本次处置决定与批准依据</summary><dl className="same-disposition-facts"><dt>处置证据</dt><dd>{x.evidence}</dd><dt>决定原因</dt><dd>{x.reason}</dd><dt>独立审核意见</dt><dd>{x.reviewNote}</dd></dl></details></article>)}
     {remaining>0n&&<>
       <div className="msv-form"><label>本次剩余处置方式<select aria-label="本次剩余处置方式" value={f.followupType||''} disabled={!editable} onChange={e=>onEdit({followupType:e.target.value,followupOperation:'',followupConfirmed:false})}><option value="">请选择处置方式</option>{Object.entries(followupTypes).map(([key,x])=><option key={key} value={key}>{x.label}</option>)}</select></label>
         {input('followupQuantity','本次剩余处置支数',{inputMode:'numeric',maxLength:9})}

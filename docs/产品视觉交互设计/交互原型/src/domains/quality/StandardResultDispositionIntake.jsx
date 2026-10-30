@@ -1,9 +1,7 @@
+import {readSameResultDispositionSource} from './sameResultDispositionSource.js';
 import {followupProgressLabel} from './followupDispositionModel.js';
 import React,{useEffect,useState} from 'react';
 import {useWorkspaceSnapshot,useWorkspaceState} from '../../shared/WorkspaceSession';
-import {readPublishedStandard} from '../inspection/publishedStandardInspectionModel.js';
-import {readMethodStandardVisualSource} from '../inspectionStandards/methodStandardVisualSource.js';
-import {readStandardResultSource} from '../inspection/standardTaskResultModel.js';
 import '../inspectionStandards/methodStandardVisual.css';
 import SameResultDisposition from './SameResultDisposition';
 import {dispositionStages} from './sameResultDispositionModel.js';
@@ -12,7 +10,7 @@ export default function StandardResultDispositionIntake({offer}){
  const [workView,setWorkView]=useWorkspaceState('quality.same-result.disposition.view:'+ (offer?.resultId||'missing'),false);
  const producer=useWorkspaceSnapshot(offer?.producerKey||'quality.missing-result'),sampling=useWorkspaceSnapshot(offer?.samplingKey||'quality.missing-sampling'),preparation=useWorkspaceSnapshot(offer?.preparationKey||'quality.missing-preparation'),standard=useWorkspaceSnapshot(offer?.upstream?.producerKey||'quality.missing-standard');
  const [received,setReceived]=useWorkspaceState('quality.same-result.disposition.intake:'+ (offer?.resultId||'missing'),null),[person,setPerson]=useState(''),[source,setSource]=useState(null),[checking,setChecking]=useState(true),[error,setError]=useState(''),[tick,setTick]=useState(0);
- const read=()=>{if(!offer?.simulation||offer.profile!=='quality.same-result.disposition.offer.1')throw Error('尚无本批结果交接');const p=producer?.case,r=p?.publication,t=preparation?.case?.task;if(!r||p.stage!=='published'||p.pending||p.scene!=='ready'||p.invalidated||r.id!==offer.resultId||r.taskId!==offer.taskId||r.resultState!=='rejected'||!t||t.id!==r.taskId)throw Error('本次不通过原结果待核、读取受限或已不能新消费');const current=readPublishedStandard(offer.upstream,standard,readMethodStandardVisualSource(offer.upstream.upstreamHandoff)),raw=readStandardResultSource(t,sampling?.case,current);if(raw.sourceDigest!==r.sourceDigest||raw.rawId!==r.rawId)throw Error('原测量与本批结果来源已变化，先处理原任务');return {task:t,result:r};};
+ const read=()=>readSameResultDispositionSource(offer,{producer,sampling,preparation,standard});
  useEffect(()=>{let live=true;setChecking(true);const id=requestAnimationFrame(()=>{try{const c=read();if(live){setSource(c);setError('');}}catch(e){if(live){setSource(null);setError(e.message);}}finally{if(live)setChecking(false);}});return()=>{live=false;cancelAnimationFrame(id);};},[offer,producer,sampling,preparation,standard,tick]);
  const receive=()=>{try{const c=read();if(!person.trim()||person.length>100)throw Error('填写本次合成质量接手人，最多100字');if(received)return;setReceived({simulation:true,runtimeRegistered:false,resultId:c.result.id,taskId:c.task.id,person,at:new Date().toISOString(),status:'awaiting_disposition_sources',stockStateChanged:false,qualityReleased:false});}catch(e){setError(e.message);}};
  if(workView&&source&&received)return <SameResultDisposition source={source} readCurrent={read} onBack={()=>setWorkView(false)}/>;
