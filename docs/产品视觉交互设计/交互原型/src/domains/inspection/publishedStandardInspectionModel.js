@@ -10,7 +10,7 @@ export function readPublishedStandard(offer,producer,source){
  need(s.simulation&&!s.runtimeRegistered&&p.simulation&&p.methodRevisionId===s.methodId,'本入口只接明示合成标准及同一固定方法');
  need(['ready','suspended'].includes(s.scene)&&['active','suspended'].includes(s.methodStatus),'当前固定方法或来源已变化，先回标准页核对');
  need(p.body?.samplingMethods?.selectionPolicyCode==='default_only'&&p.body.samplingMethods.methods.length===1&&p.body.samplingMethods.methods[0].methodRevisionId===p.methodRevisionId,'本次固定默认方法与标准不一致');
- return {caseId:s.id,publicationId:p.planSetRevisionId,publicationDigest:digest(p),standard:copy(p.body),methodId:p.methodRevisionId,methodStatus:s.methodStatus,sourceEpoch:s.epoch,unitLabel:s.unitLabel,sourceFingerprint:s.sourceFingerprint};
+ return {caseId:s.id,publicationId:p.planSetRevisionId,publicationDigest:digest(p),standard:copy(p.body),methodId:p.methodRevisionId,methodStatus:s.methodStatus,method:copy(s.methodSource?.body||null),sourceEpoch:s.epoch,unitLabel:s.unitLabel,sourceFingerprint:s.sourceFingerprint};
 }
 export const createStandardPreparation=()=>({profile:'quality.published-standard.preparation.visual.1',simulation:true,runtimeRegistered:false,businessFactsWritten:false,id:crypto.randomUUID(),stage:'editing',scene:'ready',epoch:0,version:'0',body:null,validation:null,approval:null,task:null,pending:null,records:[],actors:{compiler:crypto.randomUUID(),reviewer:crypto.randomUUID(),executor:crypto.randomUUID()}});
 export function choosePreparationScene(state,scene){need(Object.hasOwn(preparationScenes,scene),'未知准备情境');return {...copy(state),scene,epoch:state.epoch+(scene!==state.scene?1:0)};}
