@@ -4,7 +4,7 @@ const text=(v,label,max=500)=>need(typeof v==='string'&&v.trim()&&v.length<=max,
 const positive=v=>typeof v==='string'&&/^(0|[1-9]\d{0,13})(\.\d{1,6})?$/.test(v)&&/[1-9]/.test(v);
 const employee=v=>typeof v==='string'?v.trim().toUpperCase():'';
 export const preparationKinds={equipment:'设备',mold:'模具/工装',person:'人员资源',pool:'能力池'};
-export const preparationStages={editing:'返工准备待编制',saved:'准备稿已保存，待核对',validated:'准备稿已核，待送审',submitted:'返工准备待独立复核',approved:'准备稿已批准，尚未正式派工'};
+export const preparationStages={editing:'返工准备待编制',saved:'准备稿已保存，待核对',validated:'准备稿已核，待送审',submitted:'返工准备待独立复核',approved:'准备稿已批准；安排进度见下方'};
 export function emptyReworkPreparation(){return {version:'0',draftVersion:'0',stage:'editing',body:null,validation:null,approval:null,approvedRevisions:[],records:[],pending:null,simulation:true,runtimeRegistered:false};}
 export function emptyPreparationFields(){return {quantity:'',routeRevision:'',parameterRevision:'',sopRevision:'',bomRevision:'',plannedEmployee:'',qualificationEvidence:'',startsAt:'',endsAt:'',resourceMode:'',resourcePolicy:'',resources:[],materialMode:'',noMaterialPolicy:'',materials:[],sourceCustodyEvidence:'',reinspectionPlan:'',reason:'',confirmed:false,confirmationBinding:''};}
 export function preparationBinding(current,receipt){
