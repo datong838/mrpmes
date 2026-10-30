@@ -1,10 +1,10 @@
-import React,{useState} from 'react';
+import React,{useState,useEffect} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {emptyReworkMaterialIssue,emptyReworkIssueFacts,emptyReworkIssueRequest,reworkIssueSource,reworkIssueCurrent,stepReworkMaterialIssue} from './reworkMaterialIssueModel.js';
-export default function ReworkMaterialIssue({release,snapshot,reservation,readCurrent,canWrite}){
+export default function ReworkMaterialIssue({release,snapshot,reservation,readCurrent,canWrite,onCurrent}){
  const source=reworkIssueSource(release,snapshot,reservation);
  const [saved,setSaved]=useWorkspaceState('production.rework.issue:'+reservation.id,()=>({state:emptyReworkMaterialIssue(),facts:emptyReworkIssueFacts(),request:emptyReworkIssueRequest(),role:'warehouse',actor:'',canRead:true,unknown:false}));
- const [error,setError]=useState('');const s=saved.state,f=saved.facts,r=saved.request,pending=!!s.pending;let current=null,problem='';try{current=reworkIssueCurrent(s,source,f);}catch(e){problem=e.message;}
+ const [error,setError]=useState('');useEffect(()=>{onCurrent?.(reservation.id,{state:saved.state,facts:saved.facts,canRead:saved.canRead});},[saved.state,saved.facts,saved.canRead,reservation.id,onCurrent]);const s=saved.state,f=saved.facts,r=saved.request,pending=!!s.pending;let current=null,problem='';try{current=reworkIssueCurrent(s,source,f);}catch(e){problem=e.message;}
  const edit=(part,patch)=>{setSaved({...saved,[part]:{...saved[part],...patch},state:{...s,read:null,acceptance:null}});setError('');};
  const run=action=>{try{readCurrent();const out=stepReworkMaterialIssue(s,action,{source,facts:f,request:r,role:saved.role,actor:saved.actor,canRead:saved.canRead,canWrite,unknown:saved.unknown});if(!out.ok)throw Error(out.message);setSaved({...saved,state:out.state,...(action==='issue'?{request:{...r,quantity:'',measurementRevision:'',measurementDigest:'',physicalScope:'',reason:''}}:{})});setError('');}catch(e){setError(e.message);}};
  const field=(part,key,label,type='text')=>{const value=(part==='facts'?f:r)[key],locked=pending||(part==='facts'&&!!s.baseline)||saved.role!=='warehouse'||!canWrite;return <label>{label}{locked?<p aria-label={label} className="rework-preparation-readonly">{value||'尚未填写'}</p>:<input aria-label={label} type={type} value={value} onChange={e=>edit(part,{[key]:e.target.value})}/>}</label>;};
