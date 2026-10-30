@@ -1,10 +1,11 @@
+import MethodReleaseVisualPanel from '../quality/MethodReleaseVisualPanel.jsx';
 import React,{useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {readVerifiedMethodSopOriginal161} from './methodSopByteReader161.js';
 import {initialSopPublicationScenario,stepSopPublicationScenario,selectSopPublicationScene,sopPublicationScenes,sopPublicationStages} from './sopPublicationScenarioModel.js';
 const labels={save:'保存发布申请',validate:'校验发布申请',submit:'送独立审核',review:'独立审核',publish:'文控发布',consume:'后岗核固定版'},responsibility={editing:'编制岗填写阅读范围和有效期。',draft:'编制岗校验当前完整申请。',validated:'编制岗送独立审核。',submitted:'切换独立审核岗，核正文、范围和有效期。',returned:'编制岗完整补正后重新校验、送审。',rejected:'本申请已拒绝，保留原决定。',approved:'切换签发岗，核当前来源和批准后发布。',published:'切换编制岗，核后岗收到的固定规程版本。',received:'固定引用交接已核；不自动发布检验方法。'};
 const wall=iso=>iso?new Date(Date.parse(iso)+28800000).toISOString().slice(0,16):'',instant=value=>value?new Date(value+':00+08:00').toISOString():'';
-export default function SopPublicationScenario({byteOwner,methodId,readAllowed,verified,role,endpoint,delivery}){
+export default function SopPublicationScenario({instruments,task,byteOwner,methodId,readAllowed,verified,role,endpoint,delivery}){
  const [saved,setSaved]=useWorkspaceState('quality.sop-publication-visual:'+methodId,()=>({case:null,fields:null,archives:[]})),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const s=saved.case,fields=saved.fields,hidden=!readAllowed||s?.scene==='read_denied',pending=!!s?.pending,dirty=!!s?.fields&&JSON.stringify(fields)!==JSON.stringify(s.fields);
  const original=()=>{const o=readVerifiedMethodSopOriginal161(byteOwner);if(!o)throw Error('本稿规程原文当前不可读，请先完成原文字节核对。');if(s&&(o.revisionId!==s.source.revisionId||o.sha256!==s.source.sha256))throw Error('本稿操作规程已变化，请保留本申请并重新核规程。');return o;};
@@ -25,6 +26,7 @@ export default function SopPublicationScenario({byteOwner,methodId,readAllowed,v
  {!pending&&<details><summary>本申请原文、冻结版本与合成结果（{s.results.length}）</summary><pre>{JSON.stringify({simulation:true,runtimeRegistered:false,businessFactsWritten:false,profile:s.profile,source:s.source,draftVersion:s.draftVersion,body:s.body,approval:s.approval,handoff:s.handoff,results:s.results,previousCases:saved.archives},null,2)}</pre></details>}
  </>}
  </>}{!hidden&&notice&&<p role="status">{notice}</p>}{!hidden&&error&&<p role="alert" className="emt-error">{error}</p>}
+ {!hidden&&s?.stage==='received'&&!pending&&<MethodReleaseVisualPanel instruments={instruments} task={task} sop={s} role={role} endpoint={endpoint} delivery={delivery} readAllowed={readAllowed}/>}
  <details><summary>原型与工程交付边界</summary><p>当前是按准确合同组织的合成业务交互。扫描、不可变封存、当前来源与权限服务、批准和发布登记须由工程实现；本演练不写回原方法，不声称生产发布已运行。原有文档依赖仍须按实际业务逐项提供，本案例不证明依赖集合完整。</p></details>
  </section>;
 }
