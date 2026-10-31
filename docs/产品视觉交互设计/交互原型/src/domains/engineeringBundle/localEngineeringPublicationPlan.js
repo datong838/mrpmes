@@ -2,6 +2,9 @@ import {engineeringCanonical as canonical,engineeringDigest as digest} from './l
 import {decodeEngineeringSourceArchive} from './localEngineeringSourceArchive.js';
 import {engineeringRowErrors} from './localEngineeringRows.js';
 import {digest as profileDigest} from '../parameterProfiles/profileHash.js';
+import {localEngineeringMethodRowErrors} from './localEngineeringMethodRows.js';
+import {localEngineeringPublicationRowErrors} from './localEngineeringPublicationRows.js';
+import {localEngineeringSchemaErrors} from './localEngineeringSchema.js';
 
 export const ENGINEERING_MAPPING_KINDS=Object.freeze(['spec_parameter','route_step','bom_line','bom_resolution','quality_group','quality_group_plan','quality_standard']);
 const same=(a,b)=>canonical(a)===canonical(b),roles=['spec','route','bom','quality'];
@@ -24,6 +27,22 @@ function inspectPublishedProfile(doc,steps,tenantId){
  const used=steps.filter(s=>s.parameterProfileRevisionId===root.id);
  need(projection.stepMappings.length===used.length&&new Set(projection.stepMappings.map(x=>x.clientLineKey)).size===used.length,'complete_profile_step_mappings_required');
  for(const step of used){const mappings=projection.stepMappings.find(x=>x.clientLineKey===step.clientLineKey);need(mappings?.state==='fixed_received'&&mappings.profileRevisionId===root.id&&mappings.contentDigest===p.contentDigest&&mappings.mappings.length===step.parameters.length,'exact_profile_step_mapping_required');for(const value of step.parameters){const found=mappings.mappings.filter(m=>m.definitionId===value.definitionId&&m.definitionRevisionId===value.definitionRevisionId),row=rows.find(r=>r.definition_id===value.definitionId);need(found.length===1&&row&&found[0].profileMemberId===row.id&&found[0].required===row.required,'profile_parameter_member_identity_mismatch');}}
+ return true;
+}
+function inspectPublishedMethod(doc,tenantId){
+ const p=doc.sourceProjection;if(!p)return false;
+ need(p.kind==='actual_received_fixed_method_projection','known_method_publication_projection_required');
+ // Earlier projections retained only a method ID and digest. Keep those as
+ // historical lineage; complete materialization needs the full real proof.
+ if(!p.row||!p.samplePieceUnit||!p.birth)return false;
+ const m=p.row,unit=p.samplePieceUnit,b=p.birth;
+ need(!localEngineeringMethodRowErrors('quality_sampling_method_revision',m).length&&!localEngineeringMethodRowErrors('quality_sampling_method_control',p.control).length&&!localEngineeringPublicationRowErrors('uom',unit).length,'complete_typed_method_source_rows_required');
+ need(m.id===doc.revisionId&&m.id===p.methodId&&m.tenant_id===tenantId&&p.control.method_revision_id===m.id&&p.control.tenant_id===tenantId&&p.control.status===doc.control.state&&p.control.lifecycle_version===doc.control.version&&['active','suspended'].includes(p.control.status)&&unit.id===m.sample_piece_uom_id&&unit.tenant_id===tenantId&&unit.dimension==='count','fixed_method_unit_control_scope_mismatch');
+ need(m.content_digest===p.contentDigest&&digest(p.fixedContent)===m.content_digest&&same(p.formalSource.method,m)&&same(p.formalSource.instruments,p.instruments)&&same(p.formalSource.sopRef,p.fixedContent.sopRef)&&p.formalSource.sopRef.documentRevisionId===m.sop_document_revision_id&&p.sopRevisionId===m.sop_document_revision_id&&p.formalRegistry.row.id===m.source_schema_revision_id&&!localEngineeringSchemaErrors(p.formalRegistry.row.schema_document,p.formalSource).length,'method_fixed_content_or_registry_mismatch');
+ need(new Set(p.instruments.map(x=>x.id)).size===p.instruments.length&&new Set(p.instruments.map(x=>x.instrument_id)).size===p.instruments.length&&p.instruments.every(x=>!localEngineeringMethodRowErrors('quality_sampling_method_instrument',x).length&&x.method_revision_id===m.id&&x.tenant_id===tenantId)&&(!m.requires_instrument||p.instruments.length>0),'complete_fixed_method_instruments_required');
+ need(p.subject.id===m.formal_subject_id&&p.subject.object_id===m.id&&p.subject.subject_kind==='quality_sampling_method_revision'&&p.subject.tenant_id===tenantId&&m.applicable_value_kinds.includes(doc.body.valueKind)&&m.destructive===doc.body.destructive,'method_subject_or_value_kind_mismatch');
+ need(b.conversion.id===m.conversion_id&&b.conversion.draft_id===m.source_draft_id&&b.conversion.draft_revision_id===m.source_draft_revision_id&&b.conversion.receipt_id===m.receipt_id&&b.conversion.formal_subject_id===m.formal_subject_id&&b.receipt.id===m.receipt_id&&b.claim.ordinary_conversion_id===m.conversion_id&&b.claim.formal_subject_id===m.formal_subject_id&&b.claim.draft_id===m.source_draft_id&&b.claim.draft_revision_id===m.source_draft_revision_id&&b.approval.id===m.approval_id&&b.approval.status==='approved'&&b.step.instance_id===b.approval.id&&b.step.decision==='approved'&&b.step.assignee_id!==b.approval.requester_id&&b.approvalBinding.id===m.approval_binding_id&&b.approvalBinding.approval_id===m.approval_id&&b.approvalBinding.state==='consumed','method_actual_publication_birth_mismatch');
+ need(p.consumption.methodRowDigest===digest(m)&&p.consumption.memberSetDigest===digest(p.instruments)&&p.consumption.controlDigest===digest(p.control)&&p.consumption.fixedContentDigest===m.content_digest,'method_consumption_proof_mismatch');
  return true;
 }
 /** Complete source-to-result obligations, without allocating formal IDs or changing
@@ -83,7 +102,7 @@ export function planLocalEngineeringPublicationSources(bundle,source){
  const profileIds=[...new Set(route.body.steps.map(s=>s.parameterProfileRevisionId))];
  for(const id of profileIds){const doc=documents.find(d=>d.kind==='native_parameter_profile'&&d.body.nativeRevisionId===id);need(doc,'route_profile_original_missing');if(inspectPublishedProfile(doc,route.body.steps,bundle.bundleRow.tenant_id))continue;const usedBy=route.body.steps.flatMap((s,i)=>s.parameterProfileRevisionId===id?[`路线第${i+1}步（${s.clientLineKey}）`]:[]);issues.push({code:'profile_member_publication_proof_required',area:'工序参数',subjectLabel:usedBy.join('、'),sourceRevisionId:id,message:'工序参数配置缺少已发布成员的完整原记录，暂不能建立发布对应关系。',nextAction:'由工艺编制岗位接入该版参数配置的发布原件，再核对路线所用成员。'});}
  const methodIds=[...new Set(quality.body.groups.flatMap(g=>(g.standards||[]).flatMap(s=>s.samplingMethods.methods.map(m=>m.methodRevisionId))))];
- for(const id of methodIds){const doc=documents.find(d=>d.kind==='sampling_method'&&d.revisionId===id);need(doc,'fixed_sampling_method_original_missing');if(doc.sourceProjection?.kind!=='actual_received_fixed_method_projection')issues.push({code:'fixed_method_publication_proof_required',area:'检验方法',subjectLabel:doc.body.label,sourceRevisionId:id,message:'本版检验方法当前是计划说明，缺少已发布方法及样本计量单位的原记录。',nextAction:'由检验方法编制岗位完成方法审核发布，再将该固定版本交给检验标准使用。'});}
+ for(const id of methodIds){const doc=documents.find(d=>d.kind==='sampling_method'&&d.revisionId===id);need(doc,'fixed_sampling_method_original_missing');if(!inspectPublishedMethod(doc,bundle.bundleRow.tenant_id))issues.push({code:'fixed_method_publication_proof_required',area:'检验方法',subjectLabel:doc.body.label,sourceRevisionId:id,message:'本版检验方法缺少完整的已发布方法及样本计量单位原记录。',nextAction:'由检验方法编制岗位核对方法发布原件及样本单位，再将该固定版本交给检验标准使用。'});}
  const counts=Object.fromEntries(ENGINEERING_MAPPING_KINDS.map(k=>[k,mappings.filter(m=>m.mappingKind===k).length]));
  return {profile:'engineering.bundle.publication-source-plan.local.1',bundleRevisionId:bundle.bundleRow.id,bundleDigest:bundle.bundleRow.bundle_digest,sourceCount:allSourceIds.size,mappingCount:mappings.length,mappingCounts:counts,mappings,issues,outcome:issues.length?'incomplete':'source_plan_complete',formalMappingCreated:false,formalRootsCreated:false,publicationAuthorized:false,sourceQualified:false,scope:'complete source obligations only; final source/actor/report/approval, native allocations and atomic publication remain distinct'};
 }

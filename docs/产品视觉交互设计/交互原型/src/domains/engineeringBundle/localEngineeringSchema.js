@@ -3,6 +3,17 @@ import {isCalendarDate,isOffsetDateTime} from '../../shared/calendarTime.js';
 // This is a named local codec; it does not confer global execution admission.
 const canon=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(canon).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join(',')+'}';
 const eq=(a,b)=>canon(a)===canon(b),obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+// Necessary conditions only. A surviving union branch still goes through the
+// full interpreter, including unsupported vocabulary and all nested guards.
+// JSON object properties apply only to objects; absent optional tags cannot be
+// used to eliminate a branch. oneOf still counts every possible matching branch.
+function possibleBranch(schema,value){
+ if(schema===false)return false;if(schema===true)return true;
+ if(Object.hasOwn(schema,'const')&&!eq(schema.const,value))return false;
+ if(schema.type){const t=schema.type,ok=t==='object'?obj(value):t==='array'?Array.isArray(value):t==='integer'?Number.isSafeInteger(value):t==='null'?value===null:typeof value===t;if(!ok)return false;}
+ if(obj(value)&&schema.properties)for(const[key,rule]of Object.entries(schema.properties))if(Object.hasOwn(value,key)&&rule&&typeof rule==='object'&&Object.hasOwn(rule,'const')&&!eq(rule.const,value[key]))return false;
+ return true;
+}
 export function localEngineeringSchemaErrors(schema,value,path='$'){
  const e=[],test=(s,v)=>localEngineeringSchemaErrors(s,v,path).length===0;
  if(schema===false)return [path+': false schema'];if(schema===true)return [];
@@ -30,8 +41,8 @@ export function localEngineeringSchemaErrors(schema,value,path='$'){
   for(let i=0;i<value.length;i++){if(!Object.hasOwn(value,i))e.push(path+'['+i+']: missing array position');else if(schema.items)e.push(...localEngineeringSchemaErrors(schema.items,value[i],path+'['+i+']'));}
  }
  if(schema.allOf)for(const s of schema.allOf)e.push(...localEngineeringSchemaErrors(s,value,path));
- if(schema.anyOf&&!schema.anyOf.some(s=>test(s,value)))e.push(path+': anyOf');
- if(schema.oneOf&&schema.oneOf.filter(s=>test(s,value)).length!==1)e.push(path+': oneOf');
+ if(schema.anyOf&&!schema.anyOf.some(s=>possibleBranch(s,value)&&test(s,value)))e.push(path+': anyOf');
+ if(schema.oneOf&&schema.oneOf.filter(s=>possibleBranch(s,value)&&test(s,value)).length!==1)e.push(path+': oneOf');
  if(schema.not&&test(schema.not,value))e.push(path+': not');
  if(schema.if){const branch=test(schema.if,value)?schema.then:schema.else;if(branch)e.push(...localEngineeringSchemaErrors(branch,value,path));}
  return e;
