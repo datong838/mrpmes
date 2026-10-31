@@ -1,5 +1,5 @@
 import './nativeEngineeringMaterialsPanel.css';
-import React,{useState,useRef,useEffect} from 'react';
+import React,{useState,useRef,useEffect,useMemo} from 'react';
 import {DesignTool} from '../../shared/DesignReviewTools';
 import {readNativeEngineeringMaterialTask,runNativeEngineeringMaterialTask} from './localEngineeringMethodTask.js';
 const names={native_unit_observation:'计量单位依据',native_parameter_definition:'技术参数定义',native_operation_observation:'工序类型依据',native_parameter_profile:'工序参数适用清单',native_drawing_observation:'图纸说明依据',native_draft_policy:'草稿编制规则',native_spec_policy:'产品规格编制要求',native_material_observation:'用料物料依据',native_bom_quantity_policy:'用量计算规则',native_terminal_input_policy:'末级投料规则'};
@@ -14,18 +14,18 @@ function Fields({value,onChange,disabled,path=''}){
  if(typeof value==='boolean')return <select aria-label={labels[path]||'业务选择'} disabled={disabled} value={String(value)} onChange={e=>onChange(e.target.value==='true')}><option value="true">是</option><option value="false">否</option></select>;
  if(value===null)return <span>未限定</span>;
  if(typeof value==='number')return <input aria-label={labels[path]||'业务数值'} inputMode="numeric" disabled={disabled} value={value} onChange={e=>{if(/^\d+$/.test(e.target.value))onChange(Number(e.target.value));}}/>;
- if(Object.hasOwn(values,value))return <span>{values[value]}</span>;
+ if(Object.hasOwn(values,value)&&!['code','label','title','bodyText'].includes(path))return <span>{values[value]}</span>;
  return <textarea aria-label={labels[path]||'业务原文'} disabled={disabled} value={String(value)} onChange={e=>onChange(e.target.value)}/>;
 }
-export default function NativeEngineeringMaterialsPanel({task}){
+export default function NativeEngineeringMaterialsPanel({task,sourceObservation}){
  const [tick,refresh]=useState(0),[selected,choose]=useState(null),[body,setBody]=useState(null),[reason,setReason]=useState(''),[read,setRead]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),running=useRef(false);
- const view=readNativeEngineeringMaterialTask(task),row=view.rows.find(x=>x.index===selected),original=row?.original;
+ const view=useMemo(()=>readNativeEngineeringMaterialTask(task),[task,tick,sourceObservation]),row=view.rows.find(x=>x.index===selected),original=row?.original;
  useEffect(()=>{setRead(false);setReason('');},[view.role,view.current]);
  const blocked=busy||!view.current,editable=!blocked&&view.role==='author'&&(!original||original.state==='rejected');
  const select=x=>{choose(x.index);setBody(structuredClone(x.original?.body||x.proposedBody));setReason('');setRead(false);setError('');};
  const act=action=>{if(running.current)return;running.current=true;setBusy(true);setError('');try{const result=runNativeEngineeringMaterialTask(task,action,{index:selected,body,reason:action==='issue'?'签发已独立审核的固定原稿':reason});if(!result.ok){const dependency=result.issues?.find(x=>x.startsWith('issued_native_dependency_missing:'))?.split(':')[1];setError(dependency?'请先完成'+(names[dependency]||'前置依据')+'的编制、独立审核与签发，再办理本项。':'本次未完成，请核对当前岗位、原文、前置签发依据和办理原因。');}else{setRead(false);setReason('');}refresh(x=>x+1);}finally{running.current=false;setBusy(false);}};
  return <details className="emt-card nem"><summary>工程引用依据：单位、参数、工序、图纸与用料规则</summary><p>按本次技术规格、路线和用料清单逐项核定依据。编制、独立审核、签发分别办理；已有方法定义继续保留。</p>{!view.current&&<p role="status">当前来源或读取权限尚未核齐，请返回三份原稿核对；已有记录保留。</p>}
- <div className="emt-table-scroll"><table><thead><tr><th>依据类型</th><th>名称</th><th>办理状态</th><th>查看</th></tr></thead><tbody>{view.rows.map(x=><tr key={x.index}><td>{names[x.kind]||'工程依据'}</td><td>{title(x)}</td><td>{x.original?states[x.original.state]||'状态待核':'待编制'}</td><td><button onClick={()=>select(x)} disabled={busy}>核对第{x.index+1}项依据</button></td></tr>)}</tbody></table></div>
+ <p role="status">本次依据共{view.rows.length}项，已签发{view.rows.filter(x=>x.original?.state==='issued').length}项，待办理{view.rows.filter(x=>x.original?.state!=='issued').length}项。</p><div className="emt-table-scroll"><table><thead><tr><th>依据类型</th><th>名称</th><th>办理状态</th><th>查看</th></tr></thead><tbody>{view.rows.map(x=><tr key={x.index}><td>{names[x.kind]||'工程依据'}</td><td>{title(x)}</td><td>{x.original?states[x.original.state]||'状态待核':'待编制'}</td><td><button onClick={()=>select(x)} disabled={busy}>核对第{x.index+1}项依据</button></td></tr>)}</tbody></table></div>
  {row&&<section aria-label="当前工程引用依据"><h4>{names[row.kind]} · 第{selected+1}项</h4><Fields value={body} disabled={!editable} onChange={v=>{setBody(v);setRead(false);}}/><p>所属技术规格、工艺路线、原参数标识与版本按当前引用固定，不能在此更换。</p><label className="nem-ack"><input type="checkbox" checked={read} disabled={blocked} onChange={e=>setRead(e.target.checked)}/>已逐项核对本项原文、适用范围与当前引用</label>{view.role!=='issuer'&&<label className="emt-field">本次办理意见<textarea aria-label="工程依据办理意见" value={reason} disabled={blocked} onChange={e=>{setReason(e.target.value);setRead(false);}}/></label>}
  <div className="emt-actions"><button disabled={!editable||!read||!reason.trim()} onClick={()=>act('draft')}>{original?.state==='rejected'?'保存补正后的新依据稿':'保存本项依据稿'}</button><button disabled={blocked||view.role!=='reviewer'||original?.state!=='draft'||!read||!reason.trim()} onClick={()=>act('review')}>独立审核本项依据</button><button disabled={blocked||view.role!=='reviewer'||original?.state!=='draft'||!read||!reason.trim()} onClick={()=>act('reject')}>退回补正</button><button disabled={blocked||view.role!=='issuer'||original?.state!=='reviewed'||!read} onClick={()=>act('issue')}>签发本项依据</button></div>{original&&<p role="status">当前：{states[original.state]}；原编制、审核和签发记录分别保留。</p>}<DesignTool title="本项固定引用与实际原件"><p>具名LOCAL受控解释，非原生历史补造或企业准入；签发不等整包通过。</p><pre>{JSON.stringify({candidate:row.proposedBody,original},null,2)}</pre></DesignTool></section>}{error&&<p role="alert">{error}</p>}<DesignTool title="工程依据来源与办理历史"><pre>{JSON.stringify({state:view.state,history:view.history,enterpriseIssued:view.enterpriseIssued,tick},null,2)}</pre></DesignTool></details>;
 }
