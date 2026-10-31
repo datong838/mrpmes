@@ -1,3 +1,4 @@
+import {DesignTool} from '../../shared/DesignReviewTools';
 import SameOrderOutputPlan from './SameOrderOutputPlan';
 import React,{useLayoutEffect,useState,useRef} from 'react';
 import {useWorkspaceReducer,useWorkspaceState,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
@@ -34,7 +35,8 @@ function IndependentReportingWorkspace(){const[s,dispatch]=useWorkspaceReducer('
 }
 
 export default function ReportingWorkspace(){
- const production=useWorkspaceSnapshot('pln01-production-sources-v1');
- const[mode,setMode]=useWorkspaceState('shop02-source-mode.v1',()=>production?.released?'sameOrder':'independent');
- return <><nav className="business-work-areas" aria-label="报工来源"><button type="button" aria-pressed={mode==='sameOrder'} onClick={()=>setMode('sameOrder')}>本会话原生产单</button><button type="button" aria-pressed={mode==='independent'} onClick={()=>setMode('independent')}>查看独立报工案例</button></nav><section hidden={mode!=='sameOrder'}><SameOrderOutputPlan/></section><section hidden={mode!=='independent'}><IndependentReportingWorkspace/></section></>;
+ const [mode,setMode]=useWorkspaceState('shop02-source-mode.v1','sameOrder');
+ const showIndependent=new URLSearchParams(window.location.search).get('designReview')==='1'&&mode==='independent';
+ const activeMode=['sameOrder','draft','correction'].includes(mode)?mode:showIndependent?'independent':'sameOrder';
+ return <><nav className="business-work-areas" aria-label="报工工作区">{[['sameOrder','生产单实际报工'],['draft','编制报工草稿'],['correction','原报告更正']].map(([id,name])=><button type="button" key={id} aria-pressed={activeMode===id} onClick={()=>setMode(id)}>{name}</button>)}</nav><DesignTool title="独立报工案例来源"><button className="button" onClick={()=>setMode('independent')}>查看独立报工案例</button><p>独立案例不借本单执行、产出要求或材料份额；正常业务草稿及原报告更正保留独立入口。</p></DesignTool>{activeMode==='draft'?<main className="report-workspace"><h1>生产报工草稿</h1><DraftPanel/></main>:activeMode==='correction'?<main className="report-workspace"><h1>原报工更正</h1><CorrectionPanel/></main>:showIndependent?<IndependentReportingWorkspace/>:<SameOrderOutputPlan/>}</>;
 }
