@@ -1,0 +1,36 @@
+--- before/localEngineeringQuality.js
++++ after/localEngineeringQuality.js
+@@ -5,6 +5,7 @@
+ import {readLocalEngineeringIssuedMaterials,engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringMaterials.js';
+ import {localEngineeringSchemaErrors} from './localEngineeringSchema.js';
+ import {encodeEngineeringRow,localEngineeringSchemaRow} from './localEngineeringRows.js';
++import {qualityApplicabilityForMaterialization,qualityApplicabilityMaterialIssues} from './localEngineeringQualityApplicability.js';
+ import qualitySchema from './localEngineeringQualityBodySchema.json' with {type:'json'};
+ const owners=new WeakMap(),uid=()=>crypto.randomUUID(),copy=x=>structuredClone(x),same=(a,b)=>canonical(a)===canonical(b);
+ const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
+@@ -72,3 +73,25 @@
+ }
+ export function readLocalEngineeringQualityOriginal(handle,command,key,requestDigest=null){const p=owners.get(handle);if(!p||typeof command!=='string'||typeof key!=='string'||!Object.values(p.commandRevisions).some(x=>x.command===command)||!(requestDigest===null||typeof requestDigest==='string'))return null;const s=observe(p);if(!s.readable)return null;const locator=JSON.stringify([command,key]),r=p.records.get(locator);if(!r||r.command!==command||r.key!==key||requestDigest!==null&&r.requestDigest!==requestDigest)return null;const after=observe(p);if(!after.readable||!same(after.frame,s.frame))return null;p.received.add(locator);if(p.pending?.command===r.command&&p.pending.key===r.key&&p.pending.requestDigest===r.requestDigest)p.pending=null;return freeze(copy(r));}
+ export function inspectLocalEngineeringQuality(handle){const p=owners.get(handle);if(!p)return {state:'owner_ended'};const s=observe(p);if(!s.readable)return {state:'denied'};const qualified=s.current&&(!p.head||semantic(s,p.head.revision.payload).length===0);const visible=p.head&&p.received.has(JSON.stringify([p.head.command,p.head.key]));return freeze(copy({state:p.pending?'pending_original':visible?qualified?'current_received':'historical':'unsaved',head:visible?p.head:null,pending:p.pending,received:[...p.received].map(k=>p.records.get(k)),accessEpoch:p.accessEpoch,current:qualified,sequence:p.sequence,enterpriseIssued:false}));}
++
++// Publication reads the actual received draft and the same opaque material owner.
++// No supplied body, copied receipt or approved flag can become a current source.
++// This is source admission only; the four-root publisher must still perform its
++// own final source/actor fence, report/approval checks and atomic conversion.
++export function readLocalEngineeringQualityPublicationInput(handle,reference){
++ const p=owners.get(handle);
++ if(!p||!reference||typeof reference.qualityRevisionId!=='string'||typeof reference.applicabilityPolicyRevisionId!=='string')return null;
++ const before=observe(p),head=p.head,sequence=p.sequence;
++ if(!before.current||p.pending||!head||head.revision.id!==reference.qualityRevisionId||!p.received.has(JSON.stringify([head.command,head.key])))return null;
++ const body=head.revision.payload;
++ if(head.revision.content_digest!==digest(body)||semantic(before,body).length)return null;
++ const policy=byRevision(before,reference.applicabilityPolicyRevisionId,'criterion_applicability_policy');
++ if(!policy||!policy.current||policy.contentDigest!==digest(policy.body))return null;
++ // A previously issued policy cannot keep a now-suspended characteristic alive.
++ if(qualityApplicabilityMaterialIssues(policy.body,id=>byRevision(before,id,'characteristic')).length)return null;
++ let applicability;try{applicability=qualityApplicabilityForMaterialization(body,policy);}catch{return null;}
++ const result=freeze(copy({qualityDraftId:head.draft.id,qualityDraftVersion:head.draft.version,qualityRevisionId:head.revision.id,qualityContentDigest:head.revision.content_digest,qualityBody:body,qualityReceipt:head.response.receipt,applicabilityPolicy:policy,applicability,origin:p.origin,sourceFrameDigest:digest(before.frame),sourceQualifiedFor:'current LOCAL quality draft and source participation only',publicationCreated:false,qualityReleased:false,enterpriseIssued:false}));
++ const after=observe(p);
++ if(!after.current||p.pending||p.head!==head||p.sequence!==sequence||!same(before.frame,after.frame))return null;
++ return result;
++}
