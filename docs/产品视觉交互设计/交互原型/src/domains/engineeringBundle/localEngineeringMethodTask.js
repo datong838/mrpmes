@@ -119,3 +119,13 @@ export function readLocalEngineeringMethodTaskMaterials(task){
  const p=tasks.get(task);if(!p||p.inflight)return null;
  return material.readLocalEngineeringIssuedMaterials(p.materialReader);
 }
+
+// Predicates are made by actual private providers and grant no authority.
+export function captureLocalEngineeringMethodTaskMaterialFence(task){
+ const p=tasks.get(task);if(!p||p.inflight)return null;const fence=material.captureLocalEngineeringMaterialFence(p.materialReader),pending=p.pending;
+ return fence?()=>tasks.get(task)===p&&!p.inflight&&p.pending===pending&&fence():null;
+}
+export function captureLocalEngineeringMethodTaskFixedProofFence(task){
+ const p=tasks.get(task);if(!p||p.inflight||!p.methodReader)return null;const fence=method.captureLocalEngineeringMethodProofFence(p.methodReader),draft=p.methodDraftId,pending=p.pending;
+ return fence?()=>tasks.get(task)===p&&!p.inflight&&p.pending===pending&&p.methodDraftId===draft&&fence():null;
+}

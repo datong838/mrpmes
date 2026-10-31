@@ -1,7 +1,7 @@
-import {readLocalEngineeringMethodTask,readLocalEngineeringMethodTaskFixedProof} from './localEngineeringMethodTask.js';
-import {createSpecEngineeringReader,readSpecEngineeringSource} from '../productSpecification/specDraftSessionModel.js';
-import {readRouteMaterial} from './routeSessionModel.js';
-import {readBomMaterial} from './bomSessionModel.js';
+import {captureLocalEngineeringMethodTaskFixedProofFence,readLocalEngineeringMethodTask,readLocalEngineeringMethodTaskFixedProof} from './localEngineeringMethodTask.js';
+import {captureSpecEngineeringSourceFence,createSpecEngineeringReader,readSpecEngineeringSource} from '../productSpecification/specDraftSessionModel.js';
+import {captureLocalRouteMaterialFence,readRouteMaterial} from './routeSessionModel.js';
+import {captureLocalBomMaterialFence,readBomMaterial} from './bomSessionModel.js';
 import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
 import {localEngineeringSchemaErrors} from './localEngineeringSchema.js';
 import catalog from './localEngineeringMaterialSchemas.json' with {type:'json'};
@@ -23,11 +23,11 @@ function capture(p,checkRole=false){
  const parents=Object.entries(origin).every(([key,value])=>same(view.origin[key],value))&&same(route.current.head.body.specDraft,origin.specDraft)&&same(bom.current.head.body.routeDraft,origin.routeDraft)&&spec.tenantId===proof.row.tenant_id;
  const current=parents&&view.state==='current'&&spec.state==='current_received'&&route.state==='current_received'&&bom.state==='current_received'&&route.authority.reader&&route.authority.author;
  const roles=unit.issuer.roles,scope={origin,tenantId:spec.tenantId,methodId:proof.methodId,methodContentDigest:proof.row.content_digest,sopDigest:adoption.formal.revision.sha256,unit:unit.revisionId,characteristic:characteristic.revisionId,nativeCharacteristicId:nativeCharacteristic.id,nativeCharacteristicRevisionId:nativeCharacteristicAdoption.formal.row.id,nativeUnitId:nativeUnit.id};
- const frame={scope,role:view.role,readAllowed:view.readAllowed,current,methodControl:proof.control,methodConsumption:proof.consumption.digest,sourceSequence:p.sequence};
+ const frame={scope,role:view.role,roleEpoch:p.roleEpoch||0,readAllowed:view.readAllowed,current,methodControl:proof.control,methodConsumption:proof.consumption.digest,sourceSequence:p.sequence};
  return {view,spec,route,bom,proof,unit,characteristic,sop,roles,origin,scope,current,frame};
 }
 export function createQualityMethodMaterials({task,specSession,routeSession,bomSession}){
- const p={task,specReader:createSpecEngineeringReader(specSession),routeSession,bomSession,documents:new Map(),history:[],sequence:0,methodId:null};const before=capture(p);if(!before?.current||!before.proof.available)return fail('actual_same_parent_method_sources_required');if(before.view.role!=='issuer')return fail('actual_current_issuer_required');p.delegation=freeze({profile:'quality_method_source_delegation.local.1',issuerActorId:before.roles.issuer,roles:copy(before.roles),scope:copy(before.scope),at:new Date().toISOString(),enterpriseIssued:false});p.role='author';p.methodId=before.proof.methodId;p.scope=copy(before.scope);const after=capture(p);if(!after?.current||!same(before.scope,after.scope))return fail('source_changed');const reader=Object.freeze({kind:'quality_from_actual_method_materials'});readers.set(reader,p);return {ok:true,reader};
+ const p={task,specReader:createSpecEngineeringReader(specSession),routeSession,bomSession,documents:new Map(),history:[],sequence:0,roleEpoch:0,methodId:null};const before=capture(p);if(!before?.current||!before.proof.available)return fail('actual_same_parent_method_sources_required');if(before.view.role!=='issuer')return fail('actual_current_issuer_required');p.delegation=freeze({profile:'quality_method_source_delegation.local.1',issuerActorId:before.roles.issuer,roles:copy(before.roles),scope:copy(before.scope),at:new Date().toISOString(),enterpriseIssued:false});p.role='author';p.methodId=before.proof.methodId;p.scope=copy(before.scope);const after=capture(p);if(!after?.current||!same(before.scope,after.scope))return fail('source_changed');const reader=Object.freeze({kind:'quality_from_actual_method_materials'});readers.set(reader,p);return {ok:true,reader};
 }
 function materialDoc(d){return {kind:d.kind,revisionId:d.revisionId,draftId:d.draftId,body:copy(d.body),contentDigest:d.contentDigest,state:d.state,control:copy(d.control),issuance:copy(d.issuance),review:copy(d.review),current:true,origin:copy(d.origin)};}
 export function readQualityMethodMaterials(reader,{authorizeWriter=false}={}){
@@ -68,4 +68,40 @@ export function runQualityMethodMaterial(reader,op,kind,bodyText,reason){
 // Role selection stays inside that genuine private delegation; original task UI
 // role changes do not grant/revoke quality seats. Every write still rechecks all
 // live method/parent/read/control sources; JSON cannot create this delegation.
-export function selectQualityMethodRole(reader,role){const p=readers.get(reader);if(!p||!p.delegation||!['author','reviewer','issuer'].includes(role))return fail('source_owner_ended');p.role=role;return {ok:true,role,actorId:p.delegation.roles[role]};}
+export function selectQualityMethodRole(reader,role){const p=readers.get(reader);if(!p||!p.delegation||!['author','reviewer','issuer'].includes(role))return fail('source_owner_ended');p.role=role;p.roleEpoch++;return {ok:true,role,actorId:p.delegation.roles[role]};}
+
+// Family-specific admission: preserve real roots, adoption, fixed method and
+// delegated source history. No historical registry/review fields are invented.
+export function captureQualityMethodCohortFence(reader){
+ const p=readers.get(reader);if(!p)return null;
+ const fences=[captureLocalEngineeringMethodTaskFixedProofFence(p.task),captureSpecEngineeringSourceFence(p.specReader),captureLocalRouteMaterialFence(p.routeSession),captureLocalBomMaterialFence(p.bomSession)];if(fences.some(f=>typeof f!=='function'))return null;
+ const sequence=p.sequence,role=p.role,roleEpoch=p.roleEpoch,scope=p.scope,methodId=p.methodId,delegation=p.delegation,documents=[...p.documents],history=p.history.length;
+ return ()=>readers.get(reader)===p&&fences.every(f=>f())&&p.sequence===sequence&&p.role===role&&p.roleEpoch===roleEpoch&&p.scope===scope&&p.methodId===methodId&&p.delegation===delegation&&p.documents.size===documents.length&&documents.every(([k,v])=>p.documents.get(k)===v)&&p.history.length===history;
+}
+export function readQualityMethodCohortInput(reader){
+ const p=readers.get(reader);if(!p)return null;if(p.cohortCache?.fence())return p.cohortCache.snapshot;
+ const fence=captureQualityMethodCohortFence(reader);if(!fence)return null;const before=capture(p);if(!before?.current||!same(p.scope,before.scope))return null;
+ const materials=readQualityMethodMaterials(reader);if(!materials?.current)return null;
+ const qualifications=[];
+ for(const document of materials.documents){
+  const bodySchema=catalog.schemas[document.kind];if(!bodySchema||localEngineeringSchemaErrors(bodySchema,document.body).length||document.contentDigest!==digest(document.body))return null;
+  let proof;
+  if(document.sourceProjection?.kind==='actual_unit_root')proof={definition:before.unit,root:before.view.units.measure};
+  else if(document.sourceProjection?.kind==='actual_characteristic_root_and_adopted_revision')proof={definition:before.characteristic,root:before.view.characteristic,adoption:before.view.adoptions.characteristic_revision};
+  else if(document.sourceProjection?.kind==='actual_received_fixed_method_projection')proof={definition:before.sop,sopAdoption:before.view.adoptions.sop_document,fixedMethod:before.proof};
+  else{
+   const original=p.documents.get(document.kind);if(!original||original.revisionId!==document.revisionId||original.state!=='issued'||original.authorId!==before.roles.author||original.review?.actorId!==before.roles.reviewer||original.review.contentDigest!==original.contentDigest||original.issuance?.actorId!==before.roles.issuer||new Set([original.authorId,original.review.actorId,original.issuance.actorId]).size!==3)return null;
+   const records=p.history.filter(r=>r.document.revisionId===original.revisionId);if(records.length!==3||records.map(r=>r.command).join('|')!=='local.quality-method.source.draft|local.quality-method.source.review|local.quality-method.source.issue'||!same(records[2].document,original))return null;
+   proof={delegation:p.delegation,original,records};
+  }
+  qualifications.push({family:'quality_method_actual.local.1',kind:document.kind,revisionId:document.revisionId,contentDigest:document.contentDigest,bodySchema:copy(bodySchema),schemaDigest:digest(bodySchema),proof:copy(proof)});
+ }
+ const after=capture(p);if(!after?.current||!same(before.frame,after.frame))return null;
+ if(!fence())return null;const snapshot=freeze(copy({materials,qualifications,delegation:p.delegation,scope:before.scope,frame:before.frame,enterpriseIssued:false}));if(!fence())return null;p.cohortCache={fence,snapshot};return snapshot;
+}
+
+// Only an already-verified, still-live immutable snapshot may accelerate a read.
+// A miss returns null; callers must read the real producer normally.
+export function readQualityMethodCohortCachedMaterials(reader){
+ const p=readers.get(reader);return p?.cohortCache?.fence()?p.cohortCache.snapshot.materials:null;
+}

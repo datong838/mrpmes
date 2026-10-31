@@ -1,3 +1,4 @@
+import CohortAdoptionPanel from './CohortAdoptionPanel.jsx';
 import ProductSpecMasterPanel from './ProductSpecMasterPanel.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {DesignTool} from '../../shared/DesignReviewTools';
@@ -26,9 +27,10 @@ export default function ComposeSourceReadiness({sessions,initialOpen=false,onRet
  <details><summary>逐稿核对关联依据</summary><p>按当前原稿逐条找已签发依据；找到引用仍须核完整原记录和采用资格。</p><div className="emt-table-scroll"><table className="csr-reference-table"><thead><tr><th>工程原稿</th><th>已定位依据引用</th><th>新父稿采用</th><th>待处理依据</th></tr></thead><tbody>{view.referenceAudit.roles.map(r=><tr key={r.role}><td>{names[r.role]}</td><td>{r.references.filter(x=>x.source==='actual_issued_document_identified').length}</td><td>{r.references.filter(x=>x.source==='new_parent_adoption_required').length}项待核准</td><td>{referenceIssueLabel(r,view.referenceAudit)}</td></tr>)}</tbody></table></div></details>
  <details><summary>四稿关联：{view.relations.filter(r=>r.state==='matched').length}项一致，{view.relations.filter(r=>r.state!=='matched').length}项待处理</summary><ul>{view.relations.map(r=><li key={r.code}>{r.state==='matched'?'已核一致':r.state==='mismatch'?'关联不一致':'尚不能核对'} · {relationName[r.code]||'原稿关联待核'}</li>)}</ul></details>
  {sessions?.qualityOwner&&<p>检验要求适用规则：{view.qualityParticipation.state==='current_received'?'已签发，覆盖本版'+view.qualityParticipation.sourceCount+'条要求':'待核对本版已签发规则'}</p>}
- {view.productSpecSource?.state==='current_received'&&<p>产品规格主资料：{view.productSpecSource.code} · 第{view.productSpecSource.version}版已核对。</p>}<h4>提交前需要完成</h4><ol>{view.gaps.map(g=><li key={g.slot}>{gapName(g)}</li>)}</ol>
+ {view.productSpecSource?.state==='current_received'&&<p>产品规格主资料：{view.productSpecSource.code} · 第{view.productSpecSource.version}版已核对。</p>}<h4>整包发布前的来源接收核对</h4><ol>{view.gaps.map(g=><li key={g.slot}>{gapName(g)}</li>)}</ol>
  {view.programRequirement==='required_for_every_formula_line'&&<p role="status">本用料清单包含公式用量，须逐项核对其程序与适用依据。</p>}
- <button disabled={!view.canPrepareCompose}>组合并提交工程整包校验</button><p role="status">上述来源尚未齐全，当前不能提交整包校验。已保存的原稿保留，可继续补齐相应材料。</p>
+ {sessions?.bomSession&&!sessions.rootSession&&<CohortAdoptionPanel sessions={sessions} productSpecSource={master?.source||null}/>}
+ <button disabled={!view.canPrepareCompose}>组合并提交工程整包校验</button><p role="status">四稿采用、整包校验、独立审查和发布须分别办理；当前尚未形成整包校验报告。已保存的原稿保留。</p>
  <DesignTool title="工程整包四稿完整来源与缺项"><p>本次按实际原拥有者读取，不将旧JSON、四个摘要、typed行解码或其它事项的批准当作完整来源资格；本动作不生成控制单、校验报告或发布结果。</p><pre>{JSON.stringify(view,null,2)}</pre></DesignTool>
  </>}</section>;
 }

@@ -1,0 +1,34 @@
+import ProductSpecMasterPanel from './ProductSpecMasterPanel.jsx';
+import React,{useEffect,useRef,useState} from 'react';
+import {DesignTool} from '../../shared/DesignReviewTools';
+import {observeComposeReadiness} from './composeReadinessModel.js';
+import './composeSourceReadiness.css';
+const names={spec:'技术规格',route:'工艺路线',bom:'用料清单',quality:'检验标准'};
+const relationName={spec_route_id:'工艺路线对应本技术规格',spec_route_version:'路线引用的规格版本一致',route_bom_id:'用料清单对应本工艺路线',route_bom_version:'用料清单引用的路线版本一致',quality_spec_id:'检验标准对应本技术规格',quality_spec_version:'检验标准引用的规格版本一致',quality_route_id:'检验标准对应本工艺路线',quality_route_version:'检验标准引用的路线版本一致',quality_tenant:'检验标准与技术规格属于同一企业',quality_route_coverage:'检验标准完整覆盖路线各工序',spec_route_tenant:'技术规格与路线属于同一企业',route_bom_tenant:'路线与用料清单属于同一企业',all_route_step_keys:'全部用料均对应路线中的工序'};
+const sourceNames={native_unit_observation:'计量单位依据',native_parameter_definition:'技术参数定义',native_operation_observation:'工序类型依据',native_parameter_profile:'工序参数适用清单',native_drawing_observation:'图纸说明依据',native_draft_policy:'草稿编制规则',native_spec_policy:'产品规格编制要求',native_material_observation:'用料物料依据',native_bom_quantity_policy:'用量计算规则',native_terminal_input_policy:'末级投料规则',coverage_policy:'工序检验覆盖规则',draft_policy:'检验标准编制规则',sampling_policy:'抽样规则',criterion_resolver_policy:'判定规则',characteristic:'检验特性',unit:'检验计量单位',standard_evidence:'检验判定依据',sampling_method:'固定检验方法',evidence_policy:'检验依据采用规则'};
+function referenceIssueLabel(role,audit){
+ if(role.state==='original_not_received')return '先取得当前原稿';
+ if(!role.issues.length)return '引用已定位，完整来源资格仍待核';
+ const groups=new Map();for(const issue of role.issues){
+  const current=(issue.kind?.startsWith('native_')?audit.nativeSource:audit.qualitySource)==='current_received';
+  const label=issue.state==='ambiguous_source'?'存在多份，须确认':issue.state==='complete_formula_program_sources_required'?'补固定程序与适用依据':issue.state==='complete_nested_child_sources_required'?'补完整子清单来源':current?'未找到已签发依据':'尚未关联依据';
+  if(!groups.has(label))groups.set(label,new Set());groups.get(label).add(sourceNames[issue.kind]||'用料展开依据');
+ }return [...groups].map(([label,names])=>label+'：'+[...names].join('、')).join('；');
+}
+const statuses={missing:'尚未关联原稿',current_received:'当前原稿已保存',pending_original:'保存结果待查询',pending:'保存结果待查询',denied:'无原稿读取权限',owner_ended:'原稿会话已结束',missing_owner_or_reader:'原稿未接入',unsaved:'尚未保存',source_changed:'上游原稿已变化',not_received:'保存结果尚未收到',readable:'当前可读'};
+const gapName=g=>g.slot==='specOriginal + specObservation'&&g.state==='local_master_received_adoption_required'?'确认登记主资料与原技术规格的采用关系':({'trustedContext.currentAuthorizationRows':'核对整包编制岗位和企业范围的当前授权','specOriginal + specObservation':'补齐产品规格主资料与当前版本原件','primaryDependencyOriginal':'固定本次规格对应的完整工程依赖','engineeringPolicyOriginal':'核对本工程适用的工程治理规则','members/*/physical source':'补齐技术规格、路线、用料清单的原始编制记录与引用','members/quality':'关联本工程的检验标准原稿','codecConformance':'核对各份原始编制记录是否完整、可被整包接收','qualityApplicability':'完成当前检验标准的适用要求审签','programPremises':'补齐全部公式用料的固定程序及适用依据','members/quality/sourceQualification/0':'补齐路线工序、参数配置与定义的完整受控来源','members/quality/sourceQualification/1':'核对各工序检验标准原记录的完整性'})[g.slot]||'核对本项来源及责任';
+export default function ComposeSourceReadiness({sessions,initialOpen=false,onReturn}){
+ const [open,setOpen]=useState(initialOpen),[view,setView]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[master,setMaster]=useState(null),reading=useRef(false);
+ const readOriginal=()=>{if(reading.current)return;reading.current=true;setBusy(true);setError('');requestAnimationFrame(()=>requestAnimationFrame(()=>{try{setView(observeComposeReadiness({...sessions,productSpecSource:master?.source||null}));}catch{setError('当前原稿暂时不能读取，请保留本次原稿后重新核对。');}finally{reading.current=false;setBusy(false);}}));};
+ useEffect(()=>{if(open)readOriginal();},[open,sessions?.specSession,sessions?.routeSession,sessions?.bomSession,sessions?.rootSession,sessions?.qualityOwner,sessions?.qualityParticipationOwner,sessions?.methodTask,sessions?.qualityMaterialReader,master]);
+ return <section className="emt-card csr" aria-label="工程整包四稿核对"><h3>工程整包四稿核对</h3>{sessions?.specSession&&<ProductSpecMasterPanel specSession={sessions.specSession} onSourceChange={setMaster}/>}<p>核对同一产品的技术规格、工艺路线、用料清单和检验标准，再办理整包校验与独立审查。</p><div className="emt-actions"><button aria-expanded={open} onClick={()=>setOpen(x=>!x)}>{open?'收起四稿核对':'核对本次四份原稿'}</button>{open&&<button disabled={busy} onClick={readOriginal}>重新读取当前原稿</button>}{onReturn&&<button onClick={onReturn}>返回检验标准与适用要求</button>}</div>{busy&&<p role="status">正在读取四份原稿及当前来源，请稍候。</p>}{error&&<p role="alert">{error}</p>}{open&&view&&<>
+ <div className="emt-table-scroll"><table><thead><tr><th>工程原稿</th><th>当前版本</th><th>原稿状态</th><th>发布来源核对</th></tr></thead><tbody>{view.roles.map(r=><tr key={r.role}><td>{names[r.role]}</td><td>{r.currentHead?'第'+r.currentHead.version+'版':'待核对'}</td><td>{statuses[r.state]||'当前状态待核'}</td><td>{r.physicalSourceState==='typed_LOCAL_rows_received'?'标准原记录已核，工序等来源待核':r.physicalSourceState==='typed_LOCAL_rows_references_unresolved'?'编制记录已核，关联依据待补齐':r.currentHead?'原始编制记录与引用待接续':'请先取得当前原稿'}</td></tr>)}</tbody></table></div>
+ <details><summary>逐稿核对关联依据</summary><p>按当前原稿逐条找已签发依据；找到引用仍须核完整原记录和采用资格。</p><div className="emt-table-scroll"><table className="csr-reference-table"><thead><tr><th>工程原稿</th><th>已定位依据引用</th><th>新父稿采用</th><th>待处理依据</th></tr></thead><tbody>{view.referenceAudit.roles.map(r=><tr key={r.role}><td>{names[r.role]}</td><td>{r.references.filter(x=>x.source==='actual_issued_document_identified').length}</td><td>{r.references.filter(x=>x.source==='new_parent_adoption_required').length}项待核准</td><td>{referenceIssueLabel(r,view.referenceAudit)}</td></tr>)}</tbody></table></div></details>
+ <details><summary>四稿关联：{view.relations.filter(r=>r.state==='matched').length}项一致，{view.relations.filter(r=>r.state!=='matched').length}项待处理</summary><ul>{view.relations.map(r=><li key={r.code}>{r.state==='matched'?'已核一致':r.state==='mismatch'?'关联不一致':'尚不能核对'} · {relationName[r.code]||'原稿关联待核'}</li>)}</ul></details>
+ {sessions?.qualityOwner&&<p>检验要求适用规则：{view.qualityParticipation.state==='current_received'?'已签发，覆盖本版'+view.qualityParticipation.sourceCount+'条要求':'待核对本版已签发规则'}</p>}
+ {view.productSpecSource?.state==='current_received'&&<p>产品规格主资料：{view.productSpecSource.code} · 第{view.productSpecSource.version}版已核对。</p>}<h4>提交前需要完成</h4><ol>{view.gaps.map(g=><li key={g.slot}>{gapName(g)}</li>)}</ol>
+ {view.programRequirement==='required_for_every_formula_line'&&<p role="status">本用料清单包含公式用量，须逐项核对其程序与适用依据。</p>}
+ <button disabled={!view.canPrepareCompose}>组合并提交工程整包校验</button><p role="status">上述来源尚未齐全，当前不能提交整包校验。已保存的原稿保留，可继续补齐相应材料。</p>
+ <DesignTool title="工程整包四稿完整来源与缺项"><p>本次按实际原拥有者读取，不将旧JSON、四个摘要、typed行解码或其它事项的批准当作完整来源资格；本动作不生成控制单、校验报告或发布结果。</p><pre>{JSON.stringify(view,null,2)}</pre></DesignTool>
+ </>}</section>;
+}
