@@ -1,3 +1,4 @@
+import {planLocalEngineeringPublicationSources} from './localEngineeringPublicationPlan.js';
 import {stageLocalEngineeringBundleWithdrawal} from './localEngineeringBundleWithdrawal.js';
 import {stageBundleRevocationRequest,stageBundleRevocationReview,withdrawalAuthoritySchemas} from './localEngineeringBundleRevocation.js';
 import withdrawalSchemas from './localEngineeringBundleWithdrawalSchemas.json' with {type:'json'};
@@ -60,6 +61,15 @@ export function inspectLocalEngineeringBundle(handle){const p=owners.get(handle)
 
 // Product task view: exact current gates and original references, without
 // copying source archives, row registries or the full validation history.
+// Explicit read-only action. The pure source plan does not establish current
+// permission; both observations and the branded owner are checked here.
+export function readLocalEngineeringBundlePublicationSources(handle){
+ const p=owners.get(handle);if(!p||!p.reader||!p.bundle)return fail('readable_composed_bundle_required');if(p.pending)return fail('pending_original');
+ const a=auth(p),head=p.bundle,s=observe(p);if(!s.readable||!s.current)return fail('current_publication_sources_required');
+ let plan;try{plan=planLocalEngineeringPublicationSources(head,s.source.record);}catch(error){return fail('publication_source_plan_rejected',[String(error.message)]);}
+ const after=observe(p);if(!after.current||!same(s.frame,after.frame)||!same(a,auth(p))||p.bundle!==head)return fail('source_or_actor_changed');
+ return freeze({ok:true,plan:{...plan,observedAt:new Date().toISOString(),controlVersion:p.control.version,currentSourceReadFenced:true}});
+}
 export function readLocalEngineeringBundleTask(handle){
  const p=owners.get(handle);if(!p)return {state:'owner_ended',readAllowed:false};
  const epoch=p.epoch,roleEpoch=p.roleEpoch,pending=p.pending,head=p.bundle,view=inspectLocalEngineeringBundle(handle);
