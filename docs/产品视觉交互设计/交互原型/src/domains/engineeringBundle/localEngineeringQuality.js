@@ -1,3 +1,8 @@
+import {captureEngineeringPassiveState} from './localEngineeringPassiveStateFence.js';
+import {captureQualityMethodCohortFence} from './qualityMethodMaterials.js';
+import {captureLocalEngineeringMaterialFence} from './localEngineeringMaterials.js';
+import {captureSpecEngineeringSourceFence} from '../productSpecification/specDraftSessionModel.js';
+import {captureLocalRouteMaterialFence} from './routeSessionModel.js';
 import {readQualityMethodCohortCachedMaterials,readQualityMethodMaterials} from './qualityMethodMaterials.js';
 import {prepareEngineeringSubject,commitEngineeringSubjects} from './localEngineeringSubjectRegistry.js';
 import {isCalendarDate} from '../../shared/calendarTime.js';
@@ -108,3 +113,5 @@ export function qualityCandidateFromActualMethod(handle){
  const groups=[];for(const step of s.route.current.head.body.steps){const choice=coverage.body.steps.find(x=>x.routeStepKey===step.clientLineKey);if(!choice)return null;const group={clientGroupKey:'QG-'+step.clientLineKey,routeStepKey:step.clientLineKey,operationType:copy(step.operationType),inspectionRequirement:choice.inspectionRequirement};if(choice.inspectionRequirement==='exempt'){const exemption=doc('exemption_policy');if(!exemption?.body.routeStepKeys.includes(step.clientLineKey))return null;Object.assign(group,{exemptionPolicyRevisionId:exemption.revisionId,exemptionReason:choice.rationale});}else Object.assign(group,{samplingPolicyRevision:ref(sampling),criterionResolverPolicyRevision:ref(resolver),standards:[{clientLineKey:'THICKNESS',characteristic:ref(c),characteristicRevisionId:c.revisionId,valueKind:c.body.valueKind,criterionMode:mode,numberDomain:c.body.numberDomain,uom:ref(unit),...(mode==='range'?{lowerLimit:'',upperLimit:''}:{}),sampleSize:sampling.body.sampleSizeMinimum,required:true,standardOrigin:evidence[0].body.origin,evidenceRevisionIds:evidence.filter(x=>x.body.origin===evidence[0].body.origin).map(x=>x.revisionId),samplingMethods:{selectionPolicyCode:'listed_alternative',methods:[{methodRevisionId:method.revisionId,isDefault:true,sortNo:1}]}}]});groups.push(group);}
  return freeze({schemaVersion:'engineering.quality.workflow-set.4',specBinding:{kind:'bundle_spec',specDraft:copy(p.origin.specDraft)},routeBinding:{kind:'bundle_route',routeDraft:copy(p.origin.routeDraft)},coveragePolicyRevisionId:coverage.revisionId,draftPolicyRevisionId:draft.revisionId,groups});
 }
+
+export function captureLocalEngineeringQualitySourceFence(handle){const p=owners.get(handle);if(!p||!p.reader)return null;const gates=[captureSpecEngineeringSourceFence(p.specReader),captureLocalRouteMaterialFence(p.routeSession),captureQualityMethodCohortFence(p.materialReader)||captureLocalEngineeringMaterialFence(p.materialReader),captureEngineeringPassiveState(p)];if(gates.some(f=>typeof f!=='function'))return null;return ()=>owners.get(handle)===p&&p.reader&&gates.every(f=>f());}

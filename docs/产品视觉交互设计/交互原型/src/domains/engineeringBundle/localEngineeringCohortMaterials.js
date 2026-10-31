@@ -18,3 +18,6 @@ export function readLocalEngineeringCohortMaterials(reader){
  const observed=read(p);if(!observed||!nativeFence()||!qualityFence())return null;const snapshot=freeze(observed);if(!nativeFence()||!qualityFence())return null;
  p.cache={nativeFence,qualityFence,snapshot};return snapshot;
 }
+
+// Minted only from the actual branded composite reader and both producer gates.
+export function captureLocalEngineeringCohortMaterialFence(reader){const p=readers.get(reader);if(!p)return null;const native=captureLocalEngineeringMethodTaskMaterialFence(p.task),quality=captureQualityMethodCohortFence(p.qualityReader);if(!native||!quality)return null;return ()=>readers.get(reader)===p&&native()&&quality();}

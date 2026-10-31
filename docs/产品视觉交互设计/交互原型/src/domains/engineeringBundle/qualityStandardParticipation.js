@@ -1,3 +1,6 @@
+import {captureEngineeringPassiveState} from './localEngineeringPassiveStateFence.js';
+import {captureQualityMethodCohortFence} from './qualityMethodMaterials.js';
+import {captureLocalEngineeringQualitySourceFence} from './localEngineeringQuality.js';
 import {readQualityMethodCohortCachedMaterials,readQualityMethodMaterials} from './qualityMethodMaterials.js';
 import {inspectLocalEngineeringQuality} from './localEngineeringQuality.js';
 import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
@@ -83,3 +86,5 @@ export function readQualityStandardPublicationInput(owner,qualityOwner,reference
  if(p.head!==head||p.epoch!==epoch||p.pending||!p.received.has(head.key))return null;
  return result;
 }
+
+export function captureQualityStandardParticipationSourceFence(owner){const p=owners.get(owner);if(!p)return null;const gates=[captureQualityMethodCohortFence(p.materialReader),captureLocalEngineeringQualitySourceFence(p.qualityOwner),captureEngineeringPassiveState(p)];if(gates.some(f=>typeof f!=='function'))return null;return ()=>owners.get(owner)===p&&gates.every(f=>f());}

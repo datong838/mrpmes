@@ -1,3 +1,5 @@
+import {captureEngineeringPassiveState} from './localEngineeringPassiveStateFence.js';
+import {captureSpecEngineeringSourceFence} from '../productSpecification/specDraftSessionModel.js';
 import {readSpecEngineeringSource,captureSpecEngineeringAuthorSourceFence} from '../productSpecification/specDraftSessionModel.js';
 import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
 import {localEngineeringSchemaErrors} from './localEngineeringSchema.js';
@@ -28,3 +30,5 @@ export function changeLocalEngineeringProductSpecSourceStatus(handle,expectedVer
  const event=freeze({id:uid(),command:'local.engineering.productSpecSource.changeStatus',request:{expectedVersion,status,reason},before:p.row,result:row,receiptId:uid(),actorId:before.now.actorId});p.row=row;p.history.push(event);return {ok:true,rowVersion:row.row_version,status};
 }
 export function readLocalEngineeringProductSpecSource(handle){const p=owners.get(handle);if(!p)return null;const before=source(p);if(!before.readable)return null;const row=copy(p.row),out={profile:definition.profile,row,schema:p.schema,canonicalRowBytes:canonical(row),rowDigest:digest(row),origin:p.origin,current:before.current&&row.status==='active',frame:{sourceId:row.id,rowVersion:row.row_version,sourceEpoch:p.epoch,nativeObservation:before.now.observation||null,nativeState:before.now.state},history:p.history,enterpriseIssued:false};const after=source(p);if(!after.readable||!same(before.frame,after.frame))return null;return freeze(copy(out));}
+
+export function captureLocalEngineeringProductSpecFence(handle){const p=owners.get(handle);if(!p||!p.reader)return null;const native=captureSpecEngineeringSourceFence(p.nativeReader),local=captureEngineeringPassiveState(p);if(!native||!local)return null;return ()=>owners.get(handle)===p&&p.reader&&native()&&local();}
