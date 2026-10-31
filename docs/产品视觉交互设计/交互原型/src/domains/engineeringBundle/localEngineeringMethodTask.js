@@ -79,6 +79,22 @@ export function readLocalEngineeringMethodTaskOriginal(task,index){const p=tasks
 export function localEngineeringMethodTaskDefaultBody(task){const p=tasks.get(task);if(!p)return null;try{demand(p);if(p.nextBody)return copy(p.nextBody);const existing=currentMethod(p);if(existing)return copy(existing.head.revision.payload);const sop=adopted(p,'sop_document')?.formal,rows=p.inventoryReader?inventory.readLocalEngineeringInstrumentSources(p.inventoryReader)?.instruments:[];if(!p.unitRows.count||!sop||!rows?.length)return null;return {code:'LOCAL-THICKNESS-METHOD',name:'厚度检验固定方法',destructive:false,sharingAllowed:false,samplePieceUom:{id:p.unitRows.count.id,expectedVersion:p.unitRows.count.row_version},applicableValueKinds:['numeric'],windowPolicyCode:LOCAL_METHOD_WINDOW_CODE,requiresInstrument:true,sop:{id:sop.revision.id,sha256:sop.revision.sha256},instruments:rows.map((x,i)=>({id:x.row.id,expectedVersion:x.row.lifecycle_version,clientLineKey:'仪器-'+(i+1),sortNo:i+1})),previousRevisionId:null};}catch{return null;}}
 export function readLocalEngineeringMethodTask(task){const p=tasks.get(task);if(!p)return {state:'owner_ended'};const state=actual(p);if(state.state==='denied'||state.state==='owner_ended')return {state:state.state,role:p.role,readAllowed:false};const definitions=Object.fromEntries(Object.entries(p.materials).map(([key,x])=>[key,material.readLocalEngineeringMaterial(p.materialOwner,x.revision)])),inventoryView=p.inventoryReader?inventory.readLocalEngineeringInstrumentSources(p.inventoryReader):null,policyView=p.policyReader?policies.readLocalEngineeringMethodPolicies(p.policyReader):null,value=currentMethod(p);return {state:state.state,role:p.role,readAllowed:true,origin:state.origin,definitions,units:copy(p.unitRows),characteristic:p.characteristicRow?copy(p.characteristicRow):null,adoptionReady:!!p.adoptionOwner,inventoryReady:!!p.inventoryOwner,adoptions:Object.fromEntries(['characteristic_revision','sop_document'].map(target=>[target,adopted(p,target)])),inventory:inventoryView,registryReady:!!p.registryReader,policies:policyView,methodReady:!!p.methodOwner,method:value,pending:p.pending?copy(p.pending):null,ledger:copy(p.ledger),notice:p.notice,error:p.error};}
 
+// Quality source admission needs definitions and adopted originals, not the
+// complete method/instrument/policy history. Read the same real providers once,
+// guarded before and after; this projection creates no owner or writer.
+export function readLocalEngineeringMethodTaskQualityInputs(task){
+ const p=tasks.get(task);if(!p)return {state:'owner_ended',readAllowed:false};
+ if(p.inflight||p.pending)return {state:'original_result_pending',readAllowed:false};
+ const fence=captureLocalEngineeringMethodTaskMaterialFence(task),state=actual(p);
+ if(!fence||state.state==='denied'||state.state==='owner_ended')return {state:state.state,role:p.role,readAllowed:false};
+ const definitions=Object.fromEntries(Object.entries(p.materials).map(([key,x])=>[key,material.readLocalEngineeringMaterial(p.materialOwner,x.revision)]));
+ const values=p.adoptionReader?adoption.readLocalEngineeringSourceAdoptions(p.adoptionReader)?.values:null;
+ const adoptions=Object.fromEntries(['characteristic_revision','sop_document'].map(target=>[target,p.adoptionReader&&p.adoptionDrafts[target]?values?.find(x=>x.draft.id===p.adoptionDrafts[target]):null]));
+ const result={state:state.state,role:p.role,readAllowed:true,origin:state.origin,definitions,units:copy(p.unitRows),characteristic:p.characteristicRow?copy(p.characteristicRow):null,adoptions};
+ if(!fence())return {state:'source_changed',readAllowed:false};
+ return result;
+}
+
 // Read-only bridge: preserve one actual received fixed revision; no owner or write capability leaves this task.
 export function readLocalEngineeringMethodTaskFixedProof(task,methodId=null){
  const p=tasks.get(task);if(!p||p.inflight)return null;
