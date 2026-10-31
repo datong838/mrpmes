@@ -1,0 +1,32 @@
+--- before/localEngineeringCohortSource.js
++++ after/localEngineeringCohortSource.js
+@@ -6,7 +6,7 @@
+ import {readBomMaterial,bomSources} from './bomSessionModel.js';
+ import {readLocalEngineeringIssuedMaterials} from './localEngineeringMaterials.js';
+ import {readLocalEngineeringProductSpecSource} from './localEngineeringProductSpecSource.js';
+-import {inspectLocalEngineeringQuality} from './localEngineeringQuality.js';
++import {inspectLocalEngineeringQuality,readLocalEngineeringQualityPublicationInput} from './localEngineeringQuality.js';
+ import {decodeLocalEngineeringQualityRows} from './localEngineeringQualityRows.js';
+ import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
+ import {localEngineeringSchemaErrors} from './localEngineeringSchema.js';
+@@ -120,3 +120,20 @@
+ export function commitLocalEngineeringCohortSubmit(w,r,t){return commitCohortWorkflowTransition(w,r,t,'submit');}
+ export function stageLocalEngineeringCohortReview(w,r,v,p){return stageCohortWorkflowTransition(w,r,v,p,'review');}
+ export function commitLocalEngineeringCohortReview(w,r,t){return commitCohortWorkflowTransition(w,r,t,'review');}
++
++// Current input for the exact native quality revision adopted by this cohort.
++// The adopted draft and native quality draft are different identities; both are
++// retained, never substituted by a neighbouring owner or its latest revision.
++export function readLocalEngineeringCohortQualityPublicationInput(reader,applicabilityPolicyRevisionId){
++ const handle=readers.get(reader),p=handle&&owners.get(handle);
++ if(!p||typeof applicabilityPolicyRevisionId!=='string')return null;
++ const before=capture(p),head=p.head;
++ if(!before.current||!head||p.pending||!p.received.has(canonical([head.command,head.key]))||currentReferenceIssues(p,before).length)return null;
++ const member=head.members.find(x=>x.role==='quality'),qualityRevisionId=p.bound?.qualityRevisionId;
++ const input=readLocalEngineeringQualityPublicationInput(p.qualityOwner,{qualityRevisionId,applicabilityPolicyRevisionId});
++ if(!input||!member||!same(input.qualityBody,p.prepared.originals.quality))return null;
++ const result=freeze(copy({cohortId:head.response.result.cohortId,adoptedQualityDraftId:member.draftObservation.id,adoptedQualityDraftRevisionId:JSON.parse(member.revision.canonicalRowBytes).id,adoptedQualityContentDigest:JSON.parse(member.revision.canonicalRowBytes).content_digest,adoptedQualityBody:member.decodedBody,originalQualityInput:input,sourceQualifiedFor:'this cohort fixed quality input only',publicationCreated:false,enterpriseIssued:false}));
++ const after=capture(p);
++ if(!after.current||p.head!==head||p.pending||!same(before.frame,after.frame))return null;
++ return result;
++}
