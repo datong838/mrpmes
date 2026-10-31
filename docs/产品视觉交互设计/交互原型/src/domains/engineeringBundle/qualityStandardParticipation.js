@@ -1,4 +1,4 @@
-import {readQualityMethodMaterials} from './qualityMethodMaterials.js';
+import {readQualityMethodCohortCachedMaterials,readQualityMethodMaterials} from './qualityMethodMaterials.js';
 import {inspectLocalEngineeringQuality} from './localEngineeringQuality.js';
 import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
 import {localEngineeringSchemaErrors} from './localEngineeringSchema.js';
@@ -8,8 +8,8 @@ import schema from './localEngineeringQualityApplicabilitySchema.json' with {typ
 const owners=new WeakMap(),copy=x=>structuredClone(x),uid=()=>crypto.randomUUID(),same=(a,b)=>canonical(a)===canonical(b);
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
 const fail=(state,issues=[])=>({ok:false,state,issues});
-function capture(p){
- const materials=readQualityMethodMaterials(p.materialReader),quality=inspectLocalEngineeringQuality(p.qualityOwner);
+function capture(p,authorizeWriter=false){
+ const materials=(!authorizeWriter&&readQualityMethodCohortCachedMaterials(p.materialReader))||readQualityMethodMaterials(p.materialReader),quality=inspectLocalEngineeringQuality(p.qualityOwner);
  if(!materials||quality.state==='denied'||quality.state==='owner_ended')return null;
  const head=quality.head;
  if(!head||quality.pending||!quality.current||!materials.current||quality.state!=='current_received'||!same(head.revision.payload.specBinding.specDraft,materials.origin.specDraft)||!same(head.revision.payload.routeBinding.routeDraft,materials.origin.routeDraft)||head.draft.tenant_id!==materials.delegation.scope.tenantId)return null;
@@ -41,23 +41,23 @@ export function qualityStandardParticipationTemplate(owner){
 }
 export function saveQualityStandardParticipationDraft(owner,bodyText,reason){
  const p=owners.get(owner);if(!p||p.role!=='author')return fail('author_required');if(p.head||p.pending)return fail('issued_or_pending');
- const before=capture(p);if(!before||!same(before.scope,p.scope))return fail('current_received_quality_required');if(typeof reason!=='string'||!reason.trim()||[...reason].length>2000)return fail('reason_required');
+ const before=capture(p,true);if(!before||!same(before.scope,p.scope))return fail('current_received_quality_required');if(typeof reason!=='string'||!reason.trim()||[...reason].length>2000)return fail('reason_required');
  let body;try{body=JSON.parse(bodyText);}catch{return fail('invalid_json');}const issues=policyIssues(body,before);if(issues.length)return fail('participation_invalid',issues);
  const epoch=p.epoch,next=freeze({kind:'criterion_applicability_policy',revisionId:uid(),body:copy(body),contentDigest:digest(body),authorId:p.delegation.sourceDelegation.roles.author,state:'draft',scope:p.scope,createdAt:new Date().toISOString()});
- const after=capture(p);if(!after||!same(before.frame,after.frame)||epoch!==p.epoch)return fail('source_changed');p.draft=next;p.review=null;p.history.push({action:'draft',document:next,actorId:next.authorId,reason,receiptId:uid()});return {ok:true,state:'draft',document:copy(next)};
+ const after=capture(p,true);if(!after||!same(before.frame,after.frame)||epoch!==p.epoch)return fail('source_changed');p.draft=next;p.review=null;p.history.push({action:'draft',document:next,actorId:next.authorId,reason,receiptId:uid()});return {ok:true,state:'draft',document:copy(next)};
 }
 export function reviewQualityStandardParticipation(owner,decision,reason){
  const p=owners.get(owner);if(!p||p.role!=='reviewer'||!p.draft||p.head||p.pending)return fail('reviewer_required');if(!['approve','reject'].includes(decision)||typeof reason!=='string'||!reason.trim()||[...reason].length>2000)return fail('decision_and_reason_required');
- const before=capture(p),draft=p.draft,epoch=p.epoch;if(!before||!same(before.scope,p.scope)||policyIssues(draft.body,before).length)return fail('source_changed');const actorId=p.delegation.sourceDelegation.roles.reviewer;if(actorId===draft.authorId)return fail('independent_reviewer_required');
- const review=freeze({id:uid(),draftRevisionId:draft.revisionId,contentDigest:draft.contentDigest,actorId,decision,reason,at:new Date().toISOString()});const after=capture(p);if(!after||!same(before.frame,after.frame)||epoch!==p.epoch||p.draft!==draft)return fail('source_changed');p.review=review;p.history.push({action:'review',review,receiptId:uid()});return {ok:true,state:decision==='approve'?'reviewed':'rejected',review:copy(review)};
+ const before=capture(p,true),draft=p.draft,epoch=p.epoch;if(!before||!same(before.scope,p.scope)||policyIssues(draft.body,before).length)return fail('source_changed');const actorId=p.delegation.sourceDelegation.roles.reviewer;if(actorId===draft.authorId)return fail('independent_reviewer_required');
+ const review=freeze({id:uid(),draftRevisionId:draft.revisionId,contentDigest:draft.contentDigest,actorId,decision,reason,at:new Date().toISOString()});const after=capture(p,true);if(!after||!same(before.frame,after.frame)||epoch!==p.epoch||p.draft!==draft)return fail('source_changed');p.review=review;p.history.push({action:'review',review,receiptId:uid()});return {ok:true,state:decision==='approve'?'reviewed':'rejected',review:copy(review)};
 }
 export function issueQualityStandardParticipation(owner,key,reason,delivery='known'){
  const p=owners.get(owner);if(!p||p.role!=='issuer'||!p.draft||!p.review)return fail('issuer_required');if(typeof key!=='string'||!key||key.length>128||!['known','unknown'].includes(delivery)||typeof reason!=='string'||!reason.trim()||reason.length>2000)return fail('invalid_input');
- const before=capture(p);if(!before||!same(before.scope,p.scope))return fail('source_changed');const command='local.quality.participation.issue',request={command,key,scope:p.scope,draftRevisionId:p.draft.revisionId,contentDigest:p.draft.contentDigest,reviewId:p.review.id,reason},requestDigest=digest(request),prior=p.records.get(key);
+ const before=capture(p,true);if(!before||!same(before.scope,p.scope))return fail('source_changed');const command='local.quality.participation.issue',request={command,key,scope:p.scope,draftRevisionId:p.draft.revisionId,contentDigest:p.draft.contentDigest,reviewId:p.review.id,reason},requestDigest=digest(request),prior=p.records.get(key);
  if(prior)return prior.requestDigest===requestDigest?{ok:true,state:p.pending?'pending_original':'received',record:p.received.has(key)?copy(prior):null}:fail('key_conflict');
  if(p.pending)return fail('pending_original');if(p.head)return fail('already_issued');if(p.review.decision!=='approve'||p.review.draftRevisionId!==p.draft.revisionId||p.review.contentDigest!==p.draft.contentDigest||p.review.actorId===p.draft.authorId||policyIssues(p.draft.body,before).length)return fail('independent_approved_original_required');
  const epoch=p.epoch,document=freeze({...p.draft,state:'issued',review:p.review,control:{state:'active',version:'1'},issuance:{actorId:p.delegation.sourceDelegation.roles.issuer,receiptId:uid(),at:new Date().toISOString()},enterpriseIssued:false}),record=freeze({command,key,requestDigest,request,document,receiptId:uid()});
- const after=capture(p);if(!after||!same(before.frame,after.frame)||epoch!==p.epoch)return fail('source_changed');p.head=record;p.records.set(key,record);p.history.push({action:'issue',record});if(delivery==='unknown'){p.pending=freeze({command,key,requestDigest});return {ok:true,state:'unknown',pending:copy(p.pending)};}p.received.add(key);return {ok:true,state:'received',record:copy(record)};
+ const after=capture(p,true);if(!after||!same(before.frame,after.frame)||epoch!==p.epoch)return fail('source_changed');p.head=record;p.records.set(key,record);p.history.push({action:'issue',record});if(delivery==='unknown'){p.pending=freeze({command,key,requestDigest});return {ok:true,state:'unknown',pending:copy(p.pending)};}p.received.add(key);return {ok:true,state:'received',record:copy(record)};
 }
 export function recoverQualityStandardParticipation(owner,key,requestDigest){
  const p=owners.get(owner),before=p&&capture(p);if(!before)return null;const record=p.records.get(key);if(!record||record.requestDigest!==requestDigest||!p.pending||p.pending.key!==key||p.pending.requestDigest!==requestDigest)return null;const after=capture(p);if(!after||!same(before.frame,after.frame))return null;p.received.add(key);p.pending=null;return freeze(copy(record));
@@ -67,4 +67,19 @@ export function inspectQualityStandardParticipation(owner){
 }
 export function readQualityStandardParticipationInput(owner){
  const p=owners.get(owner),before=p&&capture(p);if(!before||!same(before.scope,p.scope)||p.pending||!p.head||!p.received.has(p.head.key))return null;const policy=p.head.document;if(policyIssues(policy.body,before).length)return null;const applicability=qualityApplicabilityForMaterialization(before.head.revision.payload,policy),out=freeze({profile:'quality.participation.input.local.1',scope:p.scope,originalQualityReceipt:before.head.response.receipt,policy,applicability,qualityBody:before.head.revision.payload,publicationCreated:false,qualityReleased:false,enterpriseIssued:false});const after=capture(p);if(!after||!same(before.frame,after.frame))return null;return out;
+}
+
+// This input is authenticated by the actual participation owner and its exact
+// quality owner. A policy JSON/revision ID alone cannot qualify publication.
+export function readQualityStandardPublicationInput(owner,qualityOwner,reference){
+ const p=owners.get(owner);if(!p||p.qualityOwner!==qualityOwner||!reference)return null;
+ const qualityRevisionId=reference.qualityRevisionId,applicabilityPolicyRevisionId=reference.applicabilityPolicyRevisionId;
+ if(typeof qualityRevisionId!=='string'||typeof applicabilityPolicyRevisionId!=='string')return null;
+ const head=p.head,epoch=p.epoch,input=readQualityStandardParticipationInput(owner);
+ if(!input||p.pending||!head||p.head!==head||input.scope.qualityRevisionId!==qualityRevisionId||input.policy.revisionId!==applicabilityPolicyRevisionId)return null;
+ const policy=input.policy,roles=p.delegation.sourceDelegation.roles;
+ if(policy.state!=='issued'||policy.control?.state!=='active'||policy.contentDigest!==digest(policy.body)||policy.review?.decision!=='approve'||policy.review.contentDigest!==policy.contentDigest||policy.review.draftRevisionId!==policy.revisionId||policy.authorId!==roles.author||policy.review.actorId!==roles.reviewer||policy.issuance?.actorId!==roles.issuer||new Set([roles.author,roles.reviewer,roles.issuer]).size!==3)return null;
+ const result=freeze(copy({qualityDraftId:input.scope.qualityDraftId,qualityDraftVersion:input.scope.qualityDraftVersion,qualityRevisionId,qualityContentDigest:input.scope.qualityContentDigest,qualityBody:input.qualityBody,qualityReceipt:input.originalQualityReceipt,applicabilityPolicy:policy,applicability:input.applicability,origin:input.scope.origin,sourceFrameDigest:digest({scope:input.scope,qualityReceipt:input.originalQualityReceipt,participationReceiptId:head.receiptId,policyRevisionId:policy.revisionId,policyContentDigest:policy.contentDigest}),participationOriginal:{delegation:p.delegation,record:head},sourceQualifiedFor:'current LOCAL quality draft and its actual independently issued participation only',publicationCreated:false,qualityReleased:false,enterpriseIssued:false}));
+ if(p.head!==head||p.epoch!==epoch||p.pending||!p.received.has(head.key))return null;
+ return result;
 }

@@ -1,3 +1,4 @@
+import {readQualityStandardParticipationInput,readQualityStandardPublicationInput} from './qualityStandardParticipation.js';
 import {readLocalEngineeringCohortMaterials} from './localEngineeringCohortMaterials.js';
 import {readLocalEngineeringBundleSubmissionProof} from './localEngineeringBundleLifecycle.js';
 import {encodeEngineeringSourceArchive} from './localEngineeringSourceArchive.js';
@@ -126,13 +127,26 @@ export function commitLocalEngineeringCohortReview(w,r,t){return commitCohortWor
 // Current input for the exact native quality revision adopted by this cohort.
 // The adopted draft and native quality draft are different identities; both are
 // retained, never substituted by a neighbouring owner or its latest revision.
+// Bind the real issued policy after adoption without creating another four
+// drafts. This is an issuer action, invalidating prior workflow delegations.
+export function bindLocalEngineeringCohortQualityParticipation(handle,participationOwner){
+ const p=owners.get(handle);if(!p||!p.reader||!p.writer||p.role!=='issuer'||!p.head||p.pending||!p.received.has(canonical([p.head.command,p.head.key])))return fail('current_adopted_issuer_required');
+ const before=capture(p),auth=authorization(p);if(!before.current||currentReferenceIssues(p,before).length)return fail('source_unavailable');
+ const original=readQualityStandardParticipationInput(participationOwner),policyRevisionId=original?.policy.revisionId;
+ const input=policyRevisionId&&readQualityStandardPublicationInput(participationOwner,p.qualityOwner,{qualityRevisionId:p.bound.qualityRevisionId,applicabilityPolicyRevisionId:policyRevisionId});
+ if(!input||!same(input.qualityBody,p.prepared.originals.quality))return fail('same_quality_issued_participation_required');
+ const after=capture(p);if(!after.current||!same(before.frame,after.frame)||!same(auth,authorization(p)))return fail('source_or_authorization_changed');
+ if(p.qualityParticipationOwner===participationOwner)return {ok:true,state:'already_bound',applicabilityPolicyRevisionId:policyRevisionId};
+ p.qualityParticipationOwner=participationOwner;p.epoch++;
+ return {ok:true,state:'actual_participation_bound',applicabilityPolicyRevisionId:policyRevisionId};
+}
 export function readLocalEngineeringCohortQualityPublicationInput(reader,applicabilityPolicyRevisionId){
  const handle=readers.get(reader),p=handle&&owners.get(handle);
  if(!p||typeof applicabilityPolicyRevisionId!=='string')return null;
  const before=capture(p),head=p.head;
  if(!before.current||!head||p.pending||!p.received.has(canonical([head.command,head.key]))||currentReferenceIssues(p,before).length)return null;
  const member=head.members.find(x=>x.role==='quality'),qualityRevisionId=p.bound?.qualityRevisionId;
- const input=readLocalEngineeringQualityPublicationInput(p.qualityOwner,{qualityRevisionId,applicabilityPolicyRevisionId});
+ const input=p.qualityParticipationOwner?readQualityStandardPublicationInput(p.qualityParticipationOwner,p.qualityOwner,{qualityRevisionId,applicabilityPolicyRevisionId}):readLocalEngineeringQualityPublicationInput(p.qualityOwner,{qualityRevisionId,applicabilityPolicyRevisionId});
  if(!input||!member||!same(input.qualityBody,p.prepared.originals.quality))return null;
  const result=freeze(copy({cohortId:head.response.result.cohortId,adoptedQualityDraftId:member.draftObservation.id,adoptedQualityDraftRevisionId:JSON.parse(member.revision.canonicalRowBytes).id,adoptedQualityContentDigest:JSON.parse(member.revision.canonicalRowBytes).content_digest,adoptedQualityBody:member.decodedBody,originalQualityInput:input,sourceQualifiedFor:'this cohort fixed quality input only',publicationCreated:false,enterpriseIssued:false}));
  const after=capture(p);
