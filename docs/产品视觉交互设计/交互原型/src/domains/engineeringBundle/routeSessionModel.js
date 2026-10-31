@@ -1,3 +1,6 @@
+import {captureEngineeringSessionReadMask} from './localEngineeringPassiveStateFence.js';
+import {captureEngineeringPassiveState} from './localEngineeringPassiveStateFence.js';
+import {captureSpecEngineeringSourceFence} from '../productSpecification/specDraftSessionModel.js';
 import {readSpecEngineeringSource} from '../productSpecification/specDraftSessionModel.js';
 import {initialDrafts,routePayload,contentHash,stable} from './draftModel.js';
 
@@ -171,4 +174,16 @@ export function readRouteMaterial(s,{revisionId=null}={}){
  const records=[...o.delivered].map(k=>clone(o.originals.get(k))),fixed=revisionId?records.find(r=>r.head.revision===revisionId)||null:null;
  const current=!o.pending&&o.head&&records.find(r=>r.head.revision===o.head.revision)||null;
  return freeze(clone({state:o.pending?'pending_original':current?'current_received':'unsaved',owner:s.owner,tenantId:o.tenantId,cohort:o.cohort||null,sourceObservation:linkedSpecCurrent(o),authority:routeAuthority(s),pending:o.pending?o.locators.get(o.pending):null,current,fixed,records,latestReceived:records.at(-1)||null}));
+}
+
+export function captureLocalRouteMaterialFence(session,expectedDraftId=null){const mask=captureEngineeringSessionReadMask(session);if(!mask)return null;const id=session.owner,o=owners.get(id);if(!o||!o.authority.reader||expectedDraftId&&!([...o.originals.values()].some(r=>r.head.id===expectedDraftId)))return null;const local=captureEngineeringPassiveState(o),spec=o.specReader?captureSpecEngineeringSourceFence(o.specReader):()=>true;if(!spec)return null;return ()=>mask()&&owners.get(id)===o&&local()&&spec();}
+
+// Read-only presentation catalog from this owner's fixed originals. It neither
+// changes source admission nor lets UI-generated identities become references.
+export function routeEditingSources(s){
+ const o=owner(s);if(!o||!canRead(s))return [];
+ const aliases=new Map(o.sources.map(x=>[x.id,x.alias]));
+ const operations={'DEMO-OP-EXTRUSION':'挤压','DEMO-OP-AGING':'时效'};
+ const names={'DEMO-PARAM-TEMPERATURE':'温度（摄氏度）','DEMO-PARAM-INSTRUCTION':'作业说明','DEMO-PARAM-INSPECTION':'是否要求检查'};
+ const seen=new Set();return o.baseline.steps.filter(x=>{if(seen.has(x.operationType.id))return false;seen.add(x.operationType.id);return true;}).map(x=>({name:operations[aliases.get(x.operationType.id)]||'工序名称待核',template:clone(x),parameters:x.parameters.map(p=>({definitionId:p.definitionId,definitionRevisionId:p.definitionRevisionId,label:names[aliases.get(p.definitionId)]||'参数业务名称待核'}))}));
 }
