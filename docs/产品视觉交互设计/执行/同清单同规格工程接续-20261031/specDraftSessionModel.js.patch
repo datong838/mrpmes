@@ -1,0 +1,24 @@
+--- before/specDraftSessionModel.js
++++ after/specDraftSessionModel.js
+@@ -0,0 +1 @@
++import {readProfilePublication} from '../parameterProfiles/profileModel.js';
+@@ -23 +24,2 @@
+-export async function initialSpecDraftSession(kind='metal'){
++export async function initialSpecDraftSession(kind='metal'){return createSpecDraftSession(kind);}
++async function createSpecDraftSession(kind='metal',tenantId=uid()){
+@@ -25 +27 @@
+- const tenantId=uid(),actorId=uid(),spec={id:uid(),expectedVersion:'9007199254740993',itemId:uid(),customerId:uid(),caseKind:kind},units=[{id:uid(),code:'um',name:'微米',dimension:'length'},{id:uid(),code:'temperature_delta',name:'温差摄氏度',dimension:'temperature_delta'}];
++ const actorId=uid(),spec={id:uid(),expectedVersion:'9007199254740993',itemId:uid(),customerId:uid(),caseKind:kind},units=[{id:uid(),code:'um',name:'微米',dimension:'length'},{id:uid(),code:'temperature_delta',name:'温差摄氏度',dimension:'temperature_delta'}];
+@@ -156,0 +159,12 @@
++
++
++// Creates fresh local specification observations in the received profile's tenant;
++// it never changes the tenant or sources of an existing specification owner.
++export async function initialSpecDraftSessionForProfile(profileReader,kind='metal'){
++ const source=readProfilePublication(profileReader);
++ if(source.state!=='fixed_received')throw Error('请先核本清单已接收的发布原件，再建立同租户技术规格。');
++ const state=await createSpecDraftSession(kind,source.content.profile.tenant_id);
++ const after=readProfilePublication(profileReader);
++ if(after.state!=='fixed_received'||after.scope!==source.scope||after.contentDigest!==source.contentDigest){owners.delete(state.owner);throw Error('参数清单读取资格在建立规格期间变化，未建立可继续的规格会话。');}
++ return {...state,profileRevisionId:source.content.profile.id};
++}

@@ -40,10 +40,11 @@ function linkedSpecCurrent(o){
  if(source.state!=='current_received'||source.head.revision!==o.specBinding.revision||source.tenantId!==o.tenantId||source.itemId!==o.cohort.itemId||source.customerId!==o.cohort.customerId)return {state:'linked_spec_changed_or_unavailable'};
  return {state:'linked_spec_current',observation:source.observation,head:{id:source.head.id,version:source.head.version,revision:source.head.revision,digest:source.head.digest}};
 }
-export function initialRouteSessionFromSpec(specReader){
+export function initialRouteSessionFromSpec(specReader,profileReader=null){
  const source=readSpecEngineeringSource(specReader);
  if(source.state!=='current_received')return {error:'规格原件尚未当前受权并收到，不能新建同父路线。'};
- const s=initialRouteSession(),o=owner(s),body=JSON.parse(s.bodyText);
+ if(profileReader){const profile=readProfilePublication(profileReader);if(profile.state!=='fixed_received'||profile.content.profile.tenant_id!==source.tenantId)return {error:'参数清单与实际规格不属于同一租户或原件不可读，不能拼接工程。'};}
+ const s=profileReader?initialRouteSessionFromProfile(profileReader):initialRouteSession();if(s.error)return s;const o=owner(s),body=JSON.parse(s.bodyText);
  delete body.specRevision;body.specDraft={id:source.head.id,expectedVersion:source.head.version};
  o.specReader=specReader;o.specBinding=freeze(clone(source.head));
  o.tenantId=source.tenantId;o.actorId=source.actorId;
