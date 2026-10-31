@@ -1,0 +1,38 @@
+--- before/profileModel.js
++++ after/profileModel.js
+@@ -79 +79,2 @@
+-export function initialProfileState(){const scope='PPR-SESSION-'+(++scopeSequence);return{selected:'create',cases:Object.fromEntries(tasks.map(t=>{const c=clone(FIXTURES[t.id]);c.caseInstance=scope+':'+t.id;caseScopes.set(c.caseInstance,t.id);currentDraftHeads.set(c.caseInstance,deepFreeze(clone(c.draft)));return[t.id,c];})),routeOpen:true,panel:null};}
++const publicationReaders=new WeakMap(),receivedPublications=new Map(),publicationReadAuthority=new Map();
++export function initialProfileState(){const scope='PPR-SESSION-'+(++scopeSequence);return{selected:'create',cases:Object.fromEntries(tasks.map(t=>{const c=clone(FIXTURES[t.id]);c.caseInstance=scope+':'+t.id;caseScopes.set(c.caseInstance,t.id);publicationReadAuthority.set(c.caseInstance,true);currentDraftHeads.set(c.caseInstance,deepFreeze(clone(c.draft)));return[t.id,c];})),routeOpen:true,panel:null};}
+@@ -88 +89 @@
+-function retainOriginal(packet,advanceCurrent=true){if(advanceCurrent)currentDraftHeads.set(packet.caseInstance,deepFreeze(clone(packet.after.draft)));else unresolvedHeads.add(packet.caseInstance);const d=packet.after.draft;if(d)trustedDraftHeads.set(packet.caseInstance+'|'+d.id+'|'+d.revisionId+'|'+d.version,deepFreeze(clone(d)));if(packet.phase==='create')createdCases.add(packet.caseInstance);if(packet.phase==='publish')publishedRoots.add(packet.caseInstance+'|'+packet.entry.original.draft.id);}
++function retainOriginal(packet,advanceCurrent=true){if(advanceCurrent)currentDraftHeads.set(packet.caseInstance,deepFreeze(clone(packet.after.draft)));else unresolvedHeads.add(packet.caseInstance);const d=packet.after.draft;if(d)trustedDraftHeads.set(packet.caseInstance+'|'+d.id+'|'+d.revisionId+'|'+d.version,deepFreeze(clone(d)));if(packet.phase==='create')createdCases.add(packet.caseInstance);if(packet.phase==='publish'){publishedRoots.add(packet.caseInstance+'|'+packet.entry.original.draft.id);receivedPublications.set(packet.caseInstance,packet);}}
+@@ -180 +181,2 @@
+- return{result,content,sourceDraft:clone(c.draft),approval:clone(c.approval),origins:memberMappings.map(m=>({id:m.originId,tenant_id:uuid(1),created_at:c.now,created_by:actors[c.role].id,profile_revision_id:id,member_id:m.memberId,conversion_id:result.conversionId,draft_revision_id:result.sourceDraftRevisionId,draft_line_id:m.draftLineId,formal_subject_id:result.formalSubjectId,receipt_id:uuid(base+3),source_line_kind:'profile_member'}))};
++ const memberRows=members.map(m=>({...clone(m),created_at:c.now,created_by:actors[c.role].id}));
++ return{result,content,memberRows,sourceDraft:clone(c.draft),approval:clone(c.approval),origins:memberMappings.map(m=>({id:m.originId,tenant_id:uuid(1),created_at:c.now,created_by:actors[c.role].id,profile_revision_id:id,member_id:m.memberId,conversion_id:result.conversionId,draft_revision_id:result.sourceDraftRevisionId,draft_line_id:m.draftLineId,formal_subject_id:result.formalSubjectId,receipt_id:uuid(base+3),source_line_kind:'profile_member'}))};
+@@ -194 +196 @@
+- if(a.type==='observeRead'){if(a.value===false)c.currentAuthority.reader=false;clear();return{...put(),panel:null};}
++ if(a.type==='observeRead'){if(a.value===false){c.currentAuthority.reader=false;publicationReadAuthority.set(c.caseInstance,false);}clear();return{...put(),panel:null};}
+@@ -236,0 +239,21 @@
++
++
++// This capability reads only a publication actually executed and received by this
++// local owner. Caller JSON, fixed approval examples and unresolved delivery are
++// never publication material. It does not grant a production writer or ACL.
++export function captureProfilePublicationReader(s){
++ const c=s?.cases?.[s.selected];
++ if(!c||caseScopes.get(c.caseInstance)!==c.task||!canRead(c)||publicationReadAuthority.get(c.caseInstance)!==true)return null;
++ const reader=Object.freeze({});publicationReaders.set(reader,c.caseInstance);return reader;
++}
++export function readProfilePublication(reader){
++ const scope=publicationReaders.get(reader);
++ if(!scope||!caseScopes.has(scope))return {state:'source_unavailable'};
++ if(publicationReadAuthority.get(scope)!==true)return {state:'read_revoked'};
++ if(pendingByCase.has(scope)||unresolvedHeads.has(scope))return {state:'publication_unconfirmed'};
++ const packet=receivedPublications.get(scope);
++ if(!packet)return {state:'publication_not_received'};
++ if(packet.phase!=='publish'||!publishedRoots.has(scope+'|'+packet.entry.original.draft.id))return {state:'source_unavailable'};
++ const extra=packet.entry.extra;
++ return {state:'fixed_received',scope,content:clone(extra.content),memberRows:clone(extra.memberRows),origins:clone(extra.origins),result:clone(extra.result),receipt:clone(packet.entry.response.receipt),sourceDraft:clone(extra.sourceDraft),approval:clone(extra.approval),contentDigest:extra.result.profileContentDigest,localOnly:true};
++}

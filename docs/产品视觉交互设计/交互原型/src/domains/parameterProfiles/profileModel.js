@@ -76,7 +76,8 @@ function fixture(t){
 const FIXTURES=deepFreeze(Object.fromEntries(tasks.map(t=>[t.id,fixture(t)])));
 export const fixedApprovals=deepFreeze(Object.fromEntries(tasks.filter(t=>FIXTURES[t.id].approval).map(t=>[t.id,clone(FIXTURES[t.id].approval)])));
 let scopeSequence=0,executionSequence=0;const currentDraftHeads=new Map(),unresolvedHeads=new Set();const caseScopes=new Map(),executionOriginals=new Map(),resolvedOriginals=new Set(),trustedDraftHeads=new Map(),pendingByCase=new Map(),createdCases=new Set(),publishedRoots=new Set();
-export function initialProfileState(){const scope='PPR-SESSION-'+(++scopeSequence);return{selected:'create',cases:Object.fromEntries(tasks.map(t=>{const c=clone(FIXTURES[t.id]);c.caseInstance=scope+':'+t.id;caseScopes.set(c.caseInstance,t.id);currentDraftHeads.set(c.caseInstance,deepFreeze(clone(c.draft)));return[t.id,c];})),routeOpen:true,panel:null};}
+const publicationReaders=new WeakMap(),receivedPublications=new Map(),publicationReadAuthority=new Map();
+export function initialProfileState(){const scope='PPR-SESSION-'+(++scopeSequence);return{selected:'create',cases:Object.fromEntries(tasks.map(t=>{const c=clone(FIXTURES[t.id]);c.caseInstance=scope+':'+t.id;caseScopes.set(c.caseInstance,t.id);publicationReadAuthority.set(c.caseInstance,true);currentDraftHeads.set(c.caseInstance,deepFreeze(clone(c.draft)));return[t.id,c];})),routeOpen:true,panel:null};}
 export const canRead=c=>!!actors[c.role]&&c.currentAuthority?.reader===true;
 export const characterCount=text=>Array.from(text).length;
 const scopeKey=c=>c.caseInstance+'|'+c.draft?.id;
@@ -85,7 +86,7 @@ function originIssues(c){const base=FIXTURES[c.task];if(!base||caseScopes.get(c.
 const headKeys=['phase','form','draft','sources','originalSources','dependency','report','approval','bindingVersion','bindingState','history','draftHistory','formal'];
 const businessHead=c=>Object.fromEntries(headKeys.map(k=>[k,c[k]===undefined?null:clone(c[k]) ]));
 const applyHead=(c,h)=>{for(const k of headKeys)c[k]=clone(h[k]);};
-function retainOriginal(packet,advanceCurrent=true){if(advanceCurrent)currentDraftHeads.set(packet.caseInstance,deepFreeze(clone(packet.after.draft)));else unresolvedHeads.add(packet.caseInstance);const d=packet.after.draft;if(d)trustedDraftHeads.set(packet.caseInstance+'|'+d.id+'|'+d.revisionId+'|'+d.version,deepFreeze(clone(d)));if(packet.phase==='create')createdCases.add(packet.caseInstance);if(packet.phase==='publish')publishedRoots.add(packet.caseInstance+'|'+packet.entry.original.draft.id);}
+function retainOriginal(packet,advanceCurrent=true){if(advanceCurrent)currentDraftHeads.set(packet.caseInstance,deepFreeze(clone(packet.after.draft)));else unresolvedHeads.add(packet.caseInstance);const d=packet.after.draft;if(d)trustedDraftHeads.set(packet.caseInstance+'|'+d.id+'|'+d.revisionId+'|'+d.version,deepFreeze(clone(d)));if(packet.phase==='create')createdCases.add(packet.caseInstance);if(packet.phase==='publish'){publishedRoots.add(packet.caseInstance+'|'+packet.entry.original.draft.id);receivedPublications.set(packet.caseInstance,packet);}}
 
 export const current=s=>s.cases[s.selected];
 export const taskOf=s=>tasks.find(t=>t.id===s.selected);
@@ -177,7 +178,8 @@ function publish(c){const t=tasks.find(t=>t.id===c.task),base=t.seed*1000000+900
  const members=body.members.map(m=>{const map=memberMappings.find(x=>x.clientLineKey===m.clientLineKey);return{id:map.memberId,tenant_id:uuid(1),profile_revision_id:id,operation_type_id:body.operationTypeId,definition_id:m.definitionId,definition_revision_id:m.definitionRevisionId,scope_kind:'route_step',required:m.required,sort_no:Number(m.sortNo)}}).sort((a,b)=>a.sort_no-b.sort_no||a.definition_id.localeCompare(b.definition_id)||a.id.localeCompare(b.id));
  const content={schemaVersion:'route.parameter-profile.content.1',profile:{id,tenant_id:uuid(1),operation_type_id:body.operationTypeId,profile_code:body.profileCode,revision_no:c.report.plan.nextRevisionNo,source_schema_revision_id:uuid(32),required_policy_revision_id:body.requiredPolicyRevisionId},members};
  const result={profileRevisionId:id,formalSubjectId:uuid(base+1),conversionId:uuid(base+2),sourceDraftId:c.draft.id,sourceDraftRevisionId:c.draft.revisionId,sourceDraftVersion:String(BigInt(c.draft.version)+1n),approvalBindingId:c.approval.id,approvalBindingVersion:String(BigInt(c.bindingVersion)+1n),draftDigest:c.draft.contentDigest,profileContentDigest:digest(content),memberMappingDigest:digest(memberMappings),memberCount:members.length,memberMappings,revisionNo:c.report.plan.nextRevisionNo,lineageContractCode:'route.parameter-profile.lineage.1',state:'published'};
- return{result,content,sourceDraft:clone(c.draft),approval:clone(c.approval),origins:memberMappings.map(m=>({id:m.originId,tenant_id:uuid(1),created_at:c.now,created_by:actors[c.role].id,profile_revision_id:id,member_id:m.memberId,conversion_id:result.conversionId,draft_revision_id:result.sourceDraftRevisionId,draft_line_id:m.draftLineId,formal_subject_id:result.formalSubjectId,receipt_id:uuid(base+3),source_line_kind:'profile_member'}))};
+ const memberRows=members.map(m=>({...clone(m),created_at:c.now,created_by:actors[c.role].id}));
+ return{result,content,memberRows,sourceDraft:clone(c.draft),approval:clone(c.approval),origins:memberMappings.map(m=>({id:m.originId,tenant_id:uuid(1),created_at:c.now,created_by:actors[c.role].id,profile_revision_id:id,member_id:m.memberId,conversion_id:result.conversionId,draft_revision_id:result.sourceDraftRevisionId,draft_line_id:m.draftLineId,formal_subject_id:result.formalSubjectId,receipt_id:uuid(base+3),source_line_kind:'profile_member'}))};
 }
 const exactSubmitEvaluations=new WeakMap();
 export function profileReducer(s,a){
@@ -191,7 +193,7 @@ function reduceProfile(s,a){
  if(a.type==='route')return{...s,routeOpen:!s.routeOpen};
  const c=clone(current(s)),put=()=>({...s,cases:{...s.cases,[s.selected]:c}}),clear=()=>{c.sourceRead=false;c.ack=false;c.error='';};
  if(c.unknown&&!['role','observeRead','observeWrite','viewSource','history','read','queryOriginal','close'].includes(a.type)){c.error='原未知锁定原请求；先读同一次原包，不能改原因、正文、阶段或重发。';return put();}
- if(a.type==='observeRead'){if(a.value===false)c.currentAuthority.reader=false;clear();return{...put(),panel:null};}
+ if(a.type==='observeRead'){if(a.value===false){c.currentAuthority.reader=false;publicationReadAuthority.set(c.caseInstance,false);}clear();return{...put(),panel:null};}
  if(a.type==='observeWrite'){if(a.value===false)c.currentAuthority[c.phase==='publish'?'publisher':'author']=false;clear();return{...put(),panel:null};}
  if(['viewSource','history','read'].includes(a.type)&&!canRead(c)){c.error='当前读取许可已撤回，原来源和历史均不可读。';return{...put(),panel:null};}
  if(a.type==='role'&&actors[a.role]){c.role=a.role;clear();return{...put(),panel:null};}
@@ -233,4 +235,25 @@ function executeOnce(c){
  else{extra=save(c);result=extra.result;if(extra.old)c.draftHistory.push(extra.old);c.draft=extra.draft;c.form.expectedVersion=c.draft.version;c.approval=null;c.bindingState=null;c.bindingVersion=null;c.report=null;c.dependency=null;affected=[{objectType:'domain_draft',objectId:c.draft.id,revisionRef:{kind:'cas',committedVersion:c.draft.version}}];}
  const response={status:'completed',receipt:{receiptId,commandCode:commands[phase],idempotencyKey:input.nativeRequest.idempotencyKey,resultKind:phase==='publish'?'suite_published':'draft',completedAt:c.now,replayed:false,affectedObjects:affected},result};
  c.history.push({phase,input,response,original,extra});c.sourceRead=false;c.ack=false;c.error='';c.notice=phase==='publish'?'本清单已正式出生；既有路线仍引用其原版，未自动升级。':'草稿已保存；新正文、原值与全部源行保留，尚无本稿发布批准。';return c;
+}
+
+
+// This capability reads only a publication actually executed and received by this
+// local owner. Caller JSON, fixed approval examples and unresolved delivery are
+// never publication material. It does not grant a production writer or ACL.
+export function captureProfilePublicationReader(s){
+ const c=s?.cases?.[s.selected];
+ if(!c||caseScopes.get(c.caseInstance)!==c.task||!canRead(c)||publicationReadAuthority.get(c.caseInstance)!==true)return null;
+ const reader=Object.freeze({});publicationReaders.set(reader,c.caseInstance);return reader;
+}
+export function readProfilePublication(reader){
+ const scope=publicationReaders.get(reader);
+ if(!scope||!caseScopes.has(scope))return {state:'source_unavailable'};
+ if(publicationReadAuthority.get(scope)!==true)return {state:'read_revoked'};
+ if(pendingByCase.has(scope)||unresolvedHeads.has(scope))return {state:'publication_unconfirmed'};
+ const packet=receivedPublications.get(scope);
+ if(!packet)return {state:'publication_not_received'};
+ if(packet.phase!=='publish'||!publishedRoots.has(scope+'|'+packet.entry.original.draft.id))return {state:'source_unavailable'};
+ const extra=packet.entry.extra;
+ return {state:'fixed_received',scope,content:clone(extra.content),memberRows:clone(extra.memberRows),origins:clone(extra.origins),result:clone(extra.result),receipt:clone(packet.entry.response.receipt),sourceDraft:clone(extra.sourceDraft),approval:clone(extra.approval),contentDigest:extra.result.profileContentDigest,localOnly:true};
 }
