@@ -159,6 +159,15 @@ export function captureSpecEngineeringSourceFence(handle){
  return ()=>engineeringReaders.get(handle)===ownerId&&owners.get(ownerId)===o&&o.authority===authority&&authority.revision===authorityRevision&&authority.reader===reader&&authority.author===author&&o.source===source&&source.revision===sourceRevision&&source.state===sourceState&&o.head===head&&o.sequence===sequence&&o.pending===pending&&o.sources===sources&&o.delivered.size===delivered.length&&delivered.every(k=>o.delivered.has(k))&&o.originals.size===originals.length&&originals.every(([k,v])=>o.originals.get(k)===v);
 }
 
+// Eligibility of the existing author, not a grant derived from a read result.
+// The returned fence also rejects permission/source ABA before a child commit.
+export function captureSpecEngineeringAuthorSourceFence(handle){
+ const ownerId=engineeringReaders.get(handle),o=ownerId&&owners.get(ownerId);
+ if(!o||!o.authority.reader||!o.authority.author||o.pending||o.inflight||o.source.state!=='current'||!o.head)return null;
+ if(![...o.delivered].some(key=>o.originals.get(key)?.head.revision===o.head.revision))return null;
+ return captureSpecEngineeringSourceFence(handle);
+}
+
 
 // Creates fresh local specification observations in the received profile's tenant;
 // it never changes the tenant or sources of an existing specification owner.
