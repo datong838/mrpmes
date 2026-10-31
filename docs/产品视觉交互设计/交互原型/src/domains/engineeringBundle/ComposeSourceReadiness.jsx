@@ -30,7 +30,7 @@ export default function ComposeSourceReadiness({sessions,initialOpen=false,onRet
  {view.productSpecSource?.state==='current_received'&&<p>产品规格主资料：{view.productSpecSource.code} · 第{view.productSpecSource.version}版已核对。</p>}<h4>整包发布前的来源接收核对</h4><ol>{view.gaps.map(g=><li key={g.slot}>{gapName(g)}</li>)}</ol>
  {view.programRequirement==='required_for_every_formula_line'&&<p role="status">本用料清单包含公式用量，须逐项核对其程序与适用依据。</p>}
  {sessions?.bomSession&&!sessions.rootSession&&<CohortAdoptionPanel sessions={sessions} productSpecSource={master?.source||null}/>}
- <button disabled={!view.canPrepareCompose}>组合并提交工程整包校验</button><p role="status">四稿采用、整包校验、独立审查和发布须分别办理；当前尚未形成整包校验报告。已保存的原稿保留。</p>
+ <p>来源核对不代替整包办理。四稿采用、整包校验、独立审查和发布结果，分别以对应办理记录为准。</p>
  <DesignTool title="工程整包四稿完整来源与缺项"><p>本次按实际原拥有者读取，不将旧JSON、四个摘要、typed行解码或其它事项的批准当作完整来源资格；本动作不生成控制单、校验报告或发布结果。</p><pre>{JSON.stringify(view,null,2)}</pre></DesignTool>
  </>}</section>;
 }
