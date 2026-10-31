@@ -1,0 +1,18 @@
+# -*- coding: utf-8 -*-
+from pathlib import Path
+import json,gzip,hashlib
+r=Path.cwd();d=r/'docs/产品视觉交互设计/执行/同父检验标准实际接续-20261031';raw=gzip.decompress((d/'标准第1版实际原件.json.gz').read_bytes());a=json.loads(raw);assert len(a)==1;x=a[0];sources=json.loads((d/'五依据十五动作原文.json').read_text());scope=sources['delegation']['scope'];canonical=lambda v:json.dumps(v,ensure_ascii=False,sort_keys=True,separators=(',',':'));digest=lambda v:hashlib.sha256(canonical(v).encode()).hexdigest()
+assert digest(x['request'])==x['requestDigest'];body=x['revision']['payload'];assert x['request']['payload']==body==x['member']['decodedBody'];assert digest(body)==x['revision']['content_digest']==x['response']['result']['contentDigest'];assert x['response']['result']['draftId']==x['draft']['id']==x['revision']['draft_id'];assert x['draft']['current_revision_id']==x['revision']['id']==x['response']['result']['draftRevisionId'];assert x['draft']['state']=='draft' and x['draft']['version']=='1';assert x['request']['businessDate']=='2026-10-31';assert body['specBinding']['specDraft']==scope['origin']['specDraft'] and body['routeBinding']['routeDraft']==scope['origin']['routeDraft']
+assert [g['routeStepKey'] for g in body['groups']]==['S1','S2'];assert len(x['allLines'])==4 and len(x['allReferences'])==20
+for g in body['groups']:
+ assert g['inspectionRequirement']=='inspect' and len(g['standards'])==1;s=g['standards'][0]
+ assert s['lowerLimit']=='9.000000' and s['upperLimit']=='11.000000' and s['sampleSize']==5 and s['required'] is True and s['standardOrigin']=='internal'
+ assert s['criterionMode']=='range' and s['numberDomain']=='nonnegative';assert s['characteristicRevisionId']==scope['nativeCharacteristicRevisionId'] and s['characteristic']['id']==scope['nativeCharacteristicId'] and s['uom']['id']==scope['nativeUnitId'];assert s['samplingMethods']['methods']==[{'methodRevisionId':scope['methodId'],'isDefault':True,'sortNo':1}]
+for line in x['allLines']:
+ assert line['draft_revision_id']==x['revision']['id'] and line['tenant_id']==x['draft']['tenant_id'];assert digest(line['line_payload'])==line['line_digest']
+ if line['line_kind']=='quality_group':assert line['parent_line_id'] is None
+ else:assert line['line_kind']=='quality_standard' and line['parent_line_kind']=='quality_group' and line['parent_line_id'] in [p['id'] for p in x['allLines'] if p['line_kind']=='quality_group']
+for encoded in [x['member']['sourceCommandRevision'],x['member']['sourceSchemaRevision'],x['member']['draft'],x['member']['revision'],*x['member']['allLines'],*x['member']['allReferences']]:
+ assert hashlib.sha256(encoded['canonicalRowBytes'].encode()).hexdigest()==encoded['rowDigest'];row=json.loads(encoded['canonicalRowBytes']);assert row['tenant_id']==x['draft']['tenant_id']
+assert len(set(z['id'] for z in x['allReferences']))==20;assert len(x['remainingSourceQualifications'])==2
+out={'passed':True,'scope':'actual page-exported standard v1 body/request/encoded row bytes, exact same-parent references and four physical rows/20 references; not full source admission or bundle publication','characters':len(raw.decode()),'utf8Bytes':len(raw),'rawSha256':hashlib.sha256(raw).hexdigest(),'gzipSha256':hashlib.sha256((d/'标准第1版实际原件.json.gz').read_bytes()).hexdigest(),'draftId':x['draft']['id'],'revisionId':x['revision']['id'],'contentDigest':x['revision']['content_digest'],'receiptId':x['response']['receipt']['id'],'physicalLines':4,'references':20,'remainingSourceQualifications':x['remainingSourceQualifications'],'methodId':scope['methodId']};(d/'标准实际原件独立核对.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n');print(json.dumps(out,ensure_ascii=False))
