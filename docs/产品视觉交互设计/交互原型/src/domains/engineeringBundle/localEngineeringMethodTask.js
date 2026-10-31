@@ -113,3 +113,9 @@ export function runNativeEngineeringMaterialTask(task,action,{index,body,reason}
   return result;
  }catch(error){return {ok:false,state:'native_material_action_failed',issues:[String(error.message)]};}finally{p.inflight=false;}
 }
+
+// A read-only handoff of this actual task's issued materials. It grants no writer.
+export function readLocalEngineeringMethodTaskMaterials(task){
+ const p=tasks.get(task);if(!p||p.inflight)return null;
+ return material.readLocalEngineeringIssuedMaterials(p.materialReader);
+}

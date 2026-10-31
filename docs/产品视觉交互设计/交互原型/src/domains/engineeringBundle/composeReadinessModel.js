@@ -1,3 +1,6 @@
+import {readLocalEngineeringMethodTaskMaterials} from './localEngineeringMethodTask.js';
+import {readQualityMethodMaterials} from './qualityMethodMaterials.js';
+import {planLocalEngineeringReferences} from './localEngineeringReferencePlan.js';
 import {readLocalEngineeringProductSpecSource} from './localEngineeringProductSpecSource.js';
 import {decodeNativeDraftRows} from './nativeDraftRowWriter.js';
 import {inspectLocalEngineeringQuality} from './localEngineeringQuality.js';
@@ -38,7 +41,7 @@ function qualityMember(owner){
  return {...empty('quality',v.state,'本工程检验标准原稿已读取；逐项来源资格另核。'),currentHead:{id:r.draft.id,version:r.draft.version,revision:r.revision.id,digest:r.revision.content_digest},receivedCount:v.received.length,record:r,decoded};
 }
 const physicalRequirements=['sourceCommandRevision','sourceSchemaRevision','draft','revision','allLines','allReferences'];
-export function observeComposeReadiness({specSession,routeSession,bomSession,rootSession,qualityOwner,qualityParticipationOwner,productSpecSource}={}){
+export function observeComposeReadiness({specSession,routeSession,bomSession,rootSession,qualityOwner,qualityParticipationOwner,productSpecSource,methodTask,qualityMaterialReader}={}){
  // Read actual owners on every call. No caller-supplied observation, raw record,
  // complete flag, four hashes or archived response is accepted as a source.
  const roles={spec:spec(specSession),route:currentMember('route',routeSession),bom:rootSession?rootMember(rootSession):currentMember('bom',bomSession),quality:qualityMember(qualityOwner)};
@@ -55,6 +58,21 @@ export function observeComposeReadiness({specSession,routeSession,bomSession,roo
  const product=productSpecSource?readLocalEngineeringProductSpecSource(productSpecSource):null,native=roles.spec.cohort;
  const sameMaster=!!product&&!!native&&product.row.tenant_id===native.tenantId&&product.row.item_id===native.itemId&&product.row.customer_id===native.customerId&&product.origin.nativeOwner===native.owner&&product.origin.nativeSpecId===native.specId&&product.origin.nativeSpecObservedVersion===native.specObservedVersion;
  const productObservation=sameMaster?{state:product.current?'current_received':product.row.status==='inactive'?'inactive':'source_changed',id:product.row.id,version:product.row.row_version,code:product.row.code,originKind:'new_LOCAL_master_not_native_original',nativeSpecId:native.specId,nativeObservedVersion:native.specObservedVersion,adoptionRequired:true}:{state:product?'different_parent':'not_received',adoptionRequired:true};
+ // Source identification is separate from source admission. Preserve each
+ // original producer's record; never synthesize missing reviews or registry rows.
+ const nativeMaterials=methodTask?readLocalEngineeringMethodTaskMaterials(methodTask):null;
+ const qualityMaterials=qualityMaterialReader?readQualityMethodMaterials(qualityMaterialReader):null;
+ const sameOrigin=source=>!!source&&source.current&&!!roles.spec.currentHead&&!!roles.route.currentHead&&source.origin.specDraft?.id===roles.spec.currentHead.id&&source.origin.specDraft?.expectedVersion===roles.spec.currentHead.version&&source.origin.routeDraft?.id===roles.route.currentHead.id&&source.origin.routeDraft?.expectedVersion===roles.route.currentHead.version;
+ const nativeCurrent=sameOrigin(nativeMaterials)&&!!roles.bom.currentHead&&nativeMaterials.origin.bomDraft?.id===roles.bom.currentHead.id&&nativeMaterials.origin.bomDraft?.expectedVersion===roles.bom.currentHead.version;
+ const qualityCurrent=sameOrigin(qualityMaterials)&&!!privateRecords.quality;
+ const nativeDocuments=nativeCurrent?nativeMaterials.documents.filter(d=>d.kind.startsWith('native_')):[];
+ const qualityDocuments=qualityCurrent?qualityMaterials.documents:[];
+ const referenceAudit={scope:'actual_source_reference_identification_only',nativeSource:nativeCurrent?'current_received':nativeMaterials?'different_parent_or_changed':'not_received',qualitySource:qualityCurrent?'current_received':qualityMaterials?'different_parent_or_changed':'not_received',roles:[]};
+ for(const role of ['spec','route','bom','quality']){
+  const body=currentBodies[role];if(!body){referenceAudit.roles.push({role,state:'original_not_received',references:[],issues:[]});continue;}
+  const plan=planLocalEngineeringReferences(role,body,role==='quality'?[...nativeDocuments,...qualityDocuments]:nativeDocuments);
+  referenceAudit.roles.push({role,state:plan.issues.length?'sources_to_resolve':'references_identified_not_admitted',references:plan.references.map(ref=>({path:ref.path,kind:ref.targetKind,source:ref.targetRole?'new_parent_adoption_required':'actual_issued_document_identified',materialRevisionId:ref.materialRevisionId})),issues:plan.issues});
+ }
  const relations=[],compare=(code,left,right,detail)=>relations.push({code,state:left===null||right===null?'incomplete':left===right?'matched':'mismatch',detail});
  const specBody=currentBodies.spec,routeBody=currentBodies.route,bomBody=currentBodies.bom;
  compare('spec_route_id',routeBody?.specDraft?.id??null,roles.spec.currentHead?.id??null,'路线specDraft必须指向这份实际当前规格草稿；旧历史不冒当前。');
@@ -85,5 +103,5 @@ export function observeComposeReadiness({specSession,routeSession,bomSession,roo
  const participationCurrent=!!participation&&!!q&&participation.scope.qualityRevisionId===q.revision.id&&participation.scope.qualityDraftId===q.draft.id&&participation.scope.qualityDraftVersion===q.draft.version;
  if(qualityOwner)gaps.push(...(participationCurrent?[]:[{slot:'qualityApplicability',state:'not_provided',owner:'检验要求适用规则',detail:'需与当前检验标准同一版的已签发适用要求；旧版本规则不能借用。'}]));
  if(formulaLines?.length)gaps.push({slot:'programPremises',state:'not_provided',owner:'公式与治理来源',detail:'逐公式行完整程序/compile/治理/采纳/参数/Scope原件尚未取得。'});
- return freeze(clone({scope:'current_local_owners_to_frozen_compose_source_gap_planner',candidateAmendment:catalog.candidateAmendment,sourcePin:catalog.sourcePin,roles:publicRoles,relations,productSpecSource:productObservation,qualityParticipation:{state:participationCurrent?'current_received':'not_received',qualityRevisionId:participationCurrent?participation.scope.qualityRevisionId:null,policyRevisionId:participationCurrent?participation.policy.revisionId:null,sourceCount:participationCurrent?Object.keys(participation.applicability.selections).length:null},formulaLines,programRequirement:formulaLines===null?'bom_current_unknown':formulaLines.length?'required_for_every_formula_line':'no_formula_lines_in_observed_current_body',gaps,topLevelRequired:catalog.topLevelRequired,canPrepareCompose:false,canCompose:false,effects:[]}));
+ return freeze(clone({scope:'current_local_owners_to_frozen_compose_source_gap_planner',candidateAmendment:catalog.candidateAmendment,sourcePin:catalog.sourcePin,roles:publicRoles,relations,referenceAudit,productSpecSource:productObservation,qualityParticipation:{state:participationCurrent?'current_received':'not_received',qualityRevisionId:participationCurrent?participation.scope.qualityRevisionId:null,policyRevisionId:participationCurrent?participation.policy.revisionId:null,sourceCount:participationCurrent?Object.keys(participation.applicability.selections).length:null},formulaLines,programRequirement:formulaLines===null?'bom_current_unknown':formulaLines.length?'required_for_every_formula_line':'no_formula_lines_in_observed_current_body',gaps,topLevelRequired:catalog.topLevelRequired,canPrepareCompose:false,canCompose:false,effects:[]}));
 }
