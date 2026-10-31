@@ -1,0 +1,1 @@
+export async function load(url,context,nextLoad){const result=await nextLoad(url,context);if(result.format==='module'&&url.endsWith('.js')){const source=typeof result.source==='string'?result.source:new TextDecoder().decode(result.source);return {...result,source:source.replace(/(from\s+['"][^'"]+\.json['"])(\s*;)/g,'$1 with {type:"json"}$2')};}return result;}
