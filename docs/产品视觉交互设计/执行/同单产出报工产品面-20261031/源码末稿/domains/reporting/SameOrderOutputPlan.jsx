@@ -7,7 +7,7 @@ import {initialOutputPlan,outputPlanReducer,outputPlanConditions,readSameOrderOu
 import './outputPlan.css';
 export default function SameOrderOutputPlan(){
  const production=useWorkspaceSnapshot('pln01-production-sources-v1'),intake=readProductionPlanIntake(production),order=intake.productionOrderId||'unavailable';
- if(intake.status!=='confirmed'||!intake.production?.complete)return <section className="surface report-section"><h1>本单报工准备</h1><p role="status">尚未取得本会话已发布生产单与完整工序。请先核生产来源，不套用独立报工案例。</p><a className="button" href="#production-sources">查看生产来源与发布回执</a></section>;
+ if(intake.status!=='confirmed'||!intake.production?.complete)return <section className="surface report-section"><h1>本单报工准备</h1><p role="status">尚未取得已发布生产单及完整工序。请先核对生产来源与发布回执。</p><a className="button" href="#production-sources">查看生产来源与发布回执</a></section>;
  return <OutputPlanTask key={order} production={production} intake={intake} order={order}/>;
 }
 function OutputPlanTask({production,intake,order}){
