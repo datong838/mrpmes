@@ -1,3 +1,4 @@
+import {stageNativeDraftRows} from '../engineeringBundle/nativeDraftRowWriter.js';
 import {readProfilePublication} from '../parameterProfiles/profileModel.js';
 import {isCalendarDate} from '../../shared/calendarTime.js';
 import catalog from './specContractCatalog.json' with {type:'json'};
@@ -104,8 +105,9 @@ export async function submitSpecDraft(s){
   const id=priorHead?.id||uid(),version=priorHead?String(BigInt(priorHead.version)+1n):'1',revision=uid(),head=freeze({id,version,revision,digest,body:clone(body)});
   const response=freeze({status:'completed',receipt:{receiptId:uid(),commandCode:identity.command,idempotencyKey:key,resultKind:'draft',completedAt:new Date().toISOString(),replayed:false,affectedObjects:[{objectType:'domain_draft',objectId:id,revisionRef:{kind:'cas',committedVersion:version}}]},result:{draftId:id,draftVersion:version,draftRevisionId:revision,contentDigest:digest,engineeringSpecPolicyRevisionId:body.engineeringSpecPolicyRevisionId,state:'draft'}});
   const locator=freeze({identity:clone(identity),key,requestDigest,logicalSchemaVersion:'mes.logical-business.design.509.1',logicalSchemaUri:'urn:mrpmes:boundary509:logical-'+identity.av});
-  const original=freeze({scope:'synthetic_local_inner_spec_draft_only',input:clone(input),nativeResponse:clone(response),sourceSnapshot:clone(o.sources),observedSource:clone(o.source),priorHead,head:clone(head),locator:clone(locator),sequence:o.sequence+1});
-  o.head=head;o.sequence++;o.originals.set(key,original);
+  const stagedRows=stageNativeDraftRows({role:'spec',input,head,priorHead,priorRows:o.rowRecord||null,completedAt:response.receipt.completedAt});if(!stagedRows.ok)return deny(s,'本次原行准备未完成，原稿未变：'+stagedRows.state);
+  const original=freeze({physicalRows:stagedRows.rows,scope:'synthetic_local_inner_spec_draft_only',input:clone(input),nativeResponse:clone(response),sourceSnapshot:clone(o.sources),observedSource:clone(o.source),priorHead,head:clone(head),locator:clone(locator),sequence:o.sequence+1});
+  o.rowRecord=stagedRows.rows;o.head=head;o.sequence++;o.originals.set(key,original);
   if(snapshot.delivery==='unknown'){o.pending=locator;return syncInput({...clone(snapshot),unknown:clone(locator),error:'',notice:'本地规格稿已保存一次，结果投递未知。保原身份和原键，只读原结果。'},o);}
   o.delivered.add(key);return syncInput({...clone(snapshot),draft:clone(head),mode:'revise',selected:key,error:'',notice:'规格草稿第'+version+'版已保存，未产生正式技术版、客户确认或整包发布。'},o);
  }finally{o.inflight=false;}

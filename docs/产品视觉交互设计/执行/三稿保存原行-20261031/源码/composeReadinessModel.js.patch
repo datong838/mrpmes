@@ -1,0 +1,18 @@
+--- docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/composeReadinessModel.js.before
++++ docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/composeReadinessModel.js
+@@ -1,3 +1,4 @@
++import {decodeNativeDraftRows} from './nativeDraftRowWriter.js';
+ import {inspectLocalEngineeringQuality} from './localEngineeringQuality.js';
+ import {decodeLocalEngineeringQualityRows} from './localEngineeringQualityRows.js';
+ import {readQualityStandardParticipationInput} from './qualityStandardParticipation.js';
+@@ -46,8 +47,8 @@
+   const r=v.record,grammar=catalog.memberRoles[v.role].bodySchema;
+   const candidates=r?(v.role==='quality'?[['revision.payload',r.revision.payload]]:[['head.body',r.head.body],['input.nativeRequest.payload',r.input?.nativeRequest?.payload]]):[];
+   const bodyCandidates=candidates.map(([path,value])=>({path,finiteShapeIssues:shapeIssues(grammar,value),note:'有限结构对照；未由真实source command/schema原行及codec确定decodedBody。'}));
+-  const {record,decoded,...metadata}=v;const physical=v.role==='quality'&&r&&decoded?.ok&&physicalRequirements.every(key=>Object.hasOwn(r.member||{},key));
+-  return {...metadata,command:r?.command||r?.input?.identity?.command||null,tenantId:r?.draft?.tenant_id||r?.input?.pureBusiness?.tenantId||null,bodyCandidates,exactSourcePointer:catalog.memberRoles[v.role].sourcePointer,memberRequired:[...catalog.memberRoles[v.role].required],physicalSourceState:physical?'typed_LOCAL_rows_received':'not_provided',missingPhysicalSlots:physical?[]:[...physicalRequirements],decodedBodyState:physical?'actual_owned_LOCAL_rows_decoded':r?'candidate_only_not_physically_decoded':'not_available',remainingSourceQualifications:physical?clone(r.remainingSourceQualifications):null};
++  const {record,decoded,...metadata}=v;const nativeDecoded=v.role!=='quality'&&r?decodeNativeDraftRows(r,v.role):null,nativePhysical=nativeDecoded?.ok===true;const physical=v.role==='quality'&&r&&decoded?.ok&&physicalRequirements.every(key=>Object.hasOwn(r.member||{},key));
++  return {...metadata,command:r?.command||r?.input?.identity?.command||null,tenantId:r?.draft?.tenant_id||r?.input?.pureBusiness?.tenantId||null,bodyCandidates,exactSourcePointer:catalog.memberRoles[v.role].sourcePointer,memberRequired:[...catalog.memberRoles[v.role].required],physicalSourceState:physical?'typed_LOCAL_rows_received':nativePhysical?'typed_LOCAL_rows_references_unresolved':'not_provided',missingPhysicalSlots:physical?[]:nativePhysical?nativeDecoded.missingPhysicalSlots:[...physicalRequirements],decodedBodyState:physical?'actual_owned_LOCAL_rows_decoded':nativePhysical?'actual_LOCAL_body_lines_decoded_references_unresolved':r?'candidate_only_not_physically_decoded':'not_available',remainingSourceQualifications:physical?clone(r.remainingSourceQualifications):nativePhysical?['reference targets are unresolved; no invented business_subject or content bytes','LOCAL persistRows contract does not establish shared native command registry admission']:null};
+  });
+  const relations=[],compare=(code,left,right,detail)=>relations.push({code,state:left===null||right===null?'incomplete':left===right?'matched':'mismatch',detail});
+  const specBody=currentBodies.spec,routeBody=currentBodies.route,bomBody=currentBodies.bom;

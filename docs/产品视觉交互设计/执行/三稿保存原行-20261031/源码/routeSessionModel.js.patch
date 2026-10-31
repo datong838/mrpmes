@@ -1,0 +1,19 @@
+--- docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/routeSessionModel.js.before
++++ docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/routeSessionModel.js
+@@ -1,3 +1,4 @@
++import {stageNativeDraftRows} from './nativeDraftRowWriter.js';
+ import {readProfileRouteDesignSources,readProfilePublication} from '../parameterProfiles/profileModel.js';
+ import {readRouteProfileMembers} from './readRouteProfileMembers.js';
+ import {captureEngineeringSessionReadMask} from './localEngineeringPassiveStateFence.js';
+@@ -136,8 +137,9 @@
+   const result={draftId:id,draftVersion:version,state:'draft',draftRevisionId:revision,contentDigest:digest,maximumClientLineKeyLength:128,contentContractCode:'engineering.route.profile.1'};
+   const response={schemaVersion:'u22-chain436-native.design.1.native464',status:'completed',receipt:{receiptId,commandCode:input.identity.command,idempotencyKey:key,resultKind:'draft',completedAt:new Date().toISOString(),replayed:false,affectedObjects:[{objectType:'domain_draft',objectId:id,version}]},result};
+   const head={id,version,revision,digest,body:clone(body)},locator=freeze({key,identity:clone(input.identity),requestDigest});
+-  const record=freeze({input:clone(input),nativeResponse:clone(response),priorHead,head:clone(head),sequence:++o.sequence});
+-  o.originals.set(key,record);o.locators.set(key,locator);o.head=freeze(clone(head));
++  const stagedRows=stageNativeDraftRows({role:'route',input,head,priorHead,priorRows:o.rowRecord||null,completedAt:response.receipt.completedAt});if(!stagedRows.ok)return denied(s,'本次路线原行准备未完成，原稿未变：'+stagedRows.state);
++  const record=freeze({physicalRows:stagedRows.rows,input:clone(input),nativeResponse:clone(response),priorHead,head:clone(head),sequence:++o.sequence});
++  o.rowRecord=stagedRows.rows;o.originals.set(key,record);o.locators.set(key,locator);o.head=freeze(clone(head));
+   if(frame.delivery==='unknown'){o.pending=key;return {...clone(frame),unknown:clone(locator),read:false,ack:false,error:'',notice:'保存已办理一次，投递结果未知。保留原键并查原结果，不能重复新建。'};}
+   o.delivered.add(key);
+   return {...clone(frame),draft:clone(head),mode:'revise',history:[...frame.history,clone(record)],selected:key,read:false,ack:false,error:'',notice:'路线草稿第'+version+'版已保存。后续整包校验、独立审查与发布尚未办理。'};

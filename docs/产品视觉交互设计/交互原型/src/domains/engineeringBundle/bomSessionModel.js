@@ -1,3 +1,7 @@
+import {stageNativeDraftRows} from './nativeDraftRowWriter.js';
+import {captureEngineeringSessionReadMask} from './localEngineeringPassiveStateFence.js';
+import {captureEngineeringPassiveState} from './localEngineeringPassiveStateFence.js';
+import {captureLocalRouteMaterialFence} from './routeSessionModel.js';
 import {routeForBom,routeAuthority,readRouteMaterial} from './routeSessionModel.js';
 import {contentHash,stable,decimal} from './draftModel.js';
 const clone=x=>structuredClone(x),uid=()=>crypto.randomUUID();
@@ -99,7 +103,8 @@ export async function submitBom(s,routeSession){
  const currentRoute=routeForBom(routeSession);if(bomFrame(s)!==before||stable(o.head)!==stable(priorHead)||o.authority.revision!==authorityEpoch||currentRoute.error||stable(currentRoute)!==stable(routeBefore)||routeAuthority(routeSession).revision!==routeEpoch)return deny(s,'保存期间完整用料输入、当前头、路线来源或权限观察变化，未保存；请重新核对。');
  const id=priorHead?.id||uid(),version=priorHead?String(BigInt(priorHead.version)+1n):'1',revision=uid(),head={id,version,revision,digest,body:clone(body)},result={draftId:id,draftVersion:version,state:'draft',draftRevisionId:revision,contentDigest:digest,bodyContractCode:'engineering.bom.program-bound.1',bomStructureKind:'fixed_nested'};
  const response={schemaVersion:'u22-chain436-native.design.1.native464',status:'completed',receipt:{receiptId:uid(),commandCode:identity.command,idempotencyKey:key,resultKind:'draft',completedAt:new Date().toISOString(),replayed:false,affectedObjects:[{objectType:'domain_draft',objectId:id,version}]},result};
- const locator=freeze({key,identity:clone(identity),requestDigest}),original=freeze({input:clone(input),nativeResponse:clone(response),priorHead,routeSource:clone(routeBefore.head),head:clone(head),sequence:++o.sequence});o.head=freeze(clone(head));o.originals.set(key,original);o.locators.set(key,locator);
+ const stagedRows=stageNativeDraftRows({role:'bom',input,head,priorHead,priorRows:o.rowRecord||null,completedAt:response.receipt.completedAt});if(!stagedRows.ok)return deny(s,'本次用料原行准备未完成，原稿未变：'+stagedRows.state);
+ const locator=freeze({key,identity:clone(identity),requestDigest}),original=freeze({physicalRows:stagedRows.rows,input:clone(input),nativeResponse:clone(response),priorHead,routeSource:clone(routeBefore.head),head:clone(head),sequence:++o.sequence});o.rowRecord=stagedRows.rows;o.head=freeze(clone(head));o.originals.set(key,original);o.locators.set(key,locator);
  if(frame.delivery==='unknown'){o.pending=key;return {...clone(frame),unknown:clone(locator),read:false,ack:false,error:'',notice:'用料草稿已保存一次，结果投递未知。保原键，不能换键重做。'};}
  o.delivered.add(key);return {...clone(frame),draft:clone(head),mode:'revise',selected:key,read:false,ack:false,error:'',notice:'用料草稿第'+version+'版已保存；仍未审核、发布、发料或生产耗用。'};
  }finally{o.inflight=false;}
@@ -139,3 +144,5 @@ export function readBomMaterial(s,{revisionId=null}={}){
  const route=readRouteMaterial({owner:o.routeOwner,reader:true,author:true});
  return freeze(clone({state:o.pending?'pending_original':current?'current_received':'unsaved',owner:s.owner,authority:bomAuthority(s),routeOwner:o.routeOwner,routeAccess:route.state,cohort:route.cohort||null,pending:o.pending?o.locators.get(o.pending):null,current,fixed,records,latestReceived:records.at(-1)||null}));
 }
+
+export function captureLocalBomMaterialFence(session,expectedDraftId=null){const mask=captureEngineeringSessionReadMask(session);if(!mask)return null;const id=session.owner,o=owners.get(id);if(!o||!o.authority.reader||expectedDraftId&&!([...o.originals.values()].some(r=>r.head.id===expectedDraftId)))return null;const local=captureEngineeringPassiveState(o),route=captureLocalRouteMaterialFence({owner:o.routeOwner},o.routeHead.id);if(!route)return null;return ()=>mask()&&owners.get(id)===o&&local()&&route();}
