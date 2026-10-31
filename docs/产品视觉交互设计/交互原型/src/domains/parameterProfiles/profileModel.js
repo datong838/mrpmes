@@ -260,6 +260,14 @@ export function readProfilePublication(reader){
  return {state:'fixed_received',scope,content:clone(extra.content),memberRows:clone(extra.memberRows),origins:clone(extra.origins),result:clone(extra.result),receipt:clone(packet.entry.response.receipt),sourceDraft:clone(extra.sourceDraft),approval:clone(extra.approval),contentDigest:extra.result.profileContentDigest,localOnly:true};
 }
 
+// Minted from this actual reader and received publication, never from an exported
+// row or case JSON. Downstream source caches must retain this live read gate.
+export function captureProfilePublicationFence(reader){
+ const scope=publicationReaders.get(reader),packet=scope&&receivedPublications.get(scope);
+ if(!scope||!packet||readProfilePublication(reader).state!=='fixed_received')return null;
+ return ()=>publicationReaders.get(reader)===scope&&caseScopes.has(scope)&&publicationReadAuthority.get(scope)===true&&!pendingByCase.has(scope)&&!unresolvedHeads.has(scope)&&receivedPublications.get(scope)===packet&&publishedRoots.has(scope+'|'+packet.entry.original.draft.id);
+}
+
 
 // Local review of this actual saved draft under the fixed two-seat policy.
 // These transitions do not claim a registered workflow command or server ACL.
@@ -316,7 +324,7 @@ function transitionProfileReview(s,a){
 // source rows or a substituted existing unit. Definitions are frozen at author
 // startup; consumers cannot change the source by editing exported JSON.
 const profileRouteUnitObservations=deepFreeze([
- {id:uuid(501),label:'摄氏度',forDefinitions:[uuid(101)]},
+ {id:uuid(501),label:'摄氏度',code:'CELSIUS',dimension:'temperature',precision:6,forDefinitions:[uuid(101)]},
  {id:uuid(502),label:'毫米/秒',forDefinitions:[uuid(102)]},
 ]);
 export function readProfileRouteDesignSources(reader){
@@ -328,7 +336,7 @@ export function readProfileRouteDesignSources(reader){
   if(!definition)return {state:'definition_source_missing'};
   const valueKind=definition.type==='数值'?'numeric':'text',unit=valueKind==='numeric'?profileRouteUnitObservations.find(u=>u.forDefinitions.includes(definition.id)):null;
   if(valueKind==='numeric'&&!unit)return {state:'unit_source_missing'};
-  selected.push({definitionId:definition.id,definitionRevisionId:definition.revision,label:definition.name,valueKind,unit:unit?{id:unit.id,label:unit.label}:null,allowedTextValues:clone(definition.options||[]),required:member.required});
+  selected.push({definitionId:definition.id,definitionRevisionId:definition.revision,label:definition.name,valueKind,unit:unit?{id:unit.id,label:unit.label,...(unit.dimension?{code:unit.code,dimension:unit.dimension,precision:unit.precision}:{})}:null,allowedTextValues:clone(definition.options||[]),required:member.required});
  }
  return {state:'fixed_received',publication,operation:clone(packet.entry.original.sources.operationType),definitions:selected,scope:'explicit_local_definition_and_unit_observations_not_formal_service'};
 }

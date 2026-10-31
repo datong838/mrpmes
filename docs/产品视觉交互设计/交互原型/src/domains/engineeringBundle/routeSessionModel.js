@@ -1,5 +1,5 @@
 import {stageNativeDraftRows} from './nativeDraftRowWriter.js';
-import {readProfileRouteDesignSources,readProfilePublication} from '../parameterProfiles/profileModel.js';
+import {readProfileRouteDesignSources,readProfilePublication,captureProfilePublicationFence} from '../parameterProfiles/profileModel.js';
 import {readRouteProfileMembers} from './readRouteProfileMembers.js';
 import {captureEngineeringSessionReadMask} from './localEngineeringPassiveStateFence.js';
 import {captureEngineeringPassiveState} from './localEngineeringPassiveStateFence.js';
@@ -180,10 +180,22 @@ export function readRouteMaterial(s,{revisionId=null}={}){
  if(!canRead(s))return freeze({state:'denied',current:null,fixed:null,records:[]});
  const records=[...o.delivered].map(k=>clone(o.originals.get(k))),fixed=revisionId?records.find(r=>r.head.revision===revisionId)||null:null;
  const current=!o.pending&&o.head&&records.find(r=>r.head.revision===o.head.revision)||null;
- return freeze(clone({state:o.pending?'pending_original':current?'current_received':'unsaved',owner:s.owner,tenantId:o.tenantId,cohort:o.cohort||null,sourceObservation:linkedSpecCurrent(o),authority:routeAuthority(s),pending:o.pending?o.locators.get(o.pending):null,current,fixed,records,latestReceived:records.at(-1)||null}));
+ return freeze(clone({state:o.pending?'pending_original':current?'current_received':'unsaved',owner:s.owner,tenantId:o.tenantId,cohort:o.cohort||null,sourceObservation:linkedSpecCurrent(o),authority:routeAuthority(s),pending:o.pending?o.locators.get(o.pending):null,current,fixed,records,latestReceived:records.at(-1)||null,...(o.profileReader?{profilePublication:readRouteProfilePublicationSource(s,o.profileBinding.profileRevisionId)}:{})}));
 }
 
-export function captureLocalRouteMaterialFence(session,expectedDraftId=null){const mask=captureEngineeringSessionReadMask(session);if(!mask)return null;const id=session.owner,o=owners.get(id);if(!o||!o.authority.reader||expectedDraftId&&!([...o.originals.values()].some(r=>r.head.id===expectedDraftId)))return null;const local=captureEngineeringPassiveState(o),spec=o.specReader?captureSpecEngineeringSourceFence(o.specReader):()=>true;if(!spec)return null;return ()=>mask()&&owners.get(id)===o&&local()&&spec();}
+export function captureLocalRouteMaterialFence(session,expectedDraftId=null){const mask=captureEngineeringSessionReadMask(session);if(!mask)return null;const id=session.owner,o=owners.get(id);if(!o||!o.authority.reader||expectedDraftId&&!([...o.originals.values()].some(r=>r.head.id===expectedDraftId)))return null;const local=captureEngineeringPassiveState(o),spec=o.specReader?captureSpecEngineeringSourceFence(o.specReader):()=>true,profile=o.profileReader?captureProfilePublicationFence(o.profileReader):()=>true;if(!spec||!profile)return null;return ()=>mask()&&owners.get(id)===o&&local()&&spec()&&profile();}
+
+// Only the route's original branded profile reader can supply these rows. A
+// caller cannot attach a copied publication or rebind an existing route owner.
+export function readRouteProfilePublicationSource(session,profileRevisionId){
+ const o=owner(session);if(!o?.profileReader||!canRead(session)||o.pending||!o.head||!o.delivered.size)return null;
+ const gate=captureProfilePublicationFence(o.profileReader),source=readProfileRouteDesignSources(o.profileReader);
+ if(!gate||source.state!=='fixed_received'||source.publication.content.profile.id!==profileRevisionId||source.publication.content.profile.tenant_id!==o.tenantId)return null;
+ const steps=o.head.body.steps.filter(s=>s.parameterProfileRevisionId===profileRevisionId);if(!steps.length)return null;
+ const stepMappings=steps.map(step=>({clientLineKey:step.clientLineKey,...readRouteProfileMembers(o.profileReader,{tenantId:o.tenantId,step})}));
+ if(stepMappings.some(x=>x.state!=='fixed_received')||!gate()||!canRead(session))return null;
+ return freeze(clone({kind:'actual_received_route_profile_projection',publication:source.publication,definitionInputs:source.definitions,stepMappings,sourceQualifiedFor:'actual fixed local profile members only; not enterprise IAM or SQL'}));
+}
 
 // Read-only presentation catalog from this owner's fixed originals. It neither
 // changes source admission nor lets UI-generated identities become references.
@@ -208,7 +220,7 @@ export function initialRouteSessionFromProfile(profileReader){
  body.routeCode=publication.content.profile.profile_code+'-路线';body.steps=[template];
  o.tenantId=publication.content.profile.tenant_id;o.profileReader=profileReader;o.profileBinding=freeze({profileRevisionId:publication.content.profile.id,contentDigest:publication.contentDigest});o.profileDefinitions=freeze(clone(source.definitions));
  o.baseline=freeze(clone(body));o.profileCatalogue=freeze([{name:source.operation.name,template:clone(template),parameters:source.definitions.map(d=>({definitionId:d.definitionId,definitionRevisionId:d.definitionRevisionId,label:d.label+(d.unit?'（'+d.unit.label+'）':'')}))}]);
- const references=[{alias:'本稿实际发布参数清单',id:publication.content.profile.id},{alias:'本清单原工序类型',id:source.operation.id},...source.definitions.flatMap(d=>[{alias:d.label+'定义',id:d.definitionId},{alias:d.label+'固定修订',id:d.definitionRevisionId},...(d.unit?[{alias:d.unit.label+'独立本地单位观察',id:d.unit.id}]:[])])];
+ const references=[{alias:'本稿实际发布参数清单',id:publication.content.profile.id},{alias:'本清单原工序类型',id:source.operation.id},...source.definitions.flatMap(d=>[{alias:d.label+'定义',id:d.definitionId},{alias:d.label+'固定修订',id:d.definitionRevisionId},...(d.unit?[{alias:d.unit.label+'独立本地单位观察',id:d.unit.id,...(d.unit.dimension?{kind:'uom',name:d.unit.label,code:d.unit.code,dimension:d.unit.dimension,precision:d.unit.precision}:{})}]:[])])];
  o.sources=freeze([...o.sources,...references.map(x=>({...x,origin:'本清单私有发布reader及明确本地定义/单位观察；不是正式MES来源资格',state:'received_local_profile_source'}))]);
  return {...s,profileRevisionId:publication.content.profile.id,bodyText:JSON.stringify(body,null,2),reason:'依据本稿已发布参数清单编制新的独立路线',notice:'已采用本稿实际清单及完整成员；请填写各项作业参数。旧路线和其它规格来源未改变。'};
 }

@@ -1,6 +1,7 @@
 import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
 import {decodeEngineeringSourceArchive} from './localEngineeringSourceArchive.js';
 import {engineeringRowErrors} from './localEngineeringRows.js';
+import {digest as profileDigest} from '../parameterProfiles/profileHash.js';
 
 export const ENGINEERING_MAPPING_KINDS=Object.freeze(['spec_parameter','route_step','bom_line','bom_resolution','quality_group','quality_group_plan','quality_standard']);
 const same=(a,b)=>canonical(a)===canonical(b),roles=['spec','route','bom','quality'];
@@ -9,6 +10,21 @@ function decodeRow(envelope,table){
  need(envelope?.table===table,'expected_'+table+'_envelope');
  let row;try{row=JSON.parse(envelope.canonicalRowBytes);}catch{throw Error('source_row_json_invalid');}
  need(digest(row)===envelope.rowDigest&&!engineeringRowErrors(table,row).length,'source_row_digest_or_shape_invalid');return row;
+}
+function inspectPublishedProfile(doc,steps,tenantId){
+ const projection=doc.sourceProjection;if(!projection)return false;
+ need(projection.kind==='actual_received_route_profile_projection','known_profile_publication_projection_required');
+ const p=projection.publication,root=p?.content?.profile,rows=p?.memberRows;
+ need(p?.state==='fixed_received'&&root?.id===doc.body.nativeRevisionId&&root.tenant_id===tenantId&&root.operation_type_id===doc.body.nativeOperationType.id&&Array.isArray(rows)&&rows.length===p.content.members.length&&rows.length===p.result.memberCount&&profileDigest(p.content)===p.contentDigest&&p.contentDigest===p.result.profileContentDigest,'published_profile_content_mismatch');
+ need(new Set(rows.map(r=>r.id)).size===rows.length&&new Set(rows.map(r=>r.definition_id)).size===rows.length,'duplicate_published_profile_members');
+ for(const row of rows){const{created_at,created_by,...content}=row;need(!!created_at&&!!created_by&&row.tenant_id===tenantId&&row.profile_revision_id===root.id&&row.operation_type_id===root.operation_type_id&&row.scope_kind==='route_step'&&p.content.members.some(m=>same(m,content)),'published_profile_member_scope_mismatch');
+  const origins=p.origins.filter(o=>o.member_id===row.id);need(origins.length===1&&origins[0].tenant_id===tenantId&&origins[0].profile_revision_id===root.id&&origins[0].conversion_id===p.result.conversionId&&origins[0].draft_revision_id===p.result.sourceDraftRevisionId&&origins[0].source_line_kind==='profile_member','published_profile_birth_missing');
+ }
+ need(same([...doc.body.members].sort((a,b)=>a.definitionRevisionId.localeCompare(b.definitionRevisionId)),rows.map(r=>({definitionRevisionId:r.definition_revision_id,required:r.required})).sort((a,b)=>a.definitionRevisionId.localeCompare(b.definitionRevisionId))),'published_profile_required_flags_mismatch');
+ const used=steps.filter(s=>s.parameterProfileRevisionId===root.id);
+ need(projection.stepMappings.length===used.length&&new Set(projection.stepMappings.map(x=>x.clientLineKey)).size===used.length,'complete_profile_step_mappings_required');
+ for(const step of used){const mappings=projection.stepMappings.find(x=>x.clientLineKey===step.clientLineKey);need(mappings?.state==='fixed_received'&&mappings.profileRevisionId===root.id&&mappings.contentDigest===p.contentDigest&&mappings.mappings.length===step.parameters.length,'exact_profile_step_mapping_required');for(const value of step.parameters){const found=mappings.mappings.filter(m=>m.definitionId===value.definitionId&&m.definitionRevisionId===value.definitionRevisionId),row=rows.find(r=>r.definition_id===value.definitionId);need(found.length===1&&row&&found[0].profileMemberId===row.id&&found[0].required===row.required,'profile_parameter_member_identity_mismatch');}}
+ return true;
 }
 /** Complete source-to-result obligations, without allocating formal IDs or changing
  * any draft. JSON supplied here is historical data, never authority. A branded
@@ -65,7 +81,7 @@ export function planLocalEngineeringPublicationSources(bundle,source){
  // Observation-only legacy profiles and plan-method descriptions are valid draft
  // lineage. They do not prove the native member IDs or a released method root.
  const profileIds=[...new Set(route.body.steps.map(s=>s.parameterProfileRevisionId))];
- for(const id of profileIds){const doc=documents.find(d=>d.kind==='native_parameter_profile'&&d.body.nativeRevisionId===id);need(doc,'route_profile_original_missing');const usedBy=route.body.steps.flatMap((s,i)=>s.parameterProfileRevisionId===id?[`路线第${i+1}步（${s.clientLineKey}）`]:[]);issues.push({code:'profile_member_publication_proof_required',area:'工序参数',subjectLabel:usedBy.join('、'),sourceRevisionId:id,message:'工序参数配置缺少已发布成员的完整原记录，暂不能建立发布对应关系。',nextAction:'由工艺编制岗位接入该版参数配置的发布原件，再核对路线所用成员。'});}
+ for(const id of profileIds){const doc=documents.find(d=>d.kind==='native_parameter_profile'&&d.body.nativeRevisionId===id);need(doc,'route_profile_original_missing');if(inspectPublishedProfile(doc,route.body.steps,bundle.bundleRow.tenant_id))continue;const usedBy=route.body.steps.flatMap((s,i)=>s.parameterProfileRevisionId===id?[`路线第${i+1}步（${s.clientLineKey}）`]:[]);issues.push({code:'profile_member_publication_proof_required',area:'工序参数',subjectLabel:usedBy.join('、'),sourceRevisionId:id,message:'工序参数配置缺少已发布成员的完整原记录，暂不能建立发布对应关系。',nextAction:'由工艺编制岗位接入该版参数配置的发布原件，再核对路线所用成员。'});}
  const methodIds=[...new Set(quality.body.groups.flatMap(g=>(g.standards||[]).flatMap(s=>s.samplingMethods.methods.map(m=>m.methodRevisionId))))];
  for(const id of methodIds){const doc=documents.find(d=>d.kind==='sampling_method'&&d.revisionId===id);need(doc,'fixed_sampling_method_original_missing');if(doc.sourceProjection?.kind!=='actual_received_fixed_method_projection')issues.push({code:'fixed_method_publication_proof_required',area:'检验方法',subjectLabel:doc.body.label,sourceRevisionId:id,message:'本版检验方法当前是计划说明，缺少已发布方法及样本计量单位的原记录。',nextAction:'由检验方法编制岗位完成方法审核发布，再将该固定版本交给检验标准使用。'});}
  const counts=Object.fromEntries(ENGINEERING_MAPPING_KINDS.map(k=>[k,mappings.filter(m=>m.mappingKind===k).length]));

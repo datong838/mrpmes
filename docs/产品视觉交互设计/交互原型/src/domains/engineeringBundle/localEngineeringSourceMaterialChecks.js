@@ -15,12 +15,15 @@ export function localEngineeringSourceMaterialIssues(kind,b,s){
   const known=s.spec.sources.units.original.find(x=>x.id===b.nativeUnitId)||Object.values(s.bomOriginals||{}).find(x=>x.kind==='uom'&&x.id===b.nativeUnitId);
   if(known&&(b.dimension!==known.dimension||known.code&&b.code!==known.code))errors.push('known_native_unit_original_conflict');
   const routeUnit=s.routeOriginals?.find(x=>x.id===b.nativeUnitId);if(routeUnit?.alias?.includes('CELSIUS')&&b.dimension!=='temperature')errors.push('known_native_temperature_unit_conflict');
+  if(routeUnit?.kind==='uom'&&routeUnit.dimension&&(b.dimension!==routeUnit.dimension||routeUnit.code&&b.code!==routeUnit.code))errors.push('known_route_unit_original_conflict');
  }
 
  if(kind==='native_parameter_definition'){
   const found=params.filter(x=>x.scopeKind===b.scopeKind&&x.definitionId===b.nativeDefinitionId&&x.definitionRevisionId===b.nativeRevisionId);
   const original=b.scopeKind==='spec'?s.spec.sources.definitions.original.find(x=>x.id===b.nativeDefinitionId&&x.revisionId===b.nativeRevisionId):null;
-  if(!found.length&&!original||found.some(x=>x.valueKind!==b.valueKind))errors.push('native_definition_occurrence_mismatch');
+  const profileDefinition=b.scopeKind==='route'?s.route.profilePublication?.definitionInputs.find(x=>x.definitionId===b.nativeDefinitionId&&x.definitionRevisionId===b.nativeRevisionId):null;
+  if(!found.length&&!original&&!profileDefinition||found.some(x=>x.valueKind!==b.valueKind))errors.push('native_definition_occurrence_mismatch');
+  if(profileDefinition&&(b.valueKind!==profileDefinition.valueKind||b.nativeUnitId!==(profileDefinition.unit?.id||null)||!same(b.allowedTextValues,profileDefinition.allowedTextValues)))errors.push('published_profile_definition_mismatch');
   if(original&&(b.code!==original.code||b.label!==original.name||b.valueKind!==original.storageValueKind||(b.nativeUnitId??null)!==(original.uomId??null)||(b.minimum??null)!==(original.min??null)||(b.maximum??null)!==(original.max??null)||!same(b.allowedTextValues,original.allowedValues||[])))errors.push('known_native_definition_original_mismatch');
   if(b.valueKind==='numeric'){
    const min=b.minimum===null?null:decimal(b.minimum),max=b.maximum===null?null:decimal(b.maximum);
@@ -39,7 +42,9 @@ export function localEngineeringSourceMaterialIssues(kind,b,s){
  }
  if(kind==='native_parameter_profile'){
   const found=route.steps.filter(x=>x.parameterProfileRevisionId===b.nativeRevisionId&&same(x.operationType,b.nativeOperationType));
-  const members=b.members.map(x=>x.definitionRevisionId);if(!found.length||new Set(members).size!==members.length||found.some(x=>!same([...x.parameters.map(p=>p.definitionRevisionId)].sort(),[...members].sort())))errors.push('complete_native_profile_members');
+  const members=b.members.map(x=>x.definitionRevisionId),published=s.route.profilePublication;
+  if(published?.publication.content.profile.id===b.nativeRevisionId){const fixed=published.publication.memberRows.map(x=>({definitionRevisionId:x.definition_revision_id,required:x.required}));if(!same([...b.members].sort((a,b)=>a.definitionRevisionId.localeCompare(b.definitionRevisionId)),fixed.sort((a,b)=>a.definitionRevisionId.localeCompare(b.definitionRevisionId)))||!found.length||found.some(step=>step.parameters.some(p=>!members.includes(p.definitionRevisionId))||b.members.some(m=>m.required&&!step.parameters.some(p=>p.definitionRevisionId===m.definitionRevisionId))))errors.push('complete_published_profile_members');}
+  else if(!found.length||new Set(members).size!==members.length||found.some(x=>!same([...x.parameters.map(p=>p.definitionRevisionId)].sort(),[...members].sort())))errors.push('complete_native_profile_members');
  }
  if(kind==='native_drawing_observation'){
   const original=s.spec.sources.drawings.original.find(x=>x.id===b.nativeRevisionId);let body;try{body=JSON.parse(b.bodyText);}catch{errors.push('local_drawing_invalid_json');}if(!original||!same(body??null,original.content))errors.push('native_drawing_original_bytes');

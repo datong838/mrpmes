@@ -7,7 +7,7 @@ import {engineeringCanonical,engineeringDigest} from './localEngineeringCodec.js
 export {engineeringCanonical,engineeringDigest} from './localEngineeringCodec.js';
 import {localEngineeringSchemaRow} from './localEngineeringRows.js';
 import {readSpecEngineeringSource} from '../productSpecification/specDraftSessionModel.js';
-import {readRouteMaterial,localRouteSources} from './routeSessionModel.js';
+import {readRouteMaterial,localRouteSources,readRouteProfilePublicationSource} from './routeSessionModel.js';
 import {readBomMaterial,bomSources} from './bomSessionModel.js';
 import sourceCatalog from './localEngineeringSourceMaterialSchemas.json' with {type:'json'};
 import {localEngineeringSourceMaterialIssues} from './localEngineeringSourceMaterialChecks.js';
@@ -98,6 +98,7 @@ export function readLocalEngineeringMaterial(handle,revision){
  const p=owners.get(handle),v=revisions.get(revision);if(!p||!v||v.owner!==handle)return null;
  const sequence=p.sequence,before=source(p);if(!before.readable)return null;
  const result={profile:p.catalog.profile,kind:v.kind,state:v.state,revisionId:v.revisionId,draftId:v.draftId,body:v.body,contentDigest:v.contentDigest,record:v.record,review:v.review,issuance:v.issuance,control:v.control||null,origin:p.origin,current:before.current&&sameSource(before.frame,v.sourceFrame),registry:p.registry,issuer:p.issuer};
+ if(v.state==='issued'&&v.kind==='native_parameter_profile'){const projection=readRouteProfilePublicationSource(p.routeSession,v.body.nativeRevisionId);if(projection)result.sourceProjection=projection;}
  const snapshot=clone(result),after=source(p);if(!after.readable||p.sequence!==sequence||!equal(before.frame,after.frame))return null;return freeze(snapshot);
 }
 export function inspectLocalEngineeringMaterials(handle){const p=owners.get(handle);if(!p)return {state:'owner_ended'};const s=source(p);if(!s.readable)return {state:'denied'};return freeze(clone({state:s.current?'current':'historical',role:p.role,authorityEpoch:p.authorityEpoch,roleEpoch:p.roleEpoch,origin:p.origin,registry:p.registry,issuer:p.issuer,materials:[...p.drafts.values()].map(h=>{const v=revisions.get(h);return {draftId:v.draftId,revisionId:v.revisionId,kind:v.kind,state:v.state,contentDigest:v.contentDigest};}),history:p.history,sequence:p.sequence,enterpriseIssued:false}));}
