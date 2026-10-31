@@ -18,6 +18,7 @@ import catalog from './localEngineeringMaterialSchemas.json' with {type:'json'};
 // Actual private LOCAL author/reviewer/issuer. Nothing here accepts a caller's
 // "approved", issued ID, digest, role identity, original receipt, or owner clone.
 const owners=new WeakMap(), revisions=new WeakMap(), readers=new WeakMap(),domainWriters=new WeakMap();
+const issuedReadCache=new WeakMap();
 const clone=x=>structuredClone(x), uid=()=>crypto.randomUUID();
 const equal=(a,b)=>engineeringCanonical(a)===engineeringCanonical(b);
 const sameSource=(a,b)=>equal(a.spec,b.spec)&&equal(a.route,b.route)&&equal(a.bom,b.bom);
@@ -104,7 +105,18 @@ export function readLocalEngineeringMaterial(handle,revision){
 export function inspectLocalEngineeringMaterials(handle){const p=owners.get(handle);if(!p)return {state:'owner_ended'};const s=source(p);if(!s.readable)return {state:'denied'};return freeze(clone({state:s.current?'current':'historical',role:p.role,authorityEpoch:p.authorityEpoch,roleEpoch:p.roleEpoch,origin:p.origin,registry:p.registry,issuer:p.issuer,materials:[...p.drafts.values()].map(h=>{const v=revisions.get(h);return {draftId:v.draftId,revisionId:v.revisionId,kind:v.kind,state:v.state,contentDigest:v.contentDigest};}),history:p.history,sequence:p.sequence,enterpriseIssued:false}));}
 
 export function createLocalEngineeringMaterialReader(handle){if(!owners.has(handle))return null;const reader=Object.freeze({kind:'local_engineering_material_reader'});readers.set(reader,handle);return reader;}
-export function readLocalEngineeringIssuedMaterials(reader){const handle=readers.get(reader),p=handle&&owners.get(handle);if(!p)return null;const sequence=p.sequence,before=source(p);if(!before.readable)return null;const documents=[...p.byRevision.values()].map(h=>revisions.get(h)).filter(v=>v.state==='issued').map(v=>readLocalEngineeringMaterial(handle,v.handle));if(documents.some(x=>!x))return null;const snapshot=clone({profile:p.catalog.profile,origin:p.origin,documents,current:before.current,frame:before.frame,authorityEpoch:p.authorityEpoch,roleEpoch:p.roleEpoch,registry:p.registry,issuer:p.issuer}),after=source(p);if(!after.readable||p.sequence!==sequence||!equal(before.frame,after.frame))return null;return freeze(snapshot);}
+// Reuse only this producer's deeply frozen read result while its actual live
+// upstream/owner fence still holds. JSON, caller hashes and archived approvals
+// cannot enter the cache; permission/source/admission/role ABA invalidates it.
+export function readLocalEngineeringIssuedMaterials(reader){
+ const old=issuedReadCache.get(reader);if(old&&old.fence())return old.snapshot;
+ const handle=readers.get(reader),p=handle&&owners.get(handle);if(!p)return null;
+ const fence=captureLocalEngineeringMaterialFence(reader),sequence=p.sequence,before=source(p);if(!before.readable)return null;
+ const documents=[...p.byRevision.values()].map(h=>revisions.get(h)).filter(v=>v.state==='issued').map(v=>readLocalEngineeringMaterial(handle,v.handle));if(documents.some(x=>!x))return null;
+ const snapshot=clone({profile:p.catalog.profile,origin:p.origin,documents,current:before.current,frame:before.frame,authorityEpoch:p.authorityEpoch,roleEpoch:p.roleEpoch,registry:p.registry,issuer:p.issuer}),after=source(p);
+ if(!after.readable||p.sequence!==sequence||!equal(before.frame,after.frame))return null;
+ freeze(snapshot);if(fence&&fence())issuedReadCache.set(reader,{fence,snapshot});return snapshot;
+}
 
 export function changeLocalEngineeringMaterialAdmission(handle,revision,expectedVersion,nextState,reason){const p=owners.get(handle),v=revisions.get(revision);if(!p||!v||v.owner!==handle)return failure('owner_ended_or_foreign_revision');const r=ready(p,'issuer');if(!r.ok)return failure('issuer_or_source_unavailable');if(v.state!=='issued'||!['active','suspended','retired','revoked'].includes(nextState)||typeof expectedVersion!=='string'||v.control.version!==expectedVersion||v.control.state==='revoked'||v.control.state==='retired'&&nextState!=='revoked'||typeof reason!=='string'||!reason.trim()||[...reason].length>2000)return failure('invalid_admission_transition');const before=clone(v.control),after=freeze({...before,version:String(BigInt(before.version)+1n),state:nextState}),event=freeze({id:uid(),command:'local.engineering.material.changeAdmission',revisionId:v.revisionId,before,after,reason,issuerId:p.issuer.id,actorId:p.roles.issuer,receiptId:uid()});v.control=after;p.history.push(event);p.sequence++;return {ok:true,event:clone(event)};}
 
