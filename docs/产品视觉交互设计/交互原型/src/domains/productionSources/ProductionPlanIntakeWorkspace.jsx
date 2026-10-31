@@ -1,3 +1,4 @@
+import {DesignTool} from '../../shared/DesignReviewTools';
 import React from 'react';
 import { useWorkspaceSnapshot } from '../../shared/WorkspaceSession';
 import { readProductionPlanIntake } from './productionPlanIntake';
@@ -12,11 +13,11 @@ const messages = {
   incomplete: ['原发布结果与来源明细尚未核齐', '原回执、生产单或逐行来源未能准确对应。请交计划责任岗核清原件，不用其他工单补齐。'],
 };
 const unitName = unit => unit === 'DEMO-PLN01-UOM-PIECE' ? '支' : `原单位 ${unit}`;
-export default function ProductionPlanIntakeWorkspace() {
+export default function ProductionPlanIntakeWorkspace({planning=false}) {
   const productionSource=useWorkspaceSnapshot('pln01-production-sources-v1');
   const read = readProductionPlanIntake(productionSource);
   return <main className="sources-workspace intake-workspace">
-    <header className="sources-heading"><div><p className="sources-eyebrow">计划排程岗 · 生产单交接</p><h1>生产单排程接收</h1><details className="product-page-intro"><summary>页面简介</summary><p>沿本会话原发布回执核对生产单、来源分量和排程未齐条件。</p></details></div><span className="sources-badge">本地合成交接</span></header>
+    <header className="sources-heading"><div><p className="sources-eyebrow">计划排程岗 · 生产单交接</p><h1>{planning?'生产单排程':'生产单排程接收'}</h1><details className="product-page-intro"><summary>页面简介</summary><p>沿本会话原发布回执核对生产单、来源分量和排程未齐条件。</p></details></div><DesignTool title="生产单排程接续来源"><p>沿本会话生产来源发布回执读取；冻结、仿真、独立审核、释放共用原账本，不连接正式MES服务。</p></DesignTool></header>
     {read.status !== 'confirmed' ? <section className="surface" role="status"><h2>{messages[read.status][0]}</h2><p>{messages[read.status][1]}</p><a className="button" href="#production-sources">返回生产来源</a></section> : <>
       <section className="surface intake-order"><div className="sources-section-heading"><h2>已发布来源的生产单</h2><span className="sources-state">沿原生产来源回执接收</span></div><dl className="facts sources-facts"><div><dt>生产单号</dt><dd>{read.productionOrderId}</dd></div><div><dt>原发布回执</dt><dd>{read.receiptId}</dd></div><div><dt>原发布时刻</dt><dd>{read.releasedAt}</dd></div><div><dt>原来源行数</dt><dd>{read.rows.length} 行</dd></div></dl>
       <h3>本单原来源分量</h3><div className="sources-table-scroll"><table><thead><tr><th>来源行编号</th><th>来源</th><th>原数量</th><th>订单分配或备库目的</th></tr></thead><tbody>{read.rows.map(row=><tr key={row.key}><td>{row.key}</td><td>{row.kind==='sales_order'?'客户订单':'备库'}</td><td>{row.quantity.value} {unitName(row.quantity.uomId)}</td><td>{row.kind==='sales_order'?<><span>{row.orderLineId}</span><small>原分配 {row.orderAllocationId}</small></>:<>{row.stockReason}<small>无订单分配</small></>}</td></tr>)}</tbody></table></div>
