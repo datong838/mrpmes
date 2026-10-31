@@ -2,16 +2,17 @@ import {digest,canonical} from './profileHash.js';
 import {isCalendarDate,isOffsetDateTime} from '../../shared/calendarTime.js';
 export {digest,canonical};
 export const uuid=n=>`ee020000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const deepFreeze=o=>{if(!o||typeof o!=='object')return o;Object.values(o).forEach(v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v))deepFreeze(v)});return Object.freeze(o)};
 export const TYPE='engineering.routeParameterProfile';
 export const commands={create:TYPE+'.createDraft',revise:TYPE+'.reviseDraft',publish:TYPE+'.publishDraft'};
 export const identities={create:{unit:'UNIT515-7b56c35e3b7585b41e2258ce',av:'AV458-cbf7726392fb5b326ea2'},revise:{unit:'UNIT515-806b6e1f6507aff4c58163f5',av:'AV458-76e7640a08dbb5d1036b'},publish:{unit:'UNIT515-23f2fd823dc0097f3cba9f3b',av:'AV458-1307b11d3ca108d34d35'}};
 export const actors={author:{id:uuid(10),name:'工程编制 · 陈博'},publisher:{id:uuid(11),name:'工程发布 · 李欣'},reader:{id:uuid(12),name:'受权查询 · 王芸'},processReviewer:{id:uuid(40),name:'工艺审核 · 何斌'},engineeringReviewer:{id:uuid(41),name:'工程独立复核 · 方琳'}};
-export const definitions=[
+export const definitions=deepFreeze([
  {id:uuid(101),revision:uuid(201),name:'出口温度',type:'数值',unit:'摄氏度',scope:'route_step',defaultRequired:true,head:'6'},
  {id:uuid(102),revision:uuid(202),name:'挤压速度',type:'数值',unit:'毫米/秒',scope:'route_step',defaultRequired:true,head:'3'},
  {id:uuid(103),revision:uuid(203),name:'表面状态',type:'枚举',unit:'不适用',scope:'route_step',defaultRequired:false,head:'2',options:['正常','需复核']},
  {id:uuid(104),revision:uuid(204),name:'成品包装说明',type:'文字',unit:'不适用',scope:'product_spec',defaultRequired:false,head:'1'},
-];
+]);
 export const policies={inherit:{id:uuid(301),name:'继承定义默认必填',mode:'inherit_definition',lowering:'forbid'},explicit:{id:uuid(302),name:'按清单逐项确定，禁止降低默认必填',mode:'explicit_member',lowering:'forbid'},limited:{id:uuid(303),name:'按清单逐项确定，降低须限定独立批准',mode:'explicit_member',lowering:'limited_approval'}};
 export const tasks=[
  ['create','create','编制一份新清单','明确固定定义修订，保留可选成员false。','inherit'],
@@ -38,7 +39,6 @@ export const tasks=[
 ].map(([id,action,title,note,policy],i)=>({id,action,title,note,policy,seed:1000+i*100}));
 const clone=x=>JSON.parse(JSON.stringify(x));
 const byteOrder=(a,b)=>{const x=new TextEncoder().encode(a),y=new TextEncoder().encode(b);for(let i=0;i<Math.min(x.length,y.length);i++)if(x[i]!==y[i])return x[i]-y[i];return x.length-y.length;};
-const deepFreeze=o=>{if(!o||typeof o!=='object')return o;Object.values(o).forEach(v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v))deepFreeze(v)});return Object.freeze(o)};
 const member=(d,sortNo,required=d.defaultRequired)=>({clientLineKey:`参数-${sortNo}`,definitionId:d.id,definitionRevisionId:d.revision,required,sortNo});
 export function linePayload(m){return{definitionId:m.definitionId,definitionRevisionId:m.definitionRevisionId,required:m.required,sortNo:m.sortNo};}
 const guardNames=['authorization','source_completeness','draft_identity','body_line_equivalence','definition_members','pinned_mirrors','required_policy','required_flags','base_sequence','base_birth','canonical_plan','budgets'];
@@ -309,4 +309,26 @@ function transitionProfileReview(s,a){
   c.approval=approval;c.bindingState='active';c.bindingVersion='1';next.draft=clone(c.draft);next.approved={report:clone(c.report),dependency:clone(c.dependency),approval:clone(approval)};liveReviews.set(c.caseInstance,deepFreeze(next));c.notice='本稿两项独立审核已通过，等待工程发布岗核对后发布。';
  }else{liveReviews.set(c.caseInstance,deepFreeze(next));c.notice='当前审核步骤已通过，仍等待另一独立步骤。';}
  currentDraftHeads.set(c.caseInstance,deepFreeze(clone(c.draft)));c.sourceRead=false;c.ack=false;c.error='';return put();
+}
+
+
+// Explicit local definition/unit observations for route design, not formal DB
+// source rows or a substituted existing unit. Definitions are frozen at author
+// startup; consumers cannot change the source by editing exported JSON.
+const profileRouteUnitObservations=deepFreeze([
+ {id:uuid(501),label:'摄氏度',forDefinitions:[uuid(101)]},
+ {id:uuid(502),label:'毫米/秒',forDefinitions:[uuid(102)]},
+]);
+export function readProfileRouteDesignSources(reader){
+ const publication=readProfilePublication(reader);
+ if(publication.state!=='fixed_received')return {state:publication.state};
+ const packet=receivedPublications.get(publication.scope),selected=[];
+ for(const member of publication.memberRows){
+  const definition=definitions.find(d=>d.id===member.definition_id&&d.revision===member.definition_revision_id&&d.scope==='route_step');
+  if(!definition)return {state:'definition_source_missing'};
+  const valueKind=definition.type==='数值'?'numeric':'text',unit=valueKind==='numeric'?profileRouteUnitObservations.find(u=>u.forDefinitions.includes(definition.id)):null;
+  if(valueKind==='numeric'&&!unit)return {state:'unit_source_missing'};
+  selected.push({definitionId:definition.id,definitionRevisionId:definition.revision,label:definition.name,valueKind,unit:unit?{id:unit.id,label:unit.label}:null,allowedTextValues:clone(definition.options||[]),required:member.required});
+ }
+ return {state:'fixed_received',publication,operation:clone(packet.entry.original.sources.operationType),definitions:selected,scope:'explicit_local_definition_and_unit_observations_not_formal_service'};
 }

@@ -1,3 +1,5 @@
+import {readProfileRouteDesignSources,readProfilePublication} from '../parameterProfiles/profileModel.js';
+import {readRouteProfileMembers} from './readRouteProfileMembers.js';
 import {captureEngineeringSessionReadMask} from './localEngineeringPassiveStateFence.js';
 import {captureEngineeringPassiveState} from './localEngineeringPassiveStateFence.js';
 import {captureSpecEngineeringSourceFence} from '../productSpecification/specDraftSessionModel.js';
@@ -30,8 +32,9 @@ export function initialRouteSession(){
  owners.set(id,{head:null,pending:null,originals:new Map(),locators:new Map(),authority:{reader:true,author:true,revision:0},delivered:new Set(),sequence:0,tenantId:uid(),actorId:uid(),requestRevisions:{create:uid(),revise:uid()},sources:freeze(clone(sources)),baseline:freeze(clone(body)),specs:freeze({formal:clone(body.specRevision),draft:clone(draftBody.specDraft)})});
  return {owner:id,bodyText:JSON.stringify(body,null,2),businessDate:'2026-10-27',reason:'按当前规格和完整工序图编制路线草稿',read:false,ack:false,reader:true,author:true,authorityRevision:0,source:'current',mode:'create',delivery:'known',draft:null,history:[],unknown:null,selected:null,error:'',notice:'',busy:false};
 }
-function linkedSpecReadable(o){return !o?.specReader||readSpecEngineeringSource(o.specReader,{revisionId:o.specBinding.revision}).state==='fixed_received';}
+function linkedSpecReadable(o){if(o?.profileReader){const p=readProfilePublication(o.profileReader);if(p.state!=='fixed_received'||p.contentDigest!==o.profileBinding.contentDigest)return false;}return !o?.specReader||readSpecEngineeringSource(o.specReader,{revisionId:o.specBinding.revision}).state==='fixed_received';}
 function linkedSpecCurrent(o){
+ if(o?.profileReader){const p=readProfilePublication(o.profileReader);if(p.state!=='fixed_received'||p.contentDigest!==o.profileBinding.contentDigest)return {state:'linked_spec_changed_or_unavailable'};}
  if(!o?.specReader)return {state:'ordinary_independent_source'};
  const source=readSpecEngineeringSource(o.specReader);
  if(source.state!=='current_received'||source.head.revision!==o.specBinding.revision||source.tenantId!==o.tenantId||source.itemId!==o.cohort.itemId||source.customerId!==o.cohort.customerId)return {state:'linked_spec_changed_or_unavailable'};
@@ -87,7 +90,8 @@ export function routeBodyIssue(body,s){
   if(stable(chosenSpec)!==stable(baseSpec))return '本会话尚无所选规格的完整原件或版本，不能只改版本或引用种类。';
   for(const x of body.steps){const sourceStep=baseline.steps.find(t=>t.operationType.id===x.operationType.id);if(!sourceStep||stable(x.operationType)!==stable(sourceStep.operationType)||x.parameterProfileRevisionId!==sourceStep.parameterProfileRevisionId)return '工序类型、真实版本与参数清单修订不匹配。';
    if(x.allowSubcontract&&!sourceStep.allowSubcontract)return '当前合成来源没有本工序可委外资格，不能靠勾选代资格。';
-   if(x.parameters.length!==sourceStep.parameters.length)return '本源参数清单的必要集合不完整，先补齐每项定义。';
+   if(!owner(s).profileReader&&x.parameters.length!==sourceStep.parameters.length)return '本源参数清单的必要集合不完整，先补齐每项定义。';
+   if(owner(s).profileReader){const m=readRouteProfileMembers(owner(s).profileReader,{tenantId:owner(s).tenantId,step:x});if(m.state!=='fixed_received')return '本路线参数与实际发布清单成员不符，先核必填、固定定义修订和当前读取资格。';for(const value of x.parameters){const def=owner(s).profileDefinitions.find(d=>d.definitionId===value.definitionId);if(def?.allowedTextValues.length&&!def.allowedTextValues.includes(value.textValue))return '参数取值不在本清单定义的允许选项内。';}}
    for(const p of x.parameters){const def=sourceStep.parameters.find(t=>t.definitionId===p.definitionId);if(!def||p.definitionRevisionId!==def.definitionRevisionId||p.valueKind!==def.valueKind||p.uomId!==def.uomId)return '参数定义原版、类型或单位不符合当前工序清单。';}
   }
  }
@@ -181,9 +185,27 @@ export function captureLocalRouteMaterialFence(session,expectedDraftId=null){con
 // Read-only presentation catalog from this owner's fixed originals. It neither
 // changes source admission nor lets UI-generated identities become references.
 export function routeEditingSources(s){
- const o=owner(s);if(!o||!canRead(s))return [];
+ const o=owner(s);if(o?.profileCatalogue)return canRead(s)?clone(o.profileCatalogue):[];if(!o||!canRead(s))return [];
  const aliases=new Map(o.sources.map(x=>[x.id,x.alias]));
  const operations={'DEMO-OP-EXTRUSION':'挤压','DEMO-OP-AGING':'时效'};
  const names={'DEMO-PARAM-TEMPERATURE':'温度（摄氏度）','DEMO-PARAM-INSTRUCTION':'作业说明','DEMO-PARAM-INSPECTION':'是否要求检查'};
  const seen=new Set();return o.baseline.steps.filter(x=>{if(seen.has(x.operationType.id))return false;seen.add(x.operationType.id);return true;}).map(x=>({name:operations[aliases.get(x.operationType.id)]||'工序名称待核',template:clone(x),parameters:x.parameters.map(p=>({definitionId:p.definitionId,definitionRevisionId:p.definitionRevisionId,label:names[aliases.get(p.definitionId)]||'参数业务名称待核'}))}));
+}
+
+
+// New independent route source, explicitly bound to an actually received profile.
+// Existing routes/spec cohorts are never relabelled. Blank parameter values must
+// be entered and validated; source identities come from the private producer.
+export function initialRouteSessionFromProfile(profileReader){
+ const source=readProfileRouteDesignSources(profileReader);
+ if(source.state!=='fixed_received')return {error:'请先实际发布并接收本清单原结果，再建立路线。'};
+ if(!source.definitions.length)return {error:'当前清单没有工序参数成员；本路线编制需另核空清单适用条件。'};
+ const s=initialRouteSession(),o=owner(s),body=JSON.parse(s.bodyText),publication=source.publication;
+ const template={clientLineKey:'S1',operationType:{id:source.operation.id,expectedVersion:source.operation.version},parameterProfileRevisionId:publication.content.profile.id,predecessorKeys:[],standardMinutes:'0',yieldRatio:'1',allowSubcontract:false,parameters:source.definitions.map(d=>({definitionId:d.definitionId,definitionRevisionId:d.definitionRevisionId,valueKind:d.valueKind,...(d.valueKind==='numeric'?{numberValue:'',uomId:d.unit.id}:{textValue:''})}))};
+ body.routeCode=publication.content.profile.profile_code+'-路线';body.steps=[template];
+ o.tenantId=publication.content.profile.tenant_id;o.profileReader=profileReader;o.profileBinding=freeze({profileRevisionId:publication.content.profile.id,contentDigest:publication.contentDigest});o.profileDefinitions=freeze(clone(source.definitions));
+ o.baseline=freeze(clone(body));o.profileCatalogue=freeze([{name:source.operation.name,template:clone(template),parameters:source.definitions.map(d=>({definitionId:d.definitionId,definitionRevisionId:d.definitionRevisionId,label:d.label+(d.unit?'（'+d.unit.label+'）':'')}))}]);
+ const references=[{alias:'本稿实际发布参数清单',id:publication.content.profile.id},{alias:'本清单原工序类型',id:source.operation.id},...source.definitions.flatMap(d=>[{alias:d.label+'定义',id:d.definitionId},{alias:d.label+'固定修订',id:d.definitionRevisionId},...(d.unit?[{alias:d.unit.label+'独立本地单位观察',id:d.unit.id}]:[])])];
+ o.sources=freeze([...o.sources,...references.map(x=>({...x,origin:'本清单私有发布reader及明确本地定义/单位观察；不是正式MES来源资格',state:'received_local_profile_source'}))]);
+ return {...s,profileRevisionId:publication.content.profile.id,bodyText:JSON.stringify(body,null,2),reason:'依据本稿已发布参数清单编制新的独立路线',notice:'已采用本稿实际清单及完整成员；请填写各项作业参数。旧路线和其它规格来源未改变。'};
 }

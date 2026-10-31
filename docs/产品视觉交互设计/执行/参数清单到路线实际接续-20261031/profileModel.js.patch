@@ -1,0 +1,35 @@
+--- before/profileModel.js
++++ after/profileModel.js
+@@ -4,0 +5 @@
++const deepFreeze=o=>{if(!o||typeof o!=='object')return o;Object.values(o).forEach(v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v))deepFreeze(v)});return Object.freeze(o)};
+@@ -9 +10 @@
+-export const definitions=[
++export const definitions=deepFreeze([
+@@ -14 +15 @@
+-];
++]);
+@@ -41 +41,0 @@
+-const deepFreeze=o=>{if(!o||typeof o!=='object')return o;Object.values(o).forEach(v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v))deepFreeze(v)});return Object.freeze(o)};
+@@ -312,0 +313,22 @@
++
++
++// Explicit local definition/unit observations for route design, not formal DB
++// source rows or a substituted existing unit. Definitions are frozen at author
++// startup; consumers cannot change the source by editing exported JSON.
++const profileRouteUnitObservations=deepFreeze([
++ {id:uuid(501),label:'摄氏度',forDefinitions:[uuid(101)]},
++ {id:uuid(502),label:'毫米/秒',forDefinitions:[uuid(102)]},
++]);
++export function readProfileRouteDesignSources(reader){
++ const publication=readProfilePublication(reader);
++ if(publication.state!=='fixed_received')return {state:publication.state};
++ const packet=receivedPublications.get(publication.scope),selected=[];
++ for(const member of publication.memberRows){
++  const definition=definitions.find(d=>d.id===member.definition_id&&d.revision===member.definition_revision_id&&d.scope==='route_step');
++  if(!definition)return {state:'definition_source_missing'};
++  const valueKind=definition.type==='数值'?'numeric':'text',unit=valueKind==='numeric'?profileRouteUnitObservations.find(u=>u.forDefinitions.includes(definition.id)):null;
++  if(valueKind==='numeric'&&!unit)return {state:'unit_source_missing'};
++  selected.push({definitionId:definition.id,definitionRevisionId:definition.revision,label:definition.name,valueKind,unit:unit?{id:unit.id,label:unit.label}:null,allowedTextValues:clone(definition.options||[]),required:member.required});
++ }
++ return {state:'fixed_received',publication,operation:clone(packet.entry.original.sources.operationType),definitions:selected,scope:'explicit_local_definition_and_unit_observations_not_formal_service'};
++}

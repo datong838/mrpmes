@@ -1,3 +1,4 @@
+import './engineeringBundle.css';
 import EngineeringSourceInventoryView from './EngineeringSourceInventoryView.jsx';
 import BomDraftSession from './BomDraftSession';
 import {initialBomSession} from './bomSessionModel.js';
