@@ -9,8 +9,20 @@ const readers=new WeakMap(),copy=x=>structuredClone(x),uid=()=>crypto.randomUUID
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
 const fail=(state,issues=[])=>({ok:false,state,issues});
 export const qualityMethodSourceNames={coverage_policy:'工序检验覆盖规则',draft_policy:'标准编制规则',sampling_policy:'抽样数量与共享规则',criterion_resolver_policy:'多项判定合并规则',standard_evidence:'检验标准依据',exemption_policy:'工序免检依据'};
+// Keep only an immutable proof read from this actual task. A passive predicate
+// created by the private producer must still hold on every use; no caller proof,
+// timestamp, JSON archive or quality role can grant a method observation.
+function fixedMethodProof(p){
+ if(p.methodProofCache?.methodId===p.methodId&&p.methodProofCache.fence())return p.methodProofCache.proof;
+ const fence=captureLocalEngineeringMethodTaskFixedProofFence(p.task);if(!fence)return null;
+ const proof=readLocalEngineeringMethodTaskFixedProof(p.task,p.methodId);if(!proof||!fence())return null;
+ // observedAt remains the time of the original full read, not a fabricated fresh
+ // read. Current status is checked by the live fence, including source/role ABA,
+ // pending/received records, lifecycle controls and same-tenant code revisions.
+ p.methodProofCache={methodId:p.methodId,proof,fence};return proof;
+}
 function capture(p,checkRole=false){
- const proof=readLocalEngineeringMethodTaskFixedProof(p.task,p.methodId);if(!proof||proof.pending||!proof.current)return null;
+ const proof=fixedMethodProof(p);if(!proof||proof.pending||!proof.current)return null;
  let view;if(p.observed?.digest===proof.consumption.digest){view={...p.observed.view,role:p.role};}else{const raw=readLocalEngineeringMethodTaskQualityInputs(p.task);if(!raw.readAllowed)return null;view={readAllowed:raw.readAllowed,state:raw.state,role:raw.role,origin:raw.origin,definitions:raw.definitions,adoptions:raw.adoptions,characteristic:raw.characteristic,units:raw.units};p.role??=raw.role;view={...view,role:p.role};p.observed={digest:proof.consumption.digest,view};}
  const spec=readSpecEngineeringSource(p.specReader),route=readRouteMaterial(p.routeSession),bom=readBomMaterial(p.bomSession);
  if(!view?.readAllowed||!spec?.head||spec.state==='denied'||spec.state==='owner_ended'||!route?.current||route.state==='denied'||route.state==='owner_ended'||!bom?.current||bom.state==='denied'||bom.state==='owner_ended')return null;
