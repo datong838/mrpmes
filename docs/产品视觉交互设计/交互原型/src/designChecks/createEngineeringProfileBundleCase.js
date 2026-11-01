@@ -4,7 +4,7 @@ import {createEngineeringWithdrawalCase} from './createEngineeringWithdrawalCase
 // Isolated, explicit design-check input. Execute the existing profile save,
 // two independent review seats and publication, then use its real read handle.
 // Never install a JSON publication or rebind any existing engineering owner.
-export async function createEngineeringProfileBundleCase(onProgress,{actualMethodSources=false}={}){
+export async function createEngineeringProfileBundleCase(onProgress,{actualMethodSources=false,sharedSampling=false}={}){
  let state=profile.initialProfileState();
  const act=action=>{state=profile.profileReducer(state,action);const error=profile.current(state).error;if(error)throw Error(error);};
  const execute=()=>{act({type:'read'});act({type:'open'});act({type:'ack',value:true});act({type:'submit'});};
@@ -14,7 +14,7 @@ export async function createEngineeringProfileBundleCase(onProgress,{actualMetho
   onProgress('按本稿独立批准发布参数配置');act({type:'role',role:'publisher'});execute();
   const reader=profile.captureProfilePublicationReader(state),original=profile.readProfilePublication(reader);
   if(original.state!=='fixed_received')throw Error('profile_publication_not_received');
-  const result=await createEngineeringWithdrawalCase(onProgress,{profileReader:reader,actualMethodSources,routeParameterValues:{[profile.uuid(201)]:{numberValue:'480'},[profile.uuid(203)]:{textValue:'正常'}}});
+  const result=await createEngineeringWithdrawalCase(onProgress,{profileReader:reader,actualMethodSources,sharedSampling,routeParameterValues:{[profile.uuid(201)]:{numberValue:'480'},[profile.uuid(203)]:{textValue:'正常'}}});
   return {...result,profileContext:{state,reader,original},scope:'independent LOCAL published profile and same-tenant engineering draft inputs; no enterprise issuance'};
  }catch(error){return {ok:false,error:error.message,profileContext:{state}};}
 }

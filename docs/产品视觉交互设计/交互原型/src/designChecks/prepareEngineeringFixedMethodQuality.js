@@ -7,7 +7,7 @@ import {createSpecEngineeringReader} from '../domains/productSpecification/specD
 
 // Explicit isolated design-check inputs. Each source is produced, independently
 // reviewed and issued through its original LOCAL API, never installed from JSON.
-export async function prepareEngineeringFixedMethodQuality({specSession,routeSession,bomSession,onProgress}){
+export async function prepareEngineeringFixedMethodQuality({specSession,routeSession,bomSession,onProgress,sharedSampling=false}){
  const c={},check=r=>{if(!r?.ok)throw Error(r?.state||'actual_method_source_failed');return r;};
  const tick=async label=>{onProgress(label);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));};
  try{
@@ -20,18 +20,19 @@ export async function prepareEngineeringFixedMethodQuality({specSession,routeSes
  await act('inventory.create');role('author');await act('inventory.draft',{inventory:{site:{code:'BUNDLE-METHOD-SITE',name:'工程方法核查场地',timezone:'Asia/Shanghai'},instruments:[{code:'BUNDLE-GAUGE-A',name:'厚度检验器具甲'},{code:'BUNDLE-GAUGE-B',name:'厚度检验器具乙'}]}});role('reviewer');await act('inventory.review');role('issuer');await act('inventory.publish');await act('registry');
  for(const policy of ['validation','workflow']){role('author');await act('policy.draft',{policy});await act('policy.validate',{policy});role('reviewer');await act('policy.review',{policy});role('issuer');await act('policy.release',{policy});}
  await act('method.create');const methodBody=taskApi.localEngineeringMethodTaskDefaultBody(c.task);if(!methodBody)throw Error('complete_actual_method_body_required');
+ if(sharedSampling)methodBody.sharingAllowed=true;
  role('author');await act('method.draft',{bodyText:JSON.stringify(methodBody)});await act('method.validate');await act('method.submit');role('reviewer');await act('method.review',{decision:'approve'});role('issuer');c.methodPublication=(await act('method.publish')).record;
  c.qualityReader=check(qm.createQualityMethodMaterials({task:c.task,specSession,routeSession,bomSession})).reader;
  for(const kind of ['coverage_policy','draft_policy','sampling_policy','criterion_resolver_policy','standard_evidence']){
   const body=qm.qualityMethodSourceTemplate(c.qualityReader,kind);
   if(kind==='coverage_policy')body.steps.forEach(s=>s.rationale='本核查稿逐工序编制厚度检验要求，不代表已经测量或放行');
-  if(kind==='sampling_policy')body.rationale='本核查稿每项要求独立样本，不合并样本义务';
-  if(kind==='standard_evidence')body.body='本次明确的内部设计核查输入：厚度9至11微米，逐工序独立抽样；不代表企业实际标准或实物结果。';
+  if(kind==='sampling_policy'){body.rationale=sharedSampling?'本稿允许同工序计划相容共享，检验时仍核批次、方法、单位与窗口；不代表已采样':'本核查稿每项要求独立样本，不合并样本义务';if(sharedSampling)Object.assign(body,{sharingMode:'shared_group',sampleSizeMinimum:2,sampleSizeMaximum:5});}
+  if(kind==='standard_evidence')body.body='本次明确的内部设计核查输入：厚度9至11微米，逐工序编制采样要求；不代表企业实际标准或实物结果。';
   for(const[r,op]of[['author','draft'],['reviewer','review'],['issuer','issue']]){check(qm.selectQualityMethodRole(c.qualityReader,r));await tick('方法关联质量依据：'+kind+' '+op);check(qm.runQualityMethodMaterial(c.qualityReader,op,kind,op==='draft'?JSON.stringify(body):'','按本稿完整来源独立审签'));}
  }
  check(qm.selectQualityMethodRole(c.qualityReader,'author'));c.qualityOwner=check(quality.createLocalEngineeringQualityOwner(createSpecEngineeringReader(specSession),routeSession,c.qualityReader)).owner;
  const body=structuredClone(quality.qualityCandidateFromActualMethod(c.qualityOwner));if(!body)throw Error('actual_method_quality_candidate_required');
- for(const group of body.groups)for(const standard of group.standards||[]){standard.lowerLimit='9.000000';standard.upperLimit='11.000000';}
+ for(const group of body.groups){for(const standard of group.standards||[]){standard.lowerLimit='9.000000';standard.upperLimit='11.000000';if(sharedSampling)standard.sampleSize=2;}if(sharedSampling&&group.standards?.length){const second=structuredClone(group.standards[0]);second.clientLineKey=crypto.randomUUID();second.sampleSize=5;group.standards.push(second);}}
  check(quality.saveLocalEngineeringQuality(c.qualityOwner,JSON.stringify(body),'2026-11-01','本次明确厚度范围及独立抽样的核查输入','actual-method-quality'));
  for(const row of taskApi.readNativeEngineeringMaterialTask(c.task).rows)for(const[r,op]of[['author','draft'],['reviewer','review'],['issuer','issue']]){role(r);await tick('实际同父工程依据：'+row.kind+' '+op);check(taskApi.runNativeEngineeringMaterialTask(c.task,op,{index:row.index,body:row.proposedBody,reason:'核本次完整参数配置与同父工程原件'}));}
  c.materialReader=check(bridge.createLocalEngineeringCohortMaterialReader(c.task,c.qualityReader)).reader;
