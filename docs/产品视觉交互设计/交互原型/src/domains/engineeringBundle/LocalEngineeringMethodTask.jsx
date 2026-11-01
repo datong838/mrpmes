@@ -72,7 +72,7 @@ export default function LocalEngineeringMethodTask({specSession,routeSession,bom
    {view?.state==='owner_ended'?<div className="emt-alert"><LockKey size={24}/><div><h3>原来源任务已结束</h3><p>原技术规格、工艺路线和用料清单保留；核对当前原稿后可另建来源办理任务。</p><button disabled={busy} onClick={restartEndedTask}>核当前三份原稿并另建来源任务</button><DesignTool title="来源会话升级与历史边界"><p>仅在实际拥有者已结束时另建新任务；不从缓存JSON恢复旧权限或旧批准，原交付证据另保。</p></DesignTool></div></div>:!view?.readAllowed?<div className="emt-alert"><LockKey size={24}/><div><h3>当前原件不可读</h3><p>输入和原键保留。恢复读取后重新核对；旧办理权限与来源许可分别处理。</p><DesignTool title="方法读取恢复验证"><button disabled={busy} onClick={()=>chooseRead(true)}>恢复本任务读取并核原件</button></DesignTool></div></div>:<>
     {saved.endpoint==='desktop'&&<nav className="emt-route" aria-label="固定方法完整办理路线">{steps.map((text,index)=><button key={text} aria-current={index===active?'step':undefined} aria-pressed={saved.tab===index} onClick={()=>edit({tab:index})}><span>{index<active?<CheckCircle size={20}/>:index+1}</span><div>{text}<small>{index===active?'当前任务':index<active?'已完成本步':'后续接续'}</small></div></button>)}</nav>}
     <div className="emt-source-tools" aria-label="工程依据与整包核对">
-     {saved.endpoint==='desktop'&&<NativeEngineeringMaterialsPanel task={saved.task} sourceObservation={view}/>}
+     {saved.endpoint==='desktop'&&<NativeEngineeringMaterialsPanel task={saved.task} workspaceKey={bomSession.owner} sourceObservation={view}/>}
      {saved.task&&<details className="emt-card"><summary>核对本次工程整包来源</summary><ComposeSourceReadiness sessions={{specSession,routeSession,bomSession,methodTask:saved.task}}/></details>}
     </div>
     <div className="emt-layout"><section className="emt-main" aria-label="当前方法办理">
