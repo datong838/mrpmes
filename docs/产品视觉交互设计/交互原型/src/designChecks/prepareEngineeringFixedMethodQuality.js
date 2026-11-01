@@ -7,7 +7,7 @@ import {createSpecEngineeringReader} from '../domains/productSpecification/specD
 
 // Explicit isolated design-check inputs. Each source is produced, independently
 // reviewed and issued through its original LOCAL API, never installed from JSON.
-export async function prepareEngineeringFixedMethodQuality({specSession,routeSession,bomSession,onProgress,sharedSampling=false}){
+export async function prepareEngineeringFixedMethodQuality({specSession,routeSession,bomSession,onProgress,sharedSampling=false,methodOnly=false}){
  const c={},check=r=>{if(!r?.ok)throw Error(r?.state||'actual_method_source_failed');return r;};
  const tick=async label=>{onProgress(label);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));};
  try{
@@ -22,6 +22,7 @@ export async function prepareEngineeringFixedMethodQuality({specSession,routeSes
  await act('method.create');const methodBody=taskApi.localEngineeringMethodTaskDefaultBody(c.task);if(!methodBody)throw Error('complete_actual_method_body_required');
  if(sharedSampling)methodBody.sharingAllowed=true;
  role('author');await act('method.draft',{bodyText:JSON.stringify(methodBody)});await act('method.validate');await act('method.submit');role('reviewer');await act('method.review',{decision:'approve'});role('issuer');c.methodPublication=(await act('method.publish')).record;
+ if(methodOnly)return {ok:true,...c};
  c.qualityReader=check(qm.createQualityMethodMaterials({task:c.task,specSession,routeSession,bomSession})).reader;
  for(const kind of ['coverage_policy','draft_policy','sampling_policy','criterion_resolver_policy','standard_evidence']){
   const body=qm.qualityMethodSourceTemplate(c.qualityReader,kind);
@@ -33,7 +34,7 @@ export async function prepareEngineeringFixedMethodQuality({specSession,routeSes
  check(qm.selectQualityMethodRole(c.qualityReader,'author'));c.qualityOwner=check(quality.createLocalEngineeringQualityOwner(createSpecEngineeringReader(specSession),routeSession,c.qualityReader)).owner;
  const body=structuredClone(quality.qualityCandidateFromActualMethod(c.qualityOwner));if(!body)throw Error('actual_method_quality_candidate_required');
  for(const group of body.groups){for(const standard of group.standards||[]){standard.lowerLimit='9.000000';standard.upperLimit='11.000000';if(sharedSampling)standard.sampleSize=2;}if(sharedSampling&&group.standards?.length){const second=structuredClone(group.standards[0]);second.clientLineKey=crypto.randomUUID();second.sampleSize=5;group.standards.push(second);}}
- check(quality.saveLocalEngineeringQuality(c.qualityOwner,JSON.stringify(body),'2026-11-01','本次明确厚度范围及独立抽样的核查输入','actual-method-quality'));
+ check(quality.saveLocalEngineeringQuality(c.qualityOwner,JSON.stringify(body),'2026-11-01',sharedSampling?'本次明确厚度范围及相容共享候选的核查输入':'本次明确厚度范围及独立抽样的核查输入','actual-method-quality'));
  for(const row of taskApi.readNativeEngineeringMaterialTask(c.task).rows)for(const[r,op]of[['author','draft'],['reviewer','review'],['issuer','issue']]){role(r);await tick('实际同父工程依据：'+row.kind+' '+op);check(taskApi.runNativeEngineeringMaterialTask(c.task,op,{index:row.index,body:row.proposedBody,reason:'核本次完整参数配置与同父工程原件'}));}
  c.materialReader=check(bridge.createLocalEngineeringCohortMaterialReader(c.task,c.qualityReader)).reader;
  c.participationOwner=check(participation.createQualityStandardParticipation(c.qualityReader,c.qualityOwner)).owner;
