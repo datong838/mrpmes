@@ -102,6 +102,20 @@ export function readLocalEngineeringMaterial(handle,revision){
  if(v.state==='issued'&&v.kind==='native_parameter_profile'){const projection=readRouteProfilePublicationSource(p.routeSession,v.body.nativeRevisionId);if(projection)result.sourceProjection=projection;}
  const snapshot=clone(result),after=source(p);if(!after.readable||p.sequence!==sequence||!equal(before.frame,after.frame))return null;return freeze(snapshot);
 }
+// Read-only product presentation. Full records, schemas and source frames remain
+// available through the original reader. This snapshot cannot qualify a write.
+const presentationCache=new WeakMap(),frameContentCache=new WeakMap();
+function materialFrameContent(frame){if(!frameContentCache.has(frame))frameContentCache.set(frame,engineeringCanonical({spec:frame.spec,route:frame.route,bom:frame.bom}));return frameContentCache.get(frame);}
+export function readLocalEngineeringMaterialPresentation(reader){
+ const handle=readers.get(reader),p=handle&&owners.get(handle);if(!p||!p.reader)return freeze({state:p?'denied':'owner_ended',current:false,rows:[]});
+ const previous=presentationCache.get(reader);if(previous?.fence())return previous.snapshot;
+ const fence=captureLocalEngineeringMaterialFence(reader);if(!fence)return freeze({state:'source_unavailable',current:false,rows:[]});
+ const before=source(p);if(!before.readable||!fence())return freeze({state:'denied',current:false,rows:[]});
+ const currentContent=engineeringCanonical({spec:before.frame.spec,route:before.frame.route,bom:before.frame.bom});
+ const rows=[...p.drafts.values()].map(h=>{const v=revisions.get(h);return {kind:v.kind,draftId:v.draftId,revisionId:v.revisionId,state:v.state,body:v.body,contentDigest:v.contentDigest,current:before.current&&currentContent===materialFrameContent(v.sourceFrame)};});
+ const snapshot=freeze(clone({state:before.current?'current':'historical',current:before.current,role:p.role,writerAllowed:p.writer,origin:p.origin,authorityEpoch:p.authorityEpoch,roleEpoch:p.roleEpoch,rows,enterpriseIssued:false}));
+ if(!fence())return freeze({state:'source_changed',current:false,rows:[]});presentationCache.set(reader,{snapshot,fence});return snapshot;
+}
 export function inspectLocalEngineeringMaterials(handle){const p=owners.get(handle);if(!p)return {state:'owner_ended'};const s=source(p);if(!s.readable)return {state:'denied'};return freeze(clone({state:s.current?'current':'historical',role:p.role,authorityEpoch:p.authorityEpoch,roleEpoch:p.roleEpoch,origin:p.origin,registry:p.registry,issuer:p.issuer,materials:[...p.drafts.values()].map(h=>{const v=revisions.get(h);return {draftId:v.draftId,revisionId:v.revisionId,kind:v.kind,state:v.state,contentDigest:v.contentDigest};}),history:p.history,sequence:p.sequence,enterpriseIssued:false}));}
 
 export function createLocalEngineeringMaterialReader(handle){if(!owners.has(handle))return null;const reader=Object.freeze({kind:'local_engineering_material_reader'});readers.set(reader,handle);return reader;}

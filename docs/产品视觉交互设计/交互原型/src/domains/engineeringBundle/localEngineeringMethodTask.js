@@ -23,7 +23,7 @@ export function createLocalEngineeringMethodTask({specSession,routeSession,bomSe
  const nativeCandidates=localEngineeringNativeMaterialCandidates(specReader,routeSession,bomSession);if(!nativeCandidates.ok)return nativeCandidates;
  const token=Object.freeze({kind:'local_engineering_method_task'}),p={nativeCandidates:copy(nativeCandidates),nativeMaterials:{},nativeHistory:[],materialOwner:made.owner,materialReader:material.createLocalEngineeringMaterialReader(made.owner),role:'author',materials:{},unitOwners:{},unitReaders:{},unitRows:{},adoptionDrafts:{},ledger:[],pending:null,inflight:false,notice:'',error:null};tasks.set(token,p);return {ok:true,task:token};
 }
-function actual(p){return material.inspectLocalEngineeringMaterials(p.materialOwner);}
+function actual(p){return material.readLocalEngineeringMaterialPresentation(p.materialReader);}
 function demand(p){const state=actual(p);if(state.state==='denied'||state.state==='owner_ended')throw Error('actual_source_read_required');return state;}
 function ref(row,field='version'){return {id:row.id,expectedVersion:row[field]};}
 function authority(p){const value=material.createLocalEngineeringMaterialSourceAuthority(p.materialOwner,p.materialReader);if(!value)throw Error('actual_current_issuer_required');return value;}
@@ -110,6 +110,16 @@ export function readNativeEngineeringMaterialTask(task){
  const p=tasks.get(task);if(!p)return {state:'owner_ended',current:false,rows:[]};const before=actual(p);if(before.state==='denied'||before.state==='owner_ended')return {state:before.state,current:false,rows:[]};
  const rows=p.nativeCandidates.candidates.map((candidate,index)=>{const saved=p.nativeMaterials[index],original=saved?material.readLocalEngineeringMaterial(p.materialOwner,saved.revision):null;return {index,kind:candidate.kind,proposedBody:copy(candidate.body),original};});
  return {state:before.state,current:before.state==='current',role:p.role,rows,history:copy(p.nativeHistory),enterpriseIssued:false};
+}
+// Branded task projection for everyday form/list rendering; it grants no writer.
+export function readNativeEngineeringMaterialPresentation(task){
+ const p=tasks.get(task);if(!p||p.inflight)return {state:p?'busy':'owner_ended',current:false,rows:[]};
+ const view=material.readLocalEngineeringMaterialPresentation(p.materialReader);if(!view.current&&['denied','owner_ended','source_unavailable','source_changed'].includes(view.state))return {...view,rows:[]};
+ const rows=p.nativeCandidates.candidates.map((candidate,index)=>{const saved=p.nativeMaterials[index],original=saved?view.rows.find(row=>row.revisionId===saved.revisionId)||null:null;return {index,kind:candidate.kind,proposedBody:copy(candidate.body),original};});
+ return {state:view.state,current:view.current,role:view.role,writerAllowed:view.writerAllowed,rows,history:copy(p.nativeHistory),enterpriseIssued:false};
+}
+export function readNativeEngineeringMaterialOriginal(task,index){
+ const p=tasks.get(task);if(!p||p.inflight||!Number.isInteger(index))return null;const saved=p.nativeMaterials[index];return saved?material.readLocalEngineeringMaterial(p.materialOwner,saved.revision):null;
 }
 export function runNativeEngineeringMaterialTask(task,action,{index,body,reason}={}){
  const p=tasks.get(task);if(!p||p.inflight)return fail('task_unavailable');if(p.pending)return fail('original_result_pending');
