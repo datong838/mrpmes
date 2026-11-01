@@ -1,3 +1,4 @@
+import {EngineeringPublishedBasisDispatch} from './EngineeringPublishedBasisInbox.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {readLocalEngineeringBundlePublishedDetails} from './localEngineeringBundleLifecycle.js';
 const kinds={spec_parameter:'规格参数',route_step:'工序步骤',bom_line:'用料明细',bom_resolution:'用料选择依据',quality_group:'工序检验分组',quality_group_plan:'检验方案',quality_standard:'检验标准来源'};
@@ -26,6 +27,7 @@ export default function EngineeringPublicationDetails({owner,taskView}){
    <details className="eb-publication-identifiers"><summary>查看本次发布与四类工程版本编号</summary><dl><dt>本次发布编号</dt><dd>{view.summary.conversionId}</dd><dt>原发布回执编号</dt><dd>{view.summary.receiptId}</dd>{view.summary.formalRevisions.map(row=><React.Fragment key={row.role}><dt>{roles[row.role]}{row.revisionNo===null?'集':`第${row.revisionNo}版`}</dt><dd>{row.id}</dd></React.Fragment>)}</dl></details>
    <p className="eb-publication-read-time">本次查阅：{new Date(view.summary.readAt).toLocaleString('zh-CN')}。后续使用仍须核对各岗位当前权限与适用条件。</p>
   </>}
+  <EngineeringPublishedBasisDispatch owner={owner}/>
   <details className="product-page-intro"><summary>发布后交给哪些岗位</summary><p>计划岗位核对本次工程版本、生产来源及客户条件；质量岗位核对本版检验方案与实际检验任务。查阅或前往工作区不代表对方已接收，也不生成生产、检验或现场任务。</p></details>
  </section>;
 }

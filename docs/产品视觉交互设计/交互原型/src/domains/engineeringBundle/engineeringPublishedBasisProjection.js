@@ -1,0 +1,34 @@
+import {decodeEngineeringSourceArchive} from './localEngineeringSourceArchive.js';
+import {engineeringPublicationContentSchemas} from './localEngineeringFourRootProjection.js';
+import {engineeringDigest as digest} from './localEngineeringCodec.js';
+import {projectEngineeringPublicationRead} from './engineeringPublicationReadProjection.js';
+const copy=x=>structuredClone(x);
+export const engineeringPublishedBasisPurposes=Object.freeze({planning_basis:{role:'计划岗',roots:['spec','route','bom']},quality_standard:{role:'质量标准岗',roots:['spec','route','quality']}});
+const need=(condition)=>{if(!condition)throw Error('published_basis_integrity_mismatch');};
+// Data projection only. A valid archive is never a live recipient read grant.
+export function projectEngineeringPublishedBasis(record,bundle,source,purpose){
+ const policy=typeof purpose==='string'&&Object.hasOwn(engineeringPublishedBasisPurposes,purpose)?engineeringPublishedBasisPurposes[purpose]:null;if(!policy)throw Error('published_basis_purpose_not_allowed');
+ const metadata=projectEngineeringPublicationRead(record,bundle,source),p=record.projection,c=record.conversion;
+ need(record.nativeModelCompatible===false&&record.enterpriseIssued===false&&record.sqlExecutionAuthorized===false);
+ for(const role of ['spec','route','bom','quality'])need(p.roots[role]?.id===metadata.summary.formalRevisions.find(x=>x.role===role)?.id&&p.roots[role].tenant_id===c.tenant_id);
+ need(p.roots.route.spec_revision_id===p.roots.spec.id&&p.roots.bom.route_revision_id===p.roots.route.id&&p.roots.quality.spec_revision_id===p.roots.spec.id&&p.roots.quality.route_revision_id===p.roots.route.id);
+ need(p.steps.every(x=>x.route_revision_id===p.roots.route.id)&&p.parameters.every(x=>x.spec_revision_id===p.roots.spec.id));
+ need(p.bomContent.bomRevision.id===p.roots.bom.id&&p.bomPackets.length===p.bomContent.lines.length&&p.quality.content.qualitySet.id===p.roots.quality.id);
+ const images=new Map();for(const image of record.encodedRows){const row=JSON.parse(image.canonicalRowBytes);need(image.rowDigest===digest(row));const key=image.table+':'+row.id;need(!images.has(key));images.set(key,row);}
+ const verify=(table,row)=>need(!!row&&digest(images.get(table+':'+row.id))===digest(row));
+ for(const [role,table]of Object.entries({spec:'product_spec_revision',route:'route_revision',bom:'bom_revision',quality:'quality_plan_set_revision'}))verify(table,p.roots[role]);
+ for(const row of p.dependencies)verify('route_dependency',row);for(const row of p.parameters)verify('engineering_parameter_value',row);for(const row of p.steps)verify('route_step',row);for(const row of p.routeValues)verify('route_step_parameter_value',row);
+ for(const packet of p.bomPackets){verify('bom_line',packet.line);verify('bom_component_resolution',packet.resolution);}const fields=engineeringPublicationContentSchemas.bom.properties.lines.items.properties;const bodyPart=(row,keys)=>Object.fromEntries(keys.map(k=>{need(Object.hasOwn(row,k));return [k,row[k]];}));need(digest(p.bomPackets.map(x=>({line:bodyPart(x.line,Object.keys(fields.line.properties)),resolution:bodyPart(x.resolution,Object.keys(fields.resolution.properties))})))===digest(p.bomContent.lines));
+ need(digest(p.bomContent)===p.roots.bom.content_digest&&digest(p.quality.content)===p.roots.quality.content_digest);
+ const properties=schema=>schema.properties||(schema.anyOf||schema.oneOf||[]).find(x=>x.properties)?.properties;
+ const verifyBusiness=(table,row,schema,omit=[])=>{const props=properties(schema);need(!!props&&!!row);const keys=Object.keys(props).filter(k=>!omit.includes(k));need(digest(bodyPart(images.get(table+':'+row.id),keys))===digest(row));};
+ const qs=engineeringPublicationContentSchemas.quality,groupSchema=qs.properties.members.items.properties,itemSchema=groupSchema.items.items.properties,sourceSchema=itemSchema.sources.items;
+ verifyBusiness('quality_plan_set_revision',p.quality.content.qualitySet,qs.properties.qualitySet);
+ for(const group of p.quality.content.members){verifyBusiness('quality_plan_set_member',group.member,groupSchema.member);if(group.plan)verifyBusiness('quality_plan_revision',group.plan,groupSchema.plan);for(const item of group.items||[]){verifyBusiness('quality_plan_item',item.item,itemSchema.item);for(const source of item.sources||[]){const {methodBindings,...row}=source;verifyBusiness('quality_plan_item_criterion_source',row,sourceSchema,['methodBindings']);for(const binding of methodBindings||[])verifyBusiness('quality_criterion_sampling_method_binding',binding,sourceSchema.properties.methodBindings.items);}if(item.resolution)verifyBusiness('quality_criterion_resolution',item.resolution,itemSchema.resolution);for(const selection of item.selections||[])verifyBusiness('quality_criterion_selection',selection,itemSchema.selections.items);}}
+ const archive=decodeEngineeringSourceArchive(source.sourceArchive);need(archive.ok);const documents=archive.value.materialOriginals.documents;
+ const names={parameters:{},operations:{},materials:{},units:{},characteristics:{}};
+ for(const doc of documents){const b=doc.body;if(!b)continue;if(doc.kind==='characteristic')names.characteristics[doc.revisionId]=b.label;if(doc.kind==='native_parameter_definition')names.parameters[b.nativeDefinitionId+':'+b.nativeRevisionId]=b.label;if(doc.kind==='native_operation_observation')names.operations[b.nativeOperationType?.id]=b.label;if(doc.kind==='native_material_observation')names.materials[b.nativeItem?.id]=b.label;if(doc.kind==='native_unit_observation')names.units[b.nativeUnitId]=b.label;}
+ const all={spec:{revision:p.roots.spec,parameters:p.parameters},route:{revision:p.roots.route,steps:p.steps,dependencies:p.dependencies,parameterValues:p.routeValues},bom:{revision:p.roots.bom,content:p.bomContent,packets:p.bomPackets},quality:{revision:p.roots.quality,content:p.quality.content,inputs:p.quality.inputContents,resolutions:p.quality.resolutionContents,methodBirthMappings:p.quality.methodBirthMappings}};
+ const content=copy(Object.fromEntries(policy.roots.map(role=>[role,all[role]]))),scope={profile:'engineering.published-basis.local.1',purpose,recipientRole:policy.role,tenantId:c.tenant_id,conversionId:c.id,bundleRevisionId:c.bundle_revision_id,publicationReceiptId:c.receipt_id,productCode:metadata.summary.productCode,effectiveAt:c.effective_at,convertedAt:c.converted_at,roots:metadata.summary.formalRevisions.filter(x=>policy.roots.includes(x.role))};
+ return {scope,content,presentationNames:{...names,materials:purpose==='planning_basis'?names.materials:{},characteristics:purpose==='quality_standard'?names.characteristics:{}},contentDigest:digest(content),scopeDigest:digest(scope),mappingCount:metadata.summary.mappingCount,mappingComplete:true,enterpriseIssued:false,nativeModelCompatible:false,nativeReadGrant:false,sqlExecutionAuthorized:false,productionDraftCreated:false,inspectionTaskCreated:false};
+}
