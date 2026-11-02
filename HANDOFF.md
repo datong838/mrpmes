@@ -1,5 +1,11 @@
 # 新MES项目交接说明
 
+## 2026-11-03 Terra successor constraints
+
+> 2026-11-03最新决定：用户已重新授权继续开发，随后明确允许移交新对话，模型指定GPT-6.1 Terra／中。详J.2执行约束。旧文的根paused是11月1日历史；当前正式根Goal已active。创建新对话的项目工具加载失败，Codex界面自动化被正式禁止，未宣称已建成或已移交。五旧模块仍用户暂停，原负责人与接班方不并发写相同文件。
+
+J.2 records source-first reading, one complete bounded task, exact write boundaries, actual UI and independent negative checks, original-key recovery, stable-batch memory/navigation/Git, and review before later continuation. Product baseline remains 3cd48227; document baseline f48d24e6; no new product work or completed handoff claimed.
+
 更新：2026-10-29（产品视觉执行接续）；设计现行修订MEM-0518。面向后续产品、架构、数据库和开发人员。本文是阅读导航，详细正文与当前选择清单才是设计依据。
 
 ## 当前产品视觉执行接续（优先）
