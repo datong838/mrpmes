@@ -60,6 +60,8 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(output['permissionDecision'], 'deny')
             for expected in ('One.jsx', 'Two.jsx', 'Missing.jsx', 'key.one:', 'key.two:', '未检查目标'):
                 self.assertIn(expected, output['permissionDecisionReason'])
+            self.assertIn('当前未保存输入', output['permissionDecisionReason'])
+            self.assertIn('下一责任', output['permissionDecisionReason'])
             self.assertFalse((src/'Missing.jsx').exists())
 
     def test_concurrent_turns_are_not_lost_and_pending_delivered_once(self):

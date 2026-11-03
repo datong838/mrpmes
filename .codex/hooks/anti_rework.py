@@ -50,6 +50,8 @@ def impact_note(paths, root, patch):
             parts.append('另有%d个已扫描共享键未展示' % (len(result['keys'])-8))
         if omitted_keys:
             parts.append('另有%d个识别出的共享键未扫描' % omitted_keys)
+        if keys:
+            parts.append('涉及共享状态：改前沿实际办理路径核对当前未保存输入、已保存原值、原结果、下一责任，以及适用的撤权和未知恢复；同屏和消费者须一致')
         return (' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。', True)
     except Exception:
         return (' 影响扫描未完成；不得视为无影响。', False)
