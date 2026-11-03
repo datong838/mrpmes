@@ -1,0 +1,76 @@
+#!/usr/bin/python3
+"""Small, deliberately narrow Codex hook; no workspace mutations."""
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
+          "当前仅交付客户演示的合成LOCAL视觉稿和动态HTML交互稿；"
+          "用户要求先完成防返工机制，明确批准前暂停产品页面和交互稿改动；正式开发须另行明确授权，五个旧模块继续暂停。"
+          "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
+
+
+def check(event, root=ROOT):
+    kind = event.get("hook_event_name")
+    if kind == "SessionStart":
+        return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext": ANCHOR}}
+    if kind == "PreToolUse" and event.get("tool_name") == "Bash":
+        tool_input = event.get("tool_input")
+        command = tool_input.get("command") if isinstance(tool_input, dict) else None
+        if isinstance(command, str) and re.search(r"(?m)^\s*status=\$\?\s*(?:#.*)?$", command):
+            return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext":
+                    "检测到独立的 status=$? 赋值：zsh 中 status 只读。先核本次实际 shell；若为 zsh，改用任务专用变量并保留原退出码。"}}
+        return {}
+    if kind != "PreToolUse" or event.get("tool_name") != "apply_patch":
+        return {}
+    tool_input = event.get("tool_input")
+    if not isinstance(tool_input, dict) or not isinstance(tool_input.get("command"), str):
+        return {}
+    patch = tool_input["command"]
+    if not patch.startswith("*** Begin Patch\n") or "\n*** End Patch" not in patch:
+        return {}
+    created = set()
+    root = root.resolve()
+    for line in patch.splitlines():
+        for operation in ("Add File", "Update File", "Delete File", "Move to"):
+            prefix = "*** " + operation + ": "
+            if not line.startswith(prefix):
+                continue
+            path = Path(line[len(prefix):])
+            if not path.is_absolute():
+                break  # Do not guess the patch tool's working directory.
+            path = path.resolve()
+            if not path.is_relative_to(root):
+                break
+            if path.is_relative_to(root / 'docs/产品视觉交互设计/交互原型'):
+                return {"hookSpecificOutput": {"hookEventName": kind,
+                        "permissionDecision": "deny", "permissionDecisionReason":
+                        "用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。"}}
+            if operation == "Move to":
+                break
+            if operation == "Add File":
+                created.add(path)
+            elif path not in created and not path.is_file():
+                reason = (f"防返工：补丁要修改或删除的项目文件不存在：{path}。"
+                          "先核实际路径、现有实现和工作目录，再重新提交补丁。")
+                return {"hookSpecificOutput": {"hookEventName": kind,
+                        "permissionDecision": "deny", "permissionDecisionReason": reason}}
+            elif operation == "Delete File":
+                created.discard(path)
+            break
+    return {}
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+        print(json.dumps(check(event), ensure_ascii=False))
+    except (ValueError, OSError, TypeError, AttributeError):
+        # Failure is not a pass; avoid guessing whether the pending action is unsafe.
+        print(json.dumps({"systemMessage": "防返工检查本次无法读取输入，未完成检查；请人工核对，不能记为通过。"}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

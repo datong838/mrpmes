@@ -1,0 +1,26 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location('completion_gate', Path(__file__).with_name('completion_gate.py'))
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+
+
+class CompletionTests(unittest.TestCase):
+    def test_explicit_missing_receipt_requests_one_correction_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            event = {'hook_event_name': 'Stop', 'last_assistant_message': 'MES-DEMO-RECEIPT: ' + tmp + '/missing.json'}
+            self.assertEqual(gate.check_completion(event, Path(tmp))['decision'], 'block')
+            event['stop_hook_active'] = True
+            self.assertNotIn('decision', gate.check_completion(event, Path(tmp)))
+            event['last_assistant_message'] = '用户要求暂停，当前没有已验声明。'
+            self.assertEqual(gate.check_completion(event, Path(tmp)), {})
+
+    def test_other_events_never_continue_the_turn(self):
+        self.assertEqual(gate.check_completion({'hook_event_name': 'Interrupt'}), {})
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,21 @@
+import unittest
+from unittest.mock import patch
+from session_bridge import SESSION, dispatch
+
+
+class BridgeTests(unittest.TestCase):
+    def test_mirror_failure_cannot_remove_product_pause_denial(self):
+        event = {'session_id': SESSION, 'hook_event_name': 'PreToolUse', 'tool_name': 'apply_patch',
+                 'tool_input': {'command': '*** Begin Patch\n*** Add File: /Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/never-created.txt\n+x\n*** End Patch'}}
+        with patch('session_bridge.handle', side_effect=OSError('simulated broken mirror')) as mirror:
+            self.assertEqual(dispatch(event)['hookSpecificOutput']['permissionDecision'], 'deny')
+            mirror.assert_not_called()
+
+    def test_other_chat_does_not_touch_any_project_state(self):
+        with patch('session_bridge.handle') as mirror:
+            self.assertEqual(dispatch({'session_id': 'another-chat', 'hook_event_name': 'Stop'}), {})
+            mirror.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

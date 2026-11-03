@@ -1,0 +1,34 @@
+#!/usr/bin/python3
+"""User-layer entry scoped exclusively to the user-authorized MES chat."""
+import json
+import sys
+from anti_rework import check
+from progress_mirror import handle
+from completion_gate import check_completion
+
+SESSION = '01a19d45-87d3-7a72-8901-dffdb484b4d5'
+
+
+def dispatch(event):
+    if not isinstance(event, dict) or event.get('session_id') != SESSION:
+        return {}
+    result = check_completion(event) or check(event)
+    if result.get('decision') == 'block' or result.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny':
+        return result
+    observed = handle(event)
+    if result and observed:
+        left, right = result.get('hookSpecificOutput', {}), observed.get('hookSpecificOutput', {})
+        if right.get('additionalContext'):
+            left['additionalContext'] = '\n'.join(filter(None, [left.get('additionalContext'), right['additionalContext']]))
+        result['hookSpecificOutput'] = left
+        if observed.get('systemMessage'):
+            result['systemMessage'] = observed['systemMessage']
+        return result
+    return result or observed
+
+
+if __name__ == '__main__':
+    try:
+        print(json.dumps(dispatch(json.load(sys.stdin)), ensure_ascii=False))
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        print(json.dumps({'systemMessage': 'MES机制入口本次运行失败，未完成检查。'}, ensure_ascii=False))
