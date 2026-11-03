@@ -64,7 +64,11 @@ def observe(event, directory=STATE_DIR):
             except (ValueError, TypeError):
                 continue
             if isinstance(parsed, dict) and isinstance(parsed.get('browsers'), list):
-                tabs = [t for b in parsed['browsers'] if isinstance(b, dict) and b.get('type') == 'iab' for t in b.get('tabs', []) if isinstance(t, dict)]
+                browsers = [b for b in parsed['browsers'] if isinstance(b, dict) and b.get('type') == 'iab' and isinstance(b.get('tabs'), list)]
+                if not browsers:
+                    observation = ('inventory', 'browser_not_listed')
+                    break
+                tabs = [t for b in browsers for t in b['tabs'] if isinstance(t, dict)]
                 observation = ('inventory', 'present' if any(str(t.get('id')) == TAB_ID and t.get('providerTabId') == PROVIDER for t in tabs) else 'not_listed')
                 break
     else:
@@ -79,10 +83,24 @@ def observe(event, directory=STATE_DIR):
     with (directory / 'protected-scene-28.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         saved = json.loads(path.read_text()) if path.exists() else {'tab_id': TAB_ID, 'provider_tab_id': PROVIDER}
+        previous = saved.get(observation[0])
         saved[observation[0]] = observation[1]
         saved[observation[0] + '_observed_at_utc'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         with tempfile.NamedTemporaryFile('w', dir=directory, delete=False) as out:
             json.dump(saved, out, ensure_ascii=False)
             temporary = out.name
         os.replace(temporary, path)
+    if previous != observation[1]:
+        if observation == ('inventory', 'not_listed'):
+            message = '受保护的原演示标签本次未列在浏览器清单中；这不证明原结果丢失。保留现场，不刷新、不重建，按原句柄核对。'
+        elif observation == ('inventory', 'browser_not_listed'):
+            message = '本次浏览器清单没有可核对的内置浏览器；原演示现场状态未知，不得推断丢失或重建。'
+        elif observation == ('access', 'unavailable'):
+            message = '原演示标签控制接口本次不可用；这不证明原结果丢失，不得因此刷新或重建。'
+        elif observation == ('inventory', 'present') and previous is not None:
+            message = '原演示标签再次出现在清单中；清单存在不证明原业务结果或权限当前可读。'
+        else:
+            message = None
+        if message:
+            return {'hookSpecificOutput': {'hookEventName': 'PostToolUse', 'additionalContext': message}}
     return {}

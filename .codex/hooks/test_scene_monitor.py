@@ -39,10 +39,16 @@ class SceneTests(unittest.TestCase):
             directory = Path(tmp)
             event = {'session_id': SESSION, 'hook_event_name': 'PostToolUse', 'tool_name': 'mcp__cua_repl__js',
                      'tool_input': {'code': 'await cua.getState();'}, 'tool_response': {'browsers': [{'type': 'iab', 'tabs': []}]}}
-            observe(event, directory)
+            first = observe(event, directory)
+            self.assertIn('不证明原结果丢失', first['hookSpecificOutput']['additionalContext'])
             state = json.loads((directory / 'protected-scene-28.json').read_text())
             self.assertEqual(state['inventory'], 'not_listed')
             self.assertNotIn('lost', json.dumps(state))
+            self.assertEqual(observe(event, directory), {})
+            event['tool_response'] = {'browsers': []}
+            message = observe(event, directory)['hookSpecificOutput']['additionalContext']
+            self.assertIn('状态未知', message)
+            self.assertEqual(json.loads((directory / 'protected-scene-28.json').read_text())['inventory'], 'browser_not_listed')
 
 
 if __name__ == '__main__':
