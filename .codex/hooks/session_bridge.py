@@ -5,6 +5,7 @@ import sys
 from anti_rework import check
 from progress_mirror import handle
 from completion_gate import check_completion
+from scene_monitor import observe, summary
 
 SESSION = '01a19d45-87d3-7a72-8901-dffdb484b4d5'
 
@@ -12,7 +13,12 @@ SESSION = '01a19d45-87d3-7a72-8901-dffdb484b4d5'
 def dispatch(event):
     if not isinstance(event, dict) or event.get('session_id') != SESSION:
         return {}
+    if event.get('hook_event_name') == 'PostToolUse':
+        return observe(event)
     result = check_completion(event) or check(event)
+    if event.get('hook_event_name') == 'SessionStart':
+        output = result.setdefault('hookSpecificOutput', {'hookEventName': 'SessionStart'})
+        output['additionalContext'] = '\n'.join(filter(None, [output.get('additionalContext'), summary()]))
     if result.get('decision') == 'block' or result.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny':
         return result
     observed = handle(event)
