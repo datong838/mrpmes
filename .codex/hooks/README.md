@@ -5,13 +5,13 @@
 | 机制 | 可运行部分 | 尚未证明的部分 |
 |---|---|---|
 | Anchor Injection | `anti_rework.py` 会话锚点，含完整范围摘要及暂停边界 | 当前聊天真实回调 |
-| Demo-First Gate | `delivery_gate.py` 拒绝缺失/过期证据或丢失现场的声明 | 实际演示与视觉正确性、自动必跑 |
+| Demo-First Gate | `delivery_gate.py` 拒绝缺失/过期证据或丢失现场的声明；带协议标记的无效收据已由当前会话Stop真实拦截 | 实际演示与视觉正确性、无标记声明的自动识别 |
 | Project Guard | 明确路径检查、暂停目录补丁拒绝（含已取得绝对cwd时的相对路径）、特定shell错误提示；`run_check.py`启动前检查及退出码保留 | 缺少cwd的相对路径、任意shell及其他写入覆盖 |
 | Anti-Isolation Gate | 收据要求主App路由、非纯designChecks源码及观察证据 | 真正挂载和完整跨岗验收，不能靠URL或哈希推断 |
 | 现场保全 | 收据明确原现场句柄、观察状态及只可另建独立新案例的重建政策 | 自动浏览器保全、现场实时存活、原owner恢复；脚本不执行重建 |
-| 十轮镜像 | `progress_mirror.py` 指纹、去重、会话锁、十轮消息及后续一次投递 | 当前聊天真实运行；文件变化不是业务进展 |
+| 十轮镜像 | `progress_mirror.py` 指纹、去重、会话锁、十轮消息及后续一次投递；当前会话Stop记录实际增长 | 真实第十次报告及注入；文件变化不是业务进展 |
 
-`session_bridge.py`仅处理当前聊天ID；唯一自动配置入口是 `/Users/ddt/.codex/hooks.json`，已删除本轮创建的重复项目层hooks.json。新对话不会自动继承此ID授权范围，须明确配置和审核。尚未获得真实Hook触发证据，不应称为全程自动防护。
+`session_bridge.py`仅处理当前聊天ID；唯一自动配置入口是 `/Users/ddt/.codex/hooks.json`，已删除本轮创建的重复项目层hooks.json。新对话不会自动继承此ID授权范围，须明确配置和审核。用户完成设置后，本会话已真实观察到PreToolUse拦截与放行、Stop无效收据拦截及Stop镜像记录；这不能证明全工具覆盖或全程自动防护。
 
 自测：
 
@@ -21,8 +21,8 @@
 
 `delivery_gate.py`接受JSON对象字段：`scope=local_demo_increment`；`task_record={path,anchor}`；`entry_url`；`source_sha256`与`evidence_sha256`路径到SHA256的映射；`entry_observation_evidence`为证据映射中的路径；`action`、`observed_result`、`unverified`、`next_action`；`scene={state:observed_live,handle,rebuild_policy:isolated_new_case_only}`。
 
-`completion_gate.py`已接当前用户层桥接的Stop：仅检查独立一行 `MES-DEMO-RECEIPT: <无空格绝对路径>` 的明确声明；缺失或无效时最多请求纠正一次，`stop_hook_active`时只报告，其他讨论和Interrupt不续跑。不带标记的自然语言声明不能自动识别。当前聊天由用户层桥接处理，尚待审核及真实回调验证。
+`completion_gate.py`已接当前用户层桥接的Stop：仅检查独立一行 `MES-DEMO-RECEIPT: <无空格绝对路径>` 的明确声明；缺失或无效时最多请求纠正一次，`stop_hook_active`时只报告，其他讨论和Interrupt不续跑。不带标记的自然语言声明不能自动识别。当前聊天的无效收据受控探针已真实触发纠正；真实有效业务收据尚未验证。
 
-拒绝决定直接返回，统计镜像故障不能覆盖该决定；十四组测试通过。当前代码是待启用审查版本，未标记六项整体完成。
+拒绝决定直接返回，统计镜像故障不能覆盖该决定；十四组测试通过。当前版本已在本会话部分真实触发，六项尚未整体完成。
 
 路径相对项目根；收据由实际观察者据实提供。脚本不会自行浏览页面，也不会判定观察陈述真实。退出0只表示证据结构和指纹一致，1表示拒绝该声明，2表示未检查；没有通过不能报成通过。当前没有真实产品收据，测试数据只在临时目录，不可用于客户演示验收。
