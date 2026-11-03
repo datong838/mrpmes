@@ -7,7 +7,7 @@ import ContextHint from '../../shared/ContextHint';
 import OrderIntentWorkspace from './OrderIntentWorkspace';
 import PurchaseTaskGuide from '../procurement/PurchaseTaskGuide';
 import PurchaseHandoffWorkspace from './PurchaseHandoffWorkspace';
-const purchasePurposeLabel=value=>({production:'生产用料',maintenance:'维修用料'}[value]||value||'用途待核');
+const purchasePurposeLabel=value=>value==='production'?'生产用料':value==='maintenance'?'维修用料':value||'用途待核';
 const route=[
  ['确认可承接需求','采购员','核原核准行、用途、当前版本和已承接余额；同物料不等可任意合并。','原需求与每份可承接数量完整；缺源不当0。'],
  ['保存完整草稿','采购编制岗','确定法人/工厂/供方、原币、交期、规格、逐行价格与需求分配。','创建返回草稿ID/版/摘要；尚无正式采购。'],
