@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'docs/产品视觉交互设计/交互原型/src'
+MAX_STATE_KEYS = 64
 IMPORT = re.compile(r'(?:\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?|\bimport\s*\()\s*[\'\"](\.[^\'\"]+)[\'\"]', re.DOTALL)
 ASSIGNMENT = re.compile(r'\b(?:const|let|var)\s+([\w$]+)\s*=\s*[\'\"]([^\'\"]{4,})[\'\"]')
 STATE_CALL = re.compile(r'\buseWorkspace(?:Snapshot|State|Reducer)\s*\(\s*(?:[\'\"]([^\'\"]{4,})[\'\"]|([A-Za-z_$][\w$]*))')

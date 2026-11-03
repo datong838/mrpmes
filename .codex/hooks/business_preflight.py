@@ -10,7 +10,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD
+from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
 
 REQUIRED = ('entry', 'source', 'downstream', 'permissions', 'exceptions', 'original_result')
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,7 +53,9 @@ def candidate_references(patch, targets, root):
             content = path.read_text(encoding='utf-8')
             keys.extend(state_key_candidates(content))
             fields.extend(HANDOFF_FIELD.findall(content))
-    keys = list(dict.fromkeys(keys))[:16]
+    keys = list(dict.fromkeys(keys))
+    if len(keys) > MAX_STATE_KEYS:
+        raise ValueError('识别状态键超过%d个，消费者扫描未完成；需缩小范围或先完善检查' % MAX_STATE_KEYS)
     result = scan_many(sources, keys, src, list(dict.fromkeys(fields)))
     hits = [hit for group in result['targets'].values() for hit in group]
     hits += [hit for group in result['keys'].values() for hit in group]

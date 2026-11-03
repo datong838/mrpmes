@@ -6,7 +6,7 @@ import re
 import shlex
 import sys
 from pathlib import Path
-from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD
+from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
 from policy import PROTOTYPE_WRITES_PAUSED
 from business_preflight import verify as verify_business_preflight
 
@@ -26,6 +26,10 @@ def business_preflight_check(patch, paths, root):
             return verify_business_preflight(record, patch, paths, root)
     except BlockingIOError:
         return ['业务前置记录正在准备，暂不可检查']
+    except ValueError as exc:
+        if str(exc).startswith('识别状态键超过'):
+            return [str(exc)]
+        return ['业务前置记录无法读取或检查过程异常；未完成检查']
     except Exception:
         return ['业务前置记录无法读取或检查过程异常；未完成检查']
 
@@ -101,6 +105,8 @@ def product_patch_preconditions(operations):
 
 
 def impact_note(paths, root, patch):
+    root = root.resolve()
+    paths = [path.resolve() for path in paths]
     src = root / 'docs/产品视觉交互设计/交互原型/src'
     sources = [str(path.relative_to(src)) for path in paths if path.is_relative_to(src)]
     other_count = len(paths) - len(sources)
@@ -116,8 +122,8 @@ def impact_note(paths, root, patch):
                 keys.extend(state_key_candidates(source_text))
                 fields.extend(HANDOFF_FIELD.findall(source_text))
         keys = list(dict.fromkeys(keys))
-        omitted_keys = max(0, len(keys) - 16)
-        keys = keys[:16]
+        if len(keys) > MAX_STATE_KEYS:
+            return (' 识别状态键超过%d个，影响扫描未完成；需缩小范围或先完善检查。' % MAX_STATE_KEYS, False)
         result = scan_many(sources, keys, src, list(dict.fromkeys(fields)))
         parts = ['%d个非src原型目标未扫描' % other_count] if other_count else []
         for name, hits in list(result['targets'].items())[:8]:
@@ -146,8 +152,6 @@ def impact_note(paths, root, patch):
             parts.append('共享键片段 ' + key + '：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
         if len(result['keys']) > 8:
             parts.append('另有%d个已扫描共享键未展示' % (len(result['keys'])-8))
-        if omitted_keys:
-            parts.append('另有%d个识别出的共享键未扫描' % omitted_keys)
         for field, hits in result['dynamic_handoff_candidates'].items():
             if hits:
                 shown = ['%s:%s' % (x['file'], x['line']) for x in hits[:4]]

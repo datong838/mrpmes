@@ -16,6 +16,29 @@ from business_preflight import REQUIRED, prepare, validate_patch_targets, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_keys_beyond_sixteen_are_bound_and_excessive_input_fails_closed(self):
+        from impact_scan import MAX_STATE_KEYS
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / 'task.md'
+            card.write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\nCARD END')
+            (root / 'source.md').write_text('source')
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            src.mkdir(parents=True)
+            target = src / 'Author.jsx'
+            target.write_text('\n'.join("useWorkspaceState('state.key.%02d:', null);" % i for i in range(17)))
+            consumer = src / 'Consumer.jsx'
+            consumer.write_text("useWorkspaceSnapshot('state.key.16:');")
+            anchors = {field: 'evidence ' + field for field in REQUIRED} | {'section_start': 'CARD START', 'section_end': 'CARD END'}
+            record = prepare('patch', 'task.md', anchors, [str(target)], root, ['source.md'])
+            self.assertIn(str(consumer.relative_to(root)), record['reference_baselines'])
+            target.write_text('\n'.join("useWorkspaceState('state.key.%02d:', null);" % i for i in range(MAX_STATE_KEYS + 1)))
+            with self.assertRaisesRegex(ValueError, '扫描未完成'):
+                prepare('patch', 'task.md', anchors, [str(target)], root, ['source.md'])
+            note, checked = anti_rework.impact_note([target], root, 'patch')
+            self.assertFalse(checked)
+            self.assertIn('扫描未完成', note)
+
     def test_interrupted_preparation_releases_lock_and_does_not_restore_old_record(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
