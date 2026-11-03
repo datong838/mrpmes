@@ -11,11 +11,16 @@ def check_completion(event, root=ROOT):
     message = event.get('last_assistant_message')
     if not isinstance(message, str):
         return {}
-    declarations = re.findall(r'^MES-DEMO-RECEIPT:\s*(\S+)\s*$', message, re.MULTILINE)
-    if not declarations:
+    lines = [line.strip() for line in message.splitlines() if line.lstrip().startswith('MES-DEMO-RECEIPT:')]
+    if not lines:
         return {}
     issues = []
-    for name in declarations:
+    for line in lines:
+        match = re.fullmatch(r'MES-DEMO-RECEIPT:\s*(\S+)\s*', line)
+        if not match:
+            issues.append('收据标记格式无效：须独立一行并提供不含空格的绝对路径')
+            continue
+        name = match.group(1)
         try:
             path = Path(name)
             if not path.is_absolute() or not path.resolve().is_relative_to(root.resolve()):

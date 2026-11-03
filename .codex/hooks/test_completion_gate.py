@@ -10,6 +10,15 @@ spec.loader.exec_module(gate)
 
 
 class CompletionTests(unittest.TestCase):
+    def test_bad_marker_format_is_not_silently_ignored(self):
+        for marker in ('MES-DEMO-RECEIPT:', 'MES-DEMO-RECEIPT: /tmp/with space.json',
+                       '  MES-DEMO-RECEIPT: /tmp/a.json extra'):
+            event = {'hook_event_name': 'Stop', 'last_assistant_message': marker}
+            with self.subTest(marker=marker):
+                self.assertEqual(gate.check_completion(event)['decision'], 'block')
+                event['stop_hook_active'] = True
+                self.assertNotIn('decision', gate.check_completion(event))
+
     def test_malformed_receipt_cannot_escape_as_success(self):
         with tempfile.TemporaryDirectory() as tmp:
             receipt = Path(tmp) / 'malformed.json'
