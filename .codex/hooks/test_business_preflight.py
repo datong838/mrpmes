@@ -57,7 +57,7 @@ class BusinessPreflightTests(unittest.TestCase):
             target.write_text('original')
             source = root / 'source.md'
             source.write_text('source')
-            record = {'patch_sha256': hashlib.sha256(b'patch').hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+            record = {'patch_sha256': hashlib.sha256(b'patch').hexdigest(), 'task_record': 'task.md', 'task_section_sha256': hashlib.sha256(b'CARD START\nevidence entry\nCARD END').hexdigest(),
                       'task_section': {'start': 'CARD START', 'end': 'CARD END'},
                       'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
                       'target_baselines': {'existing.jsx': hashlib.sha256(target.read_bytes()).hexdigest()},
@@ -102,6 +102,14 @@ class BusinessPreflightTests(unittest.TestCase):
             anchors = {field: 'evidence ' + field for field in REQUIRED} | {'section_start': 'CARD START', 'section_end': 'CARD END'}
             record = prepare('patch', 'task.md', anchors, [str(target)], root, ['source.md'])
             self.assertEqual(verify(record, 'patch', [target], root), [])
+            original = card.read_text()
+            card.write_text(original + '\nUnrelated next task')
+            self.assertEqual(verify(record, 'patch', [target], root), [])
+            card.write_text(original.replace('evidence entry', 'evidence entry changed'))
+            self.assertIn('task section changed since preflight', verify(record, 'patch', [target], root))
+            card.write_text(original + '\nCARD START')
+            self.assertIn('task section boundaries missing, ambiguous or reversed', verify(record, 'patch', [target], root))
+            card.write_text(original)
             with self.assertRaises(ValueError):
                 prepare('patch', 'task.md', anchors, [str(target)], root, ['task.md'])
             with self.assertRaises(ValueError):
@@ -121,7 +129,7 @@ class BusinessPreflightTests(unittest.TestCase):
             source = root / 'source.md'
             source.write_text('upstream source')
             patch = 'proposed exact patch'
-            record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+            record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_section_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
                       'task_section': {'start': 'CARD START', 'end': 'CARD END'},
                       'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
                       'target_baselines': {'existing.jsx': hashlib.sha256(target.read_bytes()).hexdigest()},
@@ -145,7 +153,7 @@ class BusinessPreflightTests(unittest.TestCase):
             source = root / 'source.md'
             source.write_text('source')
             patch = 'new file patch'
-            record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+            record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_section_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
                       'task_section': {'start': 'CARD START', 'end': 'CARD END'},
                       'task_anchors': {field: field for field in REQUIRED}, 'target_baselines': {'new.jsx': None},
                       'reference_baselines': {'source.md': hashlib.sha256(source.read_bytes()).hexdigest()}}

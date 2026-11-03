@@ -87,7 +87,7 @@ class GuardTests(unittest.TestCase):
             patch_text = request['tool_input']['command']
             state = root / '.git/codex-antirework'
             state.mkdir(parents=True)
-            record = {'patch_sha256': hashlib.sha256(patch_text.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256((root / 'task.md').read_bytes()).hexdigest(),
+            record = {'patch_sha256': hashlib.sha256(patch_text.encode()).hexdigest(), 'task_record': 'task.md', 'task_section_sha256': hashlib.sha256((root / 'task.md').read_bytes()).hexdigest(),
                       'task_section': {'start': 'CARD START', 'end': 'CARD END'},
                       'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
                       'target_baselines': {str(target.relative_to(root)): hashlib.sha256(target.read_bytes()).hexdigest()},

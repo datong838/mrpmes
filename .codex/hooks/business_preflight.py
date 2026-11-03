@@ -37,6 +37,17 @@ def candidate_references(patch, targets, root):
     return {str((src / hit['file']).relative_to(root)) for hit in hits if (src / hit['file']).resolve() not in paths}
 
 
+def task_section(content, section):
+    if not isinstance(section, dict) or not isinstance(content, str):
+        return None
+    start, end = section.get('start'), section.get('end')
+    if (not isinstance(start, str) or not isinstance(end, str) or not start.strip() or not end.strip()
+            or start == end or content.count(start) != 1 or content.count(end) != 1):
+        return None
+    first, last = content.index(start), content.index(end)
+    return content[first:last + len(end)] if first < last else None
+
+
 def verify(record, patch, targets, root):
     root = Path(root).resolve()
     issues = []
@@ -53,26 +64,18 @@ def verify(record, patch, targets, root):
         path = (root / card).resolve()
         if not path.is_relative_to(root) or path.suffix.lower() != '.md':
             raise ValueError()
-        raw = path.read_bytes()
-        content = raw.decode('utf-8')
-        if record.get('task_sha256') != hashlib.sha256(raw).hexdigest():
-            issues.append('task record changed since preflight')
+        content = path.read_bytes().decode('utf-8')
     except (OSError, ValueError, TypeError, UnicodeError):
         issues.append('existing project task record unavailable')
     anchors = record.get('task_anchors')
     if not isinstance(anchors, dict):
         anchors = {}
     section = record.get('task_section')
-    task_content = None
-    if isinstance(section, dict) and content is not None:
-        start, end = section.get('start'), section.get('end')
-        if (isinstance(start, str) and isinstance(end, str) and start.strip() and end.strip()
-                and start != end and content.count(start) == 1 and content.count(end) == 1):
-            first, last = content.index(start), content.index(end)
-            if first < last:
-                task_content = content[first:last + len(end)]
+    task_content = task_section(content, section)
     if task_content is None:
         issues.append('task section boundaries missing, ambiguous or reversed')
+    elif record.get('task_section_sha256') != hashlib.sha256(task_content.encode('utf-8')).hexdigest():
+        issues.append('task section changed since preflight')
     for field in REQUIRED:
         anchor = anchors.get(field)
         if not isinstance(anchor, str) or not anchor.strip() or task_content is None or anchor not in task_content:
@@ -141,9 +144,13 @@ def prepare(patch, card, anchors, targets, root, references=()):
         reference_baselines[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
     for name in sorted(candidate_references(patch, [root / target for target in targets], root)):
         reference_baselines[name] = hashlib.sha256((root / name).read_bytes()).hexdigest()
+    section = {'start': anchors.get('section_start'), 'end': anchors.get('section_end')} if isinstance(anchors, dict) else {}
+    content = task_section(task_path.read_bytes().decode('utf-8'), section)
+    if content is None:
+        raise ValueError('task section boundaries missing, ambiguous or reversed')
     record = {'patch_sha256': hashlib.sha256(patch.encode('utf-8')).hexdigest(),
-              'task_record': str(task_path.relative_to(root)), 'task_sha256': hashlib.sha256(task_path.read_bytes()).hexdigest(),
-              'task_section': {'start': anchors.get('section_start'), 'end': anchors.get('section_end')} if isinstance(anchors, dict) else {},
+              'task_record': str(task_path.relative_to(root)), 'task_section_sha256': hashlib.sha256(content.encode('utf-8')).hexdigest(),
+              'task_section': section,
               'task_anchors': anchors, 'target_baselines': baselines, 'reference_baselines': reference_baselines}
     issues = verify(record, patch, [root / target for target in targets], root)
     if issues:
