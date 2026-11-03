@@ -63,6 +63,13 @@ def check(event, root=ROOT, *, product_paused=True):
     kind = event.get("hook_event_name")
     if kind == "SessionStart":
         return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext": ANCHOR}}
+    if kind == 'PreToolUse' and event.get('tool_name') == 'mcp__cua_repl__js':
+        tool_input = event.get('tool_input')
+        code = tool_input.get('code') if isinstance(tool_input, dict) else None
+        if isinstance(code, str) and re.search(r'(?m)^\s*(?:await\s+)?[A-Za-z_$][\w.$]*\s*\.\s*(?:close|reload|goto|navigate|goBack|goForward)\s*\(', code):
+            return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext':
+                    '浏览器代码包含可能关闭、刷新或导航的调用。先确认具体目标不是受保护的原演示会话；清单缺失或控制接口失败不等于原结果丢失，不得据此重建原会话。若用户明确要求操作，按其要求处理。此提示可能匹配文本，未提示也不证明安全。'}}
+        return {}
     if kind == "PreToolUse" and event.get("tool_name") == "Bash":
         tool_input = event.get("tool_input")
         command = tool_input.get("command") if isinstance(tool_input, dict) else None

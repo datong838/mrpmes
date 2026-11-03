@@ -23,6 +23,16 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def test_scene_warning_is_nonblocking_and_other_browser_code_is_quiet(self):
+        event_data = {'hook_event_name': 'PreToolUse', 'tool_name': 'mcp__cua_repl__js',
+                      'tool_input': {'code': 'await tab.reload()'}}
+        result = guard.check(event_data)['hookSpecificOutput']
+        self.assertIn('受保护', result['additionalContext'])
+        self.assertNotIn('permissionDecision', result)
+        event_data['tool_input']['code'] = 'await cua.getState();'
+        self.assertEqual(guard.check(event_data), {})
+        event_data['tool_input']['code'] = "nodeRepl.write('literal .reload(');"
+        self.assertEqual(guard.check(event_data), {})
     def test_paused_product_impact_candidates_and_scan_failure_still_deny(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
