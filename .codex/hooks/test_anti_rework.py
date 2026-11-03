@@ -48,17 +48,24 @@ class GuardTests(unittest.TestCase):
             target.parent.mkdir(parents=True)
             target.write_text('original')
             (root / 'task.md').write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            (root / 'source.md').write_text('independent source')
             request = event(f'*** Update File: {target}\n-old\n+new')
             patch_text = request['tool_input']['command']
             state = root / '.git/codex-antirework'
             state.mkdir(parents=True)
             record = {'patch_sha256': hashlib.sha256(patch_text.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256((root / 'task.md').read_bytes()).hexdigest(),
                       'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
-                      'target_baselines': {str(target.relative_to(root)): hashlib.sha256(target.read_bytes()).hexdigest()}}
+                      'target_baselines': {str(target.relative_to(root)): hashlib.sha256(target.read_bytes()).hexdigest()},
+                      'reference_baselines': {'source.md': hashlib.sha256((root / 'source.md').read_bytes()).hexdigest()}}
             (state / 'business-preflight.json').write_text(json.dumps(record))
             self.preflight.stop()
             outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
             self.assertNotIn('permissionDecision', outcome)
+            (root / 'source.md').write_text('changed source')
+            outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
+            self.assertEqual(outcome['permissionDecision'], 'deny')
+            self.assertIn('reference baseline changed', outcome['permissionDecisionReason'])
+            (root / 'source.md').write_text('independent source')
             target.write_text('external change')
             outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
             self.assertEqual(outcome['permissionDecision'], 'deny')

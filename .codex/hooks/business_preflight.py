@@ -65,10 +65,26 @@ def verify(record, patch, targets, root):
             issues.append('target baseline changed: ' + name)
     if not target_names:
         issues.append('no project targets')
+    references = record.get('reference_baselines')
+    if not isinstance(references, dict) or not references:
+        issues.append('independent reference baselines missing')
+    else:
+        for name, expected in references.items():
+            try:
+                if not isinstance(name, str) or not name:
+                    raise ValueError()
+                ref = (root / name).resolve()
+                normalized = str(ref.relative_to(root))
+                if normalized in target_names or (isinstance(card, str) and ref == (root / card).resolve()):
+                    raise ValueError()
+                if hashlib.sha256(ref.read_bytes()).hexdigest() != expected:
+                    issues.append('reference baseline changed: ' + name)
+            except (OSError, ValueError, TypeError):
+                issues.append('independent reference unavailable: ' + str(name))
     return issues
 
 
-def prepare(patch, card, anchors, targets, root):
+def prepare(patch, card, anchors, targets, root, references=()):
     root = Path(root).resolve()
     product = (root / 'docs/产品视觉交互设计/交互原型').resolve()
     task_path = (root / card).resolve()
@@ -80,9 +96,15 @@ def prepare(patch, card, anchors, targets, root):
         if not path.is_relative_to(product) or (path.exists() and not path.is_file()):
             raise ValueError('target must be a prototype file or new file path')
         baselines[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    reference_baselines = {}
+    for reference in references:
+        path = (root / reference).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError('reference must be an existing project file')
+        reference_baselines[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
     record = {'patch_sha256': hashlib.sha256(patch.encode('utf-8')).hexdigest(),
               'task_record': str(task_path.relative_to(root)), 'task_sha256': hashlib.sha256(task_path.read_bytes()).hexdigest(),
-              'task_anchors': anchors, 'target_baselines': baselines}
+              'task_anchors': anchors, 'target_baselines': baselines, 'reference_baselines': reference_baselines}
     issues = verify(record, patch, [root / target for target in targets], root)
     if issues:
         raise ValueError('; '.join(issues))
@@ -95,11 +117,12 @@ def main():
     parser.add_argument('--task-record', required=True)
     parser.add_argument('--anchors-file', required=True, help='JSON object containing exact excerpts from existing task record')
     parser.add_argument('--target', action='append', required=True, help='prototype target relative to project root; repeat for every patch target')
+    parser.add_argument('--reference', action='append', required=True, help='independent source or consumer file; repeat as needed')
     args = parser.parse_args()
     try:
         patch = Path(args.patch_file).read_text(encoding='utf-8')
         anchors = json.loads(Path(args.anchors_file).read_text(encoding='utf-8'))
-        record = prepare(patch, args.task_record, anchors, args.target, ROOT)
+        record = prepare(patch, args.task_record, anchors, args.target, ROOT, args.reference)
         directory = ROOT / '.git/codex-antirework'
         directory.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=directory, delete=False) as out:

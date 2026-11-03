@@ -14,11 +14,16 @@ class BusinessPreflightTests(unittest.TestCase):
             target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
             target.parent.mkdir(parents=True)
             target.write_text('old')
+            (root / 'source.md').write_text('source')
             anchors = {field: 'evidence ' + field for field in REQUIRED}
-            record = prepare('patch', 'task.md', anchors, [str(target)], root)
+            record = prepare('patch', 'task.md', anchors, [str(target)], root, ['source.md'])
             self.assertEqual(verify(record, 'patch', [target], root), [])
             with self.assertRaises(ValueError):
-                prepare('patch', 'task.md', {}, [str(target)], root)
+                prepare('patch', 'task.md', anchors, [str(target)], root, ['task.md'])
+            with self.assertRaises(ValueError):
+                prepare('patch', 'task.md', anchors, [str(target)], root, [str(target)])
+            with self.assertRaises(ValueError):
+                prepare('patch', 'task.md', {}, [str(target)], root, ['source.md'])
             with self.assertRaises(ValueError):
                 prepare('patch', 'task.md', anchors, [str(card)], root)
 
@@ -29,11 +34,17 @@ class BusinessPreflightTests(unittest.TestCase):
             card.write_text('\n'.join('evidence ' + field for field in REQUIRED))
             target = root / 'existing.jsx'
             target.write_text('original')
+            source = root / 'source.md'
+            source.write_text('upstream source')
             patch = 'proposed exact patch'
             record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
                       'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
-                      'target_baselines': {'existing.jsx': hashlib.sha256(target.read_bytes()).hexdigest()}}
+                      'target_baselines': {'existing.jsx': hashlib.sha256(target.read_bytes()).hexdigest()},
+                      'reference_baselines': {'source.md': hashlib.sha256(source.read_bytes()).hexdigest()}}
             self.assertEqual(verify(record, patch, [target], root), [])
+            source.write_text('upstream changed')
+            self.assertIn('reference baseline changed: source.md', verify(record, patch, [target], root))
+            source.write_text('upstream source')
             self.assertTrue(verify(record, patch + ' changed', [target], root))
             target.write_text('modified by another actor')
             self.assertTrue(verify(record, patch, [target], root))
@@ -46,9 +57,12 @@ class BusinessPreflightTests(unittest.TestCase):
             root = Path(tmp)
             card = root / 'task.md'
             card.write_text('\n'.join(REQUIRED))
+            source = root / 'source.md'
+            source.write_text('source')
             patch = 'new file patch'
             record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
-                      'task_anchors': {field: field for field in REQUIRED}, 'target_baselines': {'new.jsx': None}}
+                      'task_anchors': {field: field for field in REQUIRED}, 'target_baselines': {'new.jsx': None},
+                      'reference_baselines': {'source.md': hashlib.sha256(source.read_bytes()).hexdigest()}}
             self.assertEqual(verify(record, patch, [root / 'new.jsx'], root), [])
             (root / 'new.jsx').write_text('unexpected existing work')
             self.assertTrue(verify(record, patch, [root / 'new.jsx'], root))
