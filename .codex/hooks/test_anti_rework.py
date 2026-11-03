@@ -40,6 +40,25 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
             self.assertIn('业务前置', result['hookSpecificOutput']['permissionDecisionReason'])
 
+    def test_mixed_scope_and_unknown_cwd_are_not_silently_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('product work')
+            other = root / 'existing.md'
+            other.write_text('other work')
+            for body in (f'*** Update File: {target}\n*** Update File: {other}',
+                         f'*** Update File: {other}\n*** Move to: {target}',
+                         f'*** Update File: {target}\n*** Move to: {other}'):
+                outcome = guard.check(event(body), root, product_paused=False)['hookSpecificOutput']
+                self.assertEqual(outcome['permissionDecision'], 'deny')
+                self.assertIn('原型内外', outcome['permissionDecisionReason'])
+            unknown = guard.check(event('*** Update File: unknown-relative.jsx'), root, product_paused=False)
+            self.assertEqual(unknown['hookSpecificOutput']['permissionDecision'], 'deny')
+            self.assertEqual(target.read_text(), 'product work')
+            self.assertEqual(other.read_text(), 'other work')
+
     def test_unexpected_preflight_exception_denies_hypothetical_patch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

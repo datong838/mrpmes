@@ -195,7 +195,7 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
     created = set()
     root = root.resolve()
     product = root / 'docs/产品视觉交互设计/交互原型'
-    product_paths, product_operations = [], []
+    product_paths, product_operations, outside_paths = [], [], []
     for line in patch.splitlines():
         match = re.match(r'^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$', line)
         if not match:
@@ -204,20 +204,23 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         if not path.is_absolute():
             cwd = event.get('cwd')
             if not isinstance(cwd, str) or not Path(cwd).is_absolute():
-                if product_paused:
-                    return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
-                            'permissionDecisionReason': '产品改动暂停且补丁含相对路径，工作目录未知，无法判断是否涉及原型；请先核实工作目录并使用绝对路径。'}}
-                continue
+                return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                        'permissionDecisionReason': '补丁含相对路径，工作目录未知，无法判断是否涉及原型；请先核实工作目录并使用绝对路径。'}}
             path = Path(cwd) / path
         path = path.resolve()
         if path.is_relative_to(product):
             product_operations.append((match.group(1), path))
             if path not in product_paths:
                 product_paths.append(path)
+        else:
+            outside_paths.append(path)
     if product_paths:
         if product_paused:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。暂停期间未执行影响扫描，不得据此推断无影响。'}}
+        if outside_paths:
+            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                    'permissionDecisionReason': '补丁同时涉及原型内外文件，前置基线未覆盖全部目标；请先核各自原件，分别检查。当前门禁不支持跨范围移动。'}}
         invalid = product_patch_preconditions(product_operations)
         if invalid:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny', 'permissionDecisionReason': invalid}}
