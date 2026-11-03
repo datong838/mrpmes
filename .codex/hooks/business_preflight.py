@@ -1,0 +1,116 @@
+"""Check a task-card-backed preflight for one exact proposed prototype patch.
+
+This is a freshness and traceability check, not a business or visual verdict.
+"""
+import hashlib
+import argparse
+import json
+import os
+import tempfile
+from pathlib import Path
+
+REQUIRED = ('entry', 'source', 'downstream', 'permissions', 'exceptions', 'original_result')
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def verify(record, patch, targets, root):
+    root = Path(root).resolve()
+    issues = []
+    if not isinstance(record, dict):
+        return ['preflight must be an object']
+    expected_patch = hashlib.sha256(patch.encode('utf-8')).hexdigest()
+    if record.get('patch_sha256') != expected_patch:
+        issues.append('proposed patch fingerprint missing or changed')
+    card = record.get('task_record')
+    content = None
+    try:
+        if not isinstance(card, str) or not card:
+            raise ValueError()
+        path = (root / card).resolve()
+        if not path.is_relative_to(root) or path.suffix.lower() != '.md':
+            raise ValueError()
+        raw = path.read_bytes()
+        content = raw.decode('utf-8')
+        if record.get('task_sha256') != hashlib.sha256(raw).hexdigest():
+            issues.append('task record changed since preflight')
+    except (OSError, ValueError, TypeError, UnicodeError):
+        issues.append('existing project task record unavailable')
+    anchors = record.get('task_anchors')
+    if not isinstance(anchors, dict):
+        anchors = {}
+    for field in REQUIRED:
+        anchor = anchors.get(field)
+        if not isinstance(anchor, str) or not anchor.strip() or content is None or anchor not in content:
+            issues.append('task record evidence missing: ' + field)
+    baselines = record.get('target_baselines')
+    if not isinstance(baselines, dict):
+        baselines = {}
+    target_names = []
+    for item in targets:
+        path = Path(item).resolve()
+        if not path.is_relative_to(root):
+            issues.append('target outside project')
+            continue
+        name = str(path.relative_to(root))
+        target_names.append(name)
+        if name not in baselines:
+            issues.append('target baseline missing: ' + name)
+            continue
+        try:
+            current = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+        except OSError:
+            issues.append('target unreadable: ' + name)
+            continue
+        if baselines[name] != current:
+            issues.append('target baseline changed: ' + name)
+    if not target_names:
+        issues.append('no project targets')
+    return issues
+
+
+def prepare(patch, card, anchors, targets, root):
+    root = Path(root).resolve()
+    product = (root / 'docs/产品视觉交互设计/交互原型').resolve()
+    task_path = (root / card).resolve()
+    if not task_path.is_relative_to(root) or task_path.suffix.lower() != '.md':
+        raise ValueError('task record must be a project Markdown file')
+    baselines = {}
+    for target in targets:
+        path = (root / target).resolve()
+        if not path.is_relative_to(product) or (path.exists() and not path.is_file()):
+            raise ValueError('target must be a prototype file or new file path')
+        baselines[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    record = {'patch_sha256': hashlib.sha256(patch.encode('utf-8')).hexdigest(),
+              'task_record': str(task_path.relative_to(root)), 'task_sha256': hashlib.sha256(task_path.read_bytes()).hexdigest(),
+              'task_anchors': anchors, 'target_baselines': baselines}
+    issues = verify(record, patch, [root / target for target in targets], root)
+    if issues:
+        raise ValueError('; '.join(issues))
+    return record
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--patch-file', required=True)
+    parser.add_argument('--task-record', required=True)
+    parser.add_argument('--anchors-file', required=True, help='JSON object containing exact excerpts from existing task record')
+    parser.add_argument('--target', action='append', required=True, help='prototype target relative to project root; repeat for every patch target')
+    args = parser.parse_args()
+    try:
+        patch = Path(args.patch_file).read_text(encoding='utf-8')
+        anchors = json.loads(Path(args.anchors_file).read_text(encoding='utf-8'))
+        record = prepare(patch, args.task_record, anchors, args.target, ROOT)
+        directory = ROOT / '.git/codex-antirework'
+        directory.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=directory, delete=False) as out:
+            json.dump(record, out, ensure_ascii=False)
+            name = out.name
+        os.replace(name, directory / 'business-preflight.json')
+        print(json.dumps({'status': 'references_and_fingerprints_recorded', 'business_correctness': 'not_determined'}))
+    except (OSError, ValueError, TypeError, UnicodeError) as exc:
+        print(json.dumps({'status': 'not_recorded', 'reason': str(exc)}, ensure_ascii=False))
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

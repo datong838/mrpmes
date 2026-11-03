@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 import subprocess
 import sys
@@ -23,6 +24,47 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def setUp(self):
+        self.preflight = patch.object(guard, 'business_preflight_check', return_value=[])
+        self.preflight.start()
+        self.addCleanup(self.preflight.stop)
+
+    def test_hypothetical_approved_patch_denied_when_preflight_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('existing')
+            self.preflight.stop()
+            result = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)
+            self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
+            self.assertIn('业务前置', result['hookSpecificOutput']['permissionDecisionReason'])
+
+    def test_hypothetical_preflight_binds_task_patch_and_target(self):
+        from business_preflight import REQUIRED
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('original')
+            (root / 'task.md').write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            request = event(f'*** Update File: {target}\n-old\n+new')
+            patch_text = request['tool_input']['command']
+            state = root / '.git/codex-antirework'
+            state.mkdir(parents=True)
+            record = {'patch_sha256': hashlib.sha256(patch_text.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256((root / 'task.md').read_bytes()).hexdigest(),
+                      'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
+                      'target_baselines': {str(target.relative_to(root)): hashlib.sha256(target.read_bytes()).hexdigest()}}
+            (state / 'business-preflight.json').write_text(json.dumps(record))
+            self.preflight.stop()
+            outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', outcome)
+            target.write_text('external change')
+            outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
+            self.assertEqual(outcome['permissionDecision'], 'deny')
+            self.assertIn('baseline changed', outcome['permissionDecisionReason'])
+            self.assertEqual(target.read_text(), 'external change')
+
     def test_named_import_does_not_imply_default_view_is_mounted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,0 +1,56 @@
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+from business_preflight import REQUIRED, prepare, verify
+
+
+class BusinessPreflightTests(unittest.TestCase):
+    def test_prepare_reuses_card_and_rejects_missing_anchor_or_nonprototype(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / 'task.md'
+            card.write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('old')
+            anchors = {field: 'evidence ' + field for field in REQUIRED}
+            record = prepare('patch', 'task.md', anchors, [str(target)], root)
+            self.assertEqual(verify(record, 'patch', [target], root), [])
+            with self.assertRaises(ValueError):
+                prepare('patch', 'task.md', {}, [str(target)], root)
+            with self.assertRaises(ValueError):
+                prepare('patch', 'task.md', anchors, [str(card)], root)
+
+    def test_exact_patch_task_anchors_and_original_target_are_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / 'task.md'
+            card.write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            target = root / 'existing.jsx'
+            target.write_text('original')
+            patch = 'proposed exact patch'
+            record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+                      'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
+                      'target_baselines': {'existing.jsx': hashlib.sha256(target.read_bytes()).hexdigest()}}
+            self.assertEqual(verify(record, patch, [target], root), [])
+            self.assertTrue(verify(record, patch + ' changed', [target], root))
+            target.write_text('modified by another actor')
+            self.assertTrue(verify(record, patch, [target], root))
+            target.write_text('original')
+            card.write_text('evidence entry only')
+            self.assertTrue(verify(record, patch, [target], root))
+
+    def test_missing_new_target_and_external_card_are_distinct(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / 'task.md'
+            card.write_text('\n'.join(REQUIRED))
+            patch = 'new file patch'
+            record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+                      'task_anchors': {field: field for field in REQUIRED}, 'target_baselines': {'new.jsx': None}}
+            self.assertEqual(verify(record, patch, [root / 'new.jsx'], root), [])
+            (root / 'new.jsx').write_text('unexpected existing work')
+            self.assertTrue(verify(record, patch, [root / 'new.jsx'], root))
+            record['task_record'] = '../outside.md'
+            self.assertTrue(verify(record, patch, [root / 'new.jsx'], root))

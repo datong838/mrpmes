@@ -7,12 +7,22 @@ import sys
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD
 from policy import PROTOTYPE_WRITES_PAUSED
+from business_preflight import verify as verify_business_preflight
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
           "当前仅交付客户演示的合成LOCAL视觉稿和动态HTML交互稿；"
           "用户要求先完成防返工机制，明确批准前暂停产品页面和交互稿改动；正式开发须另行明确授权，五个旧模块继续暂停。"
           "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
+
+
+def business_preflight_check(patch, paths, root):
+    record_path = root / '.git/codex-antirework/business-preflight.json'
+    try:
+        record = json.loads(record_path.read_text(encoding='utf-8'))
+        return verify_business_preflight(record, patch, paths, root)
+    except (OSError, ValueError, TypeError, UnicodeError):
+        return ['业务前置记录不存在或无法读取']
 
 
 def plain_shell_product_write(command, root, cwd=None):
@@ -208,10 +218,14 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         if product_paused:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。暂停期间未执行影响扫描，不得据此推断无影响。'}}
-        note, checked = impact_note(product_paths, root, patch)
         invalid = product_patch_preconditions(product_operations)
         if invalid:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny', 'permissionDecisionReason': invalid}}
+        issues = business_preflight_check(patch, product_paths, root)
+        if issues:
+            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                    'permissionDecisionReason': '业务前置证据不完整或已变化：' + '；'.join(issues[:4]) + '。先核既有任务记录、原结果和补丁基线；此检查不代替业务验收。'}}
+        note, checked = impact_note(product_paths, root, patch)
         if not checked:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '产品补丁前置影响扫描未完成，请先修复检查并核对。' + note}}
