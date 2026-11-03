@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch as mock_patch
 import business_preflight
 import anti_rework
+import session_bridge
 from business_preflight import REQUIRED, prepare, verify
 
 
@@ -35,12 +36,16 @@ class BusinessPreflightTests(unittest.TestCase):
                     '--anchors-file', str(anchor_file), '--target', str(target), '--reference', 'source.md']
             with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()):
                 business_preflight.main()
-            event = {'hook_event_name': 'PreToolUse', 'tool_name': 'apply_patch', 'tool_input': {'command': patch_text}}
-            decision = anti_rework.check(event, root, product_paused=False)['hookSpecificOutput']
-            self.assertNotIn('permissionDecision', decision)
-            consumer.write_text('changed consumer')
-            decision = anti_rework.check(event, root, product_paused=False)['hookSpecificOutput']
-            self.assertEqual(decision['permissionDecision'], 'deny')
+            event = {'session_id': session_bridge.SESSION, 'hook_event_name': 'PreToolUse', 'tool_name': 'apply_patch',
+                     'tool_input': {'command': patch_text}}
+            def hypothetical_check(value):
+                return anti_rework.check(value, root, product_paused=False)
+            with mock_patch.object(session_bridge, 'check', side_effect=hypothetical_check), mock_patch.object(session_bridge, 'handle', return_value={}):
+                decision = session_bridge.dispatch(event)['hookSpecificOutput']
+                self.assertNotIn('permissionDecision', decision)
+                consumer.write_text('changed consumer')
+                decision = session_bridge.dispatch(event)['hookSpecificOutput']
+                self.assertEqual(decision['permissionDecision'], 'deny')
             self.assertEqual(target.read_text(), "const key='quality.result:' + id; useWorkspaceState(key, {});")
 
     def test_anchors_outside_task_section_do_not_pass(self):
