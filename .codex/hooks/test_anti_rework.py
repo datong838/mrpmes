@@ -92,6 +92,20 @@ class GuardTests(unittest.TestCase):
             for command in (f'cat {target}', f'cp {target} /tmp/out', f'echo {target}', f'echo ok; rm -f {target}', 'touch relative.txt'):
                 self.assertNotIn('permissionDecision', run(command).get('hookSpecificOutput', {}))
 
+    def test_direct_relative_shell_write_requires_known_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = 'docs/产品视觉交互设计/交互原型/file.txt'
+            base = {'hook_event_name': 'PreToolUse', 'tool_name': 'Bash', 'cwd': str(root)}
+            for command in (f'rm -f {target}', f'touch {target}', f'cp /tmp/in {target}', f'mv {target} /tmp/out'):
+                result = guard.check({**base, 'tool_input': {'command': command}}, root)
+                self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
+            result = guard.check({**base, 'tool_input': {'command': f'cat {target}'}}, root)
+            self.assertNotIn('permissionDecision', result.get('hookSpecificOutput', {}))
+            result = guard.check({'hook_event_name': 'PreToolUse', 'tool_name': 'Bash',
+                                  'tool_input': {'command': f'touch {target}'}}, root)
+            self.assertNotIn('permissionDecision', result.get('hookSpecificOutput', {}))
+
     def test_scene_warning_is_nonblocking_and_other_browser_code_is_quiet(self):
         event_data = {'hook_event_name': 'PreToolUse', 'tool_name': 'mcp__cua_repl__js',
                       'tool_input': {'code': 'await tab.reload()'}}

@@ -15,7 +15,7 @@ ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子�
           "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
 
 
-def plain_shell_product_write(command, root):
+def plain_shell_product_write(command, root, cwd=None):
     if not isinstance(command, str) or any(x in command for x in ('\n', '`', '$(', '${')):
         return False
     try:
@@ -41,7 +41,16 @@ def plain_shell_product_write(command, root):
     else:
         candidates = operands
     product = (root / 'docs/产品视觉交互设计/交互原型').resolve()
-    return any(Path(x).is_absolute() and Path(x).resolve().is_relative_to(product) for x in candidates)
+    base = Path(cwd) if isinstance(cwd, str) and Path(cwd).is_absolute() else None
+    for value in candidates:
+        path = Path(value)
+        if not path.is_absolute():
+            if base is None:
+                continue
+            path = base / path
+        if path.resolve().is_relative_to(product):
+            return True
+    return False
 
 
 def product_patch_preconditions(operations):
@@ -155,7 +164,8 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
     if kind == "PreToolUse" and event.get("tool_name") == "Bash":
         tool_input = event.get("tool_input")
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
-        if product_paused and plain_shell_product_write(command, root):
+        cwd = tool_input.get('workdir', event.get('cwd')) if isinstance(tool_input, dict) else None
+        if product_paused and plain_shell_product_write(command, root, cwd):
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '用户已暂停产品改动；该直接写命令目标涉及原型目录，当前禁止执行。'}}
         if isinstance(command, str) and '<<' not in command and re.search(r"(?m)^\s*status=\$\?\s*(?:#.*)?$", command):
