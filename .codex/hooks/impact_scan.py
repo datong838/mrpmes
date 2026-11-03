@@ -12,6 +12,7 @@ MAX_STATE_KEYS = 64
 IMPORT = re.compile(r'(?:\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?|\bimport\s*\()\s*[\'\"](\.[^\'\"]+)[\'\"]', re.DOTALL)
 ASSIGNMENT = re.compile(r'\b(?:const|let|var)\s+([\w$]+)\s*=\s*[\'\"]([^\'\"]{4,})[\'\"]')
 STATE_CALL = re.compile(r'\buseWorkspace(?:Snapshot|State|Reducer)\s*\(\s*(?:[\'\"]([^\'\"]{4,})[\'\"]|([A-Za-z_$][\w$]*))')
+NAVIGATION_BINDING = re.compile(r'\b([A-Za-z_$][\w$]*)\s*=\s*useWorkspaceNavigationState\s*\(\s*\)')
 HANDOFF_FIELD = re.compile(r'\b(producerKey|samplingKey|preparationKey)\s*:')
 DYNAMIC_STATE_CALL = re.compile(r'\buseWorkspaceSnapshot\s*\(([^\n)]{1,240})\)')
 
@@ -26,6 +27,13 @@ def state_key_candidates(text):
             keys.append(literal)
         elif len(assigned.get(name, ())) == 1:
             keys.append(next(iter(assigned[name])))
+    for binding in dict.fromkeys(NAVIGATION_BINDING.findall(text)):
+        call = re.compile(r'\b' + re.escape(binding) + r'\s*\(\s*(?:[\'\"]([^\'\"]{4,})[\'\"]|([A-Za-z_$][\w$]*))')
+        for literal, name in call.findall(text):
+            if literal:
+                keys.append(literal)
+            elif len(assigned.get(name, ())) == 1:
+                keys.append(next(iter(assigned[name])))
     return list(dict.fromkeys(keys))
 
 

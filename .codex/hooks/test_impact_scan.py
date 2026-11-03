@@ -5,6 +5,18 @@ from impact_scan import scan, scan_many, state_key_candidates
 
 
 class ImpactTests(unittest.TestCase):
+    def test_navigation_writer_keys_find_receiving_workspace_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            author = "const x=other(),navigate=useWorkspaceNavigationState(); navigate('report.area:' + id, 'definition');"
+            (src / 'Execution.jsx').write_text(author)
+            (src / 'Reporting.jsx').write_text("useWorkspaceState('report.area:' + id, 'draft');")
+            keys = state_key_candidates(author)
+            self.assertIn('report.area:', keys)
+            result = scan_many(['Execution.jsx'], keys, src)
+            self.assertIn('Reporting.jsx', [hit['file'] for hit in result['keys']['report.area:']])
+            self.assertEqual(state_key_candidates("const navigate=other(); navigate('report.area:', 1);"), [])
+
     def test_dynamic_handoff_consumer_is_candidate_not_direct_proof(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp)
