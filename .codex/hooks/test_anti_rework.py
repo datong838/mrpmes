@@ -55,6 +55,8 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(guard.check(e), {})
         e["tool_input"]["command"] = "echo 'status=$?'"
         self.assertEqual(guard.check(e), {})
+        e["tool_input"]["command"] = "cat <<'END'\nstatus=$?\nEND"
+        self.assertEqual(guard.check(e), {})
 
     def test_mirror_deduplicates_and_reports_only_observations(self):
         with tempfile.TemporaryDirectory() as tmp:

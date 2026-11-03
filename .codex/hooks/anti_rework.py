@@ -19,7 +19,7 @@ def check(event, root=ROOT):
     if kind == "PreToolUse" and event.get("tool_name") == "Bash":
         tool_input = event.get("tool_input")
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
-        if isinstance(command, str) and re.search(r"(?m)^\s*status=\$\?\s*(?:#.*)?$", command):
+        if isinstance(command, str) and '<<' not in command and re.search(r"(?m)^\s*status=\$\?\s*(?:#.*)?$", command):
             return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext":
                     "检测到独立的 status=$? 赋值：zsh 中 status 只读。先核本次实际 shell；若为 zsh，改用任务专用变量并保留原退出码。"}}
         return {}
