@@ -6,11 +6,29 @@ from business_preflight import REQUIRED, prepare, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_anchors_outside_task_section_do_not_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / 'task.md'
+            card.write_text('CARD START\nevidence entry\nCARD END\n' + '\n'.join('evidence ' + field for field in REQUIRED if field != 'entry'))
+            target = root / 'existing.jsx'
+            target.write_text('original')
+            source = root / 'source.md'
+            source.write_text('source')
+            record = {'patch_sha256': hashlib.sha256(b'patch').hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+                      'task_section': {'start': 'CARD START', 'end': 'CARD END'},
+                      'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
+                      'target_baselines': {'existing.jsx': hashlib.sha256(target.read_bytes()).hexdigest()},
+                      'reference_baselines': {'source.md': hashlib.sha256(source.read_bytes()).hexdigest()}}
+            self.assertIn('task record evidence missing: source', verify(record, 'patch', [target], root))
+            record['task_section'] = {'start': 'CARD END', 'end': 'CARD START'}
+            self.assertIn('task section boundaries missing, ambiguous or reversed', verify(record, 'patch', [target], root))
+
     def test_detected_consumer_is_bound_and_new_candidate_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             card = root / 'task.md'
-            card.write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            card.write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\nCARD END')
             (root / 'source.md').write_text('business source')
             src = root / 'docs/产品视觉交互设计/交互原型/src'
             src.mkdir(parents=True)
@@ -18,7 +36,7 @@ class BusinessPreflightTests(unittest.TestCase):
             target.write_text("const key='quality.result:' + id; useWorkspaceState(key, {});")
             consumer = src / 'Consumer.jsx'
             consumer.write_text("useWorkspaceSnapshot('quality.result:' + id);")
-            anchors = {field: 'evidence ' + field for field in REQUIRED}
+            anchors = {field: 'evidence ' + field for field in REQUIRED} | {'section_start': 'CARD START', 'section_end': 'CARD END'}
             record = prepare('patch', 'task.md', anchors, [str(target)], root, ['source.md'])
             name = str(consumer.relative_to(root))
             self.assertIn(name, record['reference_baselines'])
@@ -34,12 +52,12 @@ class BusinessPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             card = root / 'task.md'
-            card.write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            card.write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\nCARD END')
             target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
             target.parent.mkdir(parents=True)
             target.write_text('old')
             (root / 'source.md').write_text('source')
-            anchors = {field: 'evidence ' + field for field in REQUIRED}
+            anchors = {field: 'evidence ' + field for field in REQUIRED} | {'section_start': 'CARD START', 'section_end': 'CARD END'}
             record = prepare('patch', 'task.md', anchors, [str(target)], root, ['source.md'])
             self.assertEqual(verify(record, 'patch', [target], root), [])
             with self.assertRaises(ValueError):
@@ -55,13 +73,14 @@ class BusinessPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             card = root / 'task.md'
-            card.write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            card.write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\nCARD END')
             target = root / 'existing.jsx'
             target.write_text('original')
             source = root / 'source.md'
             source.write_text('upstream source')
             patch = 'proposed exact patch'
             record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+                      'task_section': {'start': 'CARD START', 'end': 'CARD END'},
                       'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
                       'target_baselines': {'existing.jsx': hashlib.sha256(target.read_bytes()).hexdigest()},
                       'reference_baselines': {'source.md': hashlib.sha256(source.read_bytes()).hexdigest()}}
@@ -80,11 +99,12 @@ class BusinessPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             card = root / 'task.md'
-            card.write_text('\n'.join(REQUIRED))
+            card.write_text('CARD START\n' + '\n'.join(REQUIRED) + '\nCARD END')
             source = root / 'source.md'
             source.write_text('source')
             patch = 'new file patch'
             record = {'patch_sha256': hashlib.sha256(patch.encode()).hexdigest(), 'task_record': 'task.md', 'task_sha256': hashlib.sha256(card.read_bytes()).hexdigest(),
+                      'task_section': {'start': 'CARD START', 'end': 'CARD END'},
                       'task_anchors': {field: field for field in REQUIRED}, 'target_baselines': {'new.jsx': None},
                       'reference_baselines': {'source.md': hashlib.sha256(source.read_bytes()).hexdigest()}}
             self.assertEqual(verify(record, patch, [root / 'new.jsx'], root), [])

@@ -62,9 +62,20 @@ def verify(record, patch, targets, root):
     anchors = record.get('task_anchors')
     if not isinstance(anchors, dict):
         anchors = {}
+    section = record.get('task_section')
+    task_content = None
+    if isinstance(section, dict) and content is not None:
+        start, end = section.get('start'), section.get('end')
+        if (isinstance(start, str) and isinstance(end, str) and start.strip() and end.strip()
+                and start != end and content.count(start) == 1 and content.count(end) == 1):
+            first, last = content.index(start), content.index(end)
+            if first < last:
+                task_content = content[first:last + len(end)]
+    if task_content is None:
+        issues.append('task section boundaries missing, ambiguous or reversed')
     for field in REQUIRED:
         anchor = anchors.get(field)
-        if not isinstance(anchor, str) or not anchor.strip() or content is None or anchor not in content:
+        if not isinstance(anchor, str) or not anchor.strip() or task_content is None or anchor not in task_content:
             issues.append('task record evidence missing: ' + field)
     baselines = record.get('target_baselines')
     if not isinstance(baselines, dict):
@@ -132,6 +143,7 @@ def prepare(patch, card, anchors, targets, root, references=()):
         reference_baselines[name] = hashlib.sha256((root / name).read_bytes()).hexdigest()
     record = {'patch_sha256': hashlib.sha256(patch.encode('utf-8')).hexdigest(),
               'task_record': str(task_path.relative_to(root)), 'task_sha256': hashlib.sha256(task_path.read_bytes()).hexdigest(),
+              'task_section': {'start': anchors.get('section_start'), 'end': anchors.get('section_end')} if isinstance(anchors, dict) else {},
               'task_anchors': anchors, 'target_baselines': baselines, 'reference_baselines': reference_baselines}
     issues = verify(record, patch, [root / target for target in targets], root)
     if issues:
