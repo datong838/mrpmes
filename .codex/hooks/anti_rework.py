@@ -37,18 +37,20 @@ def plain_shell_product_write(command, root, cwd=None):
     if program in ('cp', 'mv'):
         if len(operands) < 2:
             return False
-        candidates = operands if program == 'mv' else operands[-1:]
+        candidates = [(value, program == 'mv' and index < len(operands) - 1)
+                      for index, value in enumerate(operands) if program == 'mv' or index == len(operands) - 1]
     else:
-        candidates = operands
+        candidates = [(value, program in ('rm', 'rmdir')) for value in operands]
     product = (root / 'docs/产品视觉交互设计/交互原型').resolve()
     base = Path(cwd) if isinstance(cwd, str) and Path(cwd).is_absolute() else None
-    for value in candidates:
+    for value, ancestor_can_remove in candidates:
         path = Path(value)
         if not path.is_absolute():
             if base is None:
                 continue
             path = base / path
-        if path.resolve().is_relative_to(product):
+        path = path.resolve()
+        if path.is_relative_to(product) or (ancestor_can_remove and product.is_relative_to(path)):
             return True
     return False
 

@@ -106,6 +106,18 @@ class GuardTests(unittest.TestCase):
                                   'tool_input': {'command': f'touch {target}'}}, root)
             self.assertNotIn('permissionDecision', result.get('hookSpecificOutput', {}))
 
+    def test_parent_removal_or_move_cannot_remove_paused_prototype(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            parent = root / 'docs/产品视觉交互设计'
+            base = {'hook_event_name': 'PreToolUse', 'tool_name': 'Bash', 'cwd': str(root)}
+            for command in (f'rm -rf {parent}', f'rmdir {parent}', f'mv {parent} /tmp/out'):
+                result = guard.check({**base, 'tool_input': {'command': command}}, root)
+                self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
+            for command in (f'cat {parent}', f'cp {parent} /tmp/out', f'touch {parent}'):
+                result = guard.check({**base, 'tool_input': {'command': command}}, root)
+                self.assertNotIn('permissionDecision', result.get('hookSpecificOutput', {}))
+
     def test_scene_warning_is_nonblocking_and_other_browser_code_is_quiet(self):
         event_data = {'hook_event_name': 'PreToolUse', 'tool_name': 'mcp__cua_repl__js',
                       'tool_input': {'code': 'await tab.reload()'}}
