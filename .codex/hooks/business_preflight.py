@@ -6,12 +6,35 @@ import hashlib
 import argparse
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD
 
 REQUIRED = ('entry', 'source', 'downstream', 'permissions', 'exceptions', 'original_result')
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def validate_patch_targets(patch, targets, root):
+    root = Path(root).resolve()
+    product = (root / 'docs/产品视觉交互设计/交互原型').resolve()
+    if not patch.startswith('*** Begin Patch\n') or not patch.rstrip().endswith('*** End Patch'):
+        raise ValueError('patch file must contain one complete apply_patch payload')
+    actual = set()
+    for line in patch.splitlines():
+        match = re.match(r'^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$', line)
+        if not match:
+            continue
+        path = Path(match.group(1))
+        if not path.is_absolute():
+            raise ValueError('prepared patch paths must be absolute; do not guess patch cwd')
+        path = path.resolve()
+        if not path.is_relative_to(product):
+            raise ValueError('prepared patch must not mix prototype and outside paths')
+        actual.add(path)
+    requested = {(root / name).resolve() for name in targets}
+    if not actual or actual != requested:
+        raise ValueError('target list must exactly match every patch path')
 
 
 def candidate_references(patch, targets, root):
@@ -167,11 +190,14 @@ def main():
     parser.add_argument('--reference', action='append', required=True, help='independent source or consumer file; repeat as needed')
     args = parser.parse_args()
     try:
-        patch = Path(args.patch_file).read_text(encoding='utf-8')
-        anchors = json.loads(Path(args.anchors_file).read_text(encoding='utf-8'))
-        record = prepare(patch, args.task_record, anchors, args.target, ROOT, args.reference)
         directory = ROOT / '.git/codex-antirework'
         directory.mkdir(parents=True, exist_ok=True)
+        # A failed replacement must not silently leave an earlier permit usable.
+        (directory / 'business-preflight.json').unlink(missing_ok=True)
+        patch = Path(args.patch_file).read_text(encoding='utf-8')
+        anchors = json.loads(Path(args.anchors_file).read_text(encoding='utf-8'))
+        validate_patch_targets(patch, args.target, ROOT)
+        record = prepare(patch, args.task_record, anchors, args.target, ROOT, args.reference)
         with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=directory, delete=False) as out:
             json.dump(record, out, ensure_ascii=False)
             name = out.name

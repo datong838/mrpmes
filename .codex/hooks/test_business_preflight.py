@@ -9,10 +9,24 @@ from unittest.mock import patch as mock_patch
 import business_preflight
 import anti_rework
 import session_bridge
-from business_preflight import REQUIRED, prepare, verify
+from business_preflight import REQUIRED, prepare, validate_patch_targets, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_generator_checks_exact_patch_paths_before_creating_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            one, two = src / 'one.jsx', src / 'two.jsx'
+            patch_text = f'*** Begin Patch\n*** Update File: {one}\n*** Update File: {two}\n*** End Patch'
+            validate_patch_targets(patch_text, [str(one), str(two)], root)
+            with self.assertRaises(ValueError):
+                validate_patch_targets(patch_text, [str(one)], root)
+            with self.assertRaises(ValueError):
+                validate_patch_targets('*** Begin Patch\n*** Update File: relative.jsx\n*** End Patch', ['relative.jsx'], root)
+            with self.assertRaises(ValueError):
+                validate_patch_targets(f'*** Begin Patch\n*** Update File: {one}\n*** Update File: {root / "outside.md"}\n*** End Patch', [str(one)], root)
+
     def test_generator_and_hypothetical_guard_work_end_to_end(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -43,6 +57,13 @@ class BusinessPreflightTests(unittest.TestCase):
             with mock_patch.object(session_bridge, 'check', side_effect=hypothetical_check), mock_patch.object(session_bridge, 'handle', return_value={}):
                 decision = session_bridge.dispatch(event)['hookSpecificOutput']
                 self.assertNotIn('permissionDecision', decision)
+                bad_argv = argv.copy()
+                bad_argv[bad_argv.index('--target') + 1] = str(src / 'missing.jsx')
+                with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', bad_argv), redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                    business_preflight.main()
+                self.assertEqual(session_bridge.dispatch(event)['hookSpecificOutput']['permissionDecision'], 'deny')
+                with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()):
+                    business_preflight.main()
                 consumer.write_text('changed consumer')
                 decision = session_bridge.dispatch(event)['hookSpecificOutput']
                 self.assertEqual(decision['permissionDecision'], 'deny')
