@@ -4,7 +4,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from impact_scan import scan_many
+from impact_scan import scan_many, state_key_candidates
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
@@ -19,8 +19,15 @@ def impact_note(paths, root, patch):
     other_count = len(paths) - len(sources)
     if not sources:
         return (' 目标不在可扫描源码目录；不得推断无影响。', True)
-    keys = list(dict.fromkeys(re.findall(r"(?:useWorkspaceSnapshot|useWorkspaceState)\s*\(\s*['\"]([^'\"]{4,})['\"]", patch)))
     try:
+        keys = state_key_candidates(patch)
+        for source in sources:
+            path = (src / source).resolve()
+            if path.is_relative_to(src) and path.is_file():
+                keys.extend(state_key_candidates(path.read_text(encoding='utf-8')))
+        keys = list(dict.fromkeys(keys))
+        omitted_keys = max(0, len(keys) - 16)
+        keys = keys[:16]
         result = scan_many(sources, keys, src)
         parts = ['%d个非src原型目标未扫描' % other_count] if other_count else []
         for name, hits in list(result['targets'].items())[:8]:
@@ -41,6 +48,8 @@ def impact_note(paths, root, patch):
             parts.append('共享键 ' + key + '：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
         if len(result['keys']) > 8:
             parts.append('另有%d个已扫描共享键未展示' % (len(result['keys'])-8))
+        if omitted_keys:
+            parts.append('另有%d个识别出的共享键未扫描' % omitted_keys)
         return (' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。', True)
     except Exception:
         return (' 影响扫描未完成；不得视为无影响。', False)

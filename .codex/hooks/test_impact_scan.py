@@ -1,10 +1,14 @@
 import tempfile
 import unittest
 from pathlib import Path
-from impact_scan import scan
+from impact_scan import scan, state_key_candidates
 
 
 class ImpactTests(unittest.TestCase):
+    def test_unchanged_key_via_local_variable_and_reducer(self):
+        text = "const caseKey='quality.result:' + raw.id; useWorkspaceState(caseKey, {}); useWorkspaceReducer('quality.task:', reducer, init);"
+        self.assertEqual(state_key_candidates(text), ['quality.result:', 'quality.task:'])
+        self.assertEqual(state_key_candidates("useWorkspaceSnapshot(variableFromOtherModule)"), [])
     def test_imported_member_and_shared_key_candidates(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp)
