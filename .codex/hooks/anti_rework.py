@@ -43,6 +43,36 @@ def plain_shell_product_write(command, root):
     return any(Path(x).is_absolute() and Path(x).resolve().is_relative_to(product) for x in candidates)
 
 
+def product_patch_preconditions(operations):
+    created, removed = set(), set()
+    current_source = None
+    for operation, path in operations:
+        exists = path in created or (path.exists() and path not in removed)
+        if operation == 'Add File':
+            if exists:
+                return '拟新增文件已存在，先核现有WIP，不能覆盖：' + str(path)
+            created.add(path)
+            removed.discard(path)
+            current_source = None
+        elif operation in ('Update File', 'Delete File'):
+            if not exists or (path not in created and not path.is_file()):
+                return '拟修改或删除的原文件不存在，先核路径：' + str(path)
+            current_source = path if operation == 'Update File' else None
+            if operation == 'Delete File':
+                created.discard(path)
+                removed.add(path)
+        elif operation == 'Move to':
+            if exists:
+                return '拟移动目标已存在，先核现有WIP，不能覆盖：' + str(path)
+            if current_source is not None:
+                created.discard(current_source)
+                removed.add(current_source)
+                created.add(path)
+                removed.discard(path)
+            current_source = None
+    return None
+
+
 def impact_note(paths, root, patch):
     src = root / 'docs/产品视觉交互设计/交互原型/src'
     sources = [str(path.relative_to(src)) for path in paths if path.is_relative_to(src)]
@@ -136,25 +166,30 @@ def check(event, root=ROOT, *, product_paused=True):
     created = set()
     root = root.resolve()
     product = root / 'docs/产品视觉交互设计/交互原型'
-    product_paths = []
+    product_paths, product_operations = [], []
     for line in patch.splitlines():
-        match = re.match(r'^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$', line)
+        match = re.match(r'^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$', line)
         if not match:
             continue
-        path = Path(match.group(1))
+        path = Path(match.group(2))
         if not path.is_absolute():
             cwd = event.get('cwd')
             if not isinstance(cwd, str) or not Path(cwd).is_absolute():
                 continue
             path = Path(cwd) / path
         path = path.resolve()
-        if path.is_relative_to(product) and path not in product_paths:
-            product_paths.append(path)
+        if path.is_relative_to(product):
+            product_operations.append((match.group(1), path))
+            if path not in product_paths:
+                product_paths.append(path)
     if product_paths:
         note, checked = impact_note(product_paths, root, patch)
         if product_paused:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。' + note}}
+        invalid = product_patch_preconditions(product_operations)
+        if invalid:
+            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny', 'permissionDecisionReason': invalid}}
         if not checked:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '产品补丁前置影响扫描未完成，请先修复检查并核对。' + note}}

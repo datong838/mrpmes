@@ -23,6 +23,23 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def test_hypothetical_approved_patch_protects_existing_files_and_missing_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            src.mkdir(parents=True)
+            existing = src / 'existing.jsx'
+            existing.write_text('preserve me')
+            new = src / 'new.jsx'
+            for body in (f'*** Update File: {new}', f'*** Delete File: {new}',
+                         f'*** Add File: {existing}', f'*** Update File: {existing}\n*** Move to: {existing}'):
+                outcome = guard.check(event(body), root, product_paused=False)['hookSpecificOutput']
+                self.assertEqual(outcome['permissionDecision'], 'deny')
+            outcome = guard.check(event(f'*** Add File: {new}\n+x\n*** Update File: {new}'), root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', outcome)
+            self.assertIn('未检查', outcome['additionalContext'])
+            self.assertEqual(existing.read_text(), 'preserve me')
+            self.assertFalse(new.exists())
     def test_plain_shell_write_guard_does_not_block_reads_or_guess_complex_shell(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
