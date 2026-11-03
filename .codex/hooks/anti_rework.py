@@ -18,7 +18,7 @@ def impact_note(paths, root, patch):
     sources = [str(path.relative_to(src)) for path in paths if path.is_relative_to(src)]
     other_count = len(paths) - len(sources)
     if not sources:
-        return ' 目标尚无可扫描的现有源码；不得推断无影响。'
+        return (' 目标不在可扫描源码目录；不得推断无影响。', True)
     keys = list(dict.fromkeys(re.findall(r"(?:useWorkspaceSnapshot|useWorkspaceState)\s*\(\s*['\"]([^'\"]{4,})['\"]", patch)))
     try:
         result = scan_many(sources, keys, src)
@@ -35,12 +35,12 @@ def impact_note(paths, root, patch):
             parts.append('共享键 ' + key + '：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
         if len(result['keys']) > 8:
             parts.append('另有%d个已扫描共享键未展示' % (len(result['keys'])-8))
-        return ' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。'
-    except (OSError, ValueError, UnicodeError, TypeError):
-        return ' 影响扫描未完成；不得视为无影响。'
+        return (' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。', True)
+    except Exception:
+        return (' 影响扫描未完成；不得视为无影响。', False)
 
 
-def check(event, root=ROOT):
+def check(event, root=ROOT, *, product_paused=True):
     kind = event.get("hook_event_name")
     if kind == "SessionStart":
         return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext": ANCHOR}}
@@ -77,8 +77,14 @@ def check(event, root=ROOT):
         if path.is_relative_to(product) and path not in product_paths:
             product_paths.append(path)
     if product_paths:
-        return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
-                'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。' + impact_note(product_paths, root, patch)}}
+        note, checked = impact_note(product_paths, root, patch)
+        if product_paused:
+            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                    'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。' + note}}
+        if not checked:
+            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                    'permissionDecisionReason': '产品补丁前置影响扫描未完成，请先修复检查并核对。' + note}}
+        return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext': '产品补丁前置影响候选：' + note}}
     for line in patch.splitlines():
         for operation in ("Add File", "Update File", "Delete File", "Move to"):
             prefix = "*** " + operation + ": "

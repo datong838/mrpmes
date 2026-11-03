@@ -39,6 +39,13 @@ class GuardTests(unittest.TestCase):
                 output = guard.check(e, root)['hookSpecificOutput']
             self.assertEqual(output['permissionDecision'], 'deny')
             self.assertIn('扫描未完成', output['permissionDecisionReason'])
+            output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', output)
+            self.assertIn('TaskUnavailable', output['additionalContext'])
+            with patch.object(guard, 'scan_many', side_effect=RuntimeError('unexpected scan failure')):
+                output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
+            self.assertEqual(output['permissionDecision'], 'deny')
+            self.assertEqual(target.read_text(), 'export function TaskUnavailable() {}')
 
     def test_multiple_targets_and_keys_are_reported_without_writes(self):
         with tempfile.TemporaryDirectory() as tmp:
