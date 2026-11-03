@@ -21,8 +21,8 @@ def business_preflight_check(patch, paths, root):
     try:
         record = json.loads(record_path.read_text(encoding='utf-8'))
         return verify_business_preflight(record, patch, paths, root)
-    except (OSError, ValueError, TypeError, UnicodeError):
-        return ['业务前置记录不存在或无法读取']
+    except Exception:
+        return ['业务前置记录无法读取或检查过程异常；未完成检查']
 
 
 def plain_shell_product_write(command, root, cwd=None):

@@ -40,6 +40,21 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
             self.assertIn('业务前置', result['hookSpecificOutput']['permissionDecisionReason'])
 
+    def test_unexpected_preflight_exception_denies_hypothetical_patch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('existing')
+            state = root / '.git/codex-antirework'
+            state.mkdir(parents=True)
+            (state / 'business-preflight.json').write_text('{}')
+            self.preflight.stop()
+            with patch.object(guard, 'verify_business_preflight', side_effect=RuntimeError('simulated failure')):
+                result = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)
+            self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
+            self.assertIn('未完成检查', result['hookSpecificOutput']['permissionDecisionReason'])
+
     def test_hypothetical_preflight_binds_task_patch_and_target(self):
         from business_preflight import REQUIRED
         with tempfile.TemporaryDirectory() as tmp:
