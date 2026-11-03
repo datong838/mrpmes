@@ -1,11 +1,48 @@
 import hashlib
+import io
+import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch as mock_patch
+import business_preflight
+import anti_rework
 from business_preflight import REQUIRED, prepare, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_generator_and_hypothetical_guard_work_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / 'task.md'
+            card.write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\nCARD END')
+            source = root / 'source.md'
+            source.write_text('independent source')
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            src.mkdir(parents=True)
+            target = src / 'Author.jsx'
+            target.write_text("const key='quality.result:' + id; useWorkspaceState(key, {});")
+            consumer = src / 'Consumer.jsx'
+            consumer.write_text("useWorkspaceSnapshot('quality.result:' + id);")
+            patch_text = f'*** Begin Patch\n*** Update File: {target}\n-old\n+new\n*** End Patch'
+            patch_file = root / 'proposal.patch'
+            patch_file.write_text(patch_text)
+            anchor_file = root / 'anchors.json'
+            anchor_file.write_text(json.dumps({field: 'evidence ' + field for field in REQUIRED} |
+                                             {'section_start': 'CARD START', 'section_end': 'CARD END'}))
+            argv = ['business_preflight.py', '--patch-file', str(patch_file), '--task-record', 'task.md',
+                    '--anchors-file', str(anchor_file), '--target', str(target), '--reference', 'source.md']
+            with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()):
+                business_preflight.main()
+            event = {'hook_event_name': 'PreToolUse', 'tool_name': 'apply_patch', 'tool_input': {'command': patch_text}}
+            decision = anti_rework.check(event, root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', decision)
+            consumer.write_text('changed consumer')
+            decision = anti_rework.check(event, root, product_paused=False)['hookSpecificOutput']
+            self.assertEqual(decision['permissionDecision'], 'deny')
+            self.assertEqual(target.read_text(), "const key='quality.result:' + id; useWorkspaceState(key, {});")
+
     def test_anchors_outside_task_section_do_not_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
