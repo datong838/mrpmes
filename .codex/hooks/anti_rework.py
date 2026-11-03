@@ -2,6 +2,7 @@
 """Small, deliberately narrow Codex hook; no workspace mutations."""
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates
@@ -11,6 +12,35 @@ ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子�
           "当前仅交付客户演示的合成LOCAL视觉稿和动态HTML交互稿；"
           "用户要求先完成防返工机制，明确批准前暂停产品页面和交互稿改动；正式开发须另行明确授权，五个旧模块继续暂停。"
           "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
+
+
+def plain_shell_product_write(command, root):
+    if not isinstance(command, str) or any(x in command for x in ('\n', '`', '$(', '${')):
+        return False
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=';&|<>()')
+        lexer.whitespace_split = True
+        lexer.commenters = ''
+        tokens = list(lexer)
+    except ValueError:
+        return False
+    if not tokens or any(t and all(c in ';&|<>()' for c in t) for t in tokens):
+        return False
+    program = Path(tokens[0]).name
+    args = tokens[1:]
+    if program not in ('rm', 'touch', 'mkdir', 'rmdir', 'cp', 'mv'):
+        return False
+    if program != 'rm' and any(a.startswith('-') and a != '--' for a in args):
+        return False
+    operands = [a for a in args if not a.startswith('-')]
+    if program in ('cp', 'mv'):
+        if len(operands) < 2:
+            return False
+        candidates = operands if program == 'mv' else operands[-1:]
+    else:
+        candidates = operands
+    product = (root / 'docs/产品视觉交互设计/交互原型').resolve()
+    return any(Path(x).is_absolute() and Path(x).resolve().is_relative_to(product) for x in candidates)
 
 
 def impact_note(paths, root, patch):
@@ -73,6 +103,9 @@ def check(event, root=ROOT, *, product_paused=True):
     if kind == "PreToolUse" and event.get("tool_name") == "Bash":
         tool_input = event.get("tool_input")
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
+        if product_paused and plain_shell_product_write(command, root):
+            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                    'permissionDecisionReason': '用户已暂停产品改动；该直接写命令目标涉及原型目录，当前禁止执行。'}}
         if isinstance(command, str) and '<<' not in command and re.search(r"(?m)^\s*status=\$\?\s*(?:#.*)?$", command):
             return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext":
                     "检测到独立的 status=$? 赋值：zsh 中 status 只读。先核本次实际 shell；若为 zsh，改用任务专用变量并保留原退出码。"}}

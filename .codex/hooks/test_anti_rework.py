@@ -23,6 +23,17 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def test_plain_shell_write_guard_does_not_block_reads_or_guess_complex_shell(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / 'docs/产品视觉交互设计/交互原型/file.txt'
+            def run(command):
+                return guard.check({'hook_event_name': 'PreToolUse', 'tool_name': 'Bash', 'tool_input': {'command': command}}, root)
+            for command in (f'rm -f {target}', f'touch {target}', f'cp /tmp/in {target}', f'mv {target} /tmp/out'):
+                self.assertEqual(run(command)['hookSpecificOutput']['permissionDecision'], 'deny')
+            for command in (f'cat {target}', f'cp {target} /tmp/out', f'echo {target}', f'echo ok; rm -f {target}', 'touch relative.txt'):
+                self.assertNotIn('permissionDecision', run(command).get('hookSpecificOutput', {}))
+
     def test_scene_warning_is_nonblocking_and_other_browser_code_is_quiet(self):
         event_data = {'hook_event_name': 'PreToolUse', 'tool_name': 'mcp__cua_repl__js',
                       'tool_input': {'code': 'await tab.reload()'}}
