@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("anti_rework.py")
@@ -22,6 +23,23 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def test_paused_product_impact_candidates_and_scan_failure_still_deny(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            src.mkdir(parents=True)
+            target = src / 'TaskJourney.jsx'
+            target.write_text('export function TaskUnavailable() {}')
+            (src / 'App.jsx').write_text("import {TaskUnavailable} from './TaskJourney';")
+            e = event(f'*** Update File: {target}')
+            output = guard.check(e, root)['hookSpecificOutput']
+            self.assertEqual(output['permissionDecision'], 'deny')
+            self.assertIn('TaskUnavailable', output['permissionDecisionReason'])
+            with patch.object(guard, 'scan', side_effect=OSError('unavailable')):
+                output = guard.check(e, root)['hookSpecificOutput']
+            self.assertEqual(output['permissionDecision'], 'deny')
+            self.assertIn('扫描未完成', output['permissionDecisionReason'])
+
     def test_concurrent_turns_are_not_lost_and_pending_delivered_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

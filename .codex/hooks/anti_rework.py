@@ -4,12 +4,31 @@ import json
 import re
 import sys
 from pathlib import Path
+from impact_scan import scan
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
           "当前仅交付客户演示的合成LOCAL视觉稿和动态HTML交互稿；"
           "用户要求先完成防返工机制，明确批准前暂停产品页面和交互稿改动；正式开发须另行明确授权，五个旧模块继续暂停。"
           "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
+
+
+def impact_note(path, root, patch):
+    src = root / 'docs/产品视觉交互设计/交互原型/src'
+    if not path.is_relative_to(src) or not path.is_file():
+        return ' 目标尚无可扫描的现有源码；不得推断无影响。'
+    keys = re.findall(r"(?:useWorkspaceSnapshot|useWorkspaceState)\s*\(\s*['\"]([^'\"]{4,})['\"]", patch)
+    try:
+        result = scan(str(path.relative_to(src)), keys[0] if keys else None, src)
+        imports = result['direct_static_import_candidates']
+        locations = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in imports[:4]]
+        key_hits = result['literal_key_candidates']
+        shared = ['%s:%s' % (x['file'], x['line']) for x in key_hits[:4]]
+        return (' 静态导入候选：' + ('；'.join(locations) if locations else '无静态命中') +
+                ('；共享键候选：' + ('；'.join(shared) if shared else '无静态命中') if keys else '') +
+                '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。')
+    except (OSError, ValueError, UnicodeError, TypeError):
+        return ' 影响扫描未完成；不得视为无影响。'
 
 
 def check(event, root=ROOT):
@@ -50,7 +69,7 @@ def check(event, root=ROOT):
             if path.is_relative_to(root / 'docs/产品视觉交互设计/交互原型'):
                 return {"hookSpecificOutput": {"hookEventName": kind,
                         "permissionDecision": "deny", "permissionDecisionReason":
-                        "用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。"}}
+                        "用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。" + impact_note(path, root, patch)}}
             if operation == "Move to":
                 break
             if operation == "Add File":
