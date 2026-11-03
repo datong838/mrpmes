@@ -139,6 +139,7 @@ class GuardTests(unittest.TestCase):
             self.assertNotIn('permissionDecision', output)
             for expected in ('One.jsx', 'Two.jsx', 'Missing.jsx', 'key.one:', 'key.two:', '未检查目标'):
                 self.assertIn(expected, output['additionalContext'])
+            self.assertIn('键片段相同不证明完整键、对象身份或同一原结果', output['additionalContext'])
             self.assertIn('当前未保存输入', output['additionalContext'])
             self.assertIn('下一责任', output['additionalContext'])
             self.assertFalse((src/'Missing.jsx').exists())

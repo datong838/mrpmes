@@ -117,7 +117,7 @@ def impact_note(paths, root, patch):
             parts.append('未检查目标：' + '、'.join(result['not_checked'][:8]) + ('等共%d个' % len(result['not_checked']) if len(result['not_checked'])>8 else ''))
         for key, hits in list(result['keys'].items())[:8]:
             shown = ['%s:%s' % (x['file'], x['line']) for x in hits[:4]]
-            parts.append('共享键 ' + key + '：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
+            parts.append('共享键片段 ' + key + '：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
         if len(result['keys']) > 8:
             parts.append('另有%d个已扫描共享键未展示' % (len(result['keys'])-8))
         if omitted_keys:
@@ -135,7 +135,7 @@ def impact_note(paths, root, patch):
         if len(result['handoff_bridges']) > 4:
             parts.append('另有%d条交接桥候选未展示' % (len(result['handoff_bridges'])-4))
         if keys:
-            parts.append('涉及共享状态：改前沿实际办理路径核对当前未保存输入、已保存原值、原结果、下一责任，以及适用的撤权和未知恢复；同屏和消费者须一致')
+            parts.append('键片段相同不证明完整键、对象身份或同一原结果；涉及共享状态：改前沿实际办理路径核对当前未保存输入、已保存原值、原结果、下一责任，以及适用的撤权和未知恢复；同屏和消费者须一致')
         return (' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。', True)
     except Exception:
         return (' 影响扫描未完成；不得视为无影响。', False)
