@@ -6,6 +6,30 @@ from business_preflight import REQUIRED, prepare, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_detected_consumer_is_bound_and_new_candidate_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / 'task.md'
+            card.write_text('\n'.join('evidence ' + field for field in REQUIRED))
+            (root / 'source.md').write_text('business source')
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            src.mkdir(parents=True)
+            target = src / 'Author.jsx'
+            target.write_text("const key='quality.result:' + id; useWorkspaceState(key, {});")
+            consumer = src / 'Consumer.jsx'
+            consumer.write_text("useWorkspaceSnapshot('quality.result:' + id);")
+            anchors = {field: 'evidence ' + field for field in REQUIRED}
+            record = prepare('patch', 'task.md', anchors, [str(target)], root, ['source.md'])
+            name = str(consumer.relative_to(root))
+            self.assertIn(name, record['reference_baselines'])
+            self.assertEqual(verify(record, 'patch', [target], root), [])
+            consumer.write_text('changed consumer')
+            self.assertIn('reference baseline changed: ' + name, verify(record, 'patch', [target], root))
+            consumer.write_text("useWorkspaceSnapshot('quality.result:' + id);")
+            added = src / 'NewConsumer.jsx'
+            added.write_text("useWorkspaceSnapshot('quality.result:' + id);")
+            self.assertIn('detected candidate not bound: ' + str(added.relative_to(root)), verify(record, 'patch', [target], root))
+
     def test_prepare_reuses_card_and_rejects_missing_anchor_or_nonprototype(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

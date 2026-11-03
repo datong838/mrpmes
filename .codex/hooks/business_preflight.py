@@ -8,9 +8,33 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD
 
 REQUIRED = ('entry', 'source', 'downstream', 'permissions', 'exceptions', 'original_result')
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def candidate_references(patch, targets, root):
+    root = Path(root).resolve()
+    src = root / 'docs/产品视觉交互设计/交互原型/src'
+    paths = [Path(item).resolve() for item in targets]
+    sources = [str(path.relative_to(src)) for path in paths if path.is_relative_to(src)]
+    if not sources or not src.is_dir():
+        return set()
+    keys = state_key_candidates(patch)
+    fields = HANDOFF_FIELD.findall(patch)
+    for name in sources:
+        path = src / name
+        if path.is_file():
+            content = path.read_text(encoding='utf-8')
+            keys.extend(state_key_candidates(content))
+            fields.extend(HANDOFF_FIELD.findall(content))
+    keys = list(dict.fromkeys(keys))[:16]
+    result = scan_many(sources, keys, src, list(dict.fromkeys(fields)))
+    hits = [hit for group in result['targets'].values() for hit in group]
+    hits += [hit for group in result['keys'].values() for hit in group]
+    hits += [hit for group in result['dynamic_handoff_candidates'].values() for hit in group]
+    return {str((src / hit['file']).relative_to(root)) for hit in hits if (src / hit['file']).resolve() not in paths}
 
 
 def verify(record, patch, targets, root):
@@ -81,6 +105,8 @@ def verify(record, patch, targets, root):
                     issues.append('reference baseline changed: ' + name)
             except (OSError, ValueError, TypeError):
                 issues.append('independent reference unavailable: ' + str(name))
+        for name in sorted(candidate_references(patch, targets, root) - set(references)):
+            issues.append('detected candidate not bound: ' + name)
     return issues
 
 
@@ -102,6 +128,8 @@ def prepare(patch, card, anchors, targets, root, references=()):
         if not path.is_relative_to(root) or not path.is_file():
             raise ValueError('reference must be an existing project file')
         reference_baselines[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    for name in sorted(candidate_references(patch, [root / target for target in targets], root)):
+        reference_baselines[name] = hashlib.sha256((root / name).read_bytes()).hexdigest()
     record = {'patch_sha256': hashlib.sha256(patch.encode('utf-8')).hexdigest(),
               'task_record': str(task_path.relative_to(root)), 'task_sha256': hashlib.sha256(task_path.read_bytes()).hexdigest(),
               'task_anchors': anchors, 'target_baselines': baselines, 'reference_baselines': reference_baselines}
