@@ -194,6 +194,9 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         if not path.is_absolute():
             cwd = event.get('cwd')
             if not isinstance(cwd, str) or not Path(cwd).is_absolute():
+                if product_paused:
+                    return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                            'permissionDecisionReason': '产品改动暂停且补丁含相对路径，工作目录未知，无法判断是否涉及原型；请先核实工作目录并使用绝对路径。'}}
                 continue
             path = Path(cwd) / path
         path = path.resolve()

@@ -199,7 +199,7 @@ class GuardTests(unittest.TestCase):
             relative['cwd'] = str(root)
             self.assertEqual(guard.check(relative, root)['hookSpecificOutput']['permissionDecision'], 'deny')
             relative.pop('cwd')
-            self.assertEqual(guard.check(relative, root), {})
+            self.assertIn('工作目录未知', guard.check(relative, root)['hookSpecificOutput']['permissionDecisionReason'])
 
     def test_zsh_readonly_status_warning_is_narrow(self):
         e = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "npm run build\nstatus=$?\nexit $status"}}
@@ -240,7 +240,7 @@ class GuardTests(unittest.TestCase):
             denial = guard.check(event(f"*** Update File: {missing}"), root)
             self.assertEqual(denial["hookSpecificOutput"]["permissionDecision"], "deny")
             self.assertEqual(guard.check(event(f"*** Add File: {missing}"), root), {})
-            self.assertEqual(guard.check(event("*** Update File: relative.txt"), root), {})
+            self.assertEqual(guard.check(event("*** Update File: relative.txt"), root)['hookSpecificOutput']['permissionDecision'], 'deny')
             self.assertEqual(guard.check(event("*** Update File: /outside/missing"), root), {})
             self.assertEqual(existing.read_text(), "original")
 
