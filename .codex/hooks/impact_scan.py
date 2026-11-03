@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -12,7 +13,7 @@ IMPORT = re.compile(r'(?:\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?|\bimport\s*
 
 def scan_many(sources, keys=(), src=SRC):
     src = src.resolve()
-    targets, missing = {}, []
+    targets, missing, reverse = {}, [], {}
     for source in dict.fromkeys(sources):
         target = (src / source).resolve()
         if not target.is_relative_to(src) or not target.is_file():
@@ -29,15 +30,36 @@ def scan_many(sources, keys=(), src=SRC):
             base = (path.parent / match.group(1)).resolve()
             options = [base, *(Path(str(base) + ext) for ext in ('.js', '.jsx', '.ts', '.tsx', '.mjs')),
                        *(base / ('index' + ext) for ext in ('.js', '.jsx', '.ts', '.tsx', '.mjs'))]
-            for target in set(options).intersection(targets):
-                targets[target].append({'file': str(path.relative_to(src)), 'line': text.count('\n', 0, match.start()) + 1,
-                                        'import': ' '.join(match.group(0).split())})
+            edge = {'file': str(path.relative_to(src)), 'line': text.count('\n', 0, match.start()) + 1,
+                    'import': ' '.join(match.group(0).split())}
+            for target in options:
+                if target.is_file() and target.is_relative_to(src):
+                    reverse.setdefault(target, []).append(edge)
+                    if target in targets:
+                        targets[target].append(edge)
+                    break
         if keys:
             for i, line in enumerate(text.splitlines(), 1):
                 for key in keys:
                     if key in line:
                         key_hits[key].append({'file': str(path.relative_to(src)), 'line': i})
-    return {'targets': {str(p.relative_to(src)): hits for p, hits in targets.items()}, 'not_checked': missing,
+    entry_paths = {}
+    for target in targets:
+        pending = deque([(target, [])])
+        seen = {target}
+        while pending:
+            node, chain = pending.popleft()
+            if node == src / 'App.jsx':
+                entry_paths[str(target.relative_to(src))] = chain
+                break
+            for edge in reverse.get(node, []):
+                parent = (src / edge['file']).resolve()
+                if parent not in seen:
+                    seen.add(parent)
+                    pending.append((parent, chain + [edge]))
+        else:
+            entry_paths[str(target.relative_to(src))] = None
+    return {'targets': {str(p.relative_to(src)): hits for p, hits in targets.items()}, 'entry_paths': entry_paths, 'not_checked': missing,
             'keys': key_hits, 'status': 'candidates_only',
             'limitations': 'No proof of runtime route, symbol use, dynamic keys, permissions, result or business completeness.'}
 
@@ -48,6 +70,7 @@ def scan(source, key=None, src=SRC):
         raise ValueError('source must be an existing file under prototype src')
     target = next(iter(result['targets']))
     return {'target': target, 'direct_static_import_candidates': result['targets'][target],
+            'static_path_to_app_candidate': result['entry_paths'][target],
             'literal_key_candidates': result['keys'].get(key, []), 'status': 'candidates_only',
             'limitations': result['limitations']}
 

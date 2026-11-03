@@ -23,6 +23,17 @@ class ImpactTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 scan('missing.jsx', src=Path(tmp))
 
+    def test_transitive_static_chain_and_unconnected_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'Target.jsx').write_text('export default 1')
+            (src / 'Middle.jsx').write_text("import Target from './Target';")
+            (src / 'App.jsx').write_text("import Middle from './Middle';")
+            (src / 'Isolated.jsx').write_text('export default 0')
+            chain = scan('Target.jsx', src=src)['static_path_to_app_candidate']
+            self.assertEqual([x['file'] for x in chain], ['Middle.jsx', 'App.jsx'])
+            self.assertIsNone(scan('Isolated.jsx', src=src)['static_path_to_app_candidate'])
+
 
 if __name__ == '__main__':
     unittest.main()
