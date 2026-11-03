@@ -47,6 +47,11 @@ class GuardTests(unittest.TestCase):
                 self.assertIn('用户已暂停', result['hookSpecificOutput']['permissionDecisionReason'])
             allowed = root / '.codex/hooks/mechanism.py'
             self.assertEqual(guard.check(event(f'*** Add File: {allowed}'), root), {})
+            relative = event('*** Update File: docs/产品视觉交互设计/交互原型/src/App.jsx')
+            relative['cwd'] = str(root)
+            self.assertEqual(guard.check(relative, root)['hookSpecificOutput']['permissionDecision'], 'deny')
+            relative.pop('cwd')
+            self.assertEqual(guard.check(relative, root), {})
 
     def test_zsh_readonly_status_warning_is_narrow(self):
         e = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "npm run build\nstatus=$?\nexit $status"}}

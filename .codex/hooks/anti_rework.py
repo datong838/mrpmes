@@ -40,7 +40,10 @@ def check(event, root=ROOT):
                 continue
             path = Path(line[len(prefix):])
             if not path.is_absolute():
-                break  # Do not guess the patch tool's working directory.
+                cwd = event.get('cwd')
+                if not isinstance(cwd, str) or not Path(cwd).is_absolute():
+                    break  # No reliable base: do not guess.
+                path = Path(cwd) / path
             path = path.resolve()
             if not path.is_relative_to(root):
                 break

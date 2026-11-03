@@ -6,7 +6,7 @@
 |---|---|---|
 | Anchor Injection | `anti_rework.py` 会话锚点，含完整范围摘要及暂停边界 | 当前聊天真实回调 |
 | Demo-First Gate | `delivery_gate.py` 拒绝缺失/过期证据或丢失现场的声明 | 实际演示与视觉正确性、自动必跑 |
-| Project Guard | 明确路径检查、暂停目录补丁拒绝、特定shell错误提示；`run_check.py`启动前检查及退出码保留 | 任意shell、相对路径及其他写入覆盖 |
+| Project Guard | 明确路径检查、暂停目录补丁拒绝（含已取得绝对cwd时的相对路径）、特定shell错误提示；`run_check.py`启动前检查及退出码保留 | 缺少cwd的相对路径、任意shell及其他写入覆盖 |
 | Anti-Isolation Gate | 收据要求主App路由、非纯designChecks源码及观察证据 | 真正挂载和完整跨岗验收，不能靠URL或哈希推断 |
 | 现场保全 | 收据明确原现场句柄、观察状态及只可另建独立新案例的重建政策 | 自动浏览器保全、现场实时存活、原owner恢复；脚本不执行重建 |
 | 十轮镜像 | `progress_mirror.py` 指纹、去重、会话锁、十轮消息及后续一次投递 | 当前聊天真实运行；文件变化不是业务进展 |
