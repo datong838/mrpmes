@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from policy import PROTOTYPE_WRITES_PAUSED
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "docs/产品视觉交互设计/交互原型/src"
@@ -65,6 +66,13 @@ def handle_locked(event, source, state_dir, key):
         state["turns"].append(turn)
         state["changes"].append({"main_source": len(main), "design_checks": len(changed) - len(main), "baseline": observed_baseline})
         state["last"] = current
+    messages = []
+    if kind == 'Stop' and PROTOTYPE_WRITES_PAUSED and observed_baseline and changed:
+        names = '、'.join(changed[:3])
+        if len(changed) > 3:
+            names += '等共%d个文件' % len(changed)
+        messages.append('产品修改仍处用户暂停期间，观察到原型源码发生变化：' + names +
+                        '。变化来源未知，不自动回滚；先核实归属与授权，不得继续修改产品。')
     if kind == "Stop" and len(state["turns"]) % 10 == 0:
         last = state["changes"][-10:]
         message = ("防返工观察：近10个已观察到结束事件的对话轮次，"
@@ -73,9 +81,11 @@ def handle_locked(event, source, state_dir, key):
                 f"其中{sum(not x['baseline'] for x in last)}轮没有前置快照。"
                 "这是文件事实，不证明页面已接入、演示通过或业务完成；"
                 "无文件变化也可能是必要核查或用户沟通。结合真实任务核对是否偏离客户可操作入口，再决定下一动作。")
-        state["pending"] = message
+        messages.append(message)
+    if messages:
+        state['pending'] = '\n'.join(filter(None, [state.get('pending'), *messages]))
         save(state_dir, path, state)
-        return {"systemMessage": message}
+        return {'systemMessage': '\n'.join(messages)}
     save(state_dir, path, state)
     return {}
 

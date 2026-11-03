@@ -6,6 +6,7 @@ import shlex
 import sys
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD
+from policy import PROTOTYPE_WRITES_PAUSED
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
@@ -134,7 +135,7 @@ def impact_note(paths, root, patch):
         return (' 影响扫描未完成；不得视为无影响。', False)
 
 
-def check(event, root=ROOT, *, product_paused=True):
+def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
     kind = event.get("hook_event_name")
     if kind == "SessionStart":
         return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext": ANCHOR}}

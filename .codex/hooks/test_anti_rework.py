@@ -23,6 +23,23 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def test_paused_source_change_alerts_without_attributing_or_reverting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, state = root / 'source', root / 'state'
+            source.mkdir()
+            target = source / 'existing.jsx'
+            target.write_text('existing work')
+            mirror.handle({'hook_event_name': 'SessionStart', 'session_id': 's'}, source, state)
+            target.write_text('changed externally')
+            result = mirror.handle({'hook_event_name': 'Stop', 'session_id': 's', 'turn_id': '1'}, source, state)
+            self.assertIn('来源未知', result['systemMessage'])
+            self.assertIn('existing.jsx', result['systemMessage'])
+            self.assertEqual(target.read_text(), 'changed externally')
+            note = mirror.handle({'hook_event_name': 'PreToolUse', 'session_id': 's'}, source, state)
+            self.assertIn('不得继续修改产品', note['hookSpecificOutput']['additionalContext'])
+            result = mirror.handle({'hook_event_name': 'Stop', 'session_id': 's', 'turn_id': '2'}, source, state)
+            self.assertEqual(result, {})
     def test_hypothetical_approved_patch_protects_existing_files_and_missing_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
