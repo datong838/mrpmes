@@ -15,18 +15,19 @@ def dispatch(event):
         return {}
     if event.get('hook_event_name') == 'PostToolUse':
         return observe(event)
+    result = check_completion(event) or check(event)
+    if result.get('decision') == 'block' or result.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny':
+        return result
     if event.get('hook_event_name') == 'PreToolUse':
         try:
             begin_lookup(event)
         except (OSError, ValueError, TypeError, AttributeError):
-            return {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'additionalContext':
-                    '原会话观察记录本次未能更新；状态未知，不得据此重建。'}}
-    result = check_completion(event) or check(event)
+            output = result.setdefault('hookSpecificOutput', {'hookEventName': 'PreToolUse'})
+            output['additionalContext'] = '\n'.join(filter(None, [output.get('additionalContext'),
+                    '原会话观察记录本次未能更新；状态未知，不得据此重建。']))
     if event.get('hook_event_name') == 'SessionStart':
         output = result.setdefault('hookSpecificOutput', {'hookEventName': 'SessionStart'})
         output['additionalContext'] = '\n'.join(filter(None, [output.get('additionalContext'), summary()]))
-    if result.get('decision') == 'block' or result.get('hookSpecificOutput', {}).get('permissionDecision') == 'deny':
-        return result
     observed = handle(event)
     if result and observed:
         left, right = result.get('hookSpecificOutput', {}), observed.get('hookSpecificOutput', {})
