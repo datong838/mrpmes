@@ -38,6 +38,31 @@ class ImpactTests(unittest.TestCase):
             self.assertEqual([x['file'] for x in chain], ['Middle.jsx', 'App.jsx'])
             self.assertIsNone(scan('Isolated.jsx', src=src)['static_path_to_app_candidate'])
 
+    def test_distinct_named_and_view_paths_are_not_collapsed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'Target.jsx').write_text('export function Unavailable() {}')
+            (src / 'View.jsx').write_text("import {Unavailable} from './Target';")
+            (src / 'App.jsx').write_text("import {Unavailable} from './Target';\nimport View from './View';")
+            result = scan('Target.jsx', src=src)
+            paths = result['static_paths_to_app_candidates']
+            self.assertEqual([[x['file'] for x in chain] for chain in paths], [['App.jsx'], ['View.jsx', 'App.jsx']])
+            self.assertIn('Unavailable', paths[0][0]['import'])
+            self.assertIn('View', paths[1][1]['import'])
+            self.assertFalse(result['entry_search_truncated'])
+
+    def test_alternate_static_import_is_shown_even_with_dynamic_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'Target.jsx').write_text('export function Unavailable() {}')
+            for name in ('DynamicA', 'DynamicB', 'DynamicC', 'View'):
+                (src / (name + '.jsx')).write_text("import {Unavailable} from './Target';")
+            (src / 'App.jsx').write_text("import {Unavailable} from './Target';\nimport('./DynamicA');\nimport('./DynamicB');\nimport('./DynamicC');\nimport View from './View';")
+            result = scan('Target.jsx', src=src)
+            paths = result['static_paths_to_app_candidates']
+            self.assertEqual([x['file'] for x in paths[1]], ['View.jsx', 'App.jsx'])
+            self.assertTrue(result['entry_search_truncated'])
+
 
 if __name__ == '__main__':
     unittest.main()

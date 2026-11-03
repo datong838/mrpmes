@@ -58,23 +58,27 @@ def scan_many(sources, keys=(), src=SRC):
                 for key in keys:
                     if key in line:
                         key_hits[key].append({'file': str(path.relative_to(src)), 'line': i})
-    entry_paths = {}
+    entry_paths, alternatives, truncated = {}, {}, {}
     for target in targets:
-        pending = deque([(target, [])])
-        seen = {target}
-        while pending:
-            node, chain = pending.popleft()
+        pending = deque([(target, [], frozenset([target]))])
+        found, explored = [], 0
+        while pending and len(found) < 32 and explored < 2000:
+            node, chain, visited = pending.popleft()
+            explored += 1
             if node == src / 'App.jsx':
-                entry_paths[str(target.relative_to(src))] = chain
-                break
+                found.append(chain)
+                continue
             for edge in reverse.get(node, []):
                 parent = (src / edge['file']).resolve()
-                if parent not in seen:
-                    seen.add(parent)
-                    pending.append((parent, chain + [edge]))
-        else:
-            entry_paths[str(target.relative_to(src))] = None
-    return {'targets': {str(p.relative_to(src)): hits for p, hits in targets.items()}, 'entry_paths': entry_paths, 'not_checked': missing,
+                if parent not in visited:
+                    pending.append((parent, chain + [edge], visited | {parent}))
+        name = str(target.relative_to(src))
+        found.sort(key=lambda chain: (bool(chain and re.match(r'^import\s*\(', chain[-1]['import'])), len(chain)))
+        entry_paths[name] = found[0] if found else None
+        alternatives[name] = found[:3]
+        truncated[name] = bool(pending) or len(found) > 3
+    return {'targets': {str(p.relative_to(src)): hits for p, hits in targets.items()}, 'entry_paths': entry_paths,
+            'entry_alternatives': alternatives, 'entry_search_truncated': truncated, 'not_checked': missing,
             'keys': key_hits, 'status': 'candidates_only',
             'limitations': 'No proof of runtime route, symbol use, dynamic keys, permissions, result or business completeness.'}
 
@@ -86,6 +90,8 @@ def scan(source, key=None, src=SRC):
     target = next(iter(result['targets']))
     return {'target': target, 'direct_static_import_candidates': result['targets'][target],
             'static_path_to_app_candidate': result['entry_paths'][target],
+            'static_paths_to_app_candidates': result['entry_alternatives'][target],
+            'entry_search_truncated': result['entry_search_truncated'][target],
             'literal_key_candidates': result['keys'].get(key, []), 'status': 'candidates_only',
             'limitations': result['limitations']}
 

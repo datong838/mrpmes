@@ -33,12 +33,14 @@ def impact_note(paths, root, patch):
         for name, hits in list(result['targets'].items())[:8]:
             shown = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in hits[:4]]
             parts.append(name + ' 导入候选：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
-            chain = result['entry_paths'].get(name)
-            if chain is None:
+            chains = result['entry_alternatives'].get(name, [])
+            if not chains:
                 parts.append(name + ' 未发现到App.jsx的静态链；不能推断未挂载')
-            elif chain:
+            for index, chain in enumerate(chains, 1):
                 steps = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in chain[:6]]
-                parts.append('到App.jsx的静态链候选（由目标向入口）：' + ' → '.join(steps) + ('；其余%d层未展示' % (len(chain)-6) if len(chain)>6 else ''))
+                parts.append('到App.jsx的静态链候选%d（由目标向入口）：' % index + (' → '.join(steps) if steps else '目标本身为App.jsx') + ('；其余%d层未展示' % (len(chain)-6) if len(chain)>6 else ''))
+            if result['entry_search_truncated'].get(name):
+                parts.append(name + ' 的静态链搜索已截断，可能还有其他路径')
         if len(result['targets']) > 8:
             parts.append('另有%d个已扫描文件未展示' % (len(result['targets'])-8))
         if result['not_checked']:
