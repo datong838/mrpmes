@@ -23,6 +23,21 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def test_named_import_does_not_imply_default_view_is_mounted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            src.mkdir(parents=True)
+            target = src / 'Journey.jsx'
+            target.write_text('export function Unavailable() {}\nexport default function Journey() {}')
+            (src / 'App.jsx').write_text("import {Unavailable} from './Journey';")
+            output = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)['hookSpecificOutput']
+            self.assertIn('默认函数 Journey 未发现可识别的直接默认导入', output['additionalContext'])
+            self.assertIn('具名导入不能证明该函数被挂载', output['additionalContext'])
+            (src / 'App.jsx').write_text("import Journey from './Journey';")
+            output = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('未发现可识别的直接默认导入', output['additionalContext'])
+
     def test_paused_patch_denied_without_running_impact_scan(self):
         target = '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/never-created.jsx'
         request = event('*** Add File: ' + target + '\n+x')

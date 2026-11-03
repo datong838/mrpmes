@@ -97,6 +97,12 @@ def impact_note(paths, root, patch):
         for name, hits in list(result['targets'].items())[:8]:
             shown = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in hits[:4]]
             parts.append(name + ' 导入候选：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
+            source_text = (src / name).read_text(encoding='utf-8')
+            default_component = re.search(r'\bexport\s+default\s+function\s+([A-Za-z_$][\w$]*)\s*\(', source_text)
+            if default_component:
+                direct_defaults = [x for x in hits if re.match(r'^import\s+[A-Za-z_$][\w$]*\s*(?:,|from\b)', x['import'])]
+                if not direct_defaults:
+                    parts.append(name + ' 的默认函数 ' + default_component.group(1) + ' 未发现可识别的直接默认导入；具名导入不能证明该函数被挂载，须核实际路由与组件，间接导出和动态用法未排除')
             chains = result['entry_alternatives'].get(name, [])
             if not chains:
                 parts.append(name + ' 未发现到App.jsx的静态链；不能推断未挂载')
