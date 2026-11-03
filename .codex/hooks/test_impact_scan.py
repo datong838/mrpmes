@@ -1,10 +1,19 @@
 import tempfile
 import unittest
 from pathlib import Path
-from impact_scan import scan, state_key_candidates
+from impact_scan import scan, scan_many, state_key_candidates
 
 
 class ImpactTests(unittest.TestCase):
+    def test_dynamic_handoff_consumer_is_candidate_not_direct_proof(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'Producer.jsx').write_text("setOffer({producerKey:caseKey});")
+            (src / 'Consumer.jsx').write_text("const x=useWorkspaceSnapshot(offer?.producerKey || 'missing'), y=useWorkspaceSnapshot(offer?.upstream?.producerKey || 'missing');")
+            (src / 'Unrelated.jsx').write_text("const label=offer?.producerKey;")
+            result = scan_many(['Producer.jsx'], src=src, handoff_fields=['producerKey'])
+            self.assertEqual([x['file'] for x in result['dynamic_handoff_candidates']['producerKey']], ['Consumer.jsx'])
+            self.assertEqual(result['status'], 'candidates_only')
     def test_unchanged_key_via_local_variable_and_reducer(self):
         text = "const caseKey='quality.result:' + raw.id; useWorkspaceState(caseKey, {}); useWorkspaceReducer('quality.task:', reducer, init);"
         self.assertEqual(state_key_candidates(text), ['quality.result:', 'quality.task:'])

@@ -5,7 +5,7 @@ import re
 import shlex
 import sys
 from pathlib import Path
-from impact_scan import scan_many, state_key_candidates
+from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
@@ -51,14 +51,17 @@ def impact_note(paths, root, patch):
         return (' 目标不在可扫描源码目录；不得推断无影响。', True)
     try:
         keys = state_key_candidates(patch)
+        fields = HANDOFF_FIELD.findall(patch)
         for source in sources:
             path = (src / source).resolve()
             if path.is_relative_to(src) and path.is_file():
-                keys.extend(state_key_candidates(path.read_text(encoding='utf-8')))
+                source_text = path.read_text(encoding='utf-8')
+                keys.extend(state_key_candidates(source_text))
+                fields.extend(HANDOFF_FIELD.findall(source_text))
         keys = list(dict.fromkeys(keys))
         omitted_keys = max(0, len(keys) - 16)
         keys = keys[:16]
-        result = scan_many(sources, keys, src)
+        result = scan_many(sources, keys, src, list(dict.fromkeys(fields)))
         parts = ['%d个非src原型目标未扫描' % other_count] if other_count else []
         for name, hits in list(result['targets'].items())[:8]:
             shown = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in hits[:4]]
@@ -82,6 +85,12 @@ def impact_note(paths, root, patch):
             parts.append('另有%d个已扫描共享键未展示' % (len(result['keys'])-8))
         if omitted_keys:
             parts.append('另有%d个识别出的共享键未扫描' % omitted_keys)
+        for field, hits in result['dynamic_handoff_candidates'].items():
+            if hits:
+                shown = ['%s:%s' % (x['file'], x['line']) for x in hits[:4]]
+                parts.append('动态交接字段 ' + field + ' 的待核消费者：' + '；'.join(shown) + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
+        if fields:
+            parts.append('同名交接字段不证明同一对象；须追查具体交接作者、键、权限及结果')
         if keys:
             parts.append('涉及共享状态：改前沿实际办理路径核对当前未保存输入、已保存原值、原结果、下一责任，以及适用的撤权和未知恢复；同屏和消费者须一致')
         return (' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。', True)

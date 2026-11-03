@@ -11,6 +11,8 @@ SRC = ROOT / 'docs/产品视觉交互设计/交互原型/src'
 IMPORT = re.compile(r'(?:\b(?:import|export)\s+(?:[^;]*?\s+from\s+)?|\bimport\s*\()\s*[\'\"](\.[^\'\"]+)[\'\"]', re.DOTALL)
 ASSIGNMENT = re.compile(r'\b(?:const|let|var)\s+([\w$]+)\s*=\s*[\'\"]([^\'\"]{4,})[\'\"]')
 STATE_CALL = re.compile(r'\buseWorkspace(?:Snapshot|State|Reducer)\s*\(\s*(?:[\'\"]([^\'\"]{4,})[\'\"]|([A-Za-z_$][\w$]*))')
+HANDOFF_FIELD = re.compile(r'\b(producerKey|samplingKey|preparationKey)\s*:')
+DYNAMIC_STATE_CALL = re.compile(r'\buseWorkspaceSnapshot\s*\(([^\n)]{1,240})\)')
 
 
 def state_key_candidates(text):
@@ -26,7 +28,7 @@ def state_key_candidates(text):
     return list(dict.fromkeys(keys))
 
 
-def scan_many(sources, keys=(), src=SRC):
+def scan_many(sources, keys=(), src=SRC, handoff_fields=()):
     src = src.resolve()
     targets, missing, reverse = {}, [], {}
     for source in dict.fromkeys(sources):
@@ -37,6 +39,8 @@ def scan_many(sources, keys=(), src=SRC):
             targets[target] = []
     keys = list(dict.fromkeys(keys))
     key_hits = {key: [] for key in keys}
+    fields = list(dict.fromkeys(handoff_fields))
+    dynamic_hits = {field: [] for field in fields}
     for path in src.rglob('*'):
         if not path.is_file() or not path.resolve().is_relative_to(src) or path.suffix not in ('.js', '.jsx', '.ts', '.tsx', '.mjs'):
             continue
@@ -58,6 +62,13 @@ def scan_many(sources, keys=(), src=SRC):
                 for key in keys:
                     if key in line:
                         key_hits[key].append({'file': str(path.relative_to(src)), 'line': i})
+        if fields:
+            for match in DYNAMIC_STATE_CALL.finditer(text):
+                for field in fields:
+                    if re.search(r'(?:\?\.|\.)\s*' + re.escape(field) + r'\b', match.group(1)):
+                        hit = {'file': str(path.relative_to(src)), 'line': text.count('\n', 0, match.start()) + 1}
+                        if hit not in dynamic_hits[field]:
+                            dynamic_hits[field].append(hit)
     entry_paths, alternatives, truncated = {}, {}, {}
     for target in targets:
         pending = deque([(target, [], frozenset([target]))])
@@ -79,7 +90,7 @@ def scan_many(sources, keys=(), src=SRC):
         truncated[name] = bool(pending) or len(found) > 3
     return {'targets': {str(p.relative_to(src)): hits for p, hits in targets.items()}, 'entry_paths': entry_paths,
             'entry_alternatives': alternatives, 'entry_search_truncated': truncated, 'not_checked': missing,
-            'keys': key_hits, 'status': 'candidates_only',
+            'keys': key_hits, 'dynamic_handoff_candidates': dynamic_hits, 'status': 'candidates_only',
             'limitations': 'No proof of runtime route, symbol use, dynamic keys, permissions, result or business completeness.'}
 
 
