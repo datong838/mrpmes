@@ -29,7 +29,7 @@ def verify(receipt, root=ROOT):
         url = urlsplit(receipt.get('entry_url', ''))
         if url.scheme != 'http' or url.hostname not in ('127.0.0.1', 'localhost') or url.path not in ('', '/') or not url.fragment:
             issues.append('must name a main LOCAL product route, not an isolated page')
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
         issues.append('invalid product entry URL')
     source = receipt.get('source_sha256')
     evidence = receipt.get('evidence_sha256')
@@ -72,6 +72,6 @@ if __name__ == '__main__':
                           'issues': issues, 'business_acceptance': 'not_determined',
                           'live_state': 'reported_by_observer_not_polled_by_this_script'}, ensure_ascii=False))
         sys.exit(1 if issues else 0)
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, AttributeError):
         print(json.dumps({'status': 'not_checked', 'reason': 'provide one valid receipt JSON file'}))
         sys.exit(2)

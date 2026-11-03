@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +10,13 @@ spec.loader.exec_module(gate)
 
 
 class CompletionTests(unittest.TestCase):
+    def test_malformed_receipt_cannot_escape_as_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt = Path(tmp) / 'malformed.json'
+            receipt.write_text(json.dumps({'entry_url': 42}))
+            event = {'hook_event_name': 'Stop', 'last_assistant_message': 'MES-DEMO-RECEIPT: ' + str(receipt)}
+            self.assertEqual(gate.check_completion(event, Path(tmp))['decision'], 'block')
+
     def test_explicit_missing_receipt_requests_one_correction_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             event = {'hook_event_name': 'Stop', 'last_assistant_message': 'MES-DEMO-RECEIPT: ' + tmp + '/missing.json'}

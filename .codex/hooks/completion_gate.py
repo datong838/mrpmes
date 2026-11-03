@@ -21,7 +21,7 @@ def check_completion(event, root=ROOT):
             if not path.is_absolute() or not path.resolve().is_relative_to(root.resolve()):
                 raise ValueError()
             issues.extend(verify(json.loads(path.read_text()), root))
-        except (OSError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
             issues.append('收据不存在、格式无效或不在本项目内')
     if not issues:
         return {}
