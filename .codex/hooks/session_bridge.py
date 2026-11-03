@@ -27,8 +27,17 @@ def dispatch(event):
                     '原会话观察记录本次未能更新；状态未知，不得据此重建。']))
     if event.get('hook_event_name') == 'SessionStart':
         output = result.setdefault('hookSpecificOutput', {'hookEventName': 'SessionStart'})
-        output['additionalContext'] = '\n'.join(filter(None, [output.get('additionalContext'), summary()]))
-    observed = handle(event)
+        try:
+            scene = summary()
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            scene = '原会话观察摘要未能读取；状态未知，不得据此重建。'
+        output['additionalContext'] = '\n'.join(filter(None, [output.get('additionalContext'), scene]))
+    try:
+        observed = handle(event)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        warning = '防返工进度镜像本次失败，未统计；不能视为无变化。'
+        result['systemMessage'] = '\n'.join(filter(None, [result.get('systemMessage'), warning]))
+        return result
     if result and observed:
         left, right = result.get('hookSpecificOutput', {}), observed.get('hookSpecificOutput', {})
         if right.get('additionalContext'):
