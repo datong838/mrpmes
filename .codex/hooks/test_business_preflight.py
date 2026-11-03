@@ -58,12 +58,12 @@ class BusinessPreflightTests(unittest.TestCase):
                 ready, _, _ = select.select([process.stdout], [], [], 5)
                 self.assertTrue(ready, 'child did not acquire lock')
                 self.assertEqual(process.stdout.readline().strip(), 'locked')
-                self.assertIn('正在准备', anti_rework.business_preflight_check('patch', [], root)[0])
+                self.assertIn('正在准备', anti_rework.business_preflight_check('patch', [], root)[0][0])
                 process.terminate()
                 process.wait(timeout=5)
                 outcome = anti_rework.business_preflight_check('patch', [], root)
-                self.assertNotIn('正在准备', outcome[0])
-                self.assertIn('未完成检查', outcome[0])
+                self.assertNotIn('正在准备', outcome[0][0])
+                self.assertIn('未完成检查', outcome[0][0])
                 self.assertFalse((directory / 'business-preflight.json').exists())
             finally:
                 if process.poll() is None:
@@ -83,7 +83,7 @@ class BusinessPreflightTests(unittest.TestCase):
                     '--anchors-file', 'unused', '--target', 'unused', '--reference', 'unused']
             with (directory / 'business-preflight.lock').open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                self.assertIn('正在准备', anti_rework.business_preflight_check('patch', [], root)[0])
+                self.assertIn('正在准备', anti_rework.business_preflight_check('patch', [], root)[0][0])
                 with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
                     business_preflight.main()
                 self.assertEqual(prior.read_text(), '{"preserve":"prior"}')
@@ -132,6 +132,7 @@ class BusinessPreflightTests(unittest.TestCase):
             with mock_patch.object(session_bridge, 'check', side_effect=hypothetical_check), mock_patch.object(session_bridge, 'handle', return_value={}):
                 decision = session_bridge.dispatch(event)['hookSpecificOutput']
                 self.assertNotIn('permissionDecision', decision)
+                self.assertNotIn('原结果依据片段含未核', decision['additionalContext'])
                 bad_argv = argv.copy()
                 bad_argv[bad_argv.index('--target') + 1] = str(src / 'missing.jsx')
                 with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', bad_argv), redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):

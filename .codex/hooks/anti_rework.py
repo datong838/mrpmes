@@ -17,21 +17,30 @@ ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子�
           "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
 
 
+def original_result_warning(record):
+    anchors = record.get('task_anchors', {}) if isinstance(record, dict) else {}
+    original = anchors.get('original_result', '') if isinstance(anchors, dict) else ''
+    if isinstance(original, str) and re.search(r'未核|待核|未知|未验|不可核|无法确认', original):
+        return '原结果依据片段含未核、待核或未知等词；不得把片段存在当作原结果已确认。先判断本次是否依赖该原结果；若依赖，须先核原件。'
+    return ''
+
+
 def business_preflight_check(patch, paths, root):
     record_path = root / '.git/codex-antirework/business-preflight.json'
     try:
         with (record_path.parent / 'business-preflight.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
             record = json.loads(record_path.read_text(encoding='utf-8'))
-            return verify_business_preflight(record, patch, paths, root)
+            issues = verify_business_preflight(record, patch, paths, root)
+            return issues, original_result_warning(record)
     except BlockingIOError:
-        return ['业务前置记录正在准备，暂不可检查']
+        return ['业务前置记录正在准备，暂不可检查'], ''
     except ValueError as exc:
         if str(exc).startswith('识别状态键超过'):
-            return [str(exc)]
-        return ['业务前置记录无法读取或检查过程异常；未完成检查']
+            return [str(exc)], ''
+        return ['业务前置记录无法读取或检查过程异常；未完成检查'], ''
     except Exception:
-        return ['业务前置记录无法读取或检查过程异常；未完成检查']
+        return ['业务前置记录无法读取或检查过程异常；未完成检查'], ''
 
 
 def plain_shell_product_write(command, root, cwd=None):
@@ -233,7 +242,7 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         invalid = product_patch_preconditions(product_operations)
         if invalid:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny', 'permissionDecisionReason': invalid}}
-        issues = business_preflight_check(patch, product_paths, root)
+        issues, warning = business_preflight_check(patch, product_paths, root)
         if issues:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '业务前置证据不完整或已变化：' + '；'.join(issues[:4]) + '。先核既有任务记录、原结果和补丁基线；此检查不代替业务验收。'}}
@@ -241,7 +250,7 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         if not checked:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '产品补丁前置影响扫描未完成，请先修复检查并核对。' + note}}
-        return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext': '产品补丁前置影响候选：' + note}}
+        return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext': '产品补丁前置影响候选：' + note + (' ' + warning if warning else '')}}
     for line in patch.splitlines():
         for operation in ("Add File", "Update File", "Delete File", "Move to"):
             prefix = "*** " + operation + ": "

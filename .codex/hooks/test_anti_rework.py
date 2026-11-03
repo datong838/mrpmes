@@ -25,7 +25,7 @@ def event(text):
 
 class GuardTests(unittest.TestCase):
     def setUp(self):
-        self.preflight = patch.object(guard, 'business_preflight_check', return_value=[])
+        self.preflight = patch.object(guard, 'business_preflight_check', return_value=([], ''))
         self.preflight.start()
         self.addCleanup(self.preflight.stop)
 
@@ -81,7 +81,7 @@ class GuardTests(unittest.TestCase):
             target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
             target.parent.mkdir(parents=True)
             target.write_text('original')
-            (root / 'task.md').write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\nCARD END')
+            (root / 'task.md').write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\n未核原报工\nCARD END')
             (root / 'source.md').write_text('independent source')
             request = event(f'*** Update File: {target}\n-old\n+new')
             patch_text = request['tool_input']['command']
@@ -92,10 +92,12 @@ class GuardTests(unittest.TestCase):
                       'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
                       'target_baselines': {str(target.relative_to(root)): hashlib.sha256(target.read_bytes()).hexdigest()},
                       'reference_baselines': {'source.md': hashlib.sha256((root / 'source.md').read_bytes()).hexdigest()}}
+            record['task_anchors']['original_result'] = '未核原报工'
             (state / 'business-preflight.json').write_text(json.dumps(record))
             self.preflight.stop()
             outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
             self.assertNotIn('permissionDecision', outcome)
+            self.assertIn('不得把片段存在当作原结果已确认', outcome['additionalContext'])
             (root / 'source.md').write_text('changed source')
             outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
             self.assertEqual(outcome['permissionDecision'], 'deny')
