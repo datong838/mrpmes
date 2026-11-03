@@ -5,7 +5,7 @@ import sys
 from anti_rework import check
 from progress_mirror import handle
 from completion_gate import check_completion
-from scene_monitor import observe, summary
+from scene_monitor import observe, summary, begin_lookup
 
 SESSION = '01a19d45-87d3-7a72-8901-dffdb484b4d5'
 
@@ -15,6 +15,12 @@ def dispatch(event):
         return {}
     if event.get('hook_event_name') == 'PostToolUse':
         return observe(event)
+    if event.get('hook_event_name') == 'PreToolUse':
+        try:
+            begin_lookup(event)
+        except (OSError, ValueError, TypeError, AttributeError):
+            return {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'additionalContext':
+                    '原会话观察记录本次未能更新；状态未知，不得据此重建。'}}
     result = check_completion(event) or check(event)
     if event.get('hook_event_name') == 'SessionStart':
         output = result.setdefault('hookSpecificOutput', {'hookEventName': 'SessionStart'})

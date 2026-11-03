@@ -2,7 +2,7 @@ import tempfile
 import unittest
 import json
 from pathlib import Path
-from scene_monitor import SESSION, PROVIDER, observe, summary
+from scene_monitor import SESSION, PROVIDER, observe, summary, begin_lookup
 
 
 class SceneTests(unittest.TestCase):
@@ -24,6 +24,9 @@ class SceneTests(unittest.TestCase):
             self.assertEqual(saved['access'], 'tab_id_readable_provider_unconfirmed')
             self.assertNotIn('private page content', path.read_text())
             self.assertIn('不是当前存活证明', summary(directory))
+            result = observe({**base, 'tool_input': {'code': "let tab = await cua.getTab('28', {browser:'iab'});"}, 'tool_response': {'content': [{'text': 'Tab not found in browser 2.'}]}}, directory)
+            self.assertEqual(json.loads(path.read_text())['access'], 'tab_not_found')
+            self.assertIn('不得自动重建', result['hookSpecificOutput']['additionalContext'])
 
     def test_unrelated_session_and_unrecognised_output_do_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -49,6 +52,22 @@ class SceneTests(unittest.TestCase):
             message = observe(event, directory)['hookSpecificOutput']['additionalContext']
             self.assertIn('状态未知', message)
             self.assertEqual(json.loads((directory / 'protected-scene-28.json').read_text())['inventory'], 'browser_not_listed')
+
+    def test_failed_lookup_without_post_callback_does_not_reuse_old_readability(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            code = "let tab = await cua.getTab('28', {browser:'iab'});"
+            base = {'session_id': SESSION, 'tool_name': 'mcp__cua_repl__js', 'tool_input': {'code': code}}
+            begin_lookup({**base, 'hook_event_name': 'PreToolUse'}, directory)
+            p = directory / 'protected-scene-28.json'
+            self.assertEqual(json.loads(p.read_text())['lookup_observation'], 'result_not_reported')
+            self.assertIn('result_not_reported', summary(directory))
+            observe({**base, 'hook_event_name': 'PostToolUse', 'tool_response': {'content': [{'text': 'Browser tab: 28, Title: test'}]}}, directory)
+            self.assertEqual(json.loads(p.read_text())['lookup_observation'], 'result_observed')
+            begin_lookup({**base, 'hook_event_name': 'PreToolUse'}, directory)
+            state = json.loads(p.read_text())
+            self.assertEqual(state['lookup_observation'], 'result_not_reported')
+            self.assertEqual(state['access'], 'tab_id_readable_provider_unconfirmed')
 
 
 if __name__ == '__main__':
