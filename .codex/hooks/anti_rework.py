@@ -184,10 +184,10 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
             if path not in product_paths:
                 product_paths.append(path)
     if product_paths:
-        note, checked = impact_note(product_paths, root, patch)
         if product_paused:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
-                    'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。' + note}}
+                    'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。暂停期间未执行影响扫描，不得据此推断无影响。'}}
+        note, checked = impact_note(product_paths, root, patch)
         invalid = product_patch_preconditions(product_operations)
         if invalid:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny', 'permissionDecisionReason': invalid}}

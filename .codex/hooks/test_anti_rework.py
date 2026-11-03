@@ -23,6 +23,15 @@ def event(text):
 
 
 class GuardTests(unittest.TestCase):
+    def test_paused_patch_denied_without_running_impact_scan(self):
+        target = '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/never-created.jsx'
+        request = event('*** Add File: ' + target + '\n+x')
+        with patch.object(guard, 'impact_note', side_effect=RuntimeError('scan must not run')) as scan:
+            result = guard.check(request)
+            self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
+            self.assertIn('未执行影响扫描', result['hookSpecificOutput']['permissionDecisionReason'])
+            scan.assert_not_called()
+
     def test_paused_source_change_alerts_without_attributing_or_reverting(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -89,11 +98,11 @@ class GuardTests(unittest.TestCase):
             e = event(f'*** Update File: {target}')
             output = guard.check(e, root)['hookSpecificOutput']
             self.assertEqual(output['permissionDecision'], 'deny')
-            self.assertIn('TaskUnavailable', output['permissionDecisionReason'])
+            self.assertIn('未执行影响扫描', output['permissionDecisionReason'])
             with patch.object(guard, 'scan_many', side_effect=OSError('unavailable')):
                 output = guard.check(e, root)['hookSpecificOutput']
             self.assertEqual(output['permissionDecision'], 'deny')
-            self.assertIn('扫描未完成', output['permissionDecisionReason'])
+            self.assertIn('未执行影响扫描', output['permissionDecisionReason'])
             output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
             self.assertNotIn('permissionDecision', output)
             self.assertIn('TaskUnavailable', output['additionalContext'])
@@ -111,12 +120,12 @@ class GuardTests(unittest.TestCase):
             (src / 'Two.jsx').write_text('export default 2')
             (src / 'App.jsx').write_text("import One from './One';\nimport Two from './Two';\nuseWorkspaceState('key.one:');\nuseWorkspaceSnapshot('key.two:');")
             e = event(f"*** Update File: {src/'One.jsx'}\n+useWorkspaceState('key.one:')\n*** Update File: {src/'Two.jsx'}\n+useWorkspaceSnapshot('key.two:')\n*** Add File: {src/'Missing.jsx'}")
-            output = guard.check(e, root)['hookSpecificOutput']
-            self.assertEqual(output['permissionDecision'], 'deny')
+            output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', output)
             for expected in ('One.jsx', 'Two.jsx', 'Missing.jsx', 'key.one:', 'key.two:', '未检查目标'):
-                self.assertIn(expected, output['permissionDecisionReason'])
-            self.assertIn('当前未保存输入', output['permissionDecisionReason'])
-            self.assertIn('下一责任', output['permissionDecisionReason'])
+                self.assertIn(expected, output['additionalContext'])
+            self.assertIn('当前未保存输入', output['additionalContext'])
+            self.assertIn('下一责任', output['additionalContext'])
             self.assertFalse((src/'Missing.jsx').exists())
 
     def test_concurrent_turns_are_not_lost_and_pending_delivered_once(self):
