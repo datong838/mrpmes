@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Small, deliberately narrow Codex hook; no workspace mutations."""
 import json
+import fcntl
 import re
 import shlex
 import sys
@@ -19,8 +20,12 @@ ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子�
 def business_preflight_check(patch, paths, root):
     record_path = root / '.git/codex-antirework/business-preflight.json'
     try:
-        record = json.loads(record_path.read_text(encoding='utf-8'))
-        return verify_business_preflight(record, patch, paths, root)
+        with (record_path.parent / 'business-preflight.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            record = json.loads(record_path.read_text(encoding='utf-8'))
+            return verify_business_preflight(record, patch, paths, root)
+    except BlockingIOError:
+        return ['业务前置记录正在准备，暂不可检查']
     except Exception:
         return ['业务前置记录无法读取或检查过程异常；未完成检查']
 

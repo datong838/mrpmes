@@ -1,6 +1,9 @@
 import hashlib
+import fcntl
 import io
 import json
+import select
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -13,6 +16,55 @@ from business_preflight import REQUIRED, prepare, validate_patch_targets, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_interrupted_preparation_releases_lock_and_does_not_restore_old_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / '.git/codex-antirework'
+            directory.mkdir(parents=True)
+            (directory / 'business-preflight.json').write_text('{"old":true}')
+            code = ("import fcntl, pathlib, sys\n"
+                    "d=pathlib.Path(sys.argv[1])\n"
+                    "f=(d/'business-preflight.lock').open('a')\n"
+                    "fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+                    "(d/'business-preflight.json').unlink()\n"
+                    "(d/'partial.tmp').write_text('partial')\n"
+                    "print('locked', flush=True)\n"
+                    "sys.stdin.read()\n")
+            process = subprocess.Popen(['/usr/bin/python3', '-c', code, str(directory)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            try:
+                ready, _, _ = select.select([process.stdout], [], [], 5)
+                self.assertTrue(ready, 'child did not acquire lock')
+                self.assertEqual(process.stdout.readline().strip(), 'locked')
+                self.assertIn('正在准备', anti_rework.business_preflight_check('patch', [], root)[0])
+                process.terminate()
+                process.wait(timeout=5)
+                outcome = anti_rework.business_preflight_check('patch', [], root)
+                self.assertNotIn('正在准备', outcome[0])
+                self.assertIn('未完成检查', outcome[0])
+                self.assertFalse((directory / 'business-preflight.json').exists())
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=5)
+                process.stdin.close()
+                process.stdout.close()
+
+    def test_busy_preflight_is_not_read_or_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / '.git/codex-antirework'
+            directory.mkdir(parents=True)
+            prior = directory / 'business-preflight.json'
+            prior.write_text('{"preserve":"prior"}')
+            argv = ['business_preflight.py', '--patch-file', 'unused', '--task-record', 'unused',
+                    '--anchors-file', 'unused', '--target', 'unused', '--reference', 'unused']
+            with (directory / 'business-preflight.lock').open('a') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.assertIn('正在准备', anti_rework.business_preflight_check('patch', [], root)[0])
+                with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                    business_preflight.main()
+                self.assertEqual(prior.read_text(), '{"preserve":"prior"}')
+
     def test_generator_checks_exact_patch_paths_before_creating_record(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -4,6 +4,7 @@ This is a freshness and traceability check, not a business or visual verdict.
 """
 import hashlib
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -192,16 +193,18 @@ def main():
     try:
         directory = ROOT / '.git/codex-antirework'
         directory.mkdir(parents=True, exist_ok=True)
-        # A failed replacement must not silently leave an earlier permit usable.
-        (directory / 'business-preflight.json').unlink(missing_ok=True)
-        patch = Path(args.patch_file).read_text(encoding='utf-8')
-        anchors = json.loads(Path(args.anchors_file).read_text(encoding='utf-8'))
-        validate_patch_targets(patch, args.target, ROOT)
-        record = prepare(patch, args.task_record, anchors, args.target, ROOT, args.reference)
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=directory, delete=False) as out:
-            json.dump(record, out, ensure_ascii=False)
-            name = out.name
-        os.replace(name, directory / 'business-preflight.json')
+        with (directory / 'business-preflight.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # A failed replacement must not silently leave an earlier permit usable.
+            (directory / 'business-preflight.json').unlink(missing_ok=True)
+            patch = Path(args.patch_file).read_text(encoding='utf-8')
+            anchors = json.loads(Path(args.anchors_file).read_text(encoding='utf-8'))
+            validate_patch_targets(patch, args.target, ROOT)
+            record = prepare(patch, args.task_record, anchors, args.target, ROOT, args.reference)
+            with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=directory, delete=False) as out:
+                json.dump(record, out, ensure_ascii=False)
+                name = out.name
+            os.replace(name, directory / 'business-preflight.json')
         print(json.dumps({'status': 'references_and_fingerprints_recorded', 'business_correctness': 'not_determined'}))
     except (OSError, ValueError, TypeError, UnicodeError) as exc:
         print(json.dumps({'status': 'not_recorded', 'reason': str(exc)}, ensure_ascii=False))
