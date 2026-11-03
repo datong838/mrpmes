@@ -35,10 +35,25 @@ class GuardTests(unittest.TestCase):
             output = guard.check(e, root)['hookSpecificOutput']
             self.assertEqual(output['permissionDecision'], 'deny')
             self.assertIn('TaskUnavailable', output['permissionDecisionReason'])
-            with patch.object(guard, 'scan', side_effect=OSError('unavailable')):
+            with patch.object(guard, 'scan_many', side_effect=OSError('unavailable')):
                 output = guard.check(e, root)['hookSpecificOutput']
             self.assertEqual(output['permissionDecision'], 'deny')
             self.assertIn('扫描未完成', output['permissionDecisionReason'])
+
+    def test_multiple_targets_and_keys_are_reported_without_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'docs/产品视觉交互设计/交互原型/src'
+            src.mkdir(parents=True)
+            (src / 'One.jsx').write_text('export default 1')
+            (src / 'Two.jsx').write_text('export default 2')
+            (src / 'App.jsx').write_text("import One from './One';\nimport Two from './Two';\nuseWorkspaceState('key.one:');\nuseWorkspaceSnapshot('key.two:');")
+            e = event(f"*** Update File: {src/'One.jsx'}\n+useWorkspaceState('key.one:')\n*** Update File: {src/'Two.jsx'}\n+useWorkspaceSnapshot('key.two:')\n*** Add File: {src/'Missing.jsx'}")
+            output = guard.check(e, root)['hookSpecificOutput']
+            self.assertEqual(output['permissionDecision'], 'deny')
+            for expected in ('One.jsx', 'Two.jsx', 'Missing.jsx', 'key.one:', 'key.two:', '未检查目标'):
+                self.assertIn(expected, output['permissionDecisionReason'])
+            self.assertFalse((src/'Missing.jsx').exists())
 
     def test_concurrent_turns_are_not_lost_and_pending_delivered_once(self):
         with tempfile.TemporaryDirectory() as tmp:

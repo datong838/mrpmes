@@ -4,7 +4,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from impact_scan import scan
+from impact_scan import scan_many
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
@@ -13,20 +13,29 @@ ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子�
           "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
 
 
-def impact_note(path, root, patch):
+def impact_note(paths, root, patch):
     src = root / 'docs/产品视觉交互设计/交互原型/src'
-    if not path.is_relative_to(src) or not path.is_file():
+    sources = [str(path.relative_to(src)) for path in paths if path.is_relative_to(src)]
+    other_count = len(paths) - len(sources)
+    if not sources:
         return ' 目标尚无可扫描的现有源码；不得推断无影响。'
-    keys = re.findall(r"(?:useWorkspaceSnapshot|useWorkspaceState)\s*\(\s*['\"]([^'\"]{4,})['\"]", patch)
+    keys = list(dict.fromkeys(re.findall(r"(?:useWorkspaceSnapshot|useWorkspaceState)\s*\(\s*['\"]([^'\"]{4,})['\"]", patch)))
     try:
-        result = scan(str(path.relative_to(src)), keys[0] if keys else None, src)
-        imports = result['direct_static_import_candidates']
-        locations = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in imports[:4]]
-        key_hits = result['literal_key_candidates']
-        shared = ['%s:%s' % (x['file'], x['line']) for x in key_hits[:4]]
-        return (' 静态导入候选：' + ('；'.join(locations) if locations else '无静态命中') +
-                ('；共享键候选：' + ('；'.join(shared) if shared else '无静态命中') if keys else '') +
-                '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。')
+        result = scan_many(sources, keys, src)
+        parts = ['%d个非src原型目标未扫描' % other_count] if other_count else []
+        for name, hits in list(result['targets'].items())[:8]:
+            shown = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in hits[:4]]
+            parts.append(name + ' 导入候选：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
+        if len(result['targets']) > 8:
+            parts.append('另有%d个已扫描文件未展示' % (len(result['targets'])-8))
+        if result['not_checked']:
+            parts.append('未检查目标：' + '、'.join(result['not_checked'][:8]) + ('等共%d个' % len(result['not_checked']) if len(result['not_checked'])>8 else ''))
+        for key, hits in list(result['keys'].items())[:8]:
+            shown = ['%s:%s' % (x['file'], x['line']) for x in hits[:4]]
+            parts.append('共享键 ' + key + '：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
+        if len(result['keys']) > 8:
+            parts.append('另有%d个已扫描共享键未展示' % (len(result['keys'])-8))
+        return ' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。'
     except (OSError, ValueError, UnicodeError, TypeError):
         return ' 影响扫描未完成；不得视为无影响。'
 
@@ -52,6 +61,24 @@ def check(event, root=ROOT):
         return {}
     created = set()
     root = root.resolve()
+    product = root / 'docs/产品视觉交互设计/交互原型'
+    product_paths = []
+    for line in patch.splitlines():
+        match = re.match(r'^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$', line)
+        if not match:
+            continue
+        path = Path(match.group(1))
+        if not path.is_absolute():
+            cwd = event.get('cwd')
+            if not isinstance(cwd, str) or not Path(cwd).is_absolute():
+                continue
+            path = Path(cwd) / path
+        path = path.resolve()
+        if path.is_relative_to(product) and path not in product_paths:
+            product_paths.append(path)
+    if product_paths:
+        return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。' + impact_note(product_paths, root, patch)}}
     for line in patch.splitlines():
         for operation in ("Add File", "Update File", "Delete File", "Move to"):
             prefix = "*** " + operation + ": "
@@ -66,10 +93,6 @@ def check(event, root=ROOT):
             path = path.resolve()
             if not path.is_relative_to(root):
                 break
-            if path.is_relative_to(root / 'docs/产品视觉交互设计/交互原型'):
-                return {"hookSpecificOutput": {"hookEventName": kind,
-                        "permissionDecision": "deny", "permissionDecisionReason":
-                        "用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。" + impact_note(path, root, patch)}}
             if operation == "Move to":
                 break
             if operation == "Add File":
