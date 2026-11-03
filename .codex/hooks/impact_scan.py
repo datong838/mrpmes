@@ -30,7 +30,7 @@ def state_key_candidates(text):
 
 def scan_many(sources, keys=(), src=SRC, handoff_fields=()):
     src = src.resolve()
-    targets, missing, reverse = {}, [], {}
+    targets, missing, reverse, texts = {}, [], {}, {}
     for source in dict.fromkeys(sources):
         target = (src / source).resolve()
         if not target.is_relative_to(src) or not target.is_file():
@@ -45,6 +45,7 @@ def scan_many(sources, keys=(), src=SRC, handoff_fields=()):
         if not path.is_file() or not path.resolve().is_relative_to(src) or path.suffix not in ('.js', '.jsx', '.ts', '.tsx', '.mjs'):
             continue
         text = path.read_text(encoding='utf-8')
+        texts[str(path.relative_to(src))] = text
         for match in IMPORT.finditer(text):
             base = (path.parent / match.group(1)).resolve()
             options = [base, *(Path(str(base) + ext) for ext in ('.js', '.jsx', '.ts', '.tsx', '.mjs')),
@@ -65,8 +66,10 @@ def scan_many(sources, keys=(), src=SRC, handoff_fields=()):
         if fields:
             for match in DYNAMIC_STATE_CALL.finditer(text):
                 for field in fields:
-                    if re.search(r'(?:\?\.|\.)\s*' + re.escape(field) + r'\b', match.group(1)):
-                        hit = {'file': str(path.relative_to(src)), 'line': text.count('\n', 0, match.start()) + 1}
+                    receiver = re.match(r'\s*([A-Za-z_$][\w$]*)\s*(?:\?\.|\.)', match.group(1))
+                    if receiver and re.search(r'(?:\?\.|\.)\s*' + re.escape(field) + r'\b', match.group(1)):
+                        hit = {'file': str(path.relative_to(src)), 'line': text.count('\n', 0, match.start()) + 1,
+                               'receiver': receiver.group(1)}
                         if hit not in dynamic_hits[field]:
                             dynamic_hits[field].append(hit)
     entry_paths, alternatives, truncated = {}, {}, {}
@@ -88,9 +91,27 @@ def scan_many(sources, keys=(), src=SRC, handoff_fields=()):
         entry_paths[name] = found[0] if found else None
         alternatives[name] = found[:3]
         truncated[name] = bool(pending) or len(found) > 3
+    handoff_bridges = []
+    for field, hits in dynamic_hits.items():
+        for hit in hits:
+            consumer = (src / hit['file']).resolve()
+            for importer in reverse.get(consumer, []):
+                imported = re.match(r'^import\s+([A-Za-z_$][\w$]*)\s*(?:,|from\b)', importer['import'])
+                importer_text = texts.get(importer['file'], '')
+                if not imported:
+                    continue
+                for key, key_locations in key_hits.items():
+                    if not any(location['file'] == importer['file'] for location in key_locations):
+                        continue
+                    read = re.search(r'\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*useWorkspaceSnapshot\s*\(\s*[\'\"]' + re.escape(key) + r'[\'\"]', importer_text)
+                    if not read:
+                        continue
+                    passed = re.search(r'<\s*' + re.escape(imported.group(1)) + r'\b[^>]*\b' + re.escape(hit['receiver']) + r'\s*=\s*\{\s*' + re.escape(read.group(1)) + r'\s*\}', importer_text, re.DOTALL)
+                    if passed:
+                        handoff_bridges.append({'key': key, 'importer': importer, 'consumer': hit, 'field': field})
     return {'targets': {str(p.relative_to(src)): hits for p, hits in targets.items()}, 'entry_paths': entry_paths,
             'entry_alternatives': alternatives, 'entry_search_truncated': truncated, 'not_checked': missing,
-            'keys': key_hits, 'dynamic_handoff_candidates': dynamic_hits, 'status': 'candidates_only',
+            'keys': key_hits, 'dynamic_handoff_candidates': dynamic_hits, 'handoff_bridges': handoff_bridges, 'status': 'candidates_only',
             'limitations': 'No proof of runtime route, symbol use, dynamic keys, permissions, result or business completeness.'}
 
 

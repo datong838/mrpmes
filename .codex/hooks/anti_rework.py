@@ -91,6 +91,12 @@ def impact_note(paths, root, patch):
                 parts.append('动态交接字段 ' + field + ' 的待核消费者：' + '；'.join(shown) + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
         if fields:
             parts.append('同名交接字段不证明同一对象；须追查具体交接作者、键、权限及结果')
+        for bridge in result['handoff_bridges'][:4]:
+            parts.append('交接桥候选：键 %s → %s:%s 导入 → %s:%s 读取字段 %s（须核属性传递和条件）' %
+                         (bridge['key'], bridge['importer']['file'], bridge['importer']['line'],
+                          bridge['consumer']['file'], bridge['consumer']['line'], bridge['field']))
+        if len(result['handoff_bridges']) > 4:
+            parts.append('另有%d条交接桥候选未展示' % (len(result['handoff_bridges'])-4))
         if keys:
             parts.append('涉及共享状态：改前沿实际办理路径核对当前未保存输入、已保存原值、原结果、下一责任，以及适用的撤权和未知恢复；同屏和消费者须一致')
         return (' ' + '；'.join(parts) + '。仅供定位，须实核挂载成员、动态消费者、权限及原结果；扫描不构成验收。', True)

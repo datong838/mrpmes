@@ -14,6 +14,20 @@ class ImpactTests(unittest.TestCase):
             result = scan_many(['Producer.jsx'], src=src, handoff_fields=['producerKey'])
             self.assertEqual([x['file'] for x in result['dynamic_handoff_candidates']['producerKey']], ['Consumer.jsx'])
             self.assertEqual(result['status'], 'candidates_only')
+
+    def test_shared_offer_reader_importing_dynamic_consumer_forms_candidate_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src / 'Producer.jsx').write_text("useWorkspaceState('quality.offer'); setOffer({producerKey:caseKey});")
+            (src / 'Consumer.jsx').write_text("useWorkspaceSnapshot(offer?.producerKey);")
+            (src / 'Entry.jsx').write_text("import Consumer from './Consumer';\nconst offer=useWorkspaceSnapshot('quality.offer');\nconst mode=useWorkspaceSnapshot('quality.mode');\n<Consumer offer={offer}/>;")
+            (src / 'Unrelated.jsx').write_text("useWorkspaceSnapshot(offer?.producerKey);")
+            result = scan_many(['Producer.jsx'], ['quality.offer', 'quality.mode'], src, ['producerKey'])
+            bridges = result['handoff_bridges']
+            self.assertEqual(len(bridges), 1)
+            self.assertEqual(bridges[0]['importer']['file'], 'Entry.jsx')
+            self.assertEqual(bridges[0]['consumer']['file'], 'Consumer.jsx')
+            self.assertEqual(result['status'], 'candidates_only')
     def test_unchanged_key_via_local_variable_and_reducer(self):
         text = "const caseKey='quality.result:' + raw.id; useWorkspaceState(caseKey, {}); useWorkspaceReducer('quality.task:', reducer, init);"
         self.assertEqual(state_key_candidates(text), ['quality.result:', 'quality.task:'])
