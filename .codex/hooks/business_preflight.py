@@ -13,6 +13,7 @@ from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
 
 REQUIRED = ('entry', 'source', 'downstream', 'permissions', 'exceptions', 'original_result')
+UNKNOWN_RESULT_RE = re.compile(r'未核|待核|未知|未验|不可核|无法确认')
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -106,6 +107,17 @@ def verify(record, patch, targets, root):
         anchor = anchors.get(field)
         if not isinstance(anchor, str) or not anchor.strip() or task_content is None or anchor not in task_content:
             issues.append('task record evidence missing: ' + field)
+    original = anchors.get('original_result')
+    if isinstance(original, str) and UNKNOWN_RESULT_RE.search(original):
+        dependency = record.get('result_dependency')
+        if dependency == 'required':
+            issues.append('本次依赖的原结果片段标为未核或未知，须先核原件')
+        elif dependency == 'independent':
+            reason = record.get('result_independent_reason')
+            if not isinstance(reason, str) or not reason.strip() or task_content is None or reason not in task_content:
+                issues.append('原结果未核且声明不依赖时，须引用任务段内不依赖的具体依据')
+        else:
+            issues.append('原结果片段标为未核或未知，须明确本次是否依赖')
     baselines = record.get('target_baselines')
     if not isinstance(baselines, dict):
         baselines = {}
@@ -178,6 +190,9 @@ def prepare(patch, card, anchors, targets, root, references=()):
               'task_record': str(task_path.relative_to(root)), 'task_section_sha256': hashlib.sha256(content.encode('utf-8')).hexdigest(),
               'task_section': section,
               'task_anchors': anchors, 'target_baselines': baselines, 'reference_baselines': reference_baselines}
+    if isinstance(anchors, dict):
+        record['result_dependency'] = anchors.get('result_dependency')
+        record['result_independent_reason'] = anchors.get('result_independent_reason')
     issues = verify(record, patch, [root / target for target in targets], root)
     if issues:
         raise ValueError('; '.join(issues))

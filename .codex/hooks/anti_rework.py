@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
 from policy import PROTOTYPE_WRITES_PAUSED
-from business_preflight import verify as verify_business_preflight
+from business_preflight import verify as verify_business_preflight, UNKNOWN_RESULT_RE
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
@@ -20,7 +20,7 @@ ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子�
 def original_result_warning(record):
     anchors = record.get('task_anchors', {}) if isinstance(record, dict) else {}
     original = anchors.get('original_result', '') if isinstance(anchors, dict) else ''
-    if isinstance(original, str) and re.search(r'未核|待核|未知|未验|不可核|无法确认', original):
+    if isinstance(original, str) and UNKNOWN_RESULT_RE.search(original):
         return '原结果依据片段含未核、待核或未知等词；不得把片段存在当作原结果已确认。先判断本次是否依赖该原结果；若依赖，须先核原件。'
     return ''
 
