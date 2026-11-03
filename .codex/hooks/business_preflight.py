@@ -13,7 +13,7 @@ from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
 
 REQUIRED = ('entry', 'source', 'downstream', 'permissions', 'exceptions', 'original_result')
-UNKNOWN_RESULT_RE = re.compile(r'未核|待核|未知|未验|不可核|无法确认')
+UNKNOWN_RESULT_RE = re.compile(r'未核|待核|未知|未验|不可核|无法确认|(?<![A-Za-z])(?:unknown|not_observed)(?![A-Za-z])', re.IGNORECASE)
 ROOT = Path(__file__).resolve().parents[2]
 
 

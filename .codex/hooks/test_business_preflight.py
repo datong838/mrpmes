@@ -16,6 +16,13 @@ from business_preflight import REQUIRED, prepare, validate_patch_targets, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_english_unknown_terms_adjacent_to_chinese_are_detected(self):
+        for text in ('开始unknown按原键查', '结果UNKNOWN待确认', 'not_observed按原键查询'):
+            with self.subTest(text=text):
+                self.assertTrue(business_preflight.UNKNOWN_RESULT_RE.search(text))
+                self.assertTrue(anti_rework.original_result_warning({'task_anchors': {'original_result': text}}))
+        self.assertFalse(business_preflight.UNKNOWN_RESULT_RE.search('unknownable'))
+
     def test_unknown_original_requires_dependency_and_independence_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -40,6 +47,11 @@ class BusinessPreflightTests(unittest.TestCase):
             self.assertIn('原结果未核且声明不依赖时，须引用任务段内不依赖的具体依据', verify(record, 'patch', [target], root))
             record['result_independent_reason'] = '本次只改入口，不读取原结果'
             self.assertEqual(verify(record, 'patch', [target], root), [])
+            card.write_text(card.read_text().replace('原结果未核', 'unknown按原键查原结果'))
+            record['task_section_sha256'] = hashlib.sha256(card.read_bytes()).hexdigest()
+            record['task_anchors']['original_result'] = 'unknown按原键查原结果'
+            record['result_dependency'] = 'required'
+            self.assertIn('本次依赖的原结果片段标为未核或未知，须先核原件', verify(record, 'patch', [target], root))
 
     def test_keys_beyond_sixteen_are_bound_and_excessive_input_fails_closed(self):
         from impact_scan import MAX_STATE_KEYS
