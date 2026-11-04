@@ -8,6 +8,7 @@ import fcntl
 import json
 import os
 import re
+import subprocess
 import tempfile
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
@@ -15,6 +16,59 @@ from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STAT
 REQUIRED = ('entry', 'source', 'downstream', 'permissions', 'exceptions', 'original_result')
 UNKNOWN_RESULT_RE = re.compile(r'未核|待核|未知|未验|不可核|无法确认|(?<![A-Za-z])(?:unknown|not_observed)(?![A-Za-z])', re.IGNORECASE)
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def inspect_git_paths(root, names):
+    """Observe index, HEAD and worktree separately; never grant staging permission."""
+    names = sorted(set(names))
+    if not names:
+        return {'available': True, 'head_available': True, 'paths': {}}
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS='0')
+
+    def git(*args):
+        return subprocess.run(['git', '--literal-pathspecs', *args, '--', *names],
+                              cwd=root, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, timeout=5, check=False)
+
+    try:
+        index = git('ls-files', '-z')
+        status = git('status', '--porcelain=v1', '-z', '--no-renames',
+                     '--untracked-files=all', '--ignored=matching')
+        head = git('ls-tree', '-r', '--name-only', '-z', 'HEAD')
+        if index.returncode or status.returncode:
+            raise ValueError('git observation unavailable')
+        decode = lambda data: data.decode('utf-8', errors='surrogateescape')
+        tracked = set(decode(index.stdout).split('\0'))
+        in_head = set(decode(head.stdout).split('\0')) if not head.returncode else set()
+        changes = {entry[3:]: entry[:2] for entry in decode(status.stdout).split('\0') if entry}
+        paths = {}
+        for name in names:
+            code = changes.get(name)
+            if code is None:
+                code = next((value for path, value in changes.items()
+                             if path.endswith('/') and name.startswith(path)), '  ')
+            classification = ('untracked' if code == '??' else 'ignored' if code == '!!'
+                              else 'changed' if code != '  ' else
+                              'clean_tracked' if name in tracked and not head.returncode and name in in_head
+                              else 'unknown')
+            paths[name] = {'index_tracked': name in tracked,
+                           'head_present': name in in_head if not head.returncode else None,
+                           'status': code, 'classification': classification}
+        return {'available': True, 'head_available': not head.returncode, 'paths': paths}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {'available': False, 'head_available': False,
+                'paths': {name: {'classification': 'unknown'} for name in names}}
+
+
+def version_control_summary(record):
+    observed = record.get('version_control', {})
+    paths = observed.get('paths', {})
+    targets = record.get('target_baselines', {})
+    return {'target_git_state': {name: paths.get(name, {'classification': 'unknown'}) for name in targets},
+            'reference_wip_paths': [name for name in record.get('reference_baselines', {})
+                                    if paths.get(name, {}).get('classification') != 'clean_tracked'],
+            'git_observation_available': observed.get('available', False),
+            'staging_notice': '空diff不证明已跟踪；目标与依赖WIP不得整体暂存。此为只读提示，不收窄编辑范围、不授予采用或提交权限。'}
 
 
 def validate_patch_targets(patch, targets, root):
@@ -190,6 +244,7 @@ def prepare(patch, card, anchors, targets, root, references=()):
               'task_record': str(task_path.relative_to(root)), 'task_section_sha256': hashlib.sha256(content.encode('utf-8')).hexdigest(),
               'task_section': section,
               'task_anchors': anchors, 'target_baselines': baselines, 'reference_baselines': reference_baselines}
+    record['version_control'] = inspect_git_paths(root, [*baselines, *reference_baselines])
     if isinstance(anchors, dict):
         record['result_dependency'] = anchors.get('result_dependency')
         record['result_independent_reason'] = anchors.get('result_independent_reason')
@@ -222,7 +277,7 @@ def main():
                 json.dump(record, out, ensure_ascii=False)
                 name = out.name
             os.replace(name, directory / 'business-preflight.json')
-        print(json.dumps({'status': 'references_and_fingerprints_recorded', 'business_correctness': 'not_determined'}))
+        print(json.dumps({'status': 'references_and_fingerprints_recorded', 'business_correctness': 'not_determined', **version_control_summary(record)}, ensure_ascii=False))
     except (OSError, ValueError, TypeError, UnicodeError) as exc:
         print(json.dumps({'status': 'not_recorded', 'reason': str(exc)}, ensure_ascii=False))
         raise SystemExit(1)

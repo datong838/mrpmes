@@ -296,3 +296,66 @@ class BusinessPreflightTests(unittest.TestCase):
             self.assertTrue(verify(record, patch, [root / 'new.jsx'], root))
             record['task_record'] = '../outside.md'
             self.assertTrue(verify(record, patch, [root / 'new.jsx'], root))
+
+
+class GitBaselineObservationTests(unittest.TestCase):
+    def test_real_repository_distinguishes_untracked_from_clean_and_reports_dependency_wip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=root, check=True,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+            git('init', '-q')
+            for name in ('clean[1].jsx', 'dirty.jsx', 'deleted.jsx'):
+                (root / name).write_text('original')
+            (root / '.gitignore').write_text('ignored/\n')
+            git('add', '.')
+            git('-c', 'user.name=Local test', '-c', 'user.email=local@example.invalid',
+                'commit', '-qm', 'baseline')
+            (root / 'dirty.jsx').write_text('existing WIP')
+            (root / 'deleted.jsx').unlink()
+            (root / 'untracked.jsx').write_text('existing untracked WIP')
+            (root / 'staged new.jsx').write_text('new in index only')
+            git('add', '--', 'staged new.jsx')
+            (root / 'ignored').mkdir()
+            (root / 'ignored/file.jsx').write_text('ignored WIP')
+            self.assertEqual(git('diff', '--', 'untracked.jsx').stdout, b'')
+            names = ['clean[1].jsx', 'dirty.jsx', 'deleted.jsx', 'untracked.jsx',
+                     'staged new.jsx', 'ignored/file.jsx', 'absent.jsx']
+            observed = business_preflight.inspect_git_paths(root, names)
+            self.assertTrue(observed['available'])
+            paths = observed['paths']
+            self.assertEqual(paths['clean[1].jsx']['classification'], 'clean_tracked')
+            self.assertEqual(paths['untracked.jsx']['classification'], 'untracked')
+            self.assertFalse(paths['untracked.jsx']['index_tracked'])
+            self.assertFalse(paths['staged new.jsx']['head_present'])
+            self.assertEqual(paths['staged new.jsx']['status'], 'A ')
+            self.assertEqual(paths['dirty.jsx']['status'], ' M')
+            self.assertEqual(paths['deleted.jsx']['status'], ' D')
+            self.assertEqual(paths['ignored/file.jsx']['classification'], 'ignored')
+            self.assertEqual(paths['absent.jsx']['classification'], 'unknown')
+            summary = business_preflight.version_control_summary({
+                'target_baselines': {'untracked.jsx': None},
+                'reference_baselines': {'dirty.jsx': 'hash'}, 'version_control': observed})
+            self.assertEqual(summary['reference_wip_paths'], ['dirty.jsx'])
+            self.assertEqual(summary['target_git_state']['untracked.jsx']['classification'], 'untracked')
+            target = root / 'docs/产品视觉交互设计/交互原型/src/Untracked.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('existing untracked prototype')
+            (root / 'task.md').write_text('START\n' + '\n'.join(REQUIRED) + '\nEND')
+            anchors = {field: field for field in REQUIRED}
+            anchors.update(section_start='START', section_end='END')
+            record = prepare('patch', 'task.md', anchors, [str(target.relative_to(root))],
+                             root, ['dirty.jsx'])
+            prepared = business_preflight.version_control_summary(record)
+            self.assertEqual(prepared['target_git_state'][str(target.relative_to(root))]['classification'],
+                             'untracked')
+            self.assertIn('dirty.jsx', prepared['reference_wip_paths'])
+
+    def test_unavailable_git_is_unknown_without_blocking_visual_edit_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            observed = business_preflight.inspect_git_paths(Path(tmp), ['prototype.jsx'])
+            self.assertFalse(observed['available'])
+            self.assertEqual(observed['paths']['prototype.jsx']['classification'], 'unknown')
