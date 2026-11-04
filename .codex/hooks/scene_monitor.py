@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE_DIR = ROOT / '.git/codex-antirework'
-SESSION = '01a19d45-87d3-7a72-8901-dffdb484b4d5'
+SESSION = '01a1a4cd-1df0-74f2-8237-2507fca5d2cc'
 TAB_ID = '28'
 PROVIDER = 'browser-use:aab5e34a-d2b6-43b9-ae23-5f0e21536574'
 TAB_CALL = re.compile(r"\s*(?:(?:let|const|var)\s+\w+\s*=\s*)?await\s+cua\.getTab\(\s*['\"]28['\"]\s*,\s*\{\s*browser\s*:\s*['\"]iab['\"]\s*\}\s*\)\s*;?\s*")

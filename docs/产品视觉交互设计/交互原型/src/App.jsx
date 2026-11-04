@@ -8,6 +8,7 @@ import ContextHint from './shared/ContextHint';
 import TaskJourneyWorkspace, {TaskContextBar} from './shared/TaskJourneyView';
 import {TaskUnavailable} from './shared/TaskJourney';
 import { readTaskRoute } from './shared/taskRoute';
+const ProviderOperations = lazy(() => import('./domains/providerOperations/ProviderOperations.jsx'));
 const RoleTaskHome = lazy(() => import('./domains/roleTaskHome/RoleTaskHome'));
 const CustomerServiceWorkspace = lazy(() => import('./domains/customerService/CustomerServiceWorkspace'));
 const MasterImportsWorkspace = lazy(() => import('./domains/masterImports/MasterImportsWorkspace'));
@@ -159,6 +160,7 @@ export function App() {
   const visibleTasks=tasks.filter(x=>`${x.id} ${x.product} ${x.process} ${x.resource}`.toLowerCase().includes(search.toLowerCase()));
   const checkIcons={source:Buildings,customer:Users,quality:ShieldCheck,site:Warning};
   const readyAction=()=>open(released?'releaseResult':scenario==='unknown'?'unknown':'release',released?'本次合成释放结果':scenario==='unknown'?'核对原释放结果':'正式释放前的条件核对');
+  if(route==='provider-operations'&&!location.taskUnavailable)return <DesignReviewProvider><Suspense fallback={<div role="status">正在读取服务商工作空间…</div>}><ProviderOperations/></Suspense></DesignReviewProvider>;
   return <DesignReviewProvider><div className={`app-shell ${collapsed?'nav-collapsed':'nav-expanded'}`}>
     <aside className="sidebar" aria-label="主导航">
       <a className="brand" href="#workbench" aria-label="新MES 我的工作"><span className="brand-symbol"><Factory size={23} weight="duotone"/></span>{!collapsed&&<span><strong>新MES</strong><small>制造协同工作空间</small></span>}</a>

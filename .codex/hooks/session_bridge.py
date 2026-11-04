@@ -7,7 +7,7 @@ from progress_mirror import handle
 from completion_gate import check_completion
 from scene_monitor import observe, summary, begin_lookup
 
-SESSION = '01a19d45-87d3-7a72-8901-dffdb484b4d5'
+SESSION = '01a1a4cd-1df0-74f2-8237-2507fca5d2cc'
 
 
 def dispatch(event):
