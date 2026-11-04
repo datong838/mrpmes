@@ -1,4 +1,5 @@
 import {DesignTool} from '../../shared/DesignReviewTools';
+import OnDemandOriginal from './OnDemandOriginal';
 import React from 'react';
 import {lifecycleEvents,readExecutionLifecycle,lifecycleFrame} from './executionLifecycleModel';
 import {projectExecutionLifecycle} from './executionLifecycleState';
@@ -15,9 +16,9 @@ export default function ExecutionLifecycle({start,state:s,dispatch}){
  {c.execution.endedAt&&active.length===0?<><p className="inline-note">本段实际结束与本单占用清空已登记。三项资源的整体认知仍为未知，不能直接承诺给新作业；下一岗按真实产出、耗料、劳动和在手材料分别报工或交接。</p><div className="sources-actions"><a className="button primary" href="#reporting">核对产出要求并办理本单报工</a></div></>:<><label>本次实际办理<select value={s.eventKey} onChange={e=>send({type:'SELECT',key:e.target.value})}>{lifecycleEvents.map(e=><option value={e.key} key={e.key}>{e.label}{s.operations.some(r=>r.eventKey===e.key)?' · 已登记':''}</option>)}</select></label>
  {read.status==='ready'?<div className="lifecycle-plan"><p><strong>{read.source.event.label}</strong> · 实际发生 {at(read.source.event.occurredAt)}，依据原证据登记。</p>{read.source.event.kind==='phase'&&<p>继续保留{read.source.continued.length}项，真实清空{read.source.cleared.length}项，重新取得{read.source.acquired.length}项。不会把旧占用与新占用叠加。</p>}{read.source.employee.state!=='eligible'&&<p>原作业员工当前已离岗。本次只记录原实际结束或清空，不授予新生产资格，也不改原作业员工。</p>}</div>:<p className="sources-alert" role="status">{read.issues?.join(' ')}</p>}
  <label>本次事实说明<textarea maxLength={2000} value={s.reason} onChange={e=>send({type:'CURRENT',reason:e.target.value})}/></label><div className="sources-actions"><button className="button" disabled={read.status!=='ready'} onClick={()=>send({type:'READ'})}>核本次完整原阶段与占用</button></div><label className="sources-confirm"><input type="checkbox" checked={s.ack} disabled={!fresh||read.status!=='ready'||!s.canWrite} onChange={e=>send({type:'ACK',value:e.target.checked})}/>确认只登记这项真实阶段、结束、观察或清空；材料、报工与工资另办</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!s.ack||!s.canWrite||read.status!=='ready'} onClick={()=>send({type:'COMMIT'})}>登记本次实际办理</button><DesignTool title="现场原结果未知注入"><button className="button" disabled={!fresh||!s.ack||!s.canWrite||read.status!=='ready'} onClick={()=>send({type:'COMMIT',unknown:true})}>演示本次办理后结果未知</button></DesignTool></div>
- </>}<details className="sources-original"><summary>核本单当前阶段、原占用与原版本</summary><pre>{JSON.stringify(c,null,2)}</pre></details>
+ </>}<OnDemandOriginal label="核本单当前阶段、原占用与原版本" value={c}/>
  </>}
- {s.canRead&&history.length>0&&<div className="lifecycle-history"><h3>原阶段与清空记录</h3>{history.map(r=><article key={r.id}><strong>{lifecycleEvents.find(e=>e.key===r.eventKey)?.label}</strong><p>{r.business.reason}</p><details className="sources-original"><summary>核本次原办理回执</summary><pre>{JSON.stringify(r,null,2)}</pre></details></article>)}</div>}
+ {s.canRead&&history.length>0&&<div className="lifecycle-history"><h3>原阶段与清空记录</h3>{history.map(r=><article key={r.id}><strong>{lifecycleEvents.find(e=>e.key===r.eventKey)?.label}</strong><p>{r.business.reason}</p><OnDemandOriginal label="核本次原办理回执" value={r}/></article>)}</div>}
  {s.error&&<p className="sources-alert" role="alert">{s.error}</p>}
  </section>;
 }
