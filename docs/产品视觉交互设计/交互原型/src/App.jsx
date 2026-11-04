@@ -111,7 +111,7 @@ function useHash() {
 }
 function Hint({ text, children, className='' }) {
   // Preserve the host stylesheet's nav/grid/timeline wrapper layout.
-  return <ContextHint text={text} className={`hint ${className}`} style={{display:undefined}} anchorToChild>{children}</ContextHint>;
+  return <ContextHint text={text} className={`hint ${className}`} style={{display:undefined}} anchorToChild placement={className==='nav-hint'?'right':undefined}>{children}</ContextHint>;
 }
 
 function IconButton({ icon:Icon,label,onClick,...props }) { return <Hint text={label}><button type="button" className="icon-button" aria-label={label} onClick={onClick} {...props}><Icon size={20}/></button></Hint>; }
