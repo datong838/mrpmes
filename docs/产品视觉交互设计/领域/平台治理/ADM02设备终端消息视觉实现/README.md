@@ -1,5 +1,7 @@
 # ADM02设备终端与内部消息：5身份交互子包
 
+2026-11-04 AT呈现整理（7d03e80a）：登记回执不混当前可用，未来绑定主画布待生效，通知发布/收件均明确排队无送达/已读证据。独立137有限核原LOCAL绑定/合成通知及390宽本人摘要，输出绑定原未知demo-terminal-4保留原输入且仅查询；不新建功能、真实通知或终端服务。案例切换清批准及设计工具遮住关闭的准备问题已记原执行记录AT；全部权限/设备/IAM与六端仍未验。
+
 2026-10-26，独立子包B，交协调者审查。只是既有ADM-02「受控配置导入与终端同步」的设备/消息子任务，不新增第57工作区；先前12身份主资料导入包、ADM01及公共文件保持只读。
 
 默认无参数组件：[TerminalGovernanceWorkspace.jsx](../../../交互原型/src/domains/terminalGovernance/TerminalGovernanceWorkspace.jsx)，使用现有WorkspaceSessionProvider，键`adm02-terminal-governance-v1`。应用寿命内保本包独立合成事实，刷新不承诺持久化。重挂清弹窗/确认/临时错误，不抹原结果、验证消费、消息或未知原键。
