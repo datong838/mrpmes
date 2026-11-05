@@ -24,8 +24,8 @@ export default function ProductionScheduleRelease({snapshot,result,request,revie
  </>:<>
  <div className="sources-actions"><button className="button" onClick={()=>dispatch({type:'READ',context})}>重核本单当前释放条件</button></div>
  {!fresh&&<p className="sources-alert">尚未取得本次完整且未变化的执行读取。即使已经独立批准，也不能直接安排。</p>}
- {body&&<><p>执行读取业务时点 {body.clock.replace('T',' ')} · 有效至 {body.capture.expiresAt.replace('T',' ')}</p>{body.issues.length>0?<div className="sources-alert"><ul>{body.issues.map(x=><li key={x}>{x}</li>)}</ul></div>:<p className="inline-note">本次客户/备库用途、任务及受权范围、原候选批准、当前资源和材料完整集合已核齐；尚未提交正式安排。</p>}
- <details className="sources-original"><summary>核对本次执行读取与原批准范围</summary><pre>{JSON.stringify(body,null,2)}</pre></details></>}
+ {body&&<section aria-label={fresh?'本次执行读取结果':'上次执行读取结果'}><h4>{fresh?'本次执行读取结果':'上次执行读取结果（已非当前条件）'}</h4><p>读取业务时点 {body.clock.replace('T',' ')} · 有效至 {body.capture.expiresAt.replace('T',' ')}</p>{body.issues.length>0?<div className="sources-alert"><ul>{body.issues.map(x=><li key={x}>{x}</li>)}</ul></div>:<p className={fresh?'inline-note':'sources-alert'}>{fresh?'本次客户/备库用途、任务及受权范围、原候选批准、当前资源和材料完整集合已核齐；尚未提交正式安排。':'上次读取时曾核齐客户/备库用途、任务及受权范围、原候选批准、当时资源和材料完整集合；当前条件已变化，请重新读取后再判断本次是否可执行。'}</p>}
+ <details className="sources-original"><summary>核对最近一次执行读取与原批准范围</summary><pre>{JSON.stringify(body,null,2)}</pre></details></section>}
  <label className="sources-confirm"><input type="checkbox" checked={ledger.ack} disabled={!fresh||!body?.complete||!ledger.canRelease} onChange={e=>dispatch({type:'ACK',value:e.target.checked})}/>确认整单生成安排、资源预约和材料预留；不领料、不扣库存、不开工</label><div className="sources-actions"><button className="button primary" disabled={!fresh||!body?.complete||!ledger.ack||!ledger.canRelease} onClick={()=>action(false)}>确认整单排程释放</button><DesignTool title="原结果未知注入"><button className="button" disabled={!fresh||!body?.complete||!ledger.ack||!ledger.canRelease} onClick={()=>action(true)}>演示释放后结果未知</button></DesignTool></div>
  </>}
  {ledger.error&&<p className="sources-alert" role="alert">{ledger.error}</p>}
