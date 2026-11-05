@@ -38,8 +38,11 @@ function Hint({ text, children, className = "" }) {
 }
 function Detail({ title, close, children }) {
   const ref = useRef(null), id = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = document.activeElement, overflow = document.body.style.overflow;
+    const background = ref.current?.closest(".custody-workspace")?.querySelector(".custody-main");
+    const priorInert = background?.getAttribute("inert");
+    if (background) background.setAttribute("inert", "");
     document.body.style.overflow = "hidden";
     const key = (e) => {
       if (e.key === "Escape") {
@@ -61,6 +64,10 @@ function Detail({ title, close, children }) {
     return () => {
       document.body.style.overflow = overflow;
       document.removeEventListener("keydown", key);
+      if (background) {
+        if (priorInert === null) background.removeAttribute("inert");
+        else background.setAttribute("inert", priorInert);
+      }
       if (previous?.isConnected) previous.focus();
     };
   }, [close]);
@@ -95,7 +102,7 @@ export default function ToolingCustodyWorkspace() {
     setPanel("step");
   };
   const evidence = action === "prepare" ? "原expectedReceiverEvidenceRevisionId=DEMO-EXPECTED-RECEIVER-08；sourceNamespace=DEMO-CUSTODY、sourceKey随本次任务固定；maintenanceRequestId/maintenanceId在本非维修分支均为NULL。" : action === "dispatch" ? "原dispatch occurredAt、actualPerson、factEvidenceRevisionId=DEMO-DISPATCH-FACT-08；同transfer/version和control/head/mold版本。" : action === "receive" ? "原transfer+originalDispatchEventId、receive实际人/时点/事实证据；独立确认DEMO-INDEPENDENT-08；responsibilityExceptionRevisionId=NULL；预置王工本人绑定/实际受领材料，不能角色切换代替。" : action === "cancel" ? "原cancellationEvidenceRevisionId=DEMO-CANCEL-08；服务重核仍prepared未发出。取消无custody事件。" : action === "correct" ? "originalEventId为本次原head、originalErrorEvidenceRevisionId=DEMO-ERROR-08、correctionEvidenceRevisionId=DEMO-CORRECTION-08；追加，不重演运输。" : "resolution.mode=existing；原expected control/head、observedPosition、现场confirmation及独立确认DEMO-INDEPENDENT-09；本例originalUnknownKey=NULL、unresolvedTransferId=NULL。bootstrap不在本次实现。";
-  return <div className="custody-workspace"><div className="custody-main" inert={Boolean(panel)}>
+  return <div className="custody-workspace"><div className="custody-main">
  <header className="custody-heading"><div><small>模具工作区 / MOLD-02</small><h1>真实保管、借还与返修交接</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>筹备不是发出；发出不是收到。每条实际腿保留原任务、人员、时点与位置。</p></div></details></div><DesignTool title="模具合成资料边界"><span className="custody-demo">交互原型 · 合成资料</span></DesignTool></header>
  <div className="custody-toolbar"><DesignTool title="模具职责验证"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((r) => <option value={r.id} key={r.id}>{r.name}</option>)}</select></label></DesignTool><span><Info size={16} />接收须由有权本人在专业桌面办理；发出与接收分别记录。</span></div>
  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface custody-route"><Hint text="先看原位置与责任、筹备、真实发出、本人实际接收以及归还/使用后继；不是默认一路成功。"><button type="button" className="custody-route-heading" onClick={() => setPanel("journey")}><ListChecks size={22} /><span><strong>这次交接怎么办</strong><small>全程路线与每步完成证据</small></span></button></Hint><div className="custody-route-steps">{workflow.map((w, i) => <Hint key={w.title} text={`${w.before} 责任：${w.who}。`}><button type="button" className="custody-route-step" onClick={() => showStep(i)}><span>{i + 1}</span><strong>{w.title}</strong></button></Hint>)}</div></section></details>

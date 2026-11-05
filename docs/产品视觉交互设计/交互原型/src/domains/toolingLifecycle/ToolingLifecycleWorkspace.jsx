@@ -38,8 +38,11 @@ function Hint({ text, children, className = "" }) {
 }
 function Detail({ title, close, children }) {
   const ref = useRef(null), id = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = document.activeElement, overflow = document.body.style.overflow;
+    const background = ref.current?.closest(".lifecycle-workspace")?.querySelector(".lifecycle-main");
+    const priorInert = background?.getAttribute("inert");
+    if (background) background.setAttribute("inert", "");
     document.body.style.overflow = "hidden";
     const key = (e) => {
       if (e.key === "Escape") {
@@ -61,6 +64,10 @@ function Detail({ title, close, children }) {
     return () => {
       document.body.style.overflow = overflow;
       document.removeEventListener("keydown", key);
+      if (background) {
+        if (priorInert === null) background.removeAttribute("inert");
+        else background.setAttribute("inert", priorInert);
+      }
       if (previous?.isConnected) previous.focus();
     };
   }, [close]);
@@ -98,7 +105,7 @@ export default function ToolingLifecycleWorkspace() {
   const open = (name, label, text) => <Hint text={text}><button type="button" className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={15} /></button></Hint>;
   const locked = Boolean(c.unknown), planLocked = locked || Boolean(c.request && c.request.state !== "draft");
   const input = (label, value, key, disabled = false) => <label className="lifecycle-field">{label}<input value={value} disabled={locked || disabled} onChange={(e) => edit({ [key]: e.target.value })} /></label>;
-  return <div className="lifecycle-workspace"><div className="lifecycle-main" inert={Boolean(panel)}>
+  return <div className="lifecycle-workspace"><div className="lifecycle-main">
  <header className="lifecycle-heading"><div><small>模具工作区 / MOLD-03</small><h1>使用寿命、维护与受控复用</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>真实作业、技术资格、位置占用和寿命分别记录；维修结束不等恢复生产。</p></div></details></div><DesignTool title="模具合成资料边界"><span className="lifecycle-demo">交互原型 · 合成资料</span></DesignTool></header>
  <div className="lifecycle-toolbar"><DesignTool title="模具职责验证"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((r) => <option value={r.id} key={r.id}>{r.name}</option>)}</select></label></DesignTool><span><Info size={16} />计划批准、实际开工、维修复验与独立恢复分别办理；费用依据不等付款。</span></div>
  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface lifecycle-route"><Hint text="先核原五轴与来源，分申请/批准/实际作业，再走独立复验/恢复或退役，原量费用各自保真。"><button type="button" className="lifecycle-route-heading" onClick={() => setPanel("journey")}><ListChecks size={22} /><span><strong>这件事怎么办</strong><small>先看全程、条件与责任</small></span></button></Hint><div className="lifecycle-route-steps">{workflow.map((w, i) => <Hint key={w.title} text={`${w.before} 责任：${w.who}。`}><button type="button" className="lifecycle-route-step" onClick={() => showStep(i)}><span>{i + 1}</span><strong>{w.title}</strong></button></Hint>)}</div></section></details>

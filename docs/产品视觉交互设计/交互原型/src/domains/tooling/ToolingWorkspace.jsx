@@ -38,8 +38,11 @@ function Hint({ text, children, className = "" }) {
 }
 function Detail({ title, close, children }) {
   const ref = useRef(null), id = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = document.activeElement, overflow = document.body.style.overflow;
+    const background = ref.current?.closest(".tooling-workspace")?.querySelector(".tooling-main");
+    const priorInert = background?.getAttribute("inert");
+    if (background) background.setAttribute("inert", "");
     document.body.style.overflow = "hidden";
     const key = (e) => {
       if (e.key === "Escape") {
@@ -61,6 +64,10 @@ function Detail({ title, close, children }) {
     return () => {
       document.body.style.overflow = overflow;
       document.removeEventListener("keydown", key);
+      if (background) {
+        if (priorInert === null) background.removeAttribute("inert");
+        else background.setAttribute("inert", priorInert);
+      }
       if (previous?.isConnected) previous.focus();
     };
   }, [close]);
@@ -102,7 +109,7 @@ export default function ToolingWorkspace() {
   const locked = Boolean(c.publication), acceptLocked = Boolean(c.acceptance || c.unknown);
   const open = (name, label, text) => <Hint text={text}><button type="button" className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={15} /></button></Hint>;
   const button = (type, label, primary = false) => <Hint text={issue(c, type) || `只模拟本次${label}，不自动派工、接收或付款。`}><button type="button" className={`button ${primary ? "primary" : ""}`} disabled={Boolean(issue(c, type))} onClick={() => commit(type)}>{label}</button></Hint>;
-  return <div className="tooling-workspace"><div className="tooling-main" inert={Boolean(panel)}>
+  return <div className="tooling-workspace"><div className="tooling-main">
  <header className="tooling-heading"><div><small>模具工作区 / MOLD-01</small><h1>模具身份、试模验收与适配</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>它是谁、技术上能否用、实际在哪，以及能否投入现场，各有自己的依据。</p></div></details></div><DesignTool title="模具合成资料边界"><span className="tooling-demo">交互原型 · 合成资料</span></DesignTool></header>
  <div className="tooling-toolbar"><DesignTool title="模具职责验证"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((x) => <option value={x.id} key={x.id}>{x.name}</option>)}</select></label></DesignTool><span><Info size={16} />定义发布、技术验收与本人接收分别核对职责及权限。</span></div>
  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface tooling-route"><Hint text="先看身份/定义、真实资格basis、保管两腿及现场重新核准的完整路线，不把发布当可用。"><button type="button" className="tooling-route-heading" onClick={() => setPanel("journey")}><ListChecks size={22} /><span><strong>这件事怎么办</strong><small>办理前看全程与下一责任</small></span></button></Hint><div className="tooling-route-steps">{route.map((x, i) => <Hint key={x.title} text={`${x.before} 责任：${x.who}。`}><button type="button" className="tooling-route-step" onClick={() => showStep(i)}><span>{i + 1}</span><strong>{x.title}</strong></button></Hint>)}</div></section></details>
