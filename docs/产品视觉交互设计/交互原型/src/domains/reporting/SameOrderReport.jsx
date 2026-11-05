@@ -11,13 +11,7 @@ import {useWorkspaceReducer,useWorkspaceSnapshot,useWorkspaceState} from '../../
 import {readReleasedProduction} from '../productionSources/productionReleasedHandoffModel';
 import {initialSameOrderReport,sameOrderReportReducer,readSameOrderReport,confirmedSameOrderReport,sameReportConditions,sameReportFrame} from './sameOrderReportModel';
 import './sameOrderReport.css';
-function SameReportPresentation({children}){
- const[layout,setLayout]=React.useState('desktop');
- return <section className="same-report-workspace" data-report-layout={layout}>
-  <DesignTool title="报工端形态呈现"><label>报工阅读呈现<select value={layout} onChange={e=>setLayout(e.target.value)}><option value="desktop">专业桌面呈现</option><option value="touch">车间触摸呈现候选</option><option value="mobile">移动任务呈现候选</option></select></label><p>只切换同一任务的排布、字号与触控尺寸，不切账号、岗位、渠道、权限、来源或原结果；换人隔离、扫码、弱网及真实设备条件仍待设计和实证。</p></DesignTool>
-  {children}
- </section>;
-}
+import SameReportPresentation from './ReportPresentation';
 export default function SameOrderReport({production,outputState,order}){
  const releaseLedger=useWorkspaceSnapshot('pln02-release:'+order),inputState=useWorkspaceSnapshot('pln02-inputs:'+order),simulationState=useWorkspaceSnapshot('pln02-simulation:'+order),reviewState=useWorkspaceSnapshot('pln02-review:'+order),handoff=useWorkspaceSnapshot('pln03-released-handoffs:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order),start=useWorkspaceSnapshot('pln04-execution:'+order),life=useWorkspaceSnapshot('pln05-execution-lifecycle:'+order);
  const released=readReleasedProduction({productionSource:production,releaseLedger,inputState,simulationState,reviewState}),ctx={production,outputState,released,handoff,issueState,start,life};
