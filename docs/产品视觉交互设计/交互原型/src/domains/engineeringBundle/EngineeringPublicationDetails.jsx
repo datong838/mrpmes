@@ -20,7 +20,9 @@ export default function EngineeringPublicationDetails({owner,taskView}){
   {view&&<>
    <h4 ref={resultFocus} tabIndex={-1}>产品 {view.summary.productCode} · 已发布资料来源</h4>
    <p role="status">本次发布共有{view.summary.mappingCount}项来源对应，完整数量已核对。{view.summary.currentSource?'当前来源可读。':'当前来源已有变化；以下保留本次发布时的对应记录。'}</p>
+   <details className="eb-publication-category-filter"><summary>按工程资料筛选（当前：{kind==='all'?'全部来源':kinds[kind]}）</summary>
    <div className="eb-publication-filters" role="group" aria-label="按工程资料筛选来源对应"><button disabled={busy} aria-pressed={kind==='all'} onClick={()=>choose('all')}>全部 · {view.summary.mappingCount}项</button>{Object.entries(kinds).map(([key,label])=><button key={key} disabled={busy} aria-pressed={kind===key} onClick={()=>choose(key)}>{label} · {view.summary.mappingCounts[key]}项</button>)}</div>
+   </details>
    <p>{kind==='all'?'全部来源对应':kinds[kind]}共{view.page.total}项；{view.page.total?`当前显示第${view.page.from}至${view.page.to}项`:'此类别没有对应记录'}。</p>
    <div className="emt-table-scroll"><table className="eb-publication-mappings"><caption>本次发布采用的原稿与生成记录</caption><thead><tr><th scope="col">工程内容</th><th scope="col">原稿位置</th><th scope="col">已发布对应</th></tr></thead><tbody>{view.page.rows.map(row=><tr key={row.id}><td>{kinds[row.kind]}</td><td>{roles[row.source.role]}原稿 · 第{row.source.lineNo}行{row.source.parentLineNo!==null&&<small>所属检验分组：原稿第{row.source.parentLineNo}行</small>}</td><td>已建立{kinds[row.kind]}对应<details><summary>查看原稿与发布编号</summary><dl><dt>原稿修订编号</dt><dd>{row.source.draftRevisionId}</dd><dt>原稿行编号</dt><dd>{row.source.lineId}</dd><dt>{kinds[row.kind]}发布编号</dt><dd>{row.target.id}</dd></dl></details></td></tr>)}</tbody></table></div>
    <div className="emt-actions"><button disabled={busy||view.page.from<=1} onClick={()=>read()}>返回所选类别首页</button><button disabled={busy||!view.page.nextCursor} onClick={()=>read(kind,view.page.nextCursor)}>读取下一页来源对应</button><span>共{view.page.total}项，不以本页数量代替总数</span></div>
