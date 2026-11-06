@@ -11,6 +11,12 @@ function useSession() {
   if (!values) throw new Error('WorkspaceSessionProvider is required');
   return values;
 }
+// For navigation into an unmounted workspace: publish the destination view
+// before the browser changes the hash and unmounts the current component.
+export function useWorkspaceNavigationState() {
+  const values = useSession();
+  return (key, value) => values.set(key, value);
+}
 export function useWorkspaceState(key, initialValue) {
   const values = useSession();
   const [value, setValue] = useState(() => values.has(key) ? values.get(key) : typeof initialValue === 'function' ? initialValue() : initialValue);

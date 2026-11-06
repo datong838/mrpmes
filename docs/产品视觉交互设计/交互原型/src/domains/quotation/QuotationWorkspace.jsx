@@ -1,3 +1,5 @@
+import QuoteReviewWorkspace from './QuoteReviewWorkspace';
+import QuoteDraftWorkspace from './QuoteDraftWorkspace';
 import { createPortal } from "react-dom";
 import React, { useState, useEffect, useLayoutEffect, useRef, useId, useCallback } from "react";
 import { X, ArrowRight, Info, ListChecks, Warning, Check } from "@phosphor-icons/react";
@@ -100,6 +102,8 @@ export function ReversalPreparation({ c, field }) {
   return <section className="quote-reversal-preparation"><h3>先明确原接受与本次撤销</h3><div className="quote-compare"><Fact label="本次操作的原接受">{original.id}<small>原价格快照 {original.snapshotId} / 当前接受版本 {original.version}</small></Fact><Fact label="原接受当前尚未撤销">{service ? net.amount + " CNY（原报价basis金额）" : net.quantity + " 支"}<small>{service ? "service_debt：按原金额，无quantity" : "order：按原真实支数，无amount"}</small></Fact></div><div className="quote-form">{service ? field("本次撤销原金额（CNY；最多4位）", "reverseAmount") : field("本次撤销原数量（支；最多6位）", "reverseQuantity")}</div><p className="quote-note">本次将对上述原接受撤销{service ? c.form.reverseAmount + " CNY原basis金额" : c.form.reverseQuantity + "支"}，不是撤销全部接受。原价{original.unitPrice === null ? "为固定总额、无单位价" : original.unitPrice + " CNY/支"}，税口径{original.taxBasis} / 原税率{original.taxRate}保持；按原净/税/毛分量恢复，不按当前价重算或退款。</p><p>当前报价源净剩余 {cap.remaining ?? "未知"}{service ? "元" : "支"}；真实目标独立净剩余 {cap.targetRemaining ?? "未知"}{service ? "元" : "支"}。修改本次数量/金额会清本轮查阅与效力确认，必须重新核本步。</p>{net.zeroClosed && <p className="quote-block">原真实0金额承诺已经闭合，不再重复撤销。</p>}</section>;
 }
 export default function QuotationWorkspace() {
+  const [reviewPreparationOpen,setReviewPreparationOpen]=useWorkspaceState("sales.quote.reviewPreparation.open.v1",false);
+  const [completeDraftOpen,setCompleteDraftOpen]=useWorkspaceState("sales.quote.completeDraft.open.v1",false);
   const [state, dispatch] = useWorkspaceReducer("sales.quotation.workspace.v1", quotationReducer, initialQuotationState), [tab, setTab] = useWorkspaceState("sales.quotation.tab.v1", "task");
   const [panel, setPanel] = useState(null), [action, setAction] = useState("accept"), [step, setStep] = useState(0), [search, setSearch] = useState("");
   const close = useCallback(() => setPanel(null), []);
@@ -115,13 +119,17 @@ export default function QuotationWorkspace() {
   }}>{actions[key][0]}</button></Hint>;
   const open = (name, label, note) => <Hint text={note}><button className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={16} /></button></Hint>;
   const scopeLabel = { active: "未来采用范围有效", retired: "未来采用已退役", superseded: "由相容正式版取代" };
+  if(reviewPreparationOpen)return <><button className="button secondary" onClick={()=>{setReviewPreparationOpen(false);setCompleteDraftOpen(false);}}>返回原报价任务工作区</button><QuoteReviewWorkspace onOpenDraft={()=>{setReviewPreparationOpen(false);setCompleteDraftOpen(true);}}/></>;
+  if(completeDraftOpen)return <><button className="button secondary" onClick={()=>setCompleteDraftOpen(false)}>返回原报价任务工作区</button><button className="button secondary" onClick={()=>setReviewPreparationOpen(true)}>查看同稿审价发布准备</button><QuoteDraftWorkspace/></>;
   return <div className="quote-workspace"><div className="quote-main" inert={!!panel}>
- <header className="quote-heading"><div><small>销售 / SAL-02 · 报价编制与审价</small><h1>价格讲清楚，接受留原据</h1><p>报价、独立审价、正式发布、客户接受与订单承诺分别成事实。</p></div><span className="quote-demo">交互原型 · 独立合成资料</span></header>
+ <header className="quote-heading"><div><small>销售 / SAL-02 · 报价编制与审价</small><h1>报价与审价</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>报价、独立审价、正式发布、客户接受与订单承诺分别成事实。</p></div></details></div><span className="quote-demo">交互原型 · 独立合成资料</span></header>
+ <section className="surface"><h2>完整报价编制与修订</h2><p>沿准确全文和原作者保存，待补价格不补0，修订核旧版摘要；原件与独立审价分责。</p><button className="button secondary" onClick={()=>setCompleteDraftOpen(true)}>进入完整报价草稿</button></section>
+ <section className="surface"><h2>同稿审价与发布准备</h2><p>读原编制已收到的完整报价，核待补价与条件，按同一固定稿交独立责任。</p><button className="button secondary" onClick={()=>setReviewPreparationOpen(true)}>进入同稿审价发布准备</button></section>
  <div className="quote-toolbar"><label className="quote-field">本次演示责任<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><p><Info size={18} />朱琳是原作者；当前登录/发布人不会替换原quotedAt的作者身份。演示角色不授真实准入。</p></div>
- <section className="surface quote-route"><Hint text="把一件报价从整理到后续变化完整看清：报价口径→独立审价→正式发布→客户真实接受→受控变化。"><button className="quote-route-heading" onClick={() => setPanel("journey")}><ListChecks size={24} /><span><strong>办理前先看完整路线</strong><small>责任 · 原件 · 本步效力 · 后继</small></span></button></Hint><div className="quote-route-steps">{route.map(([title, before, after], i) => <Hint key={title} text={before + " " + after}><button onClick={() => {
+ <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface quote-route"><Hint text="把一件报价从整理到后续变化完整看清：报价口径→独立审价→正式发布→客户真实接受→受控变化。"><button className="quote-route-heading" onClick={() => setPanel("journey")}><ListChecks size={24} /><span><strong>办理前先看完整路线</strong><small>责任 · 原件 · 本步效力 · 后继</small></span></button></Hint><div className="quote-route-steps">{route.map(([title, before, after], i) => <Hint key={title} text={before + " " + after}><button onClick={() => {
     setStep(i);
     setPanel("step");
-  }}><span>{i + 1}</span>{title}</button></Hint>)}</div></section>
+  }}><span>{i + 1}</span>{title}</button></Hint>)}</div></section></details>
  <div className="quote-layout"><aside className="surface quote-queue"><h2>报价任务</h2><label className="quote-field">查找客户或办理事项<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="接受、调价、原回执…" /></label><p>各案例有独立已完成原件，不依其它工作区状态。</p>{tasks.filter((t) => t.title.includes(search)).map((t) => <Hint key={t.id} text={t.title + "：按原版本与明确角色办理，只完成本步，不扩大到订单或财务效果。"}><button className={"quote-task" + (c.id === t.id ? " selected" : "")} onClick={() => {
     dispatch({ type: "select", id: t.id });
     setTab("task");
@@ -149,7 +157,7 @@ export default function QuotationWorkspace() {
  {panel && <Detail title={panel === "action" ? actions[action][0] : panel === "result" ? "本步实际结果" : panel === "journey" ? "报价整件事办理路线" : panel === "step" ? route[step][0] : panel === "unknown" ? "原键查询与恢复" : panel === "approval" ? "原审价报告与独立批准" : panel === "handoff" ? "下一责任与实际边界" : panel === "precision" ? "原价格与价税分量" : "本次准确来源与准入"} close={close}>
  {panel === "journey" && route.map(([title, before, after], i) => <section className="quote-route-detail" key={title}><h3>{i + 1}. {title}</h3><p>{before}</p><p className="quote-note">{after}</p></section>)}
  {panel === "step" && <><p>{route[step][1]}</p><p className="quote-note">{route[step][2]}</p><button className="button secondary" onClick={() => setPanel("journey")}>展开全部路线</button></>}
- {panel === "source" && <><dl className="quote-source"><dt>固定对象</dt><dd>客户MY-001 / A法人 / CNY / 原报价R5与全部真实行；不是全租户扫描。</dd><dt>原作者</dt><dd>{c.authorAtQuote} / {f.quotedAt}，今天发布人权限独立。</dd><dt>当前完整源</dt><dd>{c.sourceComplete ? "本任务具名全部原件已备" : "缺页/无权，不能把容量当0"}；全接受/反向/计费绑定及释放都要核。</dd><dt>原批准</dt><dd>{c.approval?.id || "当前动作有独立具名来源/范围原件；任意新草稿没有批准，不临时生成"}。</dd><dt>当前范围</dt><dd>{scopeLabel[c.scopeState]} / capacity版{c.capacityVersion}；原报告不能替今天许可。</dd><dt>执行责任</dt><dd>9个interactive_main＋工艺条款interactive_subtask，logical未明示具体端许可，不推任意设备/移动写权。</dd></dl><p>原件、ACL、当前guard和批准在可信服务；页面只读投影不授执行，不把本地勾选当真实批准。</p></>}
+ {panel === "source" && <><dl className="quote-source"><dt>本次报价单</dt><dd>客户MY-001 / A法人 / CNY / 原报价R5与全部真实行；不是全租户扫描。</dd><dt>原作者</dt><dd>{c.authorAtQuote} / {f.quotedAt}，今天发布人权限独立。</dd><dt>当前完整源</dt><dd>{c.sourceComplete ? "本任务具名全部原件已备" : "缺页/无权，不能把容量当0"}；全接受/反向/计费绑定及释放都要核。</dd><dt>原批准</dt><dd>{c.approval?.id || "当前动作有独立具名来源/范围原件；任意新草稿没有批准，不临时生成"}。</dd><dt>当前范围</dt><dd>{scopeLabel[c.scopeState]} / capacity版{c.capacityVersion}；原报告不能替今天许可。</dd><dt>执行责任</dt><dd>9个interactive_main＋工艺条款interactive_subtask，logical未明示具体端许可，不推任意设备/移动写权。</dd></dl><p>原件、ACL、当前guard和批准在可信服务；页面只读投影不授执行，不把本地勾选当真实批准。</p></>}
  {panel === "approval" && <>{c.approval ? <dl className="quote-source"><dt>准确原修订</dt><dd>草稿R{c.approval.version}</dd><dt>完整报告</dt><dd>{c.approval.report}</dd><dt>原依赖</dt><dd>{c.approval.dependency}</dd><dt>独立批准</dt><dd>{c.approval.id} / {c.approval.reviewer}</dd></dl> : <p>该任意编制稿没有已完成独立审价/批准；可保存和修订，发布会阻断。正常发布由独立已批R7任务演示。</p>}<p>审价不是客户接受；换价/税/币/时间/作者或完整行后，须重走真实报告和独立批准，不只换标签。</p></>}
  {panel === "precision" && <><p>单位价32.12345678按8位保留，数量按6位，金额4位。此合成案例注册舍入政策以已舍入金额basis计税并保净/税/毛守恒，不宣称平台统一企业算法。</p><p>原订单接受40支快照：净1284.9383 / 税167.0420 / 毛1451.9803。反向按原snapshot分量，最终一笔吸收原尾差；原scope退役也不抹原snapshot。</p><p>fixed_unit原金额容量不适用NULL；manual_total/service量容量NULL。真实0价/0额要原证据，pending不0，masked也不NULL或0。</p></>}
  {panel === "unknown" && <><p>{c.unknown?.key}</p><p>{c.unknown?.input}</p><button className="button" onClick={() => dispatch({ type: "query" })}>查询原发布签收</button><p role="status">已查{c.unknown?.queries || 0}次，仍UNKNOWN，不再发布第二份报价。</p></>}

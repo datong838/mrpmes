@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
 
@@ -69,6 +70,27 @@ def version_control_summary(record):
                                     if paths.get(name, {}).get('classification') != 'clean_tracked'],
             'git_observation_available': observed.get('available', False),
             'staging_notice': '空diff不证明已跟踪；目标与依赖WIP不得整体暂存。此为只读提示，不收窄编辑范围、不授予采用或提交权限。'}
+
+
+def archive_preflight(directory, record, kind):
+    """Retain local evidence; an archived record never authorizes a patch."""
+    event = {'recorded_at_utc': datetime.now(timezone.utc).isoformat(),
+             'kind': kind, 'record': record}
+    with (directory / 'business-preflight-history.jsonl').open('a', encoding='utf-8') as out:
+        out.write(json.dumps(event, ensure_ascii=False) + '\n')
+        out.flush()
+        os.fsync(out.fileno())
+
+
+def preflight_summary(record):
+    references = sorted(record['reference_baselines'])
+    return {'status': 'references_and_fingerprints_recorded',
+            **version_control_summary(record),
+            'business_correctness': 'not_determined',
+            'reference_paths': references[:20],
+            'reference_count': len(references),
+            'references_truncated': len(references) > 20,
+            'next_check': '写入前逐项核消费者与选择器实际作用范围；指纹登记和静态引用不证明业务或视觉正确。'}
 
 
 def validate_patch_targets(patch, targets, root):
@@ -268,16 +290,25 @@ def main():
         with (directory / 'business-preflight.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             # A failed replacement must not silently leave an earlier permit usable.
-            (directory / 'business-preflight.json').unlink(missing_ok=True)
+            current = directory / 'business-preflight.json'
+            old_record = None
+            if current.exists():
+                try:
+                    old_record = json.loads(current.read_text(encoding='utf-8'))
+                finally:
+                    current.unlink(missing_ok=True)
+            if old_record is not None:
+                archive_preflight(directory, old_record, 'superseded')
             patch = Path(args.patch_file).read_text(encoding='utf-8')
             anchors = json.loads(Path(args.anchors_file).read_text(encoding='utf-8'))
             validate_patch_targets(patch, args.target, ROOT)
             record = prepare(patch, args.task_record, anchors, args.target, ROOT, args.reference)
+            archive_preflight(directory, record, 'prepared')
             with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=directory, delete=False) as out:
                 json.dump(record, out, ensure_ascii=False)
                 name = out.name
             os.replace(name, directory / 'business-preflight.json')
-        print(json.dumps({'status': 'references_and_fingerprints_recorded', 'business_correctness': 'not_determined', **version_control_summary(record)}, ensure_ascii=False))
+        print(json.dumps(preflight_summary(record), ensure_ascii=False))
     except (OSError, ValueError, TypeError, UnicodeError) as exc:
         print(json.dumps({'status': 'not_recorded', 'reason': str(exc)}, ensure_ascii=False))
         raise SystemExit(1)

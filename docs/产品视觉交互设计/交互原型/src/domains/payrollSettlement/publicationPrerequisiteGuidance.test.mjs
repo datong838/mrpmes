@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import * as w from '../payrollCalculation/payrollCase.mjs';import {assertPublicationParentGuidance} from './publicationPrerequisiteGuidance.mjs';
+test('absent and unexecuted wage gives an actual return route, never makes a parent',()=>{assert.throws(()=>assertPublicationParentGuidance(()=>null),/先返回工资来源与草算/);const s=w.createPayrollCase();assert.throws(()=>assertPublicationParentGuidance(()=>s),/尚无已核实/);});
+test('unknown wage stays original-key recovery before publication then actual lookup permits normal guard',async()=>{let s=w.createPayrollCase();s=await w.executePayrollCase(s,await w.preparePayrollCase(s,w.initialPayrollCaseInput(s)),{loseResponse:true});assert.throws(()=>assertPublicationParentGuidance(()=>s),/工资结果待核实.*核实原回执/);s=w.lookupPayrollCase(s,s.attempts[0].key);assert.doesNotThrow(()=>assertPublicationParentGuidance(()=>s));});

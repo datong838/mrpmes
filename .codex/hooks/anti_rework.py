@@ -7,13 +7,15 @@ import shlex
 import sys
 from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
-from policy import PROTOTYPE_WRITES_PAUSED
+from policy import PROTOTYPE_WRITES_PAUSED, local_frontend_path
 from business_preflight import verify as verify_business_preflight, UNKNOWN_RESULT_RE
 
 ROOT = Path(__file__).resolve().parents[2]
 ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
           "当前仅交付客户演示的合成LOCAL视觉稿和动态HTML交互稿；"
-          "用户要求先完成防返工机制，明确批准前暂停产品页面和交互稿改动；正式开发须另行明确授权，五个旧模块继续暂停。"
+          "用户已授权继续合成LOCAL产品视觉与交互稿设计，但不授权功能开发；仅调整视觉、布局、文案和交互呈现，不新增或修改业务功能和办理逻辑。"
+          "技术锁按合成LOCAL前端范围及精确补丁前置检查执行，不按业务案例或九个CSS枚举；路径与指纹不证明纯视觉，须核实际副作用。"
+          "正式开发、业务逻辑改动及真实服务仍未授权，五个旧模块继续暂停。"
           "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
 
 
@@ -138,7 +140,7 @@ def impact_note(paths, root, patch):
         for name, hits in list(result['targets'].items())[:8]:
             shown = ['%s:%s (%s)' % (x['file'], x['line'], x['import']) for x in hits[:4]]
             parts.append(name + ' 导入候选：' + ('；'.join(shown) if shown else '无静态命中') + ('（其余%d处未展示）' % (len(hits)-4) if len(hits)>4 else ''))
-            source_text = (src / name).read_text(encoding='utf-8')
+            source_text = (src / name).read_text(encoding='utf-8') if (src / name).is_file() else ''
             default_component = re.search(r'\bexport\s+default\s+function\s+([A-Za-z_$][\w$]*)\s*\(', source_text)
             if default_component:
                 direct_defaults = [x for x in hits if re.match(r'^import\s+[A-Za-z_$][\w$]*\s*(?:,|from\b)', x['import'])]
@@ -195,9 +197,9 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         tool_input = event.get("tool_input")
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
         cwd = tool_input.get('workdir', event.get('cwd')) if isinstance(tool_input, dict) else None
-        if product_paused and plain_shell_product_write(command, root, cwd):
+        if plain_shell_product_write(command, root, cwd):
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
-                    'permissionDecisionReason': '用户已暂停产品改动；该直接写命令目标涉及原型目录，当前禁止执行。'}}
+                    'permissionDecisionReason': '视觉设计已获授权，但当前产品技术锁仍开启；该直接写命令涉及原型目录，须先确定视觉任务写界并通过前置检查。功能开发未获授权。'}}
         if isinstance(command, str) and '<<' not in command and re.search(r"(?m)^\s*status=\$\?\s*(?:#.*)?$", command):
             return {"hookSpecificOutput": {"hookEventName": kind, "additionalContext":
                     "检测到独立的 status=$? 赋值：zsh 中 status 只读。先核本次实际 shell；若为 zsh，改用任务专用变量并保留原退出码。"}}
@@ -233,9 +235,13 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         else:
             outside_paths.append(path)
     if product_paths:
+        frontend_patch = all(local_frontend_path(path, root) for op, path in product_operations)
         if product_paused:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
-                    'permissionDecisionReason': '用户已暂停产品改动：须先完成机制并取得用户明确批准。此补丁涉及产品原型目录，当前禁止执行。暂停期间未执行影响扫描，不得据此推断无影响。'}}
+                    'permissionDecisionReason': '用户暂停中的产品技术锁仍开启；未执行影响扫描，不得据此推断无影响。'}}
+        if not frontend_patch:
+            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
+                    'permissionDecisionReason': '该补丁超出合成LOCAL前端写界，产品技术锁仍开启；服务、数据库、部署与依赖配置不因视觉授权放开。请处理本补丁范围，不据此停止整体Goal。'}}
         if outside_paths:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '补丁同时涉及原型内外文件，前置基线未覆盖全部目标；请先核各自原件，分别检查。当前门禁不支持跨范围移动。'}}
@@ -250,7 +256,7 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         if not checked:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
                     'permissionDecisionReason': '产品补丁前置影响扫描未完成，请先修复检查并核对。' + note}}
-        return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext': '产品补丁前置影响候选：' + note + (' ' + warning if warning else '')}}
+        return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext': '产品补丁前置影响候选：' + note + (' ' + warning if warning else '') + ' 本次只通过路径与前置一致性检查；须人工核完整差异、实际网络/持久化、业务逻辑、权限及原结果，不能以文件类型或通过门禁代替视觉授权边界判断。'}}
     for line in patch.splitlines():
         for operation in ("Add File", "Update File", "Delete File", "Move to"):
             prefix = "*** " + operation + ": "

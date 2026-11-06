@@ -16,6 +16,7 @@ export default function PayrollReportDefinitionCandidatePanel({declaredInputs,re
  });
  const [frame,setFrame]=useState(owner.initial),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[loseResponse,setLoseResponse]=useState(false);
+ const [handoffOpen,setHandoffOpen]=useState(false);
  const [opened,setOpened]=useState(null),[page,setPage]=useState(0),[,refresh]=useState(0);
  if(owner.error) return <section className="report-definition-candidate" aria-label="报表定义候选材料不足"><h2>先准备报表定义材料</h2><p role="alert">{owner.error}</p><p>请报表定义维护岗提供具名的数据集与模板声明全文。当前没有可办理的本地候选会话。</p></section>;
  let view;
@@ -24,9 +25,10 @@ export default function PayrollReportDefinitionCandidatePanel({declaredInputs,re
  const permissions=owner.current().permissions;
  const canPrepare=readable&&permissions.sourceRead&&permissions.localSave&&view.registryReady!==false;
  const run=async action=>{if(busy)return;setBusy(true);setError('');try{setFrame(await action());}catch(e){setError(e.message);}finally{setBusy(false);refresh(n=>n+1);}};
- const transition=action=>{if(busy)return;setError('');setOpened(null);setPage(0);try{C.transitionPayrollReportDefinitionCandidateSource(owner.current(),action);}catch(e){setError(e.message);}refresh(n=>n+1);};
+ const transition=action=>{if(busy)return;setError('');setOpened(null);setHandoffOpen(false);setPage(0);try{C.transitionPayrollReportDefinitionCandidateSource(owner.current(),action);}catch(e){setError(e.message);}refresh(n=>n+1);};
  let original=null,originalError='';
  if(opened&&!busy){try{original=C.payrollReportDefinitionCandidateOriginal(frame,opened.key,opened.full);}catch(e){originalError=e.message;}}
+ let handoff=null,handoffError='';if(handoffOpen&&!busy){try{handoff=C.payrollReportDefinitionCandidateHandoff(frame);}catch(e){handoffError=e.message;}}
  const text=original?JSON.stringify(original,null,2):'',pageCount=Math.max(1,Math.ceil(text.length/5000)),currentPage=Math.min(page,pageCount-1);
  const open=(key,full)=>{setOpened({key,full});setPage(0);};
  return <section className="report-definition-candidate" aria-label="报表定义本地候选办理">
@@ -45,6 +47,7 @@ export default function PayrollReportDefinitionCandidatePanel({declaredInputs,re
    </section>
    <section aria-label="本会话保存记录"><h3>保存记录与恢复</h3>{!view.attempts.length?<p>尚无保存记录。</p>:<ul>{view.attempts.map(a=><li key={a.key}><strong>{a.kind==='dataset'?'数据集':'模板'} · {a.status==='unknown'?'结果未知':a.status==='saved'?'候选已保存':'未保存'}</strong><p className="definition-key">{a.key}</p><div className="definition-controls">{a.status==='unknown'&&<button disabled={busy} onClick={()=>run(()=>C.lookupPayrollReportDefinitionCandidate(frame,a.key))}>查询原键结果</button>}<button disabled={busy} onClick={()=>open(a.key,false)}>查看原结果</button><button disabled={busy||!permissions.sourceRead} onClick={()=>open(a.key,true)}>读取完整候选原件</button></div></li>)}</ul>}</section>
   </>}
+  <section aria-label="候选交接资料"><h3>交接下一岗位</h3><p>本会话两份候选保存后，可核对交接资料。交接资料不代表接收方已受理，也不产生正式草稿或批准。</p><button disabled={busy||!readable||!permissions.sourceRead||unknown} onClick={()=>setHandoffOpen(true)}>核对本次交接资料</button>{handoffError&&<p role="status">{handoffError}</p>}{handoff&&<><p>资料待补齐，由报表定义维护岗与公共平台维护岗继续核实际来源、登记和受理结果。</p><ul>{handoff.candidates.map(c=><li key={c.localKey}>{c.kind==='dataset'?'数据集':'模板'} · {c.localKey}<br/>候选原件摘要：{c.document.digest}</li>)}</ul><p>办理时须区分草稿编号与真正生成的定义版本编号，不能把候选编号填作正式结果。</p><details><summary>交接原件与未完责任</summary><pre tabIndex={0}>{JSON.stringify(handoff,null,2)}</pre></details></>}</section>
   {opened&&!busy&&<section aria-label="候选原件阅读"><h3>{opened.full?'完整候选原件':'原结果'}</h3><p className="definition-key">{opened.key}</p>{originalError?<p role="status">{originalError}。请联系报表定义维护岗核对当前读取职责，恢复后再显式读取。</p>:<><p>第 {currentPage+1} / {pageCount} 段，共 {text.length} 字符。{opened.full?'全文分段展示，包含全部保存输入与原件摘要。':'仅展示原提议与结果，不含声明全文和候选文档。'}</p><div className="definition-controls"><button disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>上一段</button><button disabled={currentPage+1>=pageCount} onClick={()=>setPage(currentPage+1)}>下一段</button></div><pre tabIndex={0}>{text.slice(currentPage*5000,(currentPage+1)*5000)}</pre></>}<button onClick={()=>setOpened(null)}>关闭原件</button></section>}
  </section>;
 }

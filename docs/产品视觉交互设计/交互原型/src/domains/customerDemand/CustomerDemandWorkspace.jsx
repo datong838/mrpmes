@@ -1,10 +1,14 @@
 import { createPortal } from "react-dom";
+import DemandDraftWorkspace from "./DemandDraftWorkspace.jsx";
+import DemandImportWorkspace from "./DemandImportWorkspace.jsx";
+import PartnerDraftWorkspace from "./PartnerDraftWorkspace.jsx";
+import DemandAuthorizationWorkspace from "./DemandAuthorizationWorkspace.jsx";
+import DemandNetLedgerWorkspace from "./DemandNetLedgerWorkspace.jsx";
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useId } from "react";
 import { ArrowRight, Info, X, ListChecks, Warning, Check } from "@phosphor-icons/react";
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { actions, roles, kinds, tasks, route, initialDemandState, demandReducer, current, totals, payload, queueStatus, issue } from "./demandModel";
 import "./customerDemand.css";
-import { DesignTool } from "../../shared/DesignReviewTools";
 let closeDemandTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);
@@ -100,6 +104,11 @@ export default function CustomerDemandWorkspace() {
   const [tab, setTab] = useWorkspaceState("customer.demand.tab.v1", "task");
   const [panel, setPanel] = useState(null), [selectedAction, setSelectedAction] = useState("convert"), [step, setStep] = useState(0), [filter, setFilter] = useState("");
   const close = useCallback(() => setPanel(null), []);
+  const [netOpen, setNetOpen] = useWorkspaceState("customer.demand.net.open.v1", false);
+  const [authorizationOpen, setAuthorizationOpen] = useWorkspaceState("customer.demand.authorization.open.v1", false);
+  const [partnerOpen, setPartnerOpen] = useWorkspaceState("customer.partner.full.open.v1", false);
+  const [importOpen, setImportOpen] = useWorkspaceState("customer.demand.import.open.v1", false);
+  const [fullOpen, setFullOpen] = useWorkspaceState("customer.demand.full.open.v1", false);
   useLayoutEffect(() => {
     dispatch({ type: "mount" });
   }, [dispatch]);
@@ -116,13 +125,25 @@ export default function CustomerDemandWorkspace() {
   }}>{actions[key].label}</button></Hint>;
   const open = (name, label, note) => <Hint text={note}><button type="button" className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={16} /></button></Hint>;
   const partner = task.group === "partner", importing = task.group === "import";
+  if (netOpen) return <div><button className="cdraft-entry-button" onClick={() => setNetOpen(false)}>返回原客户需求与转单工作区</button><DemandNetLedgerWorkspace /></div>;
+  if (authorizationOpen) return <div><button className="cdraft-entry-button" onClick={() => setAuthorizationOpen(false)}>返回原客户需求与转单工作区</button><button className="cdraft-entry-button" onClick={() => { setAuthorizationOpen(false); setNetOpen(true); }}>查看独立完整净量样张</button><DemandAuthorizationWorkspace onOpenDraft={() => { setAuthorizationOpen(false); setFullOpen(true); }} /></div>;
+  if (partnerOpen) return <div><button className="cdraft-entry-button" onClick={() => setPartnerOpen(false)}>返回原客户需求与转单工作区</button><PartnerDraftWorkspace /></div>;
+  if (importOpen) return <div><button className="cdraft-entry-button" onClick={() => setImportOpen(false)}>返回原客户需求与转单工作区</button><DemandImportWorkspace /></div>;
+  if (fullOpen) return <div><button className="cdraft-entry-button" onClick={() => setFullOpen(false)}>返回原客户需求与转单工作区</button><DemandDraftWorkspace /></div>;
   return <div className="cdemand-workspace"><div className="cdemand-main" inert={!!panel}>
-  <header className="cdemand-heading"><div><small>销售 / SAL-01 · 客户与需求池</small><h1>把需求说清，再把每一支转对</h1><p>需求、客户主档、转单和订单承诺，分别完成各自责任。</p></div><DesignTool title="客户需求交付边界"><span className="cdemand-demo">交互原型 · 独立合成资料</span><p>当前只使用独立合成任务，未连接真实业务。来源与批准分别按原任务保留；AI组件欠项仍在TD-AI-UI-20261106-01，不将人工办理或固定样张算作AI代做。</p></DesignTool></header>
+  <header className="cdemand-heading"><div><small>销售 / SAL-01 · 客户与需求池</small><h1>客户需求</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>需求、客户主档、转单和订单承诺，分别完成各自责任。</p></div></details></div><DesignTool title="客户需求交付边界"><span className="cdemand-demo">交互原型 · 独立合成资料</span><p>当前只使用独立合成任务，未连接真实业务。来源与批准分别按原任务保留；AI组件欠项仍在TD-AI-UI-20261106-01，不将人工办理或固定样张算作AI代做。</p></DesignTool></header>
+  <details className="product-full-guide"><summary>专项资料与完整样张（5项）</summary><p>按需查看以下独立事项；各自保留原件与结果，不与当前任务互相补作完成。</p>
+  <section className="surface cdemand-object"><h2>完整正反腿与净量核对</h2><p>用独立本地四表样张核历史转换、反向、关闭重开与完整性，缺来源不补0。</p><button className="cdraft-entry-button" onClick={() => setNetOpen(true)}>进入完整净量核对样张</button></section>
+  <section className="surface cdemand-object"><h2>需求授权与转单接续</h2><p>从同一已收需求稿核固定原件、完整报告与独立批准，再接正式需求及净余量。</p><button className="cdraft-entry-button" onClick={() => setAuthorizationOpen(true)}>进入需求授权准备接续</button></section>
+  <section className="surface cdemand-object"><h2>伙伴主档完整草稿</h2><p>新增与变更已有伙伴分别编制，完整核角色、币种、账期和来源，保每次原稿。</p><button className="cdraft-entry-button" onClick={() => setPartnerOpen(true)}>进入伙伴主档完整草稿</button></section>
+  <section className="surface cdemand-object"><h2>需求完整文件预览</h2><p>读取固定CSV和模板，检查全部行、重复冲突及单位，再回看同一冻结结果全部页。</p><button className="cdraft-entry-button" onClick={() => setImportOpen(true)}>进入需求完整导入预览</button></section>
+  <section className="surface cdemand-object"><h2>编制完整需求草稿</h2><p>另建独立原件事项，完整处理六种用途、来源、准确输入与原键恢复；本页原演示任务和已存记录保留。</p><button className="cdraft-entry-button" onClick={() => setFullOpen(true)}>进入完整需求草稿接续</button></section>
+  </details>
   <p className="cdemand-note">当前办理岗位：{roles.find((r) => r.id === c.role)?.label}。主档用途不代替信用、客户权源或供应资格。</p><DesignTool title="客户需求岗位验证"><div className="cdemand-toolbar"><label className="cdemand-field">当前演示责任<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label><p><Info size={18} />切换演示责任不授真实权限；主档角色不等信用、客户权源或供应资格。</p></div></DesignTool>
-  <section className="surface cdemand-route"><Hint text="先了解整件事：辨明用途→完整草稿/来源→真实批准形成需求→按净剩余转单→订单岗承接。伙伴主档是受控前置子任务。"><button className="cdemand-route-heading" onClick={() => setPanel("journey")}><ListChecks size={24} /><span><strong>办理前，先看完整路线</strong><small>每步做什么、谁接手、什么才算完成</small></span></button></Hint><div className="cdemand-route-steps">{route.map((r, i) => <Hint key={r.title} text={r.before + " " + r.after}><button onClick={() => {
+  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface cdemand-route"><Hint text="先了解整件事：辨明用途→完整草稿/来源→真实批准形成需求→按净剩余转单→订单岗承接。伙伴主档是受控前置子任务。"><button className="cdemand-route-heading" onClick={() => setPanel("journey")}><ListChecks size={24} /><span><strong>办理前，先看完整路线</strong><small>每步做什么、谁接手、什么才算完成</small></span></button></Hint><div className="cdemand-route-steps">{route.map((r, i) => <Hint key={r.title} text={r.before + " " + r.after}><button onClick={() => {
     setStep(i);
     setPanel("step");
-  }}><span>{i + 1}</span>{r.title}</button></Hint>)}</div></section>
+  }}><span>{i + 1}</span>{r.title}</button></Hint>)}</div></section></details>
   <div className="cdemand-layout"><aside className="surface cdemand-queue"><h2>本岗具体任务</h2><label className="cdemand-field">查找任务<input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="客户、用途或异常" /></label><p>按当前客户、用途和来源办理，其他任务的草稿、批准与余量不能混用。</p>{tasks.filter((t2) => (t2.title + t2.note).includes(filter)).map((item) => <Hint key={item.id} text={item.note}><button className={"cdemand-task" + (c.id === item.id ? " selected" : "")} onClick={() => {
     dispatch({ type: "select", id: item.id });
     setTab("task");
@@ -155,3 +176,4 @@ export default function CustomerDemandWorkspace() {
  </Detail>}
  </div>;
 }
+import { DesignTool } from "../../shared/DesignReviewTools";

@@ -8,7 +8,7 @@ class BridgeTests(unittest.TestCase):
         event = {'session_id': SESSION, 'hook_event_name': 'SessionStart'}
         with patch('session_bridge.summary', side_effect=OSError('broken scene')), patch('session_bridge.handle', return_value={}):
             context = dispatch(event)['hookSpecificOutput']['additionalContext']
-        self.assertIn('用户要求先完成防返工机制', context)
+        self.assertIn('不授权功能开发', context)
         self.assertIn('观察摘要未能读取', context)
 
     def test_mirror_failure_keeps_business_impact_context(self):

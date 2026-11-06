@@ -1,0 +1,26 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import {fxSourceDocumentStore,explicitLocalFxSupplement,verifyLocalFxSupplementContent as verify} from './reconciliationFxSource.mjs';
+import {digest} from '../payrollCalculation/payrollExact.mjs';
+const archived=JSON.parse(fs.readFileSync(new URL('../../../../执行/任务队列/Q5/P19.03/02-原发布责任与原款清偿核实/换币与现金后继/浏览器8820/05-现金初始完整来源.json',import.meta.url),'utf8'));
+const origin=archived.origin,base=archived.source,baseDocs=archived.documents.filter(d=>d.codec.startsWith(base.profileCode+'.'));
+async function make(){const store=fxSourceDocumentStore(),source=await explicitLocalFxSupplement(origin,base,baseDocs,store);return{source,documents:store.documents};}
+const check=x=>verify(x.source,origin,base,baseDocs,x.documents);
+async function rehash(input){const x=structuredClone(input),known=new Map();function refs(v){if(!v||typeof v!=='object')return v;if(v.documentRevisionId&&known.has(v.documentRevisionId))return structuredClone(known.get(v.documentRevisionId));if(Array.isArray(v))return v.map(refs);const o=Object.fromEntries(Object.entries(v).map(([k,b])=>[k,refs(b)]));for(const k of Object.keys(o)){if(k.endsWith('_document_revision_id')&&known.has(o[k])){const prefix=k.slice(0,-'_document_revision_id'.length),ref=known.get(o[k]);o[prefix+'_digest']=ref.digest;o[prefix+'_schema_revision_id']=ref.schemaRevisionId;}}return o;}for(const d of x.documents){d.body=refs(d.body);d.reference.digest=await digest(d.body);known.set(d.reference.documentRevisionId,d.reference);}x.source=refs(x.source);return x;}
+
+test('actual frozen published origin yields two distinct foreign payment/account dimensions, exact rates and all22 documents',async()=>{
+ const before=JSON.stringify({origin,base,baseDocs}),x=await make(),r=await check(x);assert.equal(r.documentCount,22);assert.equal(r.paymentBindingVerifiedWithinDeclaredFixture,true);assert.equal(r.fullPhysicalFKClosureEstablished,false);assert.equal(r.sourceAuthorityEstablished,false);assert.equal(x.source.fxRates.every(row=>Object.keys(row).length===14),true);assert.equal(x.source.valuations.every(row=>Object.keys(row).length===19),true);assert.equal(new Set(x.source.bankAccountProjections.map(a=>a.id)).size,2);assert.equal(x.source.bankAccountProjections.some(a=>a.id===base.bankAccountProjection.id),false);assert.equal(JSON.stringify({origin,base,baseDocs}),before);
+});
+test('fixed first registration precedes own valuation and later conversion observation; never reuse observed time as created_at',async()=>{
+ const x=await make();assert.notEqual(x.source.fxRates[0].created_at,x.source.times.observed);assert.equal(x.source.valuations.map(v=>v.base_amount).sort().join(','),'21.0000,9.0000');const y=structuredClone(x);y.source.fxRates[0].created_at=y.source.times.observed;y.documents.find(d=>d.localSchemaRole==='rate_snapshot').body.row.created_at=y.source.times.observed;await assert.rejects(check(await rehash(y)),/登记时刻/);
+});
+test('all-DAG rehash cannot borrow old CNY bank account as USD or change actual source currency tuple',async()=>{
+ const x=await make(),old=x.source.bankAccountProjections[0].id;const y=JSON.parse(JSON.stringify(x).replaceAll(old,base.bankAccountProjection.id));await assert.rejects(check(await rehash(y)),/账户/);const z=structuredClone(x);z.source.bankEvents[0].currency_code='CNY';await assert.rejects(check(await rehash(z)),/复合/);
+});
+test('physical rate policy/approval, valuation rate and stable-line receipt target stay bound under complete document redigest',async()=>{
+ const good=await make();for(const field of ['policy_revision_id','approval_id']){const x=structuredClone(good),rate=x.source.fxRates[0];rate[field]=crypto.randomUUID();x.documents.find(d=>d.localSchemaRole==='rate_snapshot').body.row[field]=rate[field];await assert.rejects(check(await rehash(x)),/率|估值/);}let x=structuredClone(good);x.source.valuations[0].base_amount='22.0000';await assert.rejects(check(await rehash(x)),/估值/);x=structuredClone(good);const leaf=x.documents.find(d=>d.localSchemaRole==='initial_fact'&&d.body.target.kind==='payment_counterparty_line');leaf.body.target.lineId=x.source.lines[1].id;await assert.rejects(check(await rehash(x)),/回执/);
+});
+test('explicit functional currency, original statement and exact source closure are not inferred or promoted to authority',async()=>{
+ const good=await make();let x=structuredClone(good);x.source.legalEntityProjection.functionalCurrencyCode='USD';await assert.rejects(check(await rehash(x)),/本位/);x=structuredClone(good);x.source.conversions[0].statementId=base.payrollAllocations[0].statement_id;await assert.rejects(check(await rehash(x)),/责任/);x=structuredClone(good);x.source.sourceAuthorityEstablished=true;await assert.rejects(check(x),/非授权/);x=structuredClone(good);x.documents.pop();await assert.rejects(check(x),/DocRef/);
+});
+
+test('every one of the22 document envelopes rejects unverified metadata/approval flags outside the hashed body',async()=>{const good=await make();for(let i=0;i<good.documents.length;i++){const x=structuredClone(good);x.documents[i].formalApprovalIssued=true;await assert.rejects(check(x),/文档角色/);const y=structuredClone(good);y.documents[i].unrecognizedMetadata='not-hashed';await assert.rejects(check(y),/文档角色/);}});

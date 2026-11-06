@@ -3,7 +3,7 @@ import {readQualityMethodMaterials} from './qualityMethodMaterials.js';
 import {planLocalEngineeringReferences} from './localEngineeringReferencePlan.js';
 import {readLocalEngineeringProductSpecSource} from './localEngineeringProductSpecSource.js';
 import {decodeNativeDraftRows} from './nativeDraftRowWriter.js';
-import {inspectLocalEngineeringQuality} from './localEngineeringQuality.js';
+import {inspectLocalEngineeringQuality,localEngineeringQualityUsesMaterialReader} from './localEngineeringQuality.js';
 import {decodeLocalEngineeringQualityRows} from './localEngineeringQualityRows.js';
 import {readQualityStandardParticipationInput} from './qualityStandardParticipation.js';
 import catalog from './composeReadinessCatalog.json' with {type:'json'};
@@ -31,7 +31,8 @@ function rootMember(s){
  const v=readNestedRootSession(s);
  if(['denied','owner_ended'].includes(v.state))return empty('bom',v.state,'根用料或上游今天读权不足，归档不能替原拥有者。');
  const r=v.head&&v.records.find(r=>r.head.revision===v.head.revision)||null;
- return {...empty('bom',v.state==='pending_original'?'pending_original':r?'current_received':'unsaved',v.sourceCurrent?'本角色明确选本事项独立根BOM。':'本角色仍是这份根稿；关联材料准备已变化，新采用须另核。'),currentHead:head(r?.head),latestReceived:head(v.latestReceived),receivedCount:v.records.length,record:r,sourceCurrent:v.sourceCurrent};
+ const current=v.sourceCurrent?r:null;
+ return {...empty('bom',v.state==='pending_original'?'pending_original':!v.sourceCurrent?'source_changed':r?'current_received':'unsaved',v.sourceCurrent?'本角色明确选本事项独立根BOM。':'关联材料准备已变化；历史回执保留，新采用须另核。'),currentHead:head(current?.head),latestReceived:head(v.latestReceived),receivedCount:v.records.length,record:current,sourceCurrent:v.sourceCurrent};
 }
 function qualityMember(owner){
  if(!owner)return empty('quality','missing','尚未关联本工程检验标准原稿。');
@@ -64,7 +65,7 @@ export function observeComposeReadiness({specSession,routeSession,bomSession,roo
  const qualityMaterials=qualityMaterialReader?readQualityMethodMaterials(qualityMaterialReader):null;
  const sameOrigin=source=>!!source&&source.current&&!!roles.spec.currentHead&&!!roles.route.currentHead&&source.origin.specDraft?.id===roles.spec.currentHead.id&&source.origin.specDraft?.expectedVersion===roles.spec.currentHead.version&&source.origin.routeDraft?.id===roles.route.currentHead.id&&source.origin.routeDraft?.expectedVersion===roles.route.currentHead.version;
  const nativeCurrent=sameOrigin(nativeMaterials)&&!!roles.bom.currentHead&&nativeMaterials.origin.bomDraft?.id===roles.bom.currentHead.id&&nativeMaterials.origin.bomDraft?.expectedVersion===roles.bom.currentHead.version;
- const qualityCurrent=sameOrigin(qualityMaterials)&&!!privateRecords.quality;
+ const qualityCurrent=sameOrigin(qualityMaterials)&&!!privateRecords.quality&&localEngineeringQualityUsesMaterialReader(qualityOwner,qualityMaterialReader);
  const nativeDocuments=nativeCurrent?nativeMaterials.documents.filter(d=>d.kind.startsWith('native_')):[];
  const qualityDocuments=qualityCurrent?qualityMaterials.documents:[];
  const referenceAudit={scope:'actual_source_reference_identification_only',nativeSource:nativeCurrent?'current_received':nativeMaterials?'different_parent_or_changed':'not_received',qualitySource:qualityCurrent?'current_received':qualityMaterials?'different_parent_or_changed':'not_received',roles:[]};
@@ -79,14 +80,13 @@ export function observeComposeReadiness({specSession,routeSession,bomSession,roo
  compare('spec_route_version',routeBody?.specDraft?.expectedVersion??null,roles.spec.currentHead?.version??null,'同父规格草稿准确CAS。');
  compare('route_bom_id',bomBody?.routeDraft?.id??null,roles.route.currentHead?.id??null,'明确所选根BOM的routeDraft，而非父BOM旁证。');
  compare('route_bom_version',bomBody?.routeDraft?.expectedVersion??null,roles.route.currentHead?.version??null,'根BOM与路线当前CAS逐项核。');
- const q=privateRecords.quality;
- if(qualityOwner){
-  const qb=currentBodies.quality;
+ const q=privateRecords.quality,qb=currentBodies.quality;
+ {
   compare('quality_spec_id',qb?.specBinding?.specDraft?.id??null,roles.spec.currentHead?.id??null,'检验标准必须引用当前技术规格。');
   compare('quality_spec_version',qb?.specBinding?.specDraft?.expectedVersion??null,roles.spec.currentHead?.version??null,'检验标准引用的规格版本须一致。');
   compare('quality_route_id',qb?.routeBinding?.routeDraft?.id??null,roles.route.currentHead?.id??null,'检验标准必须引用当前工艺路线。');
   compare('quality_route_version',qb?.routeBinding?.routeDraft?.expectedVersion??null,roles.route.currentHead?.version??null,'检验标准引用的路线版本须一致。');
-  compare('quality_tenant',q?.draft.tenant_id??null,privateRecords.spec?.input.pureBusiness.tenantId??null,'检验标准与技术规格须属于同一企业。');
+  compare('quality_tenant',q?.draft?.tenant_id??null,privateRecords.spec?.input.pureBusiness.tenantId??null,'检验标准与技术规格须属于同一企业。');
   relations.push({code:'quality_route_coverage',state:!qb||!routeBody?'incomplete':qb.groups.length===routeBody.steps.length&&new Set(qb.groups.map(g=>g.routeStepKey)).size===qb.groups.length&&qb.groups.every(g=>routeBody.steps.some(step=>step.clientLineKey===g.routeStepKey&&step.operationType.id===g.operationType.id&&step.operationType.expectedVersion===g.operationType.expectedVersion))?'matched':'mismatch',detail:'检验标准须逐道覆盖当前路线，工序类型和固定版本一致。'});
  }
  const r=privateRecords.route,b=privateRecords.bom,sp=privateRecords.spec;

@@ -219,6 +219,15 @@ function observePublishedBasis(reader){
  const after=observe(p);if(!g.readAllowed||g.epoch!==epoch||p.epoch!==g.issuerEpoch||Date.now()>=Date.parse(g.grant.expiresAt)||p.pending||!after.readable||!same(before.frame,after.frame)||p.publication!==g.record||packet.scopeDigest!==g.grant.scopeDigest||packet.scope.conversionId!==g.grant.conversionId)return fail('publication_read_denied');
  return {ok:true,g,packet,currentSource:after.current,sourceFrameDigest:digest(after.frame),recipientEpoch:epoch};
 }
+// Planning inspection preserves the recipient's last explicit read observation.
+export function inspectLocalEngineeringPublishedBasisForPlanning(reader){
+ const observed=observePublishedBasis(reader);if(!observed.ok)return observed;
+ const {g,packet,currentSource,sourceFrameDigest,recipientEpoch}=observed;
+ if(g.grant.purpose!=='planning_basis')return fail('planning_purpose_required');
+ const spec=owners.get(g.handle)?.bundle?.primaryDependencySnapshot?.productSpec;
+ if(!spec||spec.id!==packet.content.spec?.revision?.spec_id||spec.tenant_id!==packet.scope.tenantId)return fail('planning_product_source_mismatch');
+ return freeze(copy({ok:true,packet,productIdentity:{specId:spec.id,itemId:spec.item_id,customerId:spec.customer_id},grant:g.grant,currentSource,sourceFrameDigest,recipientEpoch,confirmation:g.confirmation,effectiveState:Date.now()<Date.parse(packet.scope.effectiveAt)?'not_yet_effective':'declared_time_reached'}));
+}
 export function readLocalEngineeringPublishedBasis(reader){
  const read=observePublishedBasis(reader);if(!read.ok)return read;
  const {g,packet}=read,observation=freeze({id:uid(),readAt:new Date().toISOString(),packetDigest:digest({scopeDigest:packet.scopeDigest,contentDigest:packet.contentDigest}),sourceFrameDigest:read.sourceFrameDigest,currentSource:read.currentSource});const p=owners.get(g.handle),after=observe(p);if(!g.readAllowed||g.epoch!==read.recipientEpoch||p.epoch!==g.issuerEpoch||!after.readable||digest(after.frame)!==read.sourceFrameDigest||p.publication!==g.record||p.pending||Date.now()>=Date.parse(g.grant.expiresAt))return fail('publication_read_denied');g.latest=observation;

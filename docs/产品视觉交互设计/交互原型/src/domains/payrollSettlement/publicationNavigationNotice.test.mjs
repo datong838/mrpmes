@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {publicationNavigationNoticeAfterSave as resolve} from './publicationNavigationNotice.mjs';
+const pending={kind:'publication_prerequisite',reason:'unknown',text:'工资发布结果待核实'},known={stage:'published',purpose:'payroll',permissions:{read:true}};
+test('clears resolved publication navigation prerequisite only for actual current readable known result',()=>{assert.equal(resolve(pending,known,known),null);for(const reason of ['missing','incomplete'])assert.equal(resolve({...pending,reason},known,known),null);});
+test('keeps unknown, withdrawn read, changed purpose and stale owner callbacks visible',()=>{for(const dto of [{...known,stage:'unknown'},{...known,permissions:{read:false}},{...known,purpose:'shared'}])assert.equal(resolve(pending,dto,dto),pending);assert.equal(resolve(pending,known,{...known}),pending);assert.equal(resolve(pending,null,null),pending);});
+test('does not auto-dismiss source/permission errors, conflicts or restricted prerequisite',()=>{for(const n of [{kind:'error',text:'当前来源读取失效'},{kind:'error',text:'同发布多个清偿头'}, {...pending,reason:'restricted'},{kind:'route',text:'沿旧版本原键'}])assert.equal(resolve(n,known,known),n);});

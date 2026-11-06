@@ -3,6 +3,7 @@ import {qualityApplicabilityMaterialIssues} from './localEngineeringQualityAppli
 import {captureSpecEngineeringSourceFence} from '../productSpecification/specDraftSessionModel.js';
 import {captureLocalRouteMaterialFence} from './routeSessionModel.js';
 import {captureLocalBomMaterialFence} from './bomSessionModel.js';
+import {readNestedRootSession,captureNestedRootSourceFence} from './nestedRootBomSessionModel.js';
 import {engineeringCanonical,engineeringDigest} from './localEngineeringCodec.js';
 export {engineeringCanonical,engineeringDigest} from './localEngineeringCodec.js';
 import {localEngineeringSchemaRow} from './localEngineeringRows.js';
@@ -25,7 +26,13 @@ const sameSource=(a,b)=>equal(a.spec,b.spec)&&equal(a.route,b.route)&&equal(a.bo
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
 const failure=(state,issues=[])=>({ok:false,state,issues});
 function source(p){
- const spec=readSpecEngineeringSource(p.specReader),route=readRouteMaterial(p.routeSession),fixedSpec=p.fixedSpecRevision?readSpecEngineeringSource(p.specReader,{revisionId:p.fixedSpecRevision}):spec,fixedRoute=p.fixedRouteRevision?readRouteMaterial(p.routeSession,{revisionId:p.fixedRouteRevision}).fixed:route?.current,bom=p.bomSession?readBomMaterial(p.bomSession):null,fixedBom=p.fixedBomRevision?readBomMaterial(p.bomSession,{revisionId:p.fixedBomRevision}).fixed:bom?.current;
+ const spec=readSpecEngineeringSource(p.specReader),route=readRouteMaterial(p.routeSession),fixedSpec=p.fixedSpecRevision?readSpecEngineeringSource(p.specReader,{revisionId:p.fixedSpecRevision}):spec,fixedRoute=p.fixedRouteRevision?readRouteMaterial(p.routeSession,{revisionId:p.fixedRouteRevision}).fixed:route?.current,parentBom=p.bomSession?readBomMaterial(p.bomSession):null,root=p.rootSession?readNestedRootSession(p.rootSession):null;
+ // The root record is read from its own live owner; the base BOM supplies only
+ // its original descriptors and parent cohort, never the root head or receipt.
+ const rootRecord=root?.head&&root.records.find(x=>x.head.revision===root.head.revision)||null;
+ const rootFixed=p.fixedBomRevision&&root?.records.find(x=>x.head.revision===p.fixedBomRevision)||null;
+ const rootAvailable=root?.state==='readable'&&root.sourceCurrent&&!!rootRecord&&root.sourceCohort?.baseBomOwner===p.bomSession?.owner&&root.sourceCohort?.routeOwner===p.routeSession?.owner;
+ const bom=p.rootSession?{state:root?.state==='denied'||root?.state==='owner_ended'?root.state:root?.state==='pending_original'?'pending_original':rootAvailable?'current_received':'source_changed',current:rootAvailable?rootRecord:null,cohort:parentBom?.cohort||null,routeAccess:rootAvailable?parentBom?.routeAccess:'source_changed',rootObservation:root}:parentBom, fixedBom=p.rootSession?(p.fixedBomRevision?rootFixed:rootRecord):(p.fixedBomRevision?readBomMaterial(p.bomSession,{revisionId:p.fixedBomRevision}).fixed:bom?.current);
  const readable=spec?.state!=='denied'&&spec?.state!=='owner_ended'&&route?.state!=='denied'&&route?.state!=='owner_ended'&&!!fixedSpec?.head&&!!fixedRoute&&(!p.bomSession||!!fixedBom);
  const frame={spec:spec?{state:spec.state,head:spec.head,observation:spec.observation,tenantId:spec.tenantId}:null,route:route?{state:route.state,current:route.current,authority:route.authority,sourceObservation:route.sourceObservation,pending:route.pending}:null,fixedSpec,fixedRoute,bom,fixedBom:fixedBom||null,authorityEpoch:p.authorityEpoch,roleEpoch:p.roleEpoch};
  if(!readable||!p.reader)return {readable:false,current:false,frame};
@@ -59,8 +66,11 @@ function semanticIssues(p,kind,b,s){
  if(kind==='sampling_policy'&&b.sampleSizeMinimum>b.sampleSizeMaximum)errors.push('sampling_bounds');
  return [...new Set([...errors,...localEngineeringSourceMaterialIssues(kind,b,s),...localEngineeringNativeDependencyIssues(kind,b,[...p.byRevision.values()].map(h=>revisions.get(h)),s)])];
 }
-export function createLocalEngineeringMaterialAuthor(specReader,routeSession,bomSession=null){
- const handle=Object.freeze({kind:'local_engineering_material_author'}),p={handle,specReader,routeSession,bomSession,catalog:bomSession?{profile:'engineering.materials.local.2',sourceObservationProfile:sourceCatalog.profile,schemas:{...catalog.schemas,...sourceCatalog.schemas,criterion_applicability_policy:applicabilitySchema}}:catalog,role:'author',roleEpoch:0,authorityEpoch:0,reader:true,writer:true,roles:{author:uid(),reviewer:uid(),issuer:uid()},registry:null,issuer:null,drafts:new Map(),byRevision:new Map(),history:[],sequence:0};
+export function createLocalEngineeringMaterialAuthor(specReader,routeSession,bomSession=null){return createMaterialAuthor(specReader,routeSession,bomSession,null);}
+// Explicit distinct path; a base BOM owner cannot masquerade as the root.
+export function createLocalEngineeringMaterialAuthorForRoot(specReader,routeSession,bomSession,rootSession){if(!bomSession||!rootSession)return failure('actual_root_and_parent_required');return createMaterialAuthor(specReader,routeSession,bomSession,rootSession);}
+function createMaterialAuthor(specReader,routeSession,bomSession,rootSession){
+ const handle=Object.freeze({kind:'local_engineering_material_author'}),p={handle,specReader,routeSession,bomSession,rootSession,catalog:bomSession?{profile:'engineering.materials.local.2',sourceObservationProfile:sourceCatalog.profile,schemas:{...catalog.schemas,...sourceCatalog.schemas,criterion_applicability_policy:applicabilitySchema}}:catalog,role:'author',roleEpoch:0,authorityEpoch:0,reader:true,writer:true,roles:{author:uid(),reviewer:uid(),issuer:uid()},registry:null,issuer:null,drafts:new Map(),byRevision:new Map(),history:[],sequence:0};
  const s=source(p);if(!s.current)return failure('same_parent_source_unavailable');
  p.fixedBomRevision=s.bom?.current?.head.revision||null;p.fixedSpecRevision=s.spec.head.revision;p.fixedRouteRevision=s.route.current.head.revision;p.tenantId=s.spec.tenantId;p.origin=freeze(clone({specDraft:{id:s.spec.head.id,expectedVersion:s.spec.head.version},routeDraft:{id:s.route.current.head.id,expectedVersion:s.route.current.head.version},specObservedVersion:s.spec.specObservedVersion,...(s.bom?{bomDraft:{id:s.bom.current.head.id,expectedVersion:s.bom.current.head.version}}:{})}));
  // The schema definition and each local role seat are born in this owner, with
@@ -147,4 +157,4 @@ export function readLocalEngineeringMaterialSourceAuthority(authority,reader){co
 
 // Pure provider-local commit fence. It does not replace fresh upstream reads.
 // Captured from the actual reader WeakMap; no caller epoch or JSON owner accepted.
-export function captureLocalEngineeringMaterialFence(reader){const handle=readers.get(reader),p=handle&&owners.get(handle);if(!p||!p.reader)return null;const upstream=[captureSpecEngineeringSourceFence(p.specReader),captureLocalRouteMaterialFence(p.routeSession,p.origin.routeDraft.id),p.bomSession?captureLocalBomMaterialFence(p.bomSession,p.origin.bomDraft.id):()=>true];if(upstream.some(f=>typeof f!=='function'))return null;const sequence=p.sequence,authorityEpoch=p.authorityEpoch,roleEpoch=p.roleEpoch,role=p.role,writer=p.writer;return ()=>upstream.every(f=>f())&&readers.get(reader)===handle&&owners.get(handle)===p&&p.reader&&p.writer===writer&&p.sequence===sequence&&p.authorityEpoch===authorityEpoch&&p.roleEpoch===roleEpoch&&p.role===role;}
+export function captureLocalEngineeringMaterialFence(reader){const handle=readers.get(reader),p=handle&&owners.get(handle);if(!p||!p.reader)return null;const upstream=[captureSpecEngineeringSourceFence(p.specReader),captureLocalRouteMaterialFence(p.routeSession,p.origin.routeDraft.id),p.rootSession?captureLocalBomMaterialFence(p.bomSession):p.bomSession?captureLocalBomMaterialFence(p.bomSession,p.origin.bomDraft.id):()=>true,...(p.rootSession?[captureNestedRootSourceFence(p.rootSession,p.origin.bomDraft.id)]:[])];if(upstream.some(f=>typeof f!=='function'))return null;const sequence=p.sequence,authorityEpoch=p.authorityEpoch,roleEpoch=p.roleEpoch,role=p.role,writer=p.writer;return ()=>upstream.every(f=>f())&&readers.get(reader)===handle&&owners.get(handle)===p&&p.reader&&p.writer===writer&&p.sequence===sequence&&p.authorityEpoch===authorityEpoch&&p.roleEpoch===roleEpoch&&p.role===role;}

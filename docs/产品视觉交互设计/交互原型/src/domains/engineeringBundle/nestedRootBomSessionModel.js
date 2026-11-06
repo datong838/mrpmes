@@ -1,3 +1,4 @@
+import {stageNativeDraftRows} from './nativeDraftRowWriter.js';
 // Bounded synthetic create/revise writer for one explicitly selected root line.
 // Its WeakMap owner, input generations and unknown locator are independent of
 // the base BOM. Native contracts stay engineering.bom.program-bound.1.
@@ -32,7 +33,7 @@ export function initialNestedRootSession(handle,diagnostic,{lineKey=null}={}){
  const p=readNestedRootPreparation(handle,diagnostic);if(p.state!=='ready')return {error:p.reason||'没有当前完整材料。'};
  const key=lineKey??p.baseBom.body.lines[0]?.clientLineKey;
  if(!p.baseBom.body.lines.some(l=>l.clientLineKey===key))return {error:'根选择必须对应原BOM中实际存在的稳定行键。'};
- const ownerToken=Object.freeze({kind:'local_nested_root_bom_owner'}),o={source:handle,diagnostic,sourceKey:p.observationKey,lineKey:key,baseBody:freeze(clone(p.baseBom.body)),selection:freeze(clone(p.materials.proposedRootSelection)),cohort:freeze({baseBomOwner:p.baseBomOwner,baseBomId:p.baseBom.id,baseBomRevision:p.baseBom.revision,baseBomVersion:p.baseBom.version,routeOwner:p.routeOwner,routeRevision:p.route.revision}),authority:{reader:true,author:true,revision:0},input:{fixedQuantity:'1.000000',basisQuantity:p.baseBom.body.quantityBasis.basisQuantity,includeMaterialSpec:true,businessDate:'2026-10-28',reason:'另建根BOM，明确选择已核固定子清单与材料规格',delivery:'known'},inputRevision:0,preparationRevision:0,read:null,confirmation:null,head:null,records:new Map(),delivered:new Set(),pending:null,sequence:0,inflight:false,selected:null};
+ const ownerToken=Object.freeze({kind:'local_nested_root_bom_owner'}),o={source:handle,diagnostic,sourceKey:p.observationKey,lineKey:key,baseBody:freeze(clone(p.baseBom.body)),selection:freeze(clone(p.materials.proposedRootSelection)),cohort:freeze({baseBomOwner:p.baseBomOwner,baseBomId:p.baseBom.id,baseBomRevision:p.baseBom.revision,baseBomVersion:p.baseBom.version,routeOwner:p.routeOwner,routeRevision:p.route.revision}),authority:{reader:true,author:true,revision:0},input:{fixedQuantity:'1.000000',basisQuantity:p.baseBom.body.quantityBasis.basisQuantity,includeMaterialSpec:true,businessDate:'2026-10-28',reason:'另建根BOM，明确选择已核固定子清单与材料规格',delivery:'known'},inputRevision:0,preparationRevision:0,read:null,confirmation:null,head:null,rowRecord:null,records:new Map(),delivered:new Set(),pending:null,sequence:0,inflight:false,selected:null};
  owners.set(ownerToken,o);return publicSession(o,ownerToken);
 }
 export function updateNestedRootInput(s,patch){
@@ -82,8 +83,9 @@ export async function submitNestedRoot(s){
   if(frame!==stable({input:o.input,inputRevision:o.inputRevision,authority:o.authority,head:o.head,read:o.read,confirmation:o.confirmation,preparationRevision:o.preparationRevision})||preparation(o)?.observationKey!==p.observationKey)return deny(s,'等待期间输入、确认、权限或材料来源变化；没有保存。');
   const id=priorHead?.id||uid(),version=priorHead?String(BigInt(priorHead.version)+1n):'1',revision=uid(),head=freeze({id,version,revision,digest,body:clone(body)}),result={draftId:id,draftVersion:version,state:'draft',draftRevisionId:revision,contentDigest:digest,bodyContractCode:'engineering.bom.program-bound.1',bomStructureKind:'fixed_nested'};
   const nativeResponse=freeze({schemaVersion:'u22-chain436-native.design.1.native464',status:'completed',receipt:{receiptId:uid(),commandCode:identity.command,idempotencyKey:key,resultKind:'draft',completedAt:new Date().toISOString(),replayed:false,affectedObjects:[{objectType:'domain_draft',objectId:id,version}]},result});
-  const record=freeze({input,nativeResponse,head,priorHead,baseSource:clone(o.cohort),materialSource:{scenario:p.materials.scenario,childBomRevisionId:o.selection.componentResolution.childBomRevision.id,materialSpecRevisionId:o.selection.componentResolution.materialSpecRevisionId,formalGovernanceState:'incomplete'},sequence:++o.sequence}),locator=freeze({key,identity:clone(identity),requestDigest});
-  o.head=head;o.records.set(key,record);invalidate(o);
+  const stagedRows=stageNativeDraftRows({role:'bom',input,head,priorHead,priorRows:o.rowRecord,completedAt:nativeResponse.receipt.completedAt});if(!stagedRows.ok)return deny(s,'本次根用料原行准备未完成，原稿未变：'+stagedRows.state);
+  const record=freeze({physicalRows:stagedRows.rows,input,nativeResponse,head,priorHead,baseSource:clone(o.cohort),materialSource:{scenario:p.materials.scenario,childBomRevisionId:o.selection.componentResolution.childBomRevision.id,materialSpecRevisionId:o.selection.componentResolution.materialSpecRevisionId,formalGovernanceState:'incomplete'},sequence:++o.sequence}),locator=freeze({key,identity:clone(identity),requestDigest});
+  o.rowRecord=stagedRows.rows;o.head=head;o.records.set(key,record);invalidate(o);
   if(o.input.delivery==='unknown')o.pending=locator;else{o.delivered.add(key);o.selected=key;}
   return publicSession(o,s.ownerToken);
  }finally{o.inflight=false;}
@@ -100,4 +102,14 @@ export function readNestedRootSession(s){
  const p=preparation(o);if(!p)invalidate(o);
  const records=[...o.delivered].map(key=>o.records.get(key));
  return freeze(clone({state:o.pending?'pending_original':'readable',authority,lineKey:o.lineKey,input:o.input,inputRevision:o.inputRevision,body:bodyFor(o),sourceCurrent:!!p,sourceCohort:o.cohort,read:!!o.read,confirmed:!!o.confirmation,head:o.pending?null:o.head,latestReceived:records.at(-1)?.head||null,pending:o.pending,records,selected:o.selected,saveIssue:saveIssue(s,o),formalGovernanceState:'incomplete',canCompose:false,effects:[]}));
+}
+
+// A live, owner-minted fence for read-only downstream source observations.
+// It checks current reader/author, pending state, exact received root,
+// diagnostic generation and both current upstream sources on every use.
+export function captureNestedRootSourceFence(s,expectedDraftId=null){
+ const o=owners.get(s?.ownerToken);if(!o)return null;const before=readNestedRootSession(s);
+ if(before.state!=='readable'||!before.sourceCurrent||!before.head||expectedDraftId&&before.head.id!==expectedDraftId)return null;
+ const frame=stable({authority:before.authority,inputRevision:before.inputRevision,head:before.head,sourceKey:o.sourceKey,preparationRevision:o.preparationRevision});
+ return ()=>{if(owners.get(s?.ownerToken)!==o)return false;const now=readNestedRootSession(s);return now.state==='readable'&&now.sourceCurrent&&!!now.head&&stable({authority:now.authority,inputRevision:now.inputRevision,head:now.head,sourceKey:o.sourceKey,preparationRevision:o.preparationRevision})===frame;};
 }

@@ -43,7 +43,7 @@ export function execute(s,o){
  if(!worker(s))return fail('当前不是获准薪资worker目的，不返回原工资结果。');
  const id=identities[o.kind];if(!id||o.command!==id.command||o.av!==id.av||o.unit!==id.unit)return fail('准确command/AV/Unit不一致。');
  const existing=s.results.find(r=>r.key===o.key);if(existing)return existing.originalIntent!==intent(o)?fail('同原键请求内容冲突，不能改原意图或换键补做。'):{state:{...s,pending:null,message:'已定位同原键结果；未重复执行。'}};
- if(!isCalendarDate(o.businessDate)||!o.reason?.trim()||o.reason.length>2000)return fail('需要真实日历业务日及1—2000字原因。');
+ if(!isCalendarDate(o.businessDate)||!o.reason?.trim()||[...o.reason].length>2000)return fail('需要真实日历业务日及1—2000字原因。');
  if(o.sourceState!=='complete')return fail('当前来源不完整/不可读：未知不补0，无成功结果。');
  if(o.prepared!==signature({...s,task:o.task,packet:o.packet,draftPlan:o.draftPlan,paymentPlan:o.paymentPlan,amount:o.amount,sourceState:o.sourceState,approvalState:o.approvalState,evidenceState:o.evidenceState}))return fail('当前责任/来源/输入已变，需重读；重读不扩大原批准。');
  const out=structuredClone(s),seq=s.sequence+1;let result,p;

@@ -48,6 +48,17 @@ function inspectPublishedMethod(doc,tenantId){
 /** Complete source-to-result obligations, without allocating formal IDs or changing
  * any draft. JSON supplied here is historical data, never authority. A branded
  * lifecycle reader must fence the live source before exposing this plan. */
+// Reflect actual projection capabilities before the irreversible local conversion attempt.
+// This reports missing integration; it never mints formula or child-BOM authority.
+export function publicationBomMaterialGaps(lines){
+ const issues=[];for(const [index,line] of (lines||[]).entries()){
+  const label=`第${index+1}项用料`,id=line.clientLineKey||`line-${index+1}`;
+  if(line.quantityKind==='formula')issues.push({code:'actual_formula_program_producer_required',area:'用料公式',subjectLabel:label,sourceRevisionId:id,message:'本项为公式用量，当前发布尚未接入该固定公式与程序的完整实际来源，暂不能建立发布对应关系。',nextAction:'由公式及工程责任岗接入同版公式、程序和独立审签原件，再核对本项用料。'});
+  else if(line.quantityKind!=='fixed')issues.push({code:'bom_quantity_kind_unresolved',area:'用料数量',subjectLabel:label,sourceRevisionId:id,message:'本项用量方式无法确认，暂不能建立发布对应关系。',nextAction:'由工程责任岗核对固定量或公式原稿。'});
+  if(line.componentResolution?.kind==='fixed_child_bom')issues.push({code:'actual_child_bom_closure_producer_required',area:'子清单',subjectLabel:label,sourceRevisionId:id,message:'本项引用子清单，当前发布尚未接入该固定版本的完整递归来源，暂不能建立发布对应关系。',nextAction:'由工程责任岗核对固定子清单版本、完整层级及原依据，再接入本次发布。'});
+  else if(line.componentResolution?.kind!=='terminal_input')issues.push({code:'bom_resolution_unresolved',area:'用料组成',subjectLabel:label,sourceRevisionId:id,message:'本项物料组成方式无法确认，暂不能建立发布对应关系。',nextAction:'由工程责任岗核对终端物料或固定子清单原稿。'});
+ }return issues;
+}
 export function planLocalEngineeringPublicationSources(bundle,source){
  need(bundle?.content&&source?.members&&source.productSpecSource,'complete_bundle_and_adoption_required');
  need(digest(bundle.content)===bundle.bundleRow?.bundle_digest,'fixed_bundle_digest_mismatch');
@@ -79,6 +90,7 @@ export function planLocalEngineeringPublicationSources(bundle,source){
  need(stepByKey.size===routeRows.length,'duplicate_route_step_key');
  routeRows.forEach(line=>add('route',line,'route_step'));
  const bomRows=matchFlat(bom,bom.body.lines,'bom_line',x=>x.clientLineKey);
+ issues.push(...publicationBomMaterialGaps(bom.body.lines));
  bomRows.forEach((line,i)=>{const step=stepByKey.get(bom.body.lines[i].routeStepKey);need(step,'bom_route_source_missing');add('bom',line,'bom_line',{routeSourceLineId:step.line.id});add('bom',line,'bom_resolution',{bomSourceLineId:line.id,routeSourceLineId:step.line.id});});
  let standards=0;const groupKeys=new Set();
  for(const group of quality.body.groups){

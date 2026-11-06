@@ -1,7 +1,7 @@
 import {nativeEngineeringPresentationNames} from './nativeEngineeringMaterialPresentation.js';
 import {routeEditingSources} from './routeSessionModel.js';
 import {bomSources} from './bomSessionModel.js';
-import {localEngineeringNativeMaterialCandidates} from './localEngineeringNativeCandidates.js';
+import {localEngineeringNativeMaterialCandidates,localEngineeringNativeMaterialCandidatesForRoot} from './localEngineeringNativeCandidates.js';
 import * as exactMethod from '../quality/exactSamplingMethodDraft.js';
 import {createSpecEngineeringReader} from '../productSpecification/specDraftSessionModel.js';
 import * as material from './localEngineeringMaterials.js';
@@ -19,12 +19,14 @@ import {createLocalEngineeringMethodSourceReader} from './localEngineeringMethod
 const tasks=new WeakMap(),copy=x=>structuredClone(x),uid=()=>crypto.randomUUID();
 const fail=state=>({ok:false,state});
 export const methodTaskMaterialNames={measure:'测量单位定义',count:'样件计数单位定义',characteristic:'检验特性定义',sop:'方法与SOP原文'};
-export function createLocalEngineeringMethodTask({specSession,routeSession,bomSession}){
+export function createLocalEngineeringMethodTask({specSession,routeSession,bomSession}){return createTask({specSession,routeSession,bomSession,rootSession:null});}
+export function createLocalEngineeringRootMaterialsTask({specSession,routeSession,bomSession,rootSession}){if(!rootSession)return fail('actual_root_required');return createTask({specSession,routeSession,bomSession,rootSession});}
+function createTask({specSession,routeSession,bomSession,rootSession}){
  if(!specSession||!routeSession||!bomSession)return fail('same_parent_sessions_required');
  const specReader=createSpecEngineeringReader(specSession);if(!specReader)return fail('actual_saved_spec_reader_required');
- const made=material.createLocalEngineeringMaterialAuthor(specReader,routeSession,bomSession);if(!made.ok)return made;
- const nativeCandidates=localEngineeringNativeMaterialCandidates(specReader,routeSession,bomSession);if(!nativeCandidates.ok)return nativeCandidates;
- const token=Object.freeze({kind:'local_engineering_method_task'}),p={presentationSources:{routeSession,bomSession},nativeCandidates:copy(nativeCandidates),nativeMaterials:{},nativeHistory:[],materialOwner:made.owner,materialReader:material.createLocalEngineeringMaterialReader(made.owner),role:'author',materials:{},unitOwners:{},unitReaders:{},unitRows:{},adoptionDrafts:{},ledger:[],pending:null,inflight:false,notice:'',error:null};tasks.set(token,p);return {ok:true,task:token};
+ const made=rootSession?material.createLocalEngineeringMaterialAuthorForRoot(specReader,routeSession,bomSession,rootSession):material.createLocalEngineeringMaterialAuthor(specReader,routeSession,bomSession);if(!made.ok)return made;
+ const nativeCandidates=rootSession?localEngineeringNativeMaterialCandidatesForRoot(specReader,routeSession,bomSession,rootSession):localEngineeringNativeMaterialCandidates(specReader,routeSession,bomSession);if(!nativeCandidates.ok)return nativeCandidates;
+ const token=Object.freeze({kind:'local_engineering_method_task'}),p={rootOnly:!!rootSession,presentationSources:{routeSession,bomSession},nativeCandidates:copy(nativeCandidates),nativeMaterials:{},nativeHistory:[],materialOwner:made.owner,materialReader:material.createLocalEngineeringMaterialReader(made.owner),role:'author',materials:{},unitOwners:{},unitReaders:{},unitRows:{},adoptionDrafts:{},ledger:[],pending:null,inflight:false,notice:'',error:null};tasks.set(token,p);return {ok:true,task:token};
 }
 function actual(p){return material.readLocalEngineeringMaterialPresentation(p.materialReader);}
 function demand(p){const state=actual(p);if(state.state==='denied'||state.state==='owner_ended')throw Error('actual_source_read_required');return state;}
@@ -51,7 +53,7 @@ export function localEngineeringMethodMaterialTemplate(task,key){const p=tasks.g
 }
 export function selectLocalEngineeringMethodTaskRole(task,role){const p=tasks.get(task);if(!p||p.inflight)return fail('task_unavailable');const result=material.selectLocalEngineeringMaterialRole(p.materialOwner,role);if(result.ok)p.role=role;return result;}
 export function setLocalEngineeringMethodTaskRead(task,allowed){const p=tasks.get(task);return p&&!p.inflight?material.setLocalEngineeringMaterialAccess(p.materialOwner,'reader',allowed):fail('task_unavailable');}
-export function runLocalEngineeringMethodTask(task,action,input={}){
+export function runLocalEngineeringMethodTask(task,action,input={}){if(tasks.get(task)?.rootOnly)return fail('root_native_materials_only');
  const p=tasks.get(task);if(!p||p.inflight)return fail('task_unavailable');if(p.pending)return fail('original_result_pending');p.inflight=true;
  try{demand(p);const {reason,businessDate,delivery='known'}=input;if(!reason?.trim()||!businessDate)return fail('reason_and_business_date_required');let result;
   if(action==='exact.register'){if(p.exactMethodOwner)return {ok:true,state:'already_registered'};const fixed=currentMethod(p)?.head.formal?.method;if(!fixed)return fail('actual_fixed_method_required');const created=exactMethod.createExactSamplingMethodDraftOwner({authority:authority(p),materialReader:p.materialReader,methodReader:p.methodReader,methodId:fixed.id});if(created.ok)p.exactMethodOwner=created.owner;return created.ok?{ok:true,state:'exact_draft_contracts_registered'}:created;}

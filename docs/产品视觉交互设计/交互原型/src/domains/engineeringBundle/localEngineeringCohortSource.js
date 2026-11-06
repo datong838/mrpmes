@@ -1,7 +1,7 @@
 import {captureQualityStandardParticipationSourceFence} from './qualityStandardParticipation.js';
 import {captureLocalEngineeringQualitySourceFence} from './localEngineeringQuality.js';
 import {captureLocalEngineeringProductSpecFence} from './localEngineeringProductSpecSource.js';
-import {captureLocalEngineeringCohortMaterialFence} from './localEngineeringCohortMaterials.js';
+import {captureLocalEngineeringCohortMaterialFence,localEngineeringCohortMaterialsMatchQuality} from './localEngineeringCohortMaterials.js';
 import {captureLocalEngineeringMaterialFence} from './localEngineeringMaterials.js';
 import {captureSpecEngineeringSourceFence} from '../productSpecification/specDraftSessionModel.js';
 import {captureLocalRouteMaterialFence} from './routeSessionModel.js';
@@ -47,6 +47,7 @@ function capture(p){
 }
 function captureUncached(p){
  if(!p.reader)return {readable:false,current:false};
+ if(localEngineeringCohortMaterialsMatchQuality(p.materialReader,p.qualityOwner)===false)return {readable:false,current:false};
  const spec=readSpecEngineeringSource(p.specReader),route=readRouteMaterial(p.routeSession),bom=readBomMaterial(p.bomSession),quality=inspectLocalEngineeringQuality(p.qualityOwner),materials=readLocalEngineeringCohortMaterials(p.materialReader)||readLocalEngineeringIssuedMaterials(p.materialReader),product=readLocalEngineeringProductSpecSource(p.productSource);
  const fixedSpec=p.bound?readSpecEngineeringSource(p.specReader,{revisionId:p.bound.spec.revision}):spec,fixedRoute=p.bound?readRouteMaterial(p.routeSession,{revisionId:p.bound.route.revision}).fixed:route.current,fixedBom=p.bound?readBomMaterial(p.bomSession,{revisionId:p.bound.bom.revision}).fixed:bom.current,fixedQuality=p.bound?quality.received?.find(x=>x.revision.id===p.bound.qualityRevisionId):quality.head;
  const readable=!!p.reader&&fixedSpec.state==='fixed_received'||!!p.reader&&!p.bound&&spec.state==='current_received';
@@ -65,6 +66,7 @@ function sourceIssues(s){
  return issues;
 }
 export function createLocalEngineeringCohortSource(specReader,routeSession,bomSession,materialReader,qualityOwner,productSource){
+ if(localEngineeringCohortMaterialsMatchQuality(materialReader,qualityOwner)===false)return fail('quality_material_owner_mismatch');
  let r,b;try{r=readRouteMaterial(routeSession);b=readBomMaterial(bomSession);}catch{return fail('invalid_native_session');}if(!r.current||!b.current)return fail('native_original_not_received');
  const p={specReader,routeSession:freeze({owner:r.owner,reader:true,author:true,authorityRevision:r.authority.revision}),bomSession:freeze({owner:b.owner,reader:true,author:true,authorityRevision:b.authority.revision}),materialReader,qualityOwner,productSource,reader:true,writer:true,epoch:0,inputEpoch:0,roleEpoch:0,role:'author',seats:{author:uid(),reviewer:uid(),issuer:uid()},prepared:null,review:null,head:null,pending:null,records:new Map(),received:new Set(),history:[]};
  const s=capture(p);if(!s.current)return fail('same_parent_complete_sources_required');p.bound={spec:ref(s.spec.head),route:ref(s.route.current.head),bom:ref(s.bom.current.head),qualityRevisionId:s.quality.head.revision.id,productId:s.product.row.id,productVersion:s.product.row.row_version};const after=capture(p);if(!after.current||!same(after.frame,s.frame))return fail('source_changed');const handle=Object.freeze({kind:'local_engineering_cohort_source'});owners.set(handle,p);return {ok:true,owner:handle};

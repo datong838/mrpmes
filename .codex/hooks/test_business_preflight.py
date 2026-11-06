@@ -16,6 +16,15 @@ from business_preflight import REQUIRED, prepare, validate_patch_targets, verify
 
 
 class BusinessPreflightTests(unittest.TestCase):
+    def test_summary_exposes_references_and_truncation_without_claiming_correctness(self):
+        record = {'reference_baselines': {'consumer-%02d.jsx' % i: 'hash' for i in range(22)}}
+        result = business_preflight.preflight_summary(record)
+        self.assertEqual(result['reference_count'], 22)
+        self.assertEqual(len(result['reference_paths']), 20)
+        self.assertTrue(result['references_truncated'])
+        self.assertEqual(result['business_correctness'], 'not_determined')
+        self.assertIn('写入前', result['next_check'])
+
     def test_english_unknown_terms_adjacent_to_chinese_are_detected(self):
         for text in ('开始unknown按原键查', '结果UNKNOWN待确认', 'not_observed按原键查询'):
             with self.subTest(text=text):
@@ -162,6 +171,10 @@ class BusinessPreflightTests(unittest.TestCase):
                     '--anchors-file', str(anchor_file), '--target', str(target), '--reference', 'source.md']
             with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()):
                 business_preflight.main()
+            history = root / '.git/codex-antirework/business-preflight-history.jsonl'
+            first_events = [json.loads(line) for line in history.read_text().splitlines()]
+            self.assertEqual([event['kind'] for event in first_events], ['prepared'])
+            first_record = first_events[0]['record']
             event = {'session_id': session_bridge.SESSION, 'hook_event_name': 'PreToolUse', 'tool_name': 'apply_patch',
                      'tool_input': {'command': patch_text}}
             def hypothetical_check(value):
@@ -177,10 +190,18 @@ class BusinessPreflightTests(unittest.TestCase):
                 self.assertEqual(session_bridge.dispatch(event)['hookSpecificOutput']['permissionDecision'], 'deny')
                 with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()):
                     business_preflight.main()
+                events = [json.loads(line) for line in history.read_text().splitlines()]
+                self.assertEqual([event['kind'] for event in events], ['prepared', 'superseded', 'prepared'])
+                self.assertEqual(events[1]['record'], first_record)
                 consumer.write_text('changed consumer')
                 decision = session_bridge.dispatch(event)['hookSpecificOutput']
                 self.assertEqual(decision['permissionDecision'], 'deny')
             self.assertEqual(target.read_text(), "const key='quality.result:' + id; useWorkspaceState(key, {});")
+            with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), \
+                    mock_patch.object(business_preflight, 'archive_preflight', side_effect=OSError('archive failed')), \
+                    redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                business_preflight.main()
+            self.assertFalse((root / '.git/codex-antirework/business-preflight.json').exists())
 
     def test_anchors_outside_task_section_do_not_pass(self):
         with tempfile.TemporaryDirectory() as tmp:

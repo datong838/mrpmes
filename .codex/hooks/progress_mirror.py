@@ -7,7 +7,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from policy import PROTOTYPE_WRITES_PAUSED
+from policy import PROTOTYPE_WRITES_PAUSED, local_frontend_path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "docs/产品视觉交互设计/交互原型/src"
@@ -67,12 +67,17 @@ def handle_locked(event, source, state_dir, key):
         state["changes"].append({"main_source": len(main), "design_checks": len(changed) - len(main), "baseline": observed_baseline})
         state["last"] = current
     messages = []
-    if kind == 'Stop' and PROTOTYPE_WRITES_PAUSED and observed_baseline and changed:
+    if kind == 'Stop' and observed_baseline and changed:
         names = '、'.join(changed[:3])
         if len(changed) > 3:
             names += '等共%d个文件' % len(changed)
-        messages.append('产品修改仍处用户暂停期间，观察到原型源码发生变化：' + names +
-                        '。变化来源未知，不自动回滚；先核实归属与授权，不得继续修改产品。')
+        visual_paths = {str(SOURCE.relative_to(ROOT) / name) for name in changed}
+        if all(local_frontend_path(ROOT / name, ROOT) for name in visual_paths):
+            messages.append('产品技术锁仍开启时观察到限定视觉路径发生变化：' + names +
+                            '。来源未知：路径在前端范围不等于该次变更已授权；请核对实际差异、任务记录与前置证据，核实前不得继续修改产品。')
+        else:
+            messages.append('产品技术锁仍开启时观察到原型源码发生变化：' + names +
+                            '。变化来源未知，不自动回滚；先核实归属与授权，不得继续修改产品。')
     if kind == "Stop" and len(state["turns"]) % 10 == 0:
         last = state["changes"][-10:]
         message = ("防返工观察：近10个已观察到结束事件的对话轮次，"

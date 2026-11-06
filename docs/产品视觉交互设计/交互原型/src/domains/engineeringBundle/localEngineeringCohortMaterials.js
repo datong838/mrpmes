@@ -1,5 +1,6 @@
 import {captureLocalEngineeringMethodTaskMaterialFence,readLocalEngineeringMethodTaskMaterials} from './localEngineeringMethodTask.js';
 import {captureQualityMethodCohortFence,readQualityMethodCohortInput} from './qualityMethodMaterials.js';
+import {localEngineeringQualityUsesMaterialReader} from './localEngineeringQuality.js';
 import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
 const readers=new WeakMap(),copy=x=>structuredClone(x),same=(a,b)=>canonical(a)===canonical(b);
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
@@ -12,6 +13,7 @@ function read(p){
  return {profile:'engineering.cohort-mixed-materials.local.1',origin:native.origin,documents,current:true,frame,authorityEpoch:native.authorityEpoch,roleEpoch:native.roleEpoch,registry:native.registry,issuer:native.issuer,qualityAdmission:quality,originalNativeQualification:false,enterpriseIssued:false};
 }
 export function createLocalEngineeringCohortMaterialReader(task,qualityReader){const p={task,qualityReader};if(!read(p))return {ok:false,state:'current_same_parent_materials_required'};const reader=Object.freeze({kind:'local_engineering_cohort_mixed_material_reader'});readers.set(reader,p);return {ok:true,reader};}
+export function localEngineeringCohortMaterialsMatchQuality(reader,qualityOwner){const p=readers.get(reader);return p?localEngineeringQualityUsesMaterialReader(qualityOwner,p.qualityReader):null;}
 export function readLocalEngineeringCohortMaterials(reader){
  const p=readers.get(reader);if(!p)return null;if(p.cache?.nativeFence()&&p.cache.qualityFence())return p.cache.snapshot;
  const nativeFence=captureLocalEngineeringMethodTaskMaterialFence(p.task),qualityFence=captureQualityMethodCohortFence(p.qualityReader);if(!nativeFence||!qualityFence)return null;

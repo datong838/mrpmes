@@ -40,6 +40,25 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
             self.assertIn('业务前置', result['hookSpecificOutput']['permissionDecisionReason'])
 
+    def test_generic_frontend_scope_preserves_preflight_and_service_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            css = root / 'docs/产品视觉交互设计/交互原型/src/domains/inspection/inspection.css'
+            css.parent.mkdir(parents=True)
+            css.write_text('.screen { color: black; }')
+            outcome = guard.check(event(f'*** Update File: {css}'), root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', outcome)
+            for body in (f'*** Delete File: {css}', f'*** Add File: {css.parent / "other.css"}',
+                         f'*** Add File: {css.parent / "InspectionWorkspace.jsx"}'):
+                self.assertNotIn('permissionDecision', guard.check(event(body), root, product_paused=False)['hookSpecificOutput'])
+            for body in (f'*** Add File: {root / "docs/产品视觉交互设计/交互原型/server/api.js"}',
+                         f'*** Update File: {root / "docs/产品视觉交互设计/交互原型/package.json"}'):
+                self.assertEqual(guard.check(event(body), root, product_paused=False)['hookSpecificOutput']['permissionDecision'], 'deny')
+            self.preflight.stop()
+            outcome = guard.check(event(f'*** Update File: {css}'), root, product_paused=False)['hookSpecificOutput']
+            self.assertEqual(outcome['permissionDecision'], 'deny')
+            self.assertIn('业务前置', outcome['permissionDecisionReason'])
+
     def test_mixed_scope_and_unknown_cwd_are_not_silently_allowed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -137,7 +156,7 @@ class GuardTests(unittest.TestCase):
         target = '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/never-created.jsx'
         request = event('*** Add File: ' + target + '\n+x')
         with patch.object(guard, 'impact_note', side_effect=RuntimeError('scan must not run')) as scan:
-            result = guard.check(request)
+            result = guard.check(request, product_paused=True)
             self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
             self.assertIn('未执行影响扫描', result['hookSpecificOutput']['permissionDecisionReason'])
             scan.assert_not_called()
@@ -159,6 +178,24 @@ class GuardTests(unittest.TestCase):
             self.assertIn('不得继续修改产品', note['hookSpecificOutput']['additionalContext'])
             result = mirror.handle({'hook_event_name': 'Stop', 'session_id': 's', 'turn_id': '2'}, source, state)
             self.assertEqual(result, {})
+    def test_visual_path_warning_requires_verification_and_mixed_changes_are_unknown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, state = root / 'source', root / 'state'
+            target = source / 'domains/inspection/inspection.css'
+            target.parent.mkdir(parents=True)
+            target.write_text('before')
+            mirror.handle({'hook_event_name': 'SessionStart', 'session_id': 's'}, source, state)
+            target.write_text('after')
+            result = mirror.handle({'hook_event_name': 'Stop', 'session_id': 's', 'turn_id': '1'}, source, state)
+            self.assertIn('路径在前端范围不等于该次变更已授权', result['systemMessage'])
+            self.assertIn('核实前不得继续修改产品', result['systemMessage'])
+            (source / 'other.js').write_text('unknown')
+            target.write_text('after again')
+            result = mirror.handle({'hook_event_name': 'Stop', 'session_id': 's', 'turn_id': '2'}, source, state)
+            self.assertIn('来源未知', result['systemMessage'])
+            self.assertIn('other.js', result['systemMessage'])
+
     def test_hypothetical_approved_patch_protects_existing_files_and_missing_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -232,11 +269,11 @@ class GuardTests(unittest.TestCase):
             target.write_text('export function TaskUnavailable() {}')
             (src / 'App.jsx').write_text("import {TaskUnavailable} from './TaskJourney';")
             e = event(f'*** Update File: {target}')
-            output = guard.check(e, root)['hookSpecificOutput']
+            output = guard.check(e, root, product_paused=True)['hookSpecificOutput']
             self.assertEqual(output['permissionDecision'], 'deny')
             self.assertIn('未执行影响扫描', output['permissionDecisionReason'])
             with patch.object(guard, 'scan_many', side_effect=OSError('unavailable')):
-                output = guard.check(e, root)['hookSpecificOutput']
+                output = guard.check(e, root, product_paused=True)['hookSpecificOutput']
             self.assertEqual(output['permissionDecision'], 'deny')
             self.assertIn('未执行影响扫描', output['permissionDecisionReason'])
             output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
@@ -285,9 +322,9 @@ class GuardTests(unittest.TestCase):
             root = Path(tmp)
             product = root / 'docs/产品视觉交互设计/交互原型/src/App.jsx'
             for op in ('Add File', 'Update File', 'Delete File', 'Move to'):
-                result = guard.check(event(f'*** {op}: {product}'), root)
+                result = guard.check(event(f'*** {op}: {product}'), root, product_paused=True)
                 self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny', op)
-                self.assertIn('用户已暂停', result['hookSpecificOutput']['permissionDecisionReason'])
+                self.assertIn('产品技术锁仍开启', result['hookSpecificOutput']['permissionDecisionReason'])
             allowed = root / '.codex/hooks/mechanism.py'
             self.assertEqual(guard.check(event(f'*** Add File: {allowed}'), root), {})
             relative = event('*** Update File: docs/产品视觉交互设计/交互原型/src/App.jsx')

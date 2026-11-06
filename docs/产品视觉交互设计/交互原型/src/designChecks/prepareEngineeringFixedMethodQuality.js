@@ -7,7 +7,7 @@ import {createSpecEngineeringReader} from '../domains/productSpecification/specD
 
 // Explicit isolated design-check inputs. Each source is produced, independently
 // reviewed and issued through its original LOCAL API, never installed from JSON.
-export async function prepareEngineeringFixedMethodQuality({specSession,routeSession,bomSession,onProgress,sharedSampling=false,methodOnly=false}){
+export async function prepareEngineeringFixedMethodQuality({specSession,routeSession,bomSession,onProgress,sharedSampling=false,methodOnly=false,mixedExemption=false}){
  const c={},check=r=>{if(!r?.ok)throw Error(r?.state||'actual_method_source_failed');return r;};
  const tick=async label=>{onProgress(label);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));};
  try{
@@ -24,9 +24,10 @@ export async function prepareEngineeringFixedMethodQuality({specSession,routeSes
  role('author');await act('method.draft',{bodyText:JSON.stringify(methodBody)});await act('method.validate');await act('method.submit');role('reviewer');await act('method.review',{decision:'approve'});role('issuer');c.methodPublication=(await act('method.publish')).record;
  if(methodOnly)return {ok:true,...c};
  c.qualityReader=check(qm.createQualityMethodMaterials({task:c.task,specSession,routeSession,bomSession})).reader;
- for(const kind of ['coverage_policy','draft_policy','sampling_policy','criterion_resolver_policy','standard_evidence']){
+ for(const kind of ['coverage_policy','draft_policy','sampling_policy','criterion_resolver_policy','standard_evidence',...(mixedExemption?['exemption_policy']:[])]){
   const body=qm.qualityMethodSourceTemplate(c.qualityReader,kind);
-  if(kind==='coverage_policy')body.steps.forEach(s=>s.rationale='本核查稿逐工序编制厚度检验要求，不代表已经测量或放行');
+  if(kind==='coverage_policy'){body.steps.forEach(s=>s.rationale='本核查稿逐工序编制厚度检验要求，不代表已经测量或放行');if(mixedExemption){if(body.steps.length!==2||body.steps[1].routeStepKey!=='LOCAL-S2-EXEMPT')throw Error('mixed_exemption_route_mismatch');Object.assign(body.steps[1],{inspectionRequirement:'exempt',rationale:'本合成核查步骤按本版免检依据设置；批次适用和资格另核。'});}}
+  if(kind==='exemption_policy'){body.routeStepKeys=['LOCAL-S2-EXEMPT'];body.rationale='仅供本次同路线步骤的合成免检分组核查，不授批次免检。';}
   if(kind==='sampling_policy'){body.rationale=sharedSampling?'本稿允许同工序计划相容共享，检验时仍核批次、方法、单位与窗口；不代表已采样':'本核查稿每项要求独立样本，不合并样本义务';if(sharedSampling)Object.assign(body,{sharingMode:'shared_group',sampleSizeMinimum:2,sampleSizeMaximum:5});}
   if(kind==='standard_evidence')body.body='本次明确的内部设计核查输入：厚度9至11微米，逐工序编制采样要求；不代表企业实际标准或实物结果。';
   for(const[r,op]of[['author','draft'],['reviewer','review'],['issuer','issue']]){check(qm.selectQualityMethodRole(c.qualityReader,r));await tick('方法关联质量依据：'+kind+' '+op);check(qm.runQualityMethodMaterial(c.qualityReader,op,kind,op==='draft'?JSON.stringify(body):'','按本稿完整来源独立审签'));}

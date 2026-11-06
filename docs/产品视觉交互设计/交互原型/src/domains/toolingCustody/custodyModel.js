@@ -1,3 +1,5 @@
+import {custodyInstantMicros} from './custodyTime.js';
+
 export const tasks = [
   { id: "normal", code: "DEMO-M-501", title: "内部移库或借出归还", note: "筹备、实际发出、本人实际接收各有一步；归还必须再有新的两条实际腿。" },
   { id: "missing", code: "DEMO-M-502", title: "预期接收责任证据缺失", note: "目标可编辑，接收责任原件未齐，不能用筹备或备注代替已到位。" },
@@ -42,7 +44,7 @@ export function reviewToken(c, action) {
   return JSON.stringify({ action, moldVersion: c.moldVersion, control: c.control, transfer: c.transfer, form: c.form });
 }
 function timeValid(v) {
-  return /(Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v));
+  return custodyInstantMicros(v) !== null;
 }
 export function issue(c, action) {
   if (action === "query") return c.unknown ? "" : "当前没有原未知接收。";
@@ -58,18 +60,24 @@ export function issue(c, action) {
     if (["send_for_repair", "return_from_repair"].includes(c.form.direction)) return "维修方向必须关联真实maintenanceRequestId；本包不造维修申请。";
     if (c.control.position.state === "unknown" || ["outbound_in_transit", "return_in_transit"].includes(c.control.position.state)) return "当前实物位置未知/在途，不能另筹备覆盖原未决。";
     if (c.form.direction === "loan_return" && c.control.position.state !== "at_external") return "loan_return需真实在外原位置，不凭改方向当归还。";
+    if (c.form.direction === "loan_return" && (!c.control.position.partner || c.form.partner.trim() !== c.control.position.partner)) return "归还对方须与原外部持有人一致；不改伙伴冒另一方归还。";
     if (c.form.direction !== "loan_return" && c.control.position.state !== "at_internal") return "借出/内部移库要有真实厂内起点。";
     if (c.form.direction !== "loan" && !c.form.target.trim() || c.form.direction !== "internal_move" && !c.form.partner.trim()) return "明确真实目标/伙伴。";
+    if (c.form.direction === "internal_move" && c.form.target.trim() === c.control.position.location?.trim()) return "内部移库须有两个不同地点，不能原地生成交接任务。";
   }
   if (action === "dispatch" && c.transfer?.state !== "prepared") return "只记录同prepared任务的真实发出。";
-  if (action === "dispatch" && c.control.occurredAt && Date.parse(c.form.dispatchAt) < Date.parse(c.control.occurredAt)) return "本次实际发出不能早于原当前位置事件；不得倒造归还时序。";
+  if (action === "dispatch" && c.transfer.sourceHead !== c.control.head) return "准备时原位置头已变化（STALE_PLAN）；取消原prepared后重新核当前条件筹备，不沿用旧计划。";
   if (action === "dispatch" && c.form.dispatcher !== "赵工") return "本包仅预置赵工真实发出身份/原件，其它经手人材料未覆盖，不能补造。";
-  if (action === "dispatch" && !timeValid(c.form.dispatchAt)) return "实际发出时间须有时区，不补云收件时间。";
+  if (action === "dispatch" && !timeValid(c.form.dispatchAt)) return "实际发出时间须有有效日期、时刻及时区，不补云收件时间。";
+  if (action === "dispatch" && c.control.occurredAt && !timeValid(c.control.occurredAt)) return "原当前位置事件时点不可证，先核原记录，不用无效时点放行发出。";
+  if (action === "dispatch" && c.control.occurredAt && custodyInstantMicros(c.form.dispatchAt) < custodyInstantMicros(c.control.occurredAt)) return "本次实际发出不能早于原当前位置事件；不得倒造归还时序。";
   if (action === "receive") {
     if (c.transfer?.state !== "dispatched" || !c.transfer.dispatch) return "先有同原transfer的真实dispatch，不跳接收。";
     if (c.form.receiver === c.transfer.actualDispatcher) return "本包无同人接收责任例外原件，不能发出人自代接收。";
     if (!c.selfProof || c.form.receiver !== "王工") return "仅角色演示不够；须核预置王工本人绑定/实际受领证据及独立确认，不代他人签收。";
-    if (!timeValid(c.form.receiveAt) || Date.parse(c.form.receiveAt) < Date.parse(c.transfer.dispatchAt || c.form.dispatchAt)) return "实际接收时点须有据且不早于原发出。";
+    if (!timeValid(c.form.receiveAt)) return "实际接收时间须有有效日期、时刻及时区。";
+    if (!timeValid(c.transfer.dispatchAt)) return "原发出实际时点不可证，先核同一发出原件，不以表单时点替代。";
+    if (custodyInstantMicros(c.form.receiveAt) < custodyInstantMicros(c.transfer.dispatchAt)) return "实际接收时点须有据且不早于原发出。";
   }
   if (action === "cancel" && c.transfer?.state !== "prepared") return "仅未发出的prepared可取消，不能抹已发出/收到实物腿。";
   if (["correct", "reconcile"].includes(action)) {

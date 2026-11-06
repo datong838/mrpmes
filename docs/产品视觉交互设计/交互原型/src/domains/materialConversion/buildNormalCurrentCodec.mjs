@@ -1,0 +1,22 @@
+import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+const root=fileURLToPath(new URL('../../../../../../',import.meta.url));
+const paths={current:'docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json',legacy:'docs/dbmodule/新MES数据库模型方案/模型整合工作稿/仓储直接余料148整合候选462/model-proposal.json',capture:'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/integration465/contracts/subcontract454.normal-source.capture.schema.json',observations:'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/integration465/contracts/subcontract454.normal-normal.root.observation.schema.json',groups:'docs/system/新MES系统设计/全波次设计附件/U25整轮审查/integration465/普通质量八组72表共享职责465.json'};
+const hash=x=>createHash('sha256').update(x).digest('hex'),canonical=x=>JSON.stringify(x);
+const sources={},data={};for(const [key,path] of Object.entries(paths)){const bytes=fs.readFileSync(root+path);sources[key]={path,sha256:hash(bytes)};data[key]=JSON.parse(bytes);}
+if(sources.current.sha256!=='46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63'||sources.legacy.sha256!==data.capture.properties.modelSha256.const)throw Error('selected actual model changed; review before regenerating');
+const names=data.capture.properties.sourceSets.required,current=new Map(data.current.tables.map(t=>[t.name,t])),legacy=new Map(data.legacy.tables.map(t=>[t.name,t]));
+const groupTables=[...new Set(Object.values(data.groups.groups).flat())].sort();if(names.length!==72||canonical([...names].sort())!==canonical(groupTables))throw Error('actual 72-table/eight-group closure mismatch');
+const semanticKeys=['primary_key','unique','nulls_not_distinct_uniques','partial_unique_indexes','check_constraints','foreign_keys','rules','mutation_policy','deletion_policy','partition','physical_scope','routing_unit'];
+const tables={};for(const name of names){const c=current.get(name),l=legacy.get(name),oldObservation=data.observations.oneOf.find(x=>x.properties.table.const===name);if(!c||!l||!oldObservation)throw Error('missing actual model/observation '+name);
+  const cc=new Map(c.columns.map(x=>[x.name,x])),lc=new Map(l.columns.map(x=>[x.name,x]));
+  const addedColumns=[...cc.keys()].filter(x=>!lc.has(x)),removedColumns=[...lc.keys()].filter(x=>!cc.has(x)),changedColumns=[];
+  for(const [column,before] of lc){const after=cc.get(column);if(!after)continue;for(const key of ['type','nullable','default_sql','generated','generation_expression','input_writable','json_contract'])if(canonical(before[key])!==canonical(after[key]))changedColumns.push({column,property:key,before:before[key]??null,after:after[key]??null});}
+  const changedSemantics=semanticKeys.filter(k=>canonical(c[k])!==canonical(l[k]));
+  tables[name]={columns:c.columns,primaryKey:c.primary_key,legacyColumns:l.columns.map(x=>({name:x.name,type:x.type,nullable:x.nullable})),legacyPrimaryKey:l.primary_key,legacyVersionObservation:oldObservation.properties.versionObservation,semantics:Object.fromEntries(semanticKeys.map(k=>[k,c[k]??null])),delta:{addedColumns,removedColumns,changedColumns,changedSemantics}};
+}
+const catalog={edition:'normal-current-row-codec.local.1',intendedCaptureOperation:'prospective_reservation_check.local.1',meaning:'Full current rows for a new local recordBatch normal reader; shape diagnostics only, not compatibility, native admission or 407 collection digest.',sources,legacyCapture:{schemaVersion:data.capture.properties.schemaVersion.const,modelSha256:data.capture.properties.modelSha256.const,layoutDigest:data.capture.properties.layoutDigest.const,operations:data.capture.properties.operation.enum},groups:data.groups.groups,tables};
+const target=new URL('./normalCurrentCodec.catalog.js',import.meta.url),bytes='// Generated from the pinned actual models. Run buildNormalCurrentCodec.mjs --check.\nconst catalog='+JSON.stringify(catalog)+';\nconst freeze=x=>{if(x&&typeof x===\'object\'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};\nexport default freeze(catalog);\n';
+if(process.argv.includes('--check')){if(fs.readFileSync(target,'utf8')!==bytes)throw Error('normal current codec catalog is stale');}else fs.writeFileSync(target,bytes);
+console.log(JSON.stringify({result:'pass',mode:process.argv.includes('--check')?'check':'generate',tableCount:names.length,groupCount:Object.keys(catalog.groups).length,changedTables:Object.values(tables).filter(t=>t.delta.addedColumns.length||t.delta.removedColumns.length||t.delta.changedColumns.length||t.delta.changedSemantics.length).length,catalogSha256:hash(bytes),admission:false}));

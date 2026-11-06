@@ -80,6 +80,10 @@ export function saveLocalEngineeringQuality(handle,bodyText,businessDate,reason,
 export function readLocalEngineeringQualityOriginal(handle,command,key,requestDigest=null){const p=owners.get(handle);if(!p||typeof command!=='string'||typeof key!=='string'||!Object.values(p.commandRevisions).some(x=>x.command===command)||!(requestDigest===null||typeof requestDigest==='string'))return null;const s=observe(p);if(!s.readable)return null;const locator=JSON.stringify([command,key]),r=p.records.get(locator);if(!r||r.command!==command||r.key!==key||requestDigest!==null&&r.requestDigest!==requestDigest)return null;const after=observe(p);if(!after.readable||!same(after.frame,s.frame))return null;p.received.add(locator);if(p.pending?.command===r.command&&p.pending.key===r.key&&p.pending.requestDigest===r.requestDigest)p.pending=null;return freeze(copy(r));}
 export function inspectLocalEngineeringQuality(handle){const p=owners.get(handle);if(!p)return {state:'owner_ended'};const s=observe(p);if(!s.readable)return {state:'denied'};const qualified=s.current&&(!p.head||semantic(s,p.head.revision.payload).length===0);const visible=p.head&&p.received.has(JSON.stringify([p.head.command,p.head.key]));return freeze(copy({state:p.pending?'pending_original':visible?qualified?'current_received':'historical':'unsaved',head:visible?p.head:null,pending:p.pending,received:[...p.received].map(k=>p.records.get(k)),accessEpoch:p.accessEpoch,current:qualified,sequence:p.sequence,enterpriseIssued:false}));}
 
+// Only the live quality owner can identify the actual reader used to create it.
+// The predicate grants no reader, writer, historical access or source admission.
+export function localEngineeringQualityUsesMaterialReader(handle,reader){const p=owners.get(handle);return !!p&&!!reader&&p.materialReader===reader;}
+
 // Publication reads the actual received draft and the same opaque material owner.
 // No supplied body, copied receipt or approved flag can become a current source.
 // This is source admission only; the four-root publisher must still perform its
