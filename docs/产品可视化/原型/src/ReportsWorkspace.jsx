@@ -1,7 +1,7 @@
+import React,{lazy,Suspense,useEffect,useRef,useState} from 'react';
 const ReportScopeReview=lazy(()=>import('./ReportScopeReview').then(m=>({default:m.ReportScopeReview})));
 const ReportBusinessRowsReview=lazy(()=>import('./ReportBusinessRowsReview').then(m=>({default:m.ReportBusinessRowsReview})));
 import {ReportCompanions,companionLabels} from './ReportCompanions';
-import React,{lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {navigate as nav} from './router';
 import {ReportDelivery} from './ReportDelivery';
 import {reportColumnLabel,aggregationLabels,reportDemo,reportDescriptions,grainLabels} from './report-design';
