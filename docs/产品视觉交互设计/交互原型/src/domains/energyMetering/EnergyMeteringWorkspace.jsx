@@ -3,6 +3,15 @@ import { ArrowRight, Info, X, ListChecks, Warning, Check, Gauge, Lightning } fro
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { actions, roles, tasks, route, initialMeteringState, meteringReducer, current, preview, queueStatus, issue, decimal, text } from "./meteringModel";
 import "./energyMetering.css";
+function MeterAiExampleChoice(){
+ const [choice,setChoice]=useState(null);
+ return <div className="emeter-ai-choice"><strong>示例中的人工选择</strong><p>以下选择只改变示例显示，不采纳建议、不修改当前读数，也不代表已登记。</p><div role="group" aria-label="表计读数示例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交采集岗核对</button></div><p role="status">{choice==='reference'?'示例选择：仅作参考。':choice==='followup'?'示例选择：交采集岗核对。':'示例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。原观察和用量确认仍按原按钮办理。</small></div>;
+}
+function MeterAiHint({tab,role,sourceComplete,sourceChanged,locked,showExample}){
+ const areas={reading:['原观察与独立确认','分别核现场原观察、确认依据与责任人。'],configuration:['边界与完整配置','核物理表、计量边界及倍率有效范围。'],transition:['计数初值与实际换表','核回卷与换表两端真实记录，不直接相减不同表读数。'],usage:['分段标准用量','核同一区间读数、边界与倍率；缺读不插值。'],history:['原结果与后继','区分原结果、当前净效力及后续费用责任。']};
+ const responsibilities={collector:'原值采集',reviewer:'独立读数及用量复核',manager:'计量配置与实际变换'};
+ return <details className="emeter-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前工作：{areas[tab][0]}；责任视图：{responsibilities[role]||'待核'}。本示意未连接 AI 或计量服务，不能生成、采纳或提交建议。</p>{locked?<p>原用量提交结果待核，保留原输入与编号，只查原回执，不换键重做。</p>:sourceChanged?<p>来源已经变化，保原记录并重新核对当前依据，不能沿旧结果继续办理。</p>:!sourceComplete?<p>必要来源不完整，先核原件；缺读不填零。</p>:<ol><li><strong>确认范围：</strong>{areas[tab][1]}</li><li><strong>查看依据：</strong>按当前责任核对可读原件及适用范围，缺项保留待核。</li><li><strong>人工决定：</strong>采集、确认、用量及后续分摊分别办理。</li></ol>}{showExample&&<details className="emeter-ai-sample"><summary>查看一条合成对照示例</summary><p>独立演示，与当前读数无关，不是已生成的分析结果。</p><dl><div><dt>示例原文</dt><dd>原累计示数尚未与确认用量对应</dd></div><div><dt>示例候选</dt><dd>先核测量时刻后再登记观察</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><MeterAiExampleChoice/></details>}<p>来源或读取权限变化时需重新核对。本示意不读取、不保存、不改写表计资料。</p></details>;
+}
 let closeMeteringTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);
@@ -92,7 +101,7 @@ export default function EnergyMeteringWorkspace() {
   const available = c.usage?.state === "confirmed" && !stale && !usageSourcePending && !locked && c.channel?.state === "active"
     ? text(decimal(c.usage.quantity) - decimal(c.netConsumed))
     : null;
-  return <div className="emeter-workspace"><div className="emeter-main" inert={Boolean(panel)}><header className="emeter-heading"><div><small>能源计量 / ENE-01</small><h1>表计读数与用量确认</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>表计绑定换表与读数 · 原观察、当前确认、标准用量及金额成本分轴。</p></div></details></div><span className="emeter-demo">交互原型 · 独立合成资料</span></header><div className="emeter-toolbar"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label><span><Info size={17} />切换视图不授权限；没有真实仪器、付款退款或二次耗量。</span></div>
+  return <div className="emeter-workspace"><div className="emeter-main" inert={Boolean(panel)}><header className="emeter-heading"><div><small>能源计量 / ENE-01</small><h1>表计读数与用量确认</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>表计绑定换表与读数 · 原观察、当前确认、标准用量及金额成本分轴。</p></div></details></div><span className="emeter-demo">交互原型 · 独立合成资料</span></header><MeterAiHint tab={tab} role={c.role} sourceComplete={c.sourceComplete} sourceChanged={c.sourceChanged} locked={locked} showExample={tab==="reading"&&c.role==="collector"&&c.sourceComplete&&!c.sourceChanged&&!locked&&!c.current}/><div className="emeter-toolbar"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label><span><Info size={17} />切换视图不授权限；没有真实仪器、付款退款或二次耗量。</span></div>
  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface emeter-route"><Hint text="先核物理表/边界→原观察/实际变换→独立确认→标准用量→ENE02分摊与费用；每步都有独立来源和效力。"><button className="emeter-route-heading" onClick={() => setPanel("journey")}><ListChecks size={23} /><span><strong>这件事从哪里开始，怎样交到下一岗</strong><small>完整路线 / 本步前提 / 当前缺项</small></span></button></Hint><div className="emeter-route-steps">{route.map((r, i) => <Hint key={r.title} text={`${r.before} ${r.boundary}`}><button onClick={() => {
     setStep(i);
     setPanel("step");
