@@ -105,7 +105,7 @@ export const reportCatalog=[
     "id": "RPT-018",
     "name": "套保敞口",
     "axis": "finance",
-    "route": null
+    "route": "price-risk-plan"
   },
   {
     "id": "RPT-019",
