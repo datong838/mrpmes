@@ -3,6 +3,14 @@ import React,{useLayoutEffect,useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import * as m from './payrollCase.mjs';
 import './payrollCase.css';
+function PrcAiExampleChoice(){
+ const [choice,setChoice]=useState(null);
+ return <div className="prc-ai-choice"><strong>示例中的人工选择</strong><p>以下选择只改变示例显示，不采纳建议、不读取员工范围，也不代表已编制草算。</p><div role="group" aria-label="工资草算示例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交工资岗核对</button></div><p role="status">{choice==='reference'?'示例选择：仅作参考。':choice==='followup'?'示例选择：交工资岗核对。':'示例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。读取范围和编制草算仍按原按钮办理。</small></div>;
+}
+function PrcAiHint({sourceRead,canWrite,pending,hasInput}){
+ const message=pending?'原草算结果待核，保留原输入与编号，按原键查询，不重复提交。':!sourceRead?'来源原文当前不可读；原结果按当前读取权限保留，重新草算须先恢复相应来源与职责。':!canWrite?'当前仅按获权范围读取，办理职责另行确认。':hasInput?'请核对当前员工范围、项目、劳动与任职来源；草算、独立复核、发布和付款分别办理。':'请先按当前权限核对完整员工与规则范围，准备不等草算已生成。';
+ return <details className="prc-ai"><summary>AI 辅助核对 · 合成示意</summary><p>未连接 AI 或工资服务，不能生成、采纳或提交建议。</p><p role="status">{message}</p><p>来源或读取权限变化时需重新核对。本提示不读取、不保存、不改写工资资料。</p>{sourceRead&&canWrite&&!pending&&!hasInput&&<details className="prc-ai-sample"><summary>查看一条合成对照示例</summary><p>独立演示，与当前草算无关，不是已生成的分析结果。</p><dl><div><dt>示例原文</dt><dd>本次工资范围尚未读取</dd></div><div><dt>示例候选</dt><dd>先核完整来源后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><PrcAiExampleChoice/></details>}</details>;
+}
 const names={FIXED:'固定项目',HOURS:'实际工时与共享分摊',PIECE:'独立计件',MANUAL:'受准手工项',DEDUCT:'非负扣项',STAT:'不入净额的统计项目'},value=x=>x??'来源未齐，当前未知';
 export default function PayrollCasePanel({onScopeChange=()=>{}}){
  const[s,set]=useWorkspaceState('hr02-payroll-native.1',m.createPayrollCase),[input,setInput]=useWorkspaceState('hr02-payroll-native-form.1',()=>null),[p,setPrepared]=useState(null),[original,setOriginal]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[lose,setLose]=useState(true);
@@ -11,6 +19,7 @@ export default function PayrollCasePanel({onScopeChange=()=>{}}){
  async function perform(fn){setBusy(true);setNotice('');try{await fn();}catch(e){setNotice(e.message);}finally{setBusy(false);}}
  function change(action){perform(async()=>{set(m.transitionPayrollCase(s,action));setPrepared(null);setOriginal(null);});}
  return <section className="payroll-native" aria-label="完整工资来源与草算任务"><header className="surface"><p>HR-02 · 本地合成草算</p><h1>核完整来源，保留每一版工资草算</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>核期间与员工范围 → 对齐原劳动、考勤和历史任职 → 核项目/共享/尾差 → 冻结草算原版 → 交独立复核。草算不发布责任、不发送工资。</p></div></details><DesignTool title="本地用途、来源与办理职责演示"><details><summary>本地用途、来源与办理职责演示</summary><div className="payroll-native-actions"><button className="button" disabled={busy} onClick={()=>change(s.purpose==='payroll'?'self_purpose':'payroll_purpose')}>{s.purpose==='payroll'?'演示本人目的（无内部草算权）':'返回薪资经办目的'}</button><button className="button" disabled={busy} onClick={()=>change(s.permissions.read?'revoke_read':'restore_read')}>{s.permissions.read?'演示撤回结果读取':'仅恢复结果读取'}</button><button className="button" disabled={busy||!s.permissions.read||s.permissions.write} onClick={()=>change('restore_write')}>另行恢复办理职责</button><button className="button" disabled={busy||!s.permissions.read} onClick={()=>change(s.permissions.sourceRead?'revoke_source':'restore_source')}>{s.permissions.sourceRead?'演示撤回来源原文':'恢复来源原文读取'}</button></div></details></DesignTool></header>
+ {view.kind==='readable'&&<PrcAiHint sourceRead={view.sourceRead} canWrite={s.permissions.write} pending={pending} hasInput={!!input}/>}
  {notice&&<p className="surface" role="alert" aria-live="polite">{notice}</p>}
  {!owned&&<p className="surface">原私有工资任务当前不可达，保留断点；不从归档重建或重发工资。</p>}
  {owned&&view.kind==='unavailable'&&<p className="surface" role="status">当前用途或读取条件不含内部工资草算，员工、金额和原件已隐藏。</p>}
