@@ -7,7 +7,7 @@ import { roles, actions, tasks, route, initialMaintenanceState, maintenanceReduc
 import "./equipmentMaintenance.css";
 
 const repairActionEffects = {"create": "保存一份完整报障草稿，尚不登记正式报障。", "revise": "保存报障草稿的新版本，原稿仍留存。", "register": "从已核对的冻结草稿登记维修报障，后续派工另办。", "report": "登记这次故障报告与设备现场观察，后续派工另办。", "assign": "发出维修邀约，仍需维修人员本人答复。", "accept": "登记本人接受这次维修邀约，实际开工另行记录。", "decline": "登记本人拒绝这次维修邀约，不代另一人接单。", "start": "记录维修实际开工时间与本人责任，设备资格及实际占用仍须分别核对。", "reject": "记录退回本次完工的理由，保留原完工提交。", "close": "记录本次维修工单结案，不自动恢复设备资格或清除实际占用。", "cancel": "取消尚未开工的维修工单，原故障记录和历史保留。", "stop": "记录实际停止和剩余风险，不自动清除设备占用。"};
-const repairIssueText=value=>({"本轮先查看原对象、完整来源与当前各轴。":"请先核对维修工单、设备现况和故障证据，再返回提交。", "原完工效力未知，保原输入/key，只查原回执。":"原完工提交是否成功尚未确认。请保留原提交内容与编号查询回执，不能重复提交。"}[value] || value);
+const repairIssueText=value=>({"本轮先查看原对象、完整来源与当前各轴。":"请返回任务，打开「维修工单与故障依据」核对资料并确认，再回来提交。", "原完工效力未知，保原输入/key，只查原回执。":"原完工提交是否成功尚未确认。请保留原提交内容与编号查询回执，不能重复提交。"}[value] || value);
 function Hint({text,children,className=""}){return <ContextHint className={`maint-hint ${className}`} text={text} tabIndex={children.props.disabled?0:undefined}>{children}</ContextHint>;}
 function Detail({ title, close, children }) {
   const ref = useRef(null), id = useId();
