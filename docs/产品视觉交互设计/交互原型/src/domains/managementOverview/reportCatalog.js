@@ -69,7 +69,7 @@ export const reportCatalog=[
     "id": "RPT-012",
     "name": "辅料协议",
     "axis": "fulfillment",
-    "route": "procurement"
+    "route": "subcontracting"
   },
   {
     "id": "RPT-013",
