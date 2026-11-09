@@ -4,6 +4,18 @@ import { ArrowRight, Info, X, ListChecks, Warning, Check, Coins, GitBranch } fro
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { roles, actions, tasks, route, initialAllocationState, allocationReducer, current, boundaryPreview, allocationPreview, balances, lineNet, expectedDelta, queueStatus, issue } from "./allocationModel";
 import "./energyAllocation.css";
+function AllocAiExampleChoice(){
+ const [choice,setChoice]=useState(null);
+ return <div className="ealloc-ai-choice"><strong>示例中的人工选择</strong><p>以下选择只改变示例显示，不采纳建议、不修改当前计划，也不代表已正式分摊。</p><div role="group" aria-label="能源分摊示例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>模拟由分摊岗核对</button></div><p role="status">{choice==='reference'?'示例选择：仅作参考。':choice==='followup'?'示例选择：由分摊岗核对。':'示例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。正式分摊仍按原按钮办理。</small></div>;
+}
+function AllocDepartmentAiHint(){
+ return <details className="ealloc-ai"><summary>AI 辅助核对本部门份额 · 合成示意</summary><p>未连接 AI 或分摊服务；请按本部门当前获权范围核对已提交份额。未展示的其他范围和金额不代表零，也不能由本投影发起分摊或纠正。</p></details>;
+}
+function AllocAiHint({tab,role,sourceComplete,locked,showExample}){
+ const areas={allocation:['完整T与分摊计划','核对来源、目标、保留量与批准范围。'],boundary:['互斥来源与四预算','核对物理边界与来源预算，避免重复计量。'],economic:['费用、估值与谱系','核对费用依据、原币与估值谱系，费用不等付款。'],correction:['原份额反向与计价','核对原份额与纠正依据，金额反向不自动退款。'],history:['原结果与净效力','分别核对原分摊记录及当前净效力。']};
+ const responsibilities={manager:'能源配置',finance:'费用及估值',approver:'独立分摊与纠正'};
+ return <details className="ealloc-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前工作：{areas[tab][0]}；责任视图：{responsibilities[role]||'待核'}。本示意未连接 AI 或分摊服务，不能生成、采纳或提交建议。</p>{locked?<p>原分摊回执待核，保原输入与编号，只查原回执，不换键重做。</p>:!sourceComplete?<p>来源不完整，先由责任岗核原件；缺页不当零。</p>:<ol><li><strong>确认范围：</strong>{areas[tab][1]}</li><li><strong>查看依据：</strong>核对当前有权来源、单位和完整范围；缺项保留待核。</li><li><strong>人工决定：</strong>由相应责任岗办理，分摊、估值和成本接力分别核对。</li></ol>}{showExample&&<details className="ealloc-ai-sample"><summary>查看一条合成对照示例</summary><p>独立演示，与当前计划无关，不是已生成的分析结果。</p><dl><div><dt>示例原文</dt><dd>来源量尚未办成正式分摊</dd></div><div><dt>示例候选</dt><dd>先核完整T后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><AllocAiExampleChoice/></details>}<p>来源或读取权限变化时需重新核对。本示意不读取、不保存、不改写办理资料。</p></details>;
+}
 let closeAllocationTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);
@@ -114,9 +126,9 @@ export default function EnergyAllocationWorkspace() {
   const PlanArea = c.run || locked ? "details" : "div";
   if (c.role === "department") {
     const own = c.run ? lineNet(c, "A") : null;
-    return <div className="ealloc-workspace"><header className="ealloc-heading"><div><small>能源分摊 / ENE-02 · 受限投影</small><h1>A部门获权份额</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>只读本范围，不返回全源预算、其他目标、费用或金额；遮蔽不等0或NULL事实。</p></div></details></div></header>{rolePicker}<section className="surface ealloc-editor"><h2>本部门已提交承接量</h2><Fact label="A部门净量">{own ? `${own.netQuantity} kWh` : "尚无已提交份额"}</Fact><p className="ealloc-note">金额字段：redacted（本用途未授权）；其他部门/完整原源未返回。page_slice/本部门投影不可作为正式分摊或纠正来源。</p><Hint text="该视图只展示本部门已提交量，不提供正式动作；切演示角色不等真实授权。"><button className="button secondary" disabled>本投影只读，不办理正式动作</button></Hint><p>此处为合成权限分支演示，真实字段与源读取由当前IAM/用途决定。</p></section></div>;
+    return <div className="ealloc-workspace"><header className="ealloc-heading"><div><small>能源分摊 / ENE-02 · 受限投影</small><h1>A部门获权份额</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>只读本范围，不返回全源预算、其他目标、费用或金额；遮蔽不等0或NULL事实。</p></div></details></div></header>{rolePicker}<AllocDepartmentAiHint/><section className="surface ealloc-editor"><h2>本部门已提交承接量</h2><Fact label="A部门净量">{own ? `${own.netQuantity} kWh` : "尚无已提交份额"}</Fact><p className="ealloc-note">金额字段：redacted（本用途未授权）；其他部门/完整原源未返回。page_slice/本部门投影不可作为正式分摊或纠正来源。</p><Hint text="该视图只展示本部门已提交量，不提供正式动作；切演示角色不等真实授权。"><button className="button secondary" disabled>本投影只读，不办理正式动作</button></Hint><p>此处为合成权限分支演示，真实字段与源读取由当前IAM/用途决定。</p></section></div>;
   }
-  return <div className="ealloc-workspace"><div className="ealloc-main" inert={Boolean(panel)}><header className="ealloc-heading"><div><small>能源承接 / ENE-02</small><h1>能源分摊与估值</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>能源分摊异常与成本交接 · 原物理量、分量、份额、未分摊及净估值各自有账。</p></div></details></div><span className="ealloc-demo">交互原型 · 独立合成资料</span></header><div className="ealloc-toolbar">{rolePicker}<p><Info size={17} />切角色/读资料不授执行权，不触发仪器、付款、退款或第二次耗量。</p></div>
+  return <div className="ealloc-workspace"><div className="ealloc-main" inert={Boolean(panel)}><header className="ealloc-heading"><div><small>能源承接 / ENE-02</small><h1>能源分摊与估值</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>能源分摊异常与成本交接 · 原物理量、分量、份额、未分摊及净估值各自有账。</p></div></details></div><span className="ealloc-demo">交互原型 · 独立合成资料</span></header><AllocAiHint tab={tab} role={c.role} sourceComplete={c.sourceComplete} locked={locked} showExample={tab==="allocation"&&c.role==="approver"&&c.sourceComplete&&!locked&&!c.run}/><div className="ealloc-toolbar">{rolePicker}<p><Info size={17} />切角色/读资料不授执行权，不触发仪器、付款、退款或第二次耗量。</p></div>
  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface ealloc-route"><Hint text="办前先读互斥源→真实费用与估值→完整T/目标计划→一次正式承接→原份额纠正，知道每一步条件和后继。"><button className="ealloc-route-heading" onClick={() => setPanel("journey")}><ListChecks size={23} /><span><strong>办理前先看完整路线</strong><small>前提 · 责任 · 本步效力 · 后继边界</small></span></button></Hint><div className="ealloc-route-steps">{route.map((r, i) => <Hint key={r.title} text={`${r.before} ${r.boundary}`}><button onClick={() => {
     setStep(i);
     setPanel("step");
