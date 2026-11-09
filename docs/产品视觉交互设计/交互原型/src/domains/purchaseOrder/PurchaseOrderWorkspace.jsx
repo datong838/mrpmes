@@ -1,10 +1,18 @@
-import React,{useCallback,useEffect,useId,useRef,useLayoutEffect} from 'react';
+import React,{useCallback,useEffect,useId,useRef,useLayoutEffect,useState} from 'react';
 import {ArrowRight,CaretRight,CheckCircle,Info,Path,Warning,X} from '@phosphor-icons/react';
 import {useWorkspaceReducer,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
 import {DesignTool} from '../../shared/DesignReviewTools';
 import {actionIds,initial,reducer,validate,decimal,lineKg,transactionQuantity,micros} from './orderModel';
 import './purchaseOrder.css';
 import './purchaseOrderPresentation.css';
+function PordAiExampleChoice(){
+ const [choice,setChoice]=useState(null);
+ return <div className="pord-ai-choice"><strong>示例中的人工选择</strong><p>以下选择只改变示例显示，不采纳建议、不修改当前采购单，也不代表已创建草稿。</p><div role="group" aria-label="采购单示例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交采购编制岗核对</button></div><p role="status">{choice==='reference'?'示例选择：仅作参考。':choice==='followup'?'示例选择：交采购编制岗核对。':'示例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际采购任务请按当前单据状态办理。</small></div>;
+}
+function PordAiHint({mode,saved,released,dirty}){
+ const message=mode==='unknown'?'原结果待核：沿原操作查询，不把正常案例草稿当原尝试，也不重复签发。':mode==='missing'?'来源不完整：先核需求与可承接范围，缺源不当零。':released?'本地采购承诺已签发；核原结果并分别交采购、仓储、质量和财务跟进。':dirty?'当前编辑尚未保存；旧草稿及旧复核不覆盖本次修改。':saved?'已保存草稿；逐行核对需求、数量、交期及当前复核范围。':'当前为草稿准备；逐行核对需求分配、数量与交期。';
+ return <details className="pord-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或采购服务，不能生成、采纳或提交建议。</p><p role="status">{message}</p><ol><li><strong>确认资料范围：</strong>按本事项核对来源和适用范围。</li><li><strong>查看候选与依据：</strong>来源不足时保留待核，不把独立示例当已签发采购。</li><li><strong>人工决定：</strong>由责任岗按当前单据状态办理，复核、签发及跨岗交接分别负责。</li></ol>{mode==='normal'&&!saved&&!released&&<details className="pord-ai-sample"><summary>查看一条合成对照示例</summary><p>独立演示，与当前采购单无关，不是已生成的分析结果。</p><dl><div><dt>示例原文</dt><dd>草稿尚未保存</dd></div><div><dt>示例候选</dt><dd>先核 L01 数量和交期后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><PordAiExampleChoice/></details>}<p>来源变化或读取权限变化时需重新核对。本示意不读取、不保存、不改写采购资料。</p></details>;
+}
 import ContextHint from '../../shared/ContextHint';
 import OrderIntentWorkspace from './OrderIntentWorkspace';
 import PurchaseTaskGuide from '../procurement/PurchaseTaskGuide';
@@ -30,6 +38,7 @@ export default function PurchaseOrderWorkspace(){
  const expectedArrival=s.released?JSON.stringify({id:s.released.id,version:s.released.version,supplier:s.released.supplier,lines:s.released.lines,snapshot:s.released.snapshot}):null;const arrivalResult=s.mode==='normal'&&expectedArrival&&arrival?.fingerprint===expectedArrival&&arrival.result?.preparation?.orderId===s.released?.id&&arrival.result?.preparation?.orderVersion===s.released?.version&&s.released.lines.filter(x=>x.lineId===arrival.result.preparation.lineId).length===1?arrival.result:null;
  const total=s.form.lines.reduce((n,l)=>n+lineKg(l),0n);const title={route:'开始前，先看完整路线',step:route[s.step]?.[0],saved:s.saved?.version===1?'完整草稿已创建':'完整替代修订已保存',release:'本次完整签发复核',released:'采购承诺结果与交接',source:'逐份原需求与单位依据',quote:'现行许可与最新来价',history:'草稿完整修订历史',unknown:'查询原采购办理回执',missing:'补齐需求与来源资料',follow:'跟进、实收与商业责任',scope:'准确身份与本轮范围'}[s.panel];
  return <div className="po-workspace"><div className="po-heading"><div><small className="po-eyebrow">BUY-02 / 采购单发布与跟进</small><h1>采购单编制与签发</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>逐份需求不丢，完整意图再签发。签采购，不代表货已到。</p></div></details></div><DesignTool title="采购单验证场景"><label className="po-case">切换核查场景<select value={s.mode} onChange={e=>{field('mode',e.target.value);field('panel',null);field('queried',false);}}><option value="normal">正常编制 / 修订 / 签发</option><option value="missing">当前来源不完整</option><option value="unknown">原提交结果未知</option></select><small>不同场景不代表原业务撤销或重试</small></label></DesignTool></div>
+ <PordAiHint mode={s.mode} saved={!!s.saved} released={!!s.released} dirty={dirty}/>
  <details className="po-related-tools"><summary>采购跟进与跨岗协作</summary><p>以下是各自独立的合成演示，查看不会替本次采购单生成跟进、收货或审批结果。</p><PurchaseTaskGuide/><PurchaseHandoffWorkspace/><OrderIntentWorkspace/></details>
  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface po-route"><div className="po-section-head"><h2><Path size={22}/>先看整件事怎么办</h2><button className="button" onClick={()=>open('route')}>全程路线 <ArrowRight size={16}/></button></div><div className="po-stages">{route.map((r,i)=><React.Fragment key={r[0]}><Tip text={`${r[0]}：${r[2]} 完成证据：${r[3]}`}><button className={`po-stage ${i===(s.released?4:s.saved?2:1)?'po-current':''}`} onClick={()=>{field('step',i);open('step');}}><small>0{i+1}</small><strong>{r[0]}</strong><span>{r[1]}</span></button></Tip>{i<4&&<CaretRight className="po-arrow" size={17}/>}</React.Fragment>)}</div></section></details>
  {!normal&&<div className="inline-note po-warning"><Warning size={22}/><span>{s.mode==='unknown'?'本案例原结果未知，不根据未查到换键重签。正常案例数据另存；以下是正常案例编制内容预览，不是未知原尝试的原件。':'本案例来源读取不完整，以下仅为准备内容，不等余额为0或已通过校验。'}</span><button className="link" onClick={()=>open(s.mode==='unknown'?'unknown':'missing')}>处理路径</button></div>}
