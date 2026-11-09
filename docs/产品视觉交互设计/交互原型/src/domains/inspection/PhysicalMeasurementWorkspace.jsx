@@ -33,7 +33,7 @@ function PhysicalCase({definition}){
  const chooseKind=kind=>setState(current=>physicalReducer(physicalReducer(current,{type:'set',key:'kind',value:kind}),{type:'set',key:'scenario',value:definition.id==='new'?'shared':'normal'}));
  const save=async()=>{if(busyRef.current)return;busyRef.current=true;setBusy(true);const event={id:crypto.randomUUID(),at:s.at};try{setState(await executePhysical(state,event));}finally{busyRef.current=false;setBusy(false);}};
  if(!s.owner)return <div className="qphysical-withdrawn"><h3>原私有会话已不可达</h3><p>原记录仍属于原会话，不能用归档、旧界面副本或新会话重签恢复。另开任务会从独立合成输入开始。</p><DesignTool title="独立采样测量会话"><button type="button" className="button" onClick={()=>{setSelectedKey('');setState(initialPhysicalSession(definition.seed));}}>另开独立合成任务</button></DesignTool></div>;
- if(!s.readable)return <div className="qphysical-withdrawn"><h3>当前不能读取本任务原件</h3><p>采样测量输入、完整来源、当前实样与测量记录及历史均已遮蔽。</p>{s.pending&&<p>保留原键：<code>{s.pending.key}</code></p>}<p role="status">{userIssue(s.error)}</p><DesignTool title="采样测量读取条件"><button type="button" className="button" onClick={()=>send({type:'restoreRead'})}>观察到同一任务当前读权恢复（合成）</button></DesignTool></div>;
+ if(!s.readable)return <div className="qphysical-withdrawn"><h3>当前不能读取本任务原件</h3><p>采样测量输入、完整来源、当前实样与测量记录及历史均已遮蔽。</p><p role="status">{userIssue(s.error)}</p><DesignTool title="采样测量读取条件"><button type="button" className="button" onClick={()=>send({type:'restoreRead'})}>观察到同一任务当前读权恢复（合成）</button></DesignTool></div>;
  const locked=busy||!!s.pending,issues=physicalIssues(state),raw=s.rawReadable;
  const record=raw?readPhysicalOriginal(state,selectedKey||s.history.at(-1)?.key):{status:'restricted'};
  const completedStep=s.history.at(-1)?.kind===s.kind&&issues.length===1&&issues[0].includes('explicit来源观察时点早于本动作原时序');
