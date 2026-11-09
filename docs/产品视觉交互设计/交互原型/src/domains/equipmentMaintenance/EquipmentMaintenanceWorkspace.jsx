@@ -70,6 +70,15 @@ function MaintenanceHistoryInput({record: h}) {
   const observation = h.observedTime;
   return <><dl className="maint-source">{fields.map(([label,value])=><React.Fragment key={label}><dt>{label}</dt><dd>{value ?? "尚未提供"}</dd></React.Fragment>)}{observation && <><dt>报障时的现场观察</dt><dd>{observation.precision === "instant" ? observation.observedAt : observation.precision === "local_date" ? `${observation.localDate}（当地日期）` : `起点未知：${observation.reason}`}；{({isolated:"已隔离",stopped:"已停止",running:"仍在运行",unknown:"现场状态未知"})[f.physicalState] || f.physicalState}</dd></>}</dl><p>这里只展示本动作对应的资料。其它步骤尚未办理时，表单预填值不代表已用料、已完工或已通过试机。</p></>;
 }
+function MaintAiExampleChoice(){
+ const [choice,setChoice]=useState(null);
+ return <div className="maint-ai-choice"><strong>示例中的人工选择</strong><p>以下选择只改变示例显示，不采纳建议、不修改当前报障，也不代表已登记。</p><div role="group" aria-label="报障示例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交报修岗核对</button></div><p role="status">{choice==='reference'?'示例选择：仅作参考。':choice==='followup'?'示例选择：交报修岗核对。':'示例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。草稿和正式报障仍按原按钮办理。</small></div>;
+}
+function MaintAiHint({tab,role,sourceComplete,locked,showExample}){
+ const areas={report:['报障与草稿','核故障现象、观察时刻及可用原件。'],responsibility:['邀约与本人承责','核邀约范围与本人答复；邀约不等实际承责。'],work:['实际作业与材料','分别核实际措施、人时和材料来源。'],completion:['完工与停止','核实际结果、试机记录与独立验收责任。'],correction:['纠正与结案','核原事件、纠正依据及未结事项。'],history:['原结果与历史','核原事件、回执及其对应版本。']};
+ const responsibility={reporter:'报修人',supervisor:'设备主管',repairer:'本人维修责任',reviewer:'完工审阅人'};
+ return <details className="maint-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前工作：{areas[tab][0]}；责任视图：{responsibility[role]||'待核'}。本示意未连接 AI 或维修服务，不能生成、采纳或提交建议。</p>{locked?<p>原完工提交结果待核，请沿原提交编号查询回执，不重复报完工。</p>:!sourceComplete?<p>当前来源不完整，先由责任岗补核原件，不能据缺页推断无材料或已完成。</p>:<ol><li><strong>核对范围：</strong>{areas[tab][1]}</li><li><strong>查看依据：</strong>核对当前工作面的原记录与责任；欠缺时保留待核。</li><li><strong>人工决定：</strong>由相应责任岗办理；完工、独立验收与恢复分别处理。</li></ol>}{showExample&&<details className="maint-ai-sample"><summary>查看一条合成对照示例</summary><p>独立演示，与当前报障无关，不是已生成的分析结果。</p><dl><div><dt>示例原文</dt><dd>故障现象尚未与正式报障对应</dd></div><div><dt>示例候选</dt><dd>先核现象和时刻后再登记</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><MaintAiExampleChoice/></details>}<p>来源或权限变化时需重新核对。本示意不读取、不保存、不改写维修资料，也不决定设备恢复。</p></details>;
+}
 export default function EquipmentMaintenanceWorkspace() {
   const [state, dispatch] = useWorkspaceReducer("equipment.maintenance.workspace.v1", maintenanceReducer, initialMaintenanceState), [tab, setTab] = useWorkspaceState("equipment.maintenance.tab.v1", "report");
   const [panel, setPanel] = useState(null), [action, setAction] = useState("report"), [step, setStep] = useState(0);
@@ -89,6 +98,7 @@ export default function EquipmentMaintenanceWorkspace() {
   const timeNote = <p className="inline-note">经营日为2026-10-26；时刻须含时区。计划窗口不复制为实际。现场日级/未知观察保原精度，不能据报障时刻补停机区间。</p>;
   return <div className="maint-workspace"><div className="maint-main" inert={Boolean(panel)}>
  <header className="maint-heading"><div><small>设备维修 / EQ-02</small><h1>维修工单与备件</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>报障、本人承责、实际维修、材料和完工各自记实；复验与恢复另有责任。</p></div></details></div><span className="maint-demo">交互原型 · 合成资料</span></header>
+ <MaintAiHint tab={tab} role={c.role} sourceComplete={c.sourceComplete} locked={locked} showExample={tab==="report"&&c.role==="reporter"&&c.sourceComplete&&!locked&&!c.order}/>
  <div className="maint-toolbar"><span>当前办理人：{roles.find(r => r.id === c.role)?.name || "身份待核"}</span><span>当前身份、本人责任与设备资格分别核对。</span></div><DesignTool title="设备维修合成责任"><div className="maint-toolbar"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label><span><Info size={17} />切换视图不授权限或替本人签认。</span></div></DesignTool>
  <details className="product-full-guide"><summary>办理全程与岗位职责</summary><section className="surface maint-route"><Hint text="办事前先看全部路线、每步前提及后继责任；任何单步成功都不代表设备可开机。"><button className="maint-route-heading" onClick={() => setPanel("journey")}><ListChecks size={22} /><span><strong>这件事从头到尾怎么走</strong><small>五个阶段 · 条件、证据与交接</small></span></button></Hint><div className="maint-route-steps">{route.map((r, i) => <Hint key={r.title} text={`${r.before} 责任：${r.who}`}><button onClick={() => {
     setStep(i);
