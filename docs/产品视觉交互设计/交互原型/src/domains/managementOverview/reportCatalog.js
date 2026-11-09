@@ -129,6 +129,6 @@ export const reportCatalog=[
     "id": "RPT-022",
     "name": "知识AI证据用量",
     "axis": "governance",
-    "route": null
+    "route": "knowledge-wiki"
   }
 ];
