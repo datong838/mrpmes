@@ -1,9 +1,17 @@
-import React,{useRef} from 'react';
+import React,{useRef,useState} from 'react';
 import ContextHint from '../../shared/ContextHint';
 import {DesignTool} from '../../shared/DesignReviewTools';
 import {useWorkspaceReducer} from '../../shared/WorkspaceSession';
 import {CASES,FIELD_DEFS,NODES,EDGES,GROUPS,STATUS,getSnapshot,initialReading,readingReducer,visibleSources,graphView,totalMeasures,batchMeasures,cellText,safeTarget} from './handoffModel';
 import './salesHandoff.css';
+function ShofAiExampleChoice(){
+ const [choice,setChoice]=useState(null);
+ return <div className="shof-ai-choice"><strong>示例中的人工选择</strong><p>以下选择只改变示例显示，不采纳建议、不打开工作区，也不代表交接已经完成。</p><div role="group" aria-label="交接示例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交跟单岗核对</button></div><p role="status">{choice==='reference'?'示例选择：仅作参考。':choice==='followup'?'示例选择：交跟单岗核对。':'示例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。打开工作区仍按原链接办理。</small></div>;
+}
+function ShofAiHint({snapshot}){
+ const step=snapshot.unknownAttempt?'原尝试结果未知，保留原键并交责任岗核原回执，不重复执行。':!snapshot.complete?'来源未齐或量纲不一致，先核完整原件，不推定整单余量。':snapshot.sources.some(x=>x.permission==='safe_summary')?'当前仅可查看获权摘要，受限原件交相应责任岗核对。':snapshot.physical.shipped!==null&&snapshot.physical.posted!==null&&snapshot.physical.shipped>snapshot.physical.posted?'已有实物发出但入账未齐，沿原案件核账，不重复发货。':'核当前订单与承诺批次，再按各域原来源和责任分别跟进。';
+ return <details className="shof-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或交接服务，不能生成、采纳或提交建议。当前仍由跟单核订单与承诺批次。</p><p>{step}</p><ol><li><strong>确认资料范围：</strong>核对本次订单、截点和完整性。</li><li><strong>查看候选与依据：</strong>对照示例原文和建议；来源不足时不把示例写成已经交接。</li><li><strong>人工决定：</strong>由跟单选择是否打开工作区；各责任域另办。</li></ol><details className="shof-ai-sample"><summary>查看一条合成对照示例</summary><p>独立演示，与当前订单无关，不是已生成的分析结果。</p><dl><div><dt>示例原文</dt><dd>当前交接尚未在本示意中办理</dd></div><div><dt>示例候选</dt><dd>先核承诺批次后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><ShofAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不打开、不改写当前交接。</p></details>;
+}
 const when=v=>v?v.replace('T',' ').replace('+08:00','（东八区）'):'未知时点';
 const qty=(v,u='kg')=>v===null?'未知，不能按零计算':`${v} ${u}`;
 function Explain({text,children}){return <ContextHint text={text}>{children}</ContextHint>;}
@@ -28,7 +36,7 @@ export function SalesHandoffView({reading,dispatch}){
  const inspectNode=id=>{select('node',id);sourcePanel.current?.scrollIntoView({block:'start',behavior:'smooth'});sourcePanel.current?.focus({preventScroll:true});};
  const risks=s.sources.filter(x=>x.status==='blocked'||x.status==='unknown');
  return <div className="handoff-workspace">
-  <header className="handoff-heading"><div><p className="handoff-kicker">销售跟单 · 只读协同</p><h1>履约风险与岗位交接</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>围绕一笔订单，查清走到哪里、还缺什么、下一步由谁负责。</p></div></details></div><DesignTool title="履约独立读取快照"><span className="handoff-badge">独立合成案例 · 不执行业务</span><label>查看案例<select value={reading.scenario} onChange={e=>select('scenario',e.target.value)}>{CASES.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label><small>切换仅更换已存在的合成读取快照；不表示批准、发货、接收或完成。</small></DesignTool></header>
+  <header className="handoff-heading"><div><p className="handoff-kicker">销售跟单 · 只读协同</p><h1>履约风险与岗位交接</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>围绕一笔订单，查清走到哪里、还缺什么、下一步由谁负责。</p></div></details></div><DesignTool title="履约独立读取快照"><span className="handoff-badge">独立合成案例 · 不执行业务</span><label>查看案例<select value={reading.scenario} onChange={e=>select('scenario',e.target.value)}>{CASES.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label><small>切换仅更换已存在的合成读取快照；不表示批准、发货、接收或完成。</small></DesignTool></header><ShofAiHint snapshot={s}/>
   <section className="surface handoff-reading-note" aria-label="当前读取提示"><strong>当前读取提示</strong><p>{s.note}</p></section>
   <section className="surface handoff-object"><header><h2>{s.order}</h2><p>{s.customer} · {s.line}</p></header><dl className="handoff-meta"><div><dt>阅读范围</dt><dd>{s.company} / {s.site}</dd></div><div><dt>业务读取截点</dt><dd>{when(s.asOf)}</dd></div><div><dt>知识读取截点</dt><dd>{when(s.knowledgeCut)}</dd></div><div><dt>资料完整性</dt><dd className={!s.complete?'handoff-warning':''}>{s.complete?'本次集合完整':'部分或未知 · 不能推断整单已齐'}</dd></div></dl><p className="inline-note">各来源有独立时点与权限。当前可见{risks.length}项阻断或未知来源，不是全订单风险总数，也不作金额敞口合计。</p></section>
   <section className="surface handoff-quantities"><header className="handoff-section-heading"><div><h2>承诺批次与可办理余量</h2><p>只计算当前批次；关闭不是发货，重开不能抹掉原关闭记录。</p></div><Explain text="查看原批次承诺和已存在履约分量；打开订单工作区后仍需另核本次业务对象与办理条件。"><a className="button" href="#sales-orders">打开订单工作区</a></Explain></header>
