@@ -174,7 +174,7 @@ export default function CustomerDemandWorkspace() {
     dispatch({ type: selectedAction });
     setPanel("result");
   }}>{actions[selectedAction].label}</button></Hint></div></>}
- {panel === "result" && <><h3>{c.error ? "本步未产生业务效果" : "本步结果已保留"}</h3><p className={c.error ? "cdemand-block" : "cdemand-ready"}>{c.error || c.notice}</p>{!c.error && c.history.at(-1) && <><p>{c.history.at(-1).command}</p><pre>{JSON.stringify(c.history.at(-1).result, null, 2)}</pre></>}<p>缺源/旧批准/不相容时不消费量、不造正式ID。结果未知另沿原key恢复。</p><button className="button secondary" onClick={() => {
+ {panel === "result" && <><h3>{c.error ? "本步未产生业务效果" : "本步结果已保留"}</h3><p className={c.error ? "cdemand-block" : "cdemand-ready"}>{c.error || c.notice}</p>{!c.error && c.history.at(-1) && <>{c.history.at(-1).command === "demand.convertToOrder" && <><h4>本次转单与后继</h4><dl className="cdemand-source"><dt>本次转入数量</dt><dd>{c.history.at(-1).input?.conversionQuantity?.value ?? "待核"} {c.history.at(-1).input?.conversionQuantity?.uomId === "DEMO-UOM-PIECE" ? "支" : "单位待核"}</dd><dt>接收订单</dt><dd>{c.history.at(-1).result?.orderId ?? "待核"}</dd><dt>接收订单行</dt><dd>{c.history.at(-1).result?.orderLineId ?? "待核"}</dd><dt>本次后需求净剩余</dt><dd>{c.history.at(-1).result?.remainingDemandQuantity?.value ?? "待核"} {c.history.at(-1).result?.remainingDemandQuantity?.uomId === "DEMO-UOM-PIECE" ? "支" : "单位待核"}</dd></dl><p>订单岗继续核原订单与商业承诺；本次转单不代表订单已确认。</p></>}<details><summary>查看原办理类型与完整结果</summary><p>{c.history.at(-1).command}</p><pre>{JSON.stringify(c.history.at(-1).result, null, 2)}</pre></details></>}<p>缺源/旧批准/不相容时不消费量、不造正式ID。结果未知另沿原key恢复。</p><button className="button secondary" onClick={() => {
     setTab("history");
     close();
   }}>回到任务查看原结果</button></>}
