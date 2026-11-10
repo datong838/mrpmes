@@ -1,20 +1,27 @@
 import {DesignTool} from '../../shared/DesignReviewTools';
 import SameOrderReport from './SameOrderReport';
-import React from 'react';
+import React,{useState} from 'react';
 import {useWorkspaceSnapshot,useWorkspaceReducer,useWorkspaceState} from '../../shared/WorkspaceSession';
 import {readProductionPlanIntake} from '../productionSources/productionPlanIntake';
 import {initialOutputPlan,outputPlanReducer,outputPlanConditions,readSameOrderOutputPlan,confirmedOutputPlan} from './outputPlanModel';
 import './outputPlan.css';
+function ReportPrepAiExampleChoice(){
+ const [choice,setChoice]=useState(null);
+ return <div className="report-prep-ai-choice"><strong>示例中的人工选择</strong><p>以下选择只改变示例显示，不采纳建议、不修改当前报工，也不代表已提交。</p><div role="group" aria-label="报工准备示例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交报工岗核对</button></div><p role="status">{choice==='reference'?'示例选择：仅作参考。':choice==='followup'?'示例选择：交报工岗核对。':'示例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际报工仍按原按钮办理。</small></div>;
+}
+function ReportPrepAiHint(){
+ return <details className="report-prep-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或报工服务，不能生成、采纳或提交建议。当前仍由责任岗核对本单来源与产出要求。</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、工序、产出要求和实际执行。</li><li><strong>查看候选与依据：</strong>对照示例原文和建议；来源不足时不把示例写成当前产量。</li><li><strong>人工决定：</strong>由工程岗核本单产出要求；实际报工、质量和工资分别办理。</li></ol><details className="report-prep-ai-sample"><summary>查看一条合成对照示例</summary><p>独立演示，与当前报工无关，不是已生成的分析结果。</p><dl><div><dt>示例原文</dt><dd>产出要求尚未与实际执行对应</dd></div><div><dt>示例候选</dt><dd>先核原要求和批准后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><ReportPrepAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前报工。</p></details>;
+}
 export default function SameOrderOutputPlan(){
  const production=useWorkspaceSnapshot('pln01-production-sources-v1'),intake=readProductionPlanIntake(production),order=intake.productionOrderId||'unavailable';
- if(intake.status!=='confirmed'||!intake.production?.complete)return <section className="surface report-section"><h1>本单报工准备</h1><p role="status">尚未取得已发布生产单及完整工序。请先核对生产来源与发布回执。</p><a className="button" href="#production-sources">查看生产来源与发布回执</a></section>;
+ if(intake.status!=='confirmed'||!intake.production?.complete)return <section className="surface report-section"><h1>本单报工准备</h1><p role="status">尚未取得已发布生产单及完整工序。请先核对生产来源与发布回执。</p>{intake.status!=='restricted'&&<ReportPrepAiHint/>}<a className="button" href="#production-sources">查看生产来源与发布回执</a></section>;
  return <OutputPlanTask key={order} production={production} intake={intake} order={order}/>;
 }
 function OutputPlanTask({production,intake,order}){
  const start=useWorkspaceSnapshot('pln04-execution:'+order),life=useWorkspaceSnapshot('pln05-execution-lifecycle:'+order);
  const[area,setArea]=useWorkspaceState('pln07-report-area:'+order,'definition');
  const[s,dispatch]=useWorkspaceReducer('pln06-output-plan:'+order,outputPlanReducer,initialOutputPlan),send=a=>dispatch({...a,production,start,life}),view=readSameOrderOutputPlan(production,start,life,s),receipt=confirmedOutputPlan(s),locked=!!s.pending||s.receipts.length>0;
- return <main className="report-workspace output-plan-workspace"><header className="report-heading"><div><small>生产单报工 · 产出要求</small><h1>{area==='report'?'本单挤压报工':'挤压产出要求'}</h1></div><a className="button" href="#workbench">返回岗位工作台</a><DesignTool title="本单产出要求设计来源"><p>沿本会话原生产来源、执行与独立工程批准；本地合成，不连接正式MES。</p></DesignTool></header>
+ return <main className="report-workspace output-plan-workspace"><header className="report-heading"><div><small>生产单报工 · 产出要求</small><h1>{area==='report'?'本单挤压报工':'挤压产出要求'}</h1></div><a className="button" href="#workbench">返回岗位工作台</a><DesignTool title="本单产出要求设计来源"><p>沿本会话原生产来源、执行与独立工程批准；本地合成，不连接正式MES。</p></DesignTool></header>{area==='definition'&&s.canRead&&<ReportPrepAiHint/>}
  <nav className="business-work-areas" aria-label="本单报工办理"><button type="button" aria-pressed={area==='definition'} onClick={()=>setArea('definition')}>产出要求</button><button type="button" aria-pressed={area==='report'} disabled={!receipt} onClick={()=>setArea('report')}>实际报工</button></nav>
  <section hidden={area!=='definition'}><details className="product-full-guide"><summary>办理前看输出要求与报工全程</summary><p>工程岗核同工序完整产出槽、单位、完成算法、当前影响及独立批准，再发布要求版。现场岗沿真实执行、实测产出和在手材料报工。发布要求只定义“应产什么”，没有实际产出、耗料或劳动；质量、计划完成和工资分别办理。</p></details>
  <section className="surface report-section"><header><h2>本单挤压工序</h2><span>{s.pending?'原发布待核':receipt?'输出要求初版已发布':'待核输出要求'}</span></header><dl className="output-plan-facts"><div><dt>生产单</dt><dd>{intake.productionOrderId}</dd></div><div><dt>生产工序</dt><dd>挤压 · 原计划100支</dd></div><div><dt>来源生产回执</dt><dd>{intake.receiptId}</dd></div><div><dt>本次发布内容</dt><dd>主产要求与完成依据，不是实际产量</dd></div></dl>
