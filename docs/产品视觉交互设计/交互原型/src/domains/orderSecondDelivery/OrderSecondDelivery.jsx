@@ -1,12 +1,6 @@
 import React, { useState } from 'react';
 import BatchBranchBlock from '../orderJourney/orderBatchBranch';
 import './orderSecondDelivery.css';
-
-const steps = [
- {id:'material',title:'材料待到',role:'采购员',status:'待确认到货时间',description:'订单 XS-2026-018 第二批 8 吨所需材料尚待到货，采购员需核对供应商最新到货安排。',next:'采购员确认到货时间后，通知生产计划与仓储发货核对第二批安排。',href:'#purchase-journey',action:'查看采购跟进',demoHref:'#purchase-delivery-demo',demoAction:'查看分批到货'},
- {id:'quality',title:'质量待核',role:'质量检验',status:'待查看检验情况',description:'第二批 8 吨相关材料的检验情况需质量检验另行核对，不能仅凭到货视为可用。',next:'质量检验在质量跟进中核对检验结果与后续处理，再通知仓储发货。',href:'#quality-journey',action:'查看质量跟进',demoHref:'#inspection-samples-demo',demoAction:'查看样品测量'},
- {id:'shipping',title:'发货安排',role:'仓储发货',status:'待核对发货条件',description:'订单 XS-2026-018 第二批 8 吨待安排，仓储发货需在材料到货与检验确认后核对发货准备。',next:'在发货工作区按本批发货单核对第二批 8 吨的发货安排。',href:'#shipping',action:'查看发货工作区',demoHref:'#mobile-pick-demo',demoAction:'查看移动拣货'},
-];
 function OsdTable(){
   const [sel,setSel]=React.useState('short'),[q,setQ]=React.useState('');
   const tone={short:'warning',delay:'warning',diff:'danger',cancel:'info'};
@@ -33,13 +27,3 @@ function OsdTable(){
   </main>;
 }
 export default function OrderSecondDelivery({onBack}){return <OsdTable/>;}
-function __LegacyOrderSecondDelivery({onBack}) {
-  const [selected,setSelected]=useState(steps[0].id);
-  const current=steps.find(item=>item.id===selected);
-  return <main className="order-second-delivery"><header className="osd2-head"><div><p>订单跟进 / 交付准备</p><h1>第二批交付准备</h1><span>订单 XS-2026-018 · 总量 20 吨，第一批 12 吨已发，第二批 8 吨待安排。</span></div><button type="button" onClick={()=>onBack?onBack():window.location.hash='#order-journey'}>返回订单跟进</button></header>
-    <p className="osd2-notice">以下为本地资料：订单 XS-2026-018 第二批 8 吨交付准备事项为合成数据，不代表线上记录。</p>
-    <div className="osd2-layout"><section className="osd2-list" aria-label="选择责任岗位"><h2>第二批交付准备事项</h2>{steps.map((item,index)=><button className="osd2-step" type="button" key={item.id} aria-pressed={item.id===selected} onClick={()=>{setSelected(item.id);if(window.matchMedia("(max-width: 700px)").matches)requestAnimationFrame(()=>document.getElementById("second-delivery-detail")?.scrollIntoView({behavior:"smooth",block:"start"}));}}><span className="osd2-number">{index+1}</span><span><strong>{item.title}</strong><small>{item.role} · {item.status}</small></span><span className="osd2-arrow" aria-hidden="true">›</span></button>)}</section>
-    <section id="second-delivery-detail" className="osd2-detail"><div className="osd2-detail-head"><span>当前岗位待办</span><span className="osd2-status">{current.status}</span></div><h2>{current.title}</h2><p>{current.description}</p><dl><div><dt>订单</dt><dd>XS-2026-018</dd></div><div><dt>待安排批次</dt><dd>第二批 · 8 吨</dd></div><div><dt>责任岗位</dt><dd>{current.role}</dd></div><div><dt>下一步</dt><dd>{current.next}</dd></div><div><dt>办理方式</dt><dd>按本岗位单据继续核对</dd></div></dl><a className="osd2-primary" href={current.href}>{current.action} <span aria-hidden="true">→</span></a><a className="osd2-demo-link" href={current.demoHref}>{current.demoAction} <span aria-hidden="true">→</span></a><p className="osd2-foot">各岗位按本岗位单据办理；查看准备说明不安排发货，也不改变订单状态。</p></section></div>
-    <BatchBranchBlock focus="delay" note="第二批 8 吨是否按期发出，取决于这四条批次分支的当前状态。下面按批次列出各分支的数量、交期、允许动作与下一步责任岗。" />
-  </main>;
-}
