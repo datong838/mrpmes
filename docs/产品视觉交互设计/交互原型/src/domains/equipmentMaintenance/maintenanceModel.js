@@ -13,10 +13,10 @@ export function quantity(v) {
   const w = v / 1000000n, f = String(v % 1000000n).padStart(6, "0").replace(/0+$/, "");
   return String(w) + (f ? "." + f : "");
 }
-const seedUse = { id: "DEMO-USE-WRONG-10", kind: "installed", quantity: "10", actualAt: "2026-10-26T10:10:00+08:00", originalUseId: null, physicallyUnused: true };
+const seedUse = { id: "PUSE-2026-WRONG-10", kind: "installed", quantity: "10", actualAt: "2026-10-26T10:10:00+08:00", originalUseId: null, physicallyUnused: true };
 function make(id) {
   const pre = ["offer", "partial", "correction", "accepted", "missing", "unknown"].includes(id), started = ["partial", "correction", "accepted", "missing", "unknown"].includes(id);
-  return { id, role: pre ? "repairer" : "reporter", form: { description: "时效炉温控波动，电气隔离后检修温控端子。", failureCode: "TEMP_DRIFT", reportedAt: "2026-10-26T09:10:00+08:00", precision: "instant", observedAt: "2026-10-26T09:05:00+08:00", localDate: "2026-10-26", unknownTime: "现场只确认发现异常，精确起点待核。", physicalState: "isolated", priority: "2", planFrom: "2026-10-26T10:00:00+08:00", planUntil: "2026-10-26T16:00:00+08:00", acceptedAt: "2026-10-26T09:30:00+08:00", startAt: "2026-10-26T10:05:00+08:00", actualAt: "2026-10-26T11:00:00+08:00", finishedAt: "2026-10-26T14:00:00+08:00", stoppedAt: "2026-10-26T12:00:00+08:00", measures: "隔离电源，检查温控端子并更换接线组件。", reason: "依据本次真实现场与原件记录，未解决事项独立保留。", partKind: "installed", partQuantity: "40", originalUse: "", materialUnknowns: id === "partial" ? "拆下旧接头的归属尚待现场核对。" : "", trial: id === "partial" ? "not_performed" : "pass", trialAt: "2026-10-26T13:40:00+08:00", result: id === "partial" ? "incomplete" : "repaired", risk: "剩余端子温升风险需后续试机核对。", riskDisposition: "unresolved", correctionKind: "fact_only", replacement: false, replacementQuantity: "6", correctedFact: "补充原维修措施说明；不改变原kind、来源、数量、受领。", channel: "interactive_desktop" }, draft: null, order: pre ? { id: "DEMO-ORDER-" + id, version: "7", state: id === "accepted" ? "accepted" : started ? "in_progress" : "assigned" } : null, qualification: pre ? "restricted" : "unknown", offer: id === "offer" ? { id: "DEMO-OFFER-NEW", state: "offered" } : null, currentAssignment: pre ? "DEMO-ASSIGNMENT-OLD" : null, started: started ? { id: "DEMO-START-" + id, at: "2026-10-26T10:05:00+08:00" } : null, completion: id === "accepted" ? { id: "DEMO-COMPLETION-ACCEPTED", result: "repaired", at: "2026-10-26T14:00:00+08:00" } : null, priorCompletion: null, rejected: [], uses: id === "correction" ? [{ ...seedUse }] : [], corrections: [], holder: id === "correction" ? "90" : "100", newHolder: "0", inService: id === "correction" ? "10" : "0", loss: "0", historicalCrew: "陈工（真实自然人映射，合成）", hold: "DEMO-HOLD-SAFETY-08", occupancy: "unknown", cost: "真实费用来源未在本包读取；非0元", sourceComplete: id !== "missing", sourceRead: false, confirmation: null, history: [], error: "", notice: "", unknown: id === "unknown" ? { key: "DEMO-COMPLETION-UNKNOWN-808", input: "DEMO-FROZEN-COMPLETION-808", assignment: "DEMO-ASSIGNMENT-OLD", finishedAt: "2026-10-26T14:00:00+08:00", result: "incomplete" } : null, queried: false };
+  return { id, role: pre ? "repairer" : "reporter", form: { description: "时效炉温控波动，电气隔离后检修温控端子。", failureCode: "TEMP_DRIFT", reportedAt: "2026-10-26T09:10:00+08:00", precision: "instant", observedAt: "2026-10-26T09:05:00+08:00", localDate: "2026-10-26", unknownTime: "现场只确认发现异常，精确起点待核。", physicalState: "isolated", priority: "2", planFrom: "2026-10-26T10:00:00+08:00", planUntil: "2026-10-26T16:00:00+08:00", acceptedAt: "2026-10-26T09:30:00+08:00", startAt: "2026-10-26T10:05:00+08:00", actualAt: "2026-10-26T11:00:00+08:00", finishedAt: "2026-10-26T14:00:00+08:00", stoppedAt: "2026-10-26T12:00:00+08:00", measures: "隔离电源，检查温控端子并更换接线组件。", reason: "依据本次真实现场与原件记录，未解决事项独立保留。", partKind: "installed", partQuantity: "40", originalUse: "", materialUnknowns: id === "partial" ? "拆下旧接头的归属尚待现场核对。" : "", trial: id === "partial" ? "not_performed" : "pass", trialAt: "2026-10-26T13:40:00+08:00", result: id === "partial" ? "incomplete" : "repaired", risk: "剩余端子温升风险需后续试机核对。", riskDisposition: "unresolved", correctionKind: "fact_only", replacement: false, replacementQuantity: "6", correctedFact: "补充原维修措施说明；不改变原kind、来源、数量、受领。", channel: "interactive_desktop" }, draft: null, order: pre ? { id: "ORD-2026-" + id, version: "7", state: id === "accepted" ? "accepted" : started ? "in_progress" : "assigned" } : null, qualification: pre ? "restricted" : "unknown", offer: id === "offer" ? { id: "OFFER-2026-NEW", state: "offered" } : null, currentAssignment: pre ? "ASSIGN-2026-OLD" : null, started: started ? { id: "STRT-2026-" + id, at: "2026-10-26T10:05:00+08:00" } : null, completion: id === "accepted" ? { id: "CMPL-2026-ACCEPTED", result: "repaired", at: "2026-10-26T14:00:00+08:00" } : null, priorCompletion: null, rejected: [], uses: id === "correction" ? [{ ...seedUse }] : [], corrections: [], holder: id === "correction" ? "90" : "100", newHolder: "0", inService: id === "correction" ? "10" : "0", loss: "0", historicalCrew: "陈工（真实自然人映射，合成）", hold: "HOLD-2026-SAFETY-08", occupancy: "unknown", cost: "真实费用来源未在本包读取；非0元", sourceComplete: id !== "missing", sourceRead: false, confirmation: null, history: [], error: "", notice: "", unknown: id === "unknown" ? { key: "CMPL-2026-UNKNOWN-808", input: "CMPL-2026-FROZEN-808", assignment: "ASSIGN-2026-OLD", finishedAt: "2026-10-26T14:00:00+08:00", result: "incomplete" } : null, queried: false };
 }
 export function initialMaintenanceState() {
   return { selected: "direct", cases: Object.fromEntries(tasks.map((t) => [t.id, make(t.id)])) };
@@ -109,7 +109,7 @@ export function issue(c, a) {
   if (a === "correct") {
     if (!c.form.correctedFact.trim()) return "保原事件和真实更正依据。";
     if (c.form.correctionKind !== "fact_only") {
-      const u = c.uses.find((u2) => u2.id === "DEMO-USE-WRONG-10");
+      const u = c.uses.find((u2) => u2.id === "PUSE-2026-WRONG-10");
       if (!u || !u.physicallyUnused || u.reversedBy) return "本例仅预置真实未使用误记，可反向；实际安装/拆出不当误记。";
       if (c.form.replacement) {
         const q = decimal(c.form.replacementQuantity);
@@ -128,16 +128,16 @@ function reduceCase(c, a) {
   const error = issue(c, a.type);
   if (error) return { ...c, error, notice: "" };
   if (a.type === "query") return { ...c, queried: true, error: "", notice: "原回执仍unknown，保原key与输入，不再次提交完工。" };
-  const bump = (v) => String(BigInt(v) + 1n), event = "DEMO-EVENT-" + c.id + "-" + (c.history.length + 1);
+  const bump = (v) => String(BigInt(v) + 1n), event = "EVT-2026-" + c.id + "-" + (c.history.length + 1);
   let patch = {}, result = { command: actions[a.type].code, physicalMachineCommandSent: false, secondStockIssuePosted: false };
   const order = (state) => ({ ...c.order, state, version: bump(c.order.version) });
-  if (["create", "revise"].includes(a.type)) patch = { draft: { id: "DEMO-REPAIR-DRAFT-" + c.id, version: c.draft ? bump(c.draft.version) : "1", revision: "DEMO-REPAIR-T-" + c.id + "-" + (c.draft ? bump(c.draft.version) : "1"), content: snapshot(c) } };
+  if (["create", "revise"].includes(a.type)) patch = { draft: { id: "DRAFT-2026-REPAIR-" + c.id, version: c.draft ? bump(c.draft.version) : "1", revision: "DRAFT-2026-REPAIR-T-" + c.id + "-" + (c.draft ? bump(c.draft.version) : "1"), content: snapshot(c) } };
   if (["register", "report"].includes(a.type)) {
-    patch = { order: { id: "DEMO-ORDER-" + c.id, version: "1", state: "reported" }, qualification: "restricted" };
-    result = { ...result, stage: a.type === "report" ? "reported_restricted" : void 0, reportEventId: event, ...a.type === "register" ? { sourceDraftId: c.draft.id, sourceDraftRevisionId: c.draft.revision, draftConversionId: "DEMO-CONVERSION-" + c.id } : {} };
+    patch = { order: { id: "ORD-2026-" + c.id, version: "1", state: "reported" }, qualification: "restricted" };
+    result = { ...result, stage: a.type === "report" ? "reported_restricted" : void 0, reportEventId: event, ...a.type === "register" ? { sourceDraftId: c.draft.id, sourceDraftRevisionId: c.draft.revision, draftConversionId: "CONV-2026-" + c.id } : {} };
   }
   if (a.type === "assign") {
-    patch = { offer: { id: "DEMO-OFFER-" + c.id + "-" + event, state: "offered" }, order: order(c.order.state === "in_progress" ? "in_progress" : "assigned") };
+    patch = { offer: { id: "OFFER-2026-" + c.id + "-" + event, state: "offered" }, order: order(c.order.state === "in_progress" ? "in_progress" : "assigned") };
     result.stage = "responsibility_offered";
     result.retainedCurrentAssignment = c.currentAssignment;
   }
@@ -158,7 +158,7 @@ function reduceCase(c, a) {
   if (a.type === "part") {
     const q = decimal(c.form.partQuantity), removed = c.form.partKind === "removed_to_custody";
     patch = { uses: [...c.uses, { id: event, kind: c.form.partKind, quantity: c.form.partQuantity, actualAt: c.form.actualAt, originalUseId: removed ? c.form.originalUse : null }], holder: removed ? c.holder : quantity(decimal(c.holder) - q), newHolder: removed ? quantity(decimal(c.newHolder) + q) : c.newHolder, inService: quantity(decimal(c.inService) + (c.form.partKind === "installed" ? q : removed ? -q : 0n)), loss: quantity(decimal(c.loss) + (c.form.partKind === "consumed_loss" ? q : 0n)), order: order(c.order.state) };
-    result = { schemaVersion: "maintenance-result.design.465.1", outcome: { stage: "material_fact_recorded", partUseIds: [event], recoveredCustodyIds: removed ? ["DEMO-RECOVERED-" + event] : [], qualificationState: "unchanged", newWarehouseReturnPosted: false, physicalMachineCommandSent: false, secondStockIssuePosted: false }, secondEffect: false, sourceUsed: "DEMO-REGISTERED-PART-USE-" + event };
+    result = { schemaVersion: "maintenance-result.design.465.1", outcome: { stage: "material_fact_recorded", partUseIds: [event], recoveredCustodyIds: removed ? ["RCVR-2026-" + event] : [], qualificationState: "unchanged", newWarehouseReturnPosted: false, physicalMachineCommandSent: false, secondStockIssuePosted: false }, secondEffect: false, sourceUsed: "PUSE-2026-REG-" + event };
   }
   if (a.type === "complete") {
     patch = { completion: { id: event, result: c.form.result, at: c.form.finishedAt, trial: c.form.trial, trialAt: c.form.trial === "not_performed" ? null : c.form.trialAt || null, materialUnknowns: c.form.materialUnknowns, measures: c.form.measures, previousCompletionId: c.priorCompletion?.id || null }, order: order("awaiting_acceptance"), qualification: "restricted" };
@@ -187,7 +187,7 @@ function reduceCase(c, a) {
     let uses = c.uses, holder = c.holder, inService = c.inService;
     const reverse = c.form.correctionKind !== "fact_only";
     if (reverse) {
-      const u = c.uses.find((u2) => u2.id === "DEMO-USE-WRONG-10");
+      const u = c.uses.find((u2) => u2.id === "PUSE-2026-WRONG-10");
       holder = quantity(decimal(holder) + decimal(u.quantity));
       inService = quantity(decimal(inService) - decimal(u.quantity));
       uses = c.uses.map((x) => x.id === u.id ? { ...x, reversedBy: event } : x);
@@ -198,8 +198,8 @@ function reduceCase(c, a) {
         uses = [...uses, { id: event + "-replacement", kind: "installed", originalUseId: null, quantity: c.form.replacementQuantity, actualAt: c.form.actualAt }];
       }
     }
-    patch = { uses, holder, inService, corrections: [...c.corrections, { id: event, originalEvent: reverse ? "DEMO-USE-WRONG-10" : c.history.at(-1)?.event || c.started?.id || "DEMO-ORIGINAL-REPAIR-EVENT", kind: c.form.correctionKind, fact: c.form.correctedFact }], order: order(c.order.state) };
-    result = { schemaVersion: "maintenance-result.design.465.1", outcome: { stage: "correction_recorded", qualificationState: "unchanged", newWarehouseReturnPosted: false, physicalMachineCommandSent: false, secondStockIssuePosted: false }, sourceUsed: "DEMO-REGISTERED-CORRECTION-" + event, secondEffect: false };
+    patch = { uses, holder, inService, corrections: [...c.corrections, { id: event, originalEvent: reverse ? "PUSE-2026-WRONG-10" : c.history.at(-1)?.event || c.started?.id || "EVT-2026-ORIGINAL-REPAIR", kind: c.form.correctionKind, fact: c.form.correctedFact }], order: order(c.order.state) };
+    result = { schemaVersion: "maintenance-result.design.465.1", outcome: { stage: "correction_recorded", qualificationState: "unchanged", newWarehouseReturnPosted: false, physicalMachineCommandSent: false, secondStockIssuePosted: false }, sourceUsed: "CORR-2026-REG-" + event, secondEffect: false };
   }
   return { ...c, ...patch, confirmation: null, error: "", notice: "本步合成事实已记；技术资格、占用、物料与费用不互相代办。", history: [...c.history, { event, ...result, command: actions[a.type].code, inputSnapshot: { ...c.form }, observedTime: ["report", "create", "revise"].includes(a.type) ? snapshot(c).observedTime : null }] };
 }

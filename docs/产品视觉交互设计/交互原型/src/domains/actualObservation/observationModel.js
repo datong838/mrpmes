@@ -5,9 +5,9 @@ export const identities = {
 };
 export function initialObservation() {
   return {
-    resource: 'DEMO-E01', resourceVersion: '4', stateVersion: '7', epoch: 3,
+    resource: 'EQ-2026-01', resourceVersion: '4', stateVersion: '7', epoch: 3,
     state: 'occupied', observedAt: '2026-10-26T09:00:00+08:00',
-    holds: [{ id: 'DEMO-HOLD-01', version: '2', state: 'active', startedAt: '2026-10-26T08:00:00+08:00', purpose: 'production', attribution: '原执行 EXEC-2026-01' }],
+    holds: [{ id: 'HOLD-2026-01', version: '2', state: 'active', startedAt: '2026-10-26T08:00:00+08:00', purpose: 'production', attribution: '原执行 EXEC-2026-01' }],
     observations: [], resolutions: [], receipts: [],
     bookingState: 'active', qualification: 'pending', inventory: '500',
   };
@@ -37,7 +37,7 @@ export function recordObservation(state, input) {
   if (time(input.observedAt) === time(state.observedAt)) return { state, error: '同一观察时刻的新证据需要另行核对，本代表案例不猜定覆盖顺序。' };
   const version = adopted ? String(BigInt(state.stateVersion) + 1n) : state.stateVersion;
   const epoch = state.epoch + (adopted ? 1 : 0);
-  const result = { observationId: `DEMO-OBS-${state.observations.length + 1}`, actualStateId: 'DEMO-ACTUAL-01', actualStateVersion: version, adoptedToCurrent: adopted, createdHoldCount: 0, activeHoldCount: state.holds.filter(h => h.state === 'active').length, constraintsEpoch: epoch, observedHoldDetailCount: input.observedState === 'idle' ? 0 : state.holds.filter(h => h.state === 'active').length };
+  const result = { observationId: `OBS-2026-${state.observations.length + 1}`, actualStateId: 'ACTUAL-2026-01', actualStateVersion: version, adoptedToCurrent: adopted, createdHoldCount: 0, activeHoldCount: state.holds.filter(h => h.state === 'active').length, constraintsEpoch: epoch, observedHoldDetailCount: input.observedState === 'idle' ? 0 : state.holds.filter(h => h.state === 'active').length };
   return { result, state: { ...state, state: adopted ? input.observedState : state.state, observedAt: adopted ? input.observedAt : state.observedAt, stateVersion: version, epoch, observations: [...state.observations, { ...result, observedAt: input.observedAt, observedState: input.observedState, evidence: input.evidence }], receipts: [...state.receipts, { key: input.key, result }] } };
 }
 export function clearHold(state, input) {

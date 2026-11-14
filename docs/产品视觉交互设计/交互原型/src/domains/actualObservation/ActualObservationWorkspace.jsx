@@ -19,7 +19,7 @@ export default function ActualObservationWorkspace(){
   const [expected,setExpected]=useState(state.stateVersion);
   const submit=()=>{
     const common={authorized,expectedVersion:expected,evidence:evidence?'EVID-2026-01':null,policy:'POLICY-2026-01',reason:'具名班组交接合成案例',now:'2026-10-26T10:30:00+08:00'};
-    const outcome=step==='clear'?clearHold(state,{...common,key:'DEMO-CLEAR-ONE',holdId:'DEMO-HOLD-01',holdVersion:'2',clearedAt:when,policyAllowsClear:true}):recordObservation(state,{...common,key:`DEMO-OBS-${state.observations.length+1}`,observedAt:when,observedState:mode});
+    const outcome=step==='clear'?clearHold(state,{...common,key:'CLEAR-2026-ONE',holdId:'HOLD-2026-01',holdVersion:'2',clearedAt:when,policyAllowsClear:true}):recordObservation(state,{...common,key:`OBS-2026-${state.observations.length+1}`,observedAt:when,observedState:mode});
     if(outcome.error){setNote(outcome.error);return;}setState(outcome.state);setNote(outcome.replay?'已读取原结果，没有重复解除。':step==='clear'?'原占用已解除；整体状态尚未确认，请重新读取后做完整现场观察。':outcome.result.adoptedToCurrent?'观察已采纳为当前认知。能否开工仍交现场执行重新核对。':'历史观察已归档；没有覆盖较新的当前状态。');setEvidence(false);
   };
   return <main className="actual-observation"><header><p>设备现场 · 班组交接</p><DesignTool title="现场观察合成来源"><p>SHOP-03 · 本地案例。核实时点固定为2026-10-26 10:30 +08:00，不自动采用电脑时钟，不连接正式MES。当前权限条件仅用于设计核查，不授真实身份或权限。</p></DesignTool><h1>现场观察与班次交接</h1><p>评审样例 · 设备、占用与交班记录</p><p className="ui-hint">观察、解除占用、能否开工分别办理。此处登记事实，不发送设备指令。</p></header>
