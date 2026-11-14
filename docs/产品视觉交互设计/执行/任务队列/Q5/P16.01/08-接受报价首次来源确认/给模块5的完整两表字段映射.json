@@ -1,0 +1,845 @@
+{
+  "issue": "Q5-P1601-AQ-WRITESET-001",
+  "modelPath": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+  "modelSha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "status": "LOCAL_MATERIAL_ONLY_NOT_ADOPTED_CONDITIONAL_WRITER",
+  "adopted": false,
+  "runtimeRegistered": false,
+  "tables": [
+    {
+      "table": "quote_acceptance_billing_capacity",
+      "modelPointer": "/tables/408",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": "",
+          "localProjectionMapping": "new allocation.id or observed acceptance.capacityId; not a table name or transaction ID"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant",
+          "localProjectionMapping": "trusted tenant context; local scope.tenantId is synthetic only"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": "",
+          "localProjectionMapping": "actual server creation time; not businessDate; local projection has no trusted timestamp"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account",
+          "localProjectionMapping": "trusted actor/service context; local model has no issuer-authorized actor"
+        },
+        {
+          "name": "acceptance_snapshot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原真实接受价税",
+          "ref": "quote_acceptance_price_snapshot",
+          "localProjectionMapping": "acceptance.snapshotId"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正容量版本",
+          "ref": "",
+          "localProjectionMapping": "one unique capacity update per outer receipt; B capacityExpectedVersion must equal the observed pre-version"
+        },
+        {
+          "name": "used_quantity",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "order真实净用量",
+          "ref": "",
+          "localProjectionMapping": "current.acceptances[].used.quantity from ALL original allocations minus actual releases"
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原接受量单位",
+          "ref": "uom",
+          "localProjectionMapping": "same original acceptance.uomId"
+        },
+        {
+          "name": "used_service_basis_amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "无量服务实际净金额",
+          "ref": "",
+          "localProjectionMapping": "NULL for this order case; service first-line satisfiability not demonstrated"
+        },
+        {
+          "name": "used_quote_basis_amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "源manual原税basis净累计",
+          "ref": "",
+          "localProjectionMapping": "NULL for original fixed_unit; never substitute net or zero"
+        },
+        {
+          "name": "used_net_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "净额净累计",
+          "ref": "",
+          "localProjectionMapping": "current.acceptances[].used.net, full allocation/release cohort"
+        },
+        {
+          "name": "used_tax_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "税额净累计",
+          "ref": "",
+          "localProjectionMapping": "current.acceptances[].used.tax, full allocation/release cohort"
+        },
+        {
+          "name": "used_gross_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "含税净累计",
+          "ref": "",
+          "localProjectionMapping": "current.acceptances[].used.gross, full allocation/release cohort"
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "version"
+          ],
+          "expression": "version>0",
+          "meaning": "实际正版本"
+        },
+        {
+          "columns": [
+            "used_quantity",
+            "uom_id"
+          ],
+          "expression": "(used_quantity IS NULL AND uom_id IS NULL) OR (used_quantity IS NOT NULL AND used_quantity>=0 AND used_quantity<>'NaN'::numeric AND uom_id IS NOT NULL)",
+          "meaning": "实际量纲配对"
+        },
+        {
+          "columns": [
+            "used_net_amount"
+          ],
+          "expression": "used_net_amount>=0 AND used_net_amount<>'NaN'::numeric",
+          "meaning": "真实非负分量"
+        },
+        {
+          "columns": [
+            "used_tax_amount"
+          ],
+          "expression": "used_tax_amount>=0 AND used_tax_amount<>'NaN'::numeric",
+          "meaning": "真实非负分量"
+        },
+        {
+          "columns": [
+            "used_gross_amount"
+          ],
+          "expression": "used_gross_amount>=0 AND used_gross_amount<>'NaN'::numeric",
+          "meaning": "真实非负分量"
+        },
+        {
+          "columns": [
+            "used_service_basis_amount"
+          ],
+          "expression": "used_service_basis_amount IS NULL OR (used_service_basis_amount>=0 AND used_service_basis_amount<>'NaN'::numeric)",
+          "meaning": "可不适用但不冒未知"
+        },
+        {
+          "columns": [
+            "used_quote_basis_amount"
+          ],
+          "expression": "used_quote_basis_amount IS NULL OR (used_quote_basis_amount>=0 AND used_quote_basis_amount<>'NaN'::numeric)",
+          "meaning": "可不适用但不冒未知"
+        }
+      ],
+      "uniques": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "acceptance_snapshot_id"
+        ],
+        [
+          "tenant_id",
+          "acceptance_snapshot_id",
+          "id"
+        ]
+      ],
+      "partialUnique": [],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_snapshot_id"
+          ],
+          "target": "quote_acceptance_price_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "rules": "源接受净分量/状态和目标履约量同时核；不是新债。",
+      "mutationPolicy": "正文与来源摘要不可覆盖；仅受控状态/版本链与失效事件，正式引用RESTRICT"
+    },
+    {
+      "table": "billing_acceptance_allocation",
+      "modelPointer": "/tables/409",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": "",
+          "localProjectionMapping": "new allocation.id or observed acceptance.capacityId; not a table name or transaction ID"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant",
+          "localProjectionMapping": "trusted tenant context; local scope.tenantId is synthetic only"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": "",
+          "localProjectionMapping": "actual server creation time; not businessDate; local projection has no trusted timestamp"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account",
+          "localProjectionMapping": "trusted actor/service context; local model has no issuer-authorized actor"
+        },
+        {
+          "name": "bill_price_snapshot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际已冻结结算价税",
+          "ref": "billing_price_snapshot",
+          "localProjectionMapping": "new allocation.billPriceSnapshotId -> same document.priceSnapshots[].id"
+        },
+        {
+          "name": "billing_financial_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同bill实际金融行",
+          "ref": "financial_document_line",
+          "localProjectionMapping": "new allocation.financialLineId -> same snapshot.financial_line_id and line.id"
+        },
+        {
+          "name": "acceptance_snapshot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原接受价税",
+          "ref": "quote_acceptance_price_snapshot",
+          "localProjectionMapping": "allocation.acceptanceSnapshotId -> original acceptance.snapshotId"
+        },
+        {
+          "name": "acceptance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原接受身份",
+          "ref": "quote_order_acceptance",
+          "localProjectionMapping": "allocation.acceptanceId -> original acceptance.id, same snapshot strong parent"
+        },
+        {
+          "name": "capacity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同原接受snapshot实际容量",
+          "ref": "quote_acceptance_billing_capacity",
+          "localProjectionMapping": "allocation.capacityId -> same acceptance snapshot capacity"
+        },
+        {
+          "name": "target_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "order/service_debt",
+          "ref": "",
+          "localProjectionMapping": "order in this material; service_debt retained in original contract but not simulated as a new debt"
+        },
+        {
+          "name": "accepted_financial_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "service同既有债务行",
+          "ref": "financial_document_line",
+          "localProjectionMapping": "NULL for order; service must equal the already-existing original financial line, not newly invented line"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "order实际原接受分量",
+          "ref": "",
+          "localProjectionMapping": "allocation.original.quantity, positive real kg"
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原量纲",
+          "ref": "uom",
+          "localProjectionMapping": "same original acceptance.uomId"
+        },
+        {
+          "name": "service_basis_amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "无量服务真实basis分量",
+          "ref": "",
+          "localProjectionMapping": "NULL for order; no fabricated service quantity"
+        },
+        {
+          "name": "quote_basis_amount",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "manual原税basis分量",
+          "ref": "",
+          "localProjectionMapping": "allocation.original.quoteBasis=NULL for fixed_unit"
+        },
+        {
+          "name": "net_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际净分量",
+          "ref": "",
+          "localProjectionMapping": "allocation.original.net"
+        },
+        {
+          "name": "tax_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际税分量",
+          "ref": "",
+          "localProjectionMapping": "allocation.original.tax"
+        },
+        {
+          "name": "gross_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际含税分量",
+          "ref": "",
+          "localProjectionMapping": "allocation.original.gross, equals net+tax and parent source per full cohort"
+        },
+        {
+          "name": "conversion_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原量纲换算政策",
+          "ref": "business_rule_revision",
+          "localProjectionMapping": "allocation.conversionPolicyRevisionId, local policy false-approved, not real publication proof"
+        },
+        {
+          "name": "allocation_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "获准原分量规则",
+          "ref": "business_rule_revision",
+          "localProjectionMapping": "allocation.allocationPolicyRevisionId, same original chosen policy context"
+        },
+        {
+          "name": "rounding_policy_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原舍入政策",
+          "ref": "business_rule_revision",
+          "localProjectionMapping": "allocation.roundingPolicyRevisionId, same original context"
+        },
+        {
+          "name": "state",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "active/partially_released/fully_released",
+          "ref": "",
+          "localProjectionMapping": "active for newly written bridges; later release keeps original axes"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受控使用版本",
+          "ref": "",
+          "localProjectionMapping": "1 only for the actually newly created allocation, never prefilled as observed existing row"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际来源绑定完成回执",
+          "ref": "command_receipt",
+          "localProjectionMapping": "allocation.receiptId, same single outer confirmSources receipt"
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "target_kind",
+            "accepted_financial_line_id",
+            "billing_financial_line_id",
+            "quantity",
+            "uom_id",
+            "service_basis_amount"
+          ],
+          "expression": "(target_kind='order' AND accepted_financial_line_id IS NULL AND quantity IS NOT NULL AND quantity>0 AND quantity<>'NaN'::numeric AND uom_id IS NOT NULL AND service_basis_amount IS NULL) OR (target_kind='service_debt' AND accepted_financial_line_id IS NOT NULL AND accepted_financial_line_id=billing_financial_line_id AND quantity IS NULL AND uom_id IS NULL AND service_basis_amount IS NOT NULL AND service_basis_amount>=0 AND service_basis_amount<>'NaN'::numeric)",
+          "meaning": "实际order或既有服务债恰一"
+        },
+        {
+          "columns": [
+            "state",
+            "version"
+          ],
+          "expression": "state IN ('active','partially_released','fully_released') AND version>0",
+          "meaning": "受控使用不改原价税"
+        },
+        {
+          "columns": [
+            "net_amount"
+          ],
+          "expression": "net_amount>=0 AND net_amount<>'NaN'::numeric",
+          "meaning": "真实非负分量"
+        },
+        {
+          "columns": [
+            "tax_amount"
+          ],
+          "expression": "tax_amount>=0 AND tax_amount<>'NaN'::numeric",
+          "meaning": "真实非负分量"
+        },
+        {
+          "columns": [
+            "gross_amount"
+          ],
+          "expression": "gross_amount>=0 AND gross_amount<>'NaN'::numeric",
+          "meaning": "真实非负分量"
+        },
+        {
+          "columns": [
+            "net_amount",
+            "tax_amount",
+            "gross_amount"
+          ],
+          "expression": "net_amount+tax_amount=gross_amount",
+          "meaning": "真实价税守恒"
+        },
+        {
+          "columns": [
+            "quote_basis_amount"
+          ],
+          "expression": "quote_basis_amount IS NULL OR (quote_basis_amount>=0 AND quote_basis_amount<>'NaN'::numeric)",
+          "meaning": "原basis真实分量"
+        }
+      ],
+      "uniques": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "acceptance_snapshot_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "target_kind"
+        ],
+        [
+          "tenant_id",
+          "bill_price_snapshot_id",
+          "acceptance_snapshot_id",
+          "receipt_id"
+        ]
+      ],
+      "partialUnique": [
+        {
+          "columns": [
+            "tenant_id",
+            "bill_price_snapshot_id",
+            "acceptance_snapshot_id"
+          ],
+          "predicate": "target_kind='service_debt' AND service_basis_amount=0",
+          "predicate_columns": [
+            "target_kind",
+            "service_basis_amount"
+          ],
+          "meaning": "同零价既有债务/原接受仅一真实来源，释放保原行不重新重复零绑定"
+        }
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "bill_price_snapshot_id"
+          ],
+          "target": "billing_price_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "billing_financial_line_id"
+          ],
+          "target": "financial_document_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_snapshot_id"
+          ],
+          "target": "quote_acceptance_price_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_id"
+          ],
+          "target": "quote_order_acceptance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "capacity_id"
+          ],
+          "target": "quote_acceptance_billing_capacity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "accepted_financial_line_id"
+          ],
+          "target": "financial_document_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "conversion_policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "allocation_policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "rounding_policy_revision_id"
+          ],
+          "target": "business_rule_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "billing_financial_line_id",
+            "bill_price_snapshot_id"
+          ],
+          "target": "billing_price_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "financial_line_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_snapshot_id",
+            "acceptance_id"
+          ],
+          "target": "quote_acceptance_price_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "acceptance_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_snapshot_id",
+            "target_kind"
+          ],
+          "target": "quote_acceptance_price_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "target_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_snapshot_id",
+            "accepted_financial_line_id"
+          ],
+          "target": "quote_acceptance_price_snapshot",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "financial_line_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "acceptance_snapshot_id",
+            "capacity_id"
+          ],
+          "target": "quote_acceptance_billing_capacity",
+          "target_columns": [
+            "tenant_id",
+            "acceptance_snapshot_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "rules": "真实履约来源和原接受不重复造债；价格不相容拆金融行，不用平均价隐藏。",
+      "mutationPolicy": "正文与来源摘要不可覆盖；仅受控状态/版本链与失效事件，正式引用RESTRICT"
+    }
+  ],
+  "presentCapacityMaterial": "both local original capacities are already observed present at exact positive versions; no absent capacity or initialization result is fabricated",
+  "parentPreservation": "local helper keys sourceId/documentId/original are not extra raw table columns; translate via actual typed strong parents, do not open original additionalProperties",
+  "serviceFirstSatisfiability": "not demonstrated; preserve original service contract and existing-line post-bind, no new debt with old service acceptance",
+  "materials": "独立模型完整来源及写后映射材料.json contains independent Node-model IDs; 实际浏览器 directory contains actual DOM IDs. Never splice these owners."
+}

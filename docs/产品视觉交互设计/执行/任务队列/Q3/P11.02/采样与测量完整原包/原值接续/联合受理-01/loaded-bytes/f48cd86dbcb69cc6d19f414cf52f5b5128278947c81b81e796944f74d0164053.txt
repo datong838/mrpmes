@@ -1,0 +1,267 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "characteristicId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reasonCode": {
+      "type": "string",
+      "enum": [
+        "instrument_unavailable",
+        "sample_unavailable",
+        "measurement_failed",
+        "evidence_unavailable",
+        "other_controlled"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "attemptedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+    },
+    "evidenceRevisionIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "whole_characteristic",
+        "sample"
+      ]
+    },
+    "sampleNo": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "clientObservationKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "valueOrigin": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "manual_entry"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "received_input"
+            },
+            "inputRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "recordKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "kind",
+            "inputRevisionId",
+            "recordKey"
+          ]
+        }
+      ]
+    },
+    "actualResponsibleEmployeeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "responsibleRoleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "unmeasuredOrigins": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "linked"
+              },
+              "criterionSourceId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sampleUseId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "attemptCoverageId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pieceOutcomeId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "criterionSourceId",
+              "sampleUseId",
+              "attemptCoverageId",
+              "pieceOutcomeId"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "attemptCoverageId": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "pieceOutcomeId": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "no_physical_sample"
+              },
+              "criterionSourceId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "kind",
+              "criterionSourceId"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "characteristicId",
+    "reasonCode",
+    "reason",
+    "attemptedAt",
+    "scope",
+    "clientObservationKey",
+    "valueOrigin",
+    "actualResponsibleEmployeeId",
+    "responsibleRoleId",
+    "unmeasuredOrigins"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "scope": {
+          "const": "whole_characteristic"
+        }
+      },
+      "not": {
+        "required": [
+          "sampleNo"
+        ]
+      }
+    },
+    {
+      "properties": {
+        "scope": {
+          "const": "sample"
+        }
+      },
+      "required": [
+        "sampleNo"
+      ]
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "whole_characteristic"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "unmeasuredOrigins": {
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "no_physical_sample"
+                },
+                "criterionSourceId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "kind",
+                "criterionSourceId"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mrpmes:u21:engineering-policy-capabilities/sampling-source-design/physical-lifecycle-design/measurement-origin-design/modern_missing.item.schema.json",
+  "description": "271精确候选role，当前source/真实原身份/政策/批准/全文集合另核；非运行"
+}

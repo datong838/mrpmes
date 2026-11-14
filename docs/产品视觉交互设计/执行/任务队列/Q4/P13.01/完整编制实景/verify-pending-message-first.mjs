@@ -1,0 +1,4 @@
+import * as m from '../../../../../交互原型/src/domains/subcontracting/subcontractDraftModel.js';
+import {writeFileSync,readFileSync} from 'node:fs';import {createHash} from 'node:crypto';
+let s=m.saveSubcontractDraft(m.subcontractDraftInitial(),{nonce:'label-v1'});s=m.saveSubcontractDraft({...s,form:{...s.form,reason:'本次已冻结完整未知修订'}},{nonce:'label-v2',lost:true});
+const gaps=m.subcontractReleaseGaps(s),output={modelSha256:createHash('sha256').update(readFileSync(new URL('../../../../../交互原型/src/domains/subcontracting/subcontractDraftModel.js',import.meta.url))).digest('hex'),state:s,gaps,pass:!gaps.some(x=>x.includes('未保存变更'))};writeFileSync(new URL('./当前尝试文案首证/unknown误标未保存-首红.json',import.meta.url),JSON.stringify(output,null,2)+'\n');console.log(JSON.stringify({pass:output.pass,gaps},null,2));if(!output.pass)process.exitCode=1;

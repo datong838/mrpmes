@@ -1,0 +1,47 @@
+{
+  "protocolVersion": "aux-return-native.local.1",
+  "candidateOnlyNoAuthority": true,
+  "digestProtocol": "LOCAL directLocalDigest, not native canonical codec",
+  "queryParameters": {
+    "full_supplier_aux_scope": "{tenantId,supplierId}",
+    "full_natural_bucket": "{bucketIdentity}",
+    "full_successor_journal": "{bucketIdentity,startSequence:watermark.startSequence,endSequence:watermark.endSequence}",
+    "full_reservations_with_portions": "{bucketIdentity}",
+    "exact_original_credit": "{actualReturnId,creditLineId,creditLineCreatedAt}"
+  },
+  "predicate": "{queryCode,tenantId,ownerId,...parameters} with exact keys; all values from actual current private observer call, not caller statements",
+  "observedSet": {
+    "full_supplier_aux_scope": "{supplies,orders,facts,returns}, actual complete raw arrays; excludes query and wrappers to avoid self-reference",
+    "full_natural_bucket": "allSameNaturalBucketRows actual raw array (opening baseline query uses baselineParent?[baselineParent]:[])",
+    "full_successor_journal": "journal.map(({reference,registeredSchemaUri,bytes})=>({reference,registeredSchemaUri,bytes}))",
+    "full_reservations_with_portions": "reservations array of actual raw+sourceAllocations observations",
+    "exact_original_credit": "[physicalRows] actual recorded original positive full-time line+header/data/parent before/after"
+  },
+  "rowCount": {
+    "full_supplier_aux_scope": "sum raw arrays lengths",
+    "full_natural_bucket": "raw array length, 0 absent or 1 present including real zero",
+    "full_successor_journal": "journal.length",
+    "full_reservations_with_portions": "reservations.length",
+    "exact_original_credit": "1 only when actual complete original found, otherwise 0/incomplete"
+  },
+  "frameRules": [
+    "successor/reservation observations must use lineage current readViewId/sourceFrame/watermark",
+    "opening original query is historical and may have older independent readViewId/frame<=current; its observedSet must match exact baseline raw row, never current mixed total",
+    "journal sequence contiguous startSequence..endSequence; entryCount=end-start+1 when nonempty; frame monotonic <=current watermark frame",
+    "lineage watermark currentness against actual private head and all predicates is rechecked by owner/source checker at final write boundary; pure report is never authority"
+  ],
+  "bareReferenceRoles": {
+    "observerProgramRevision": "program.revision.1 / observer",
+    "physicalObserverRevision": "program.revision.1 / observer",
+    "queryProgramRevision": "program.revision.1 / query",
+    "checkerProgramRevision": "program.revision.1 / checker",
+    "journal.actualEvidence:return_credit": "physical.observation.1 decoded same supply/quantity/time/bucket as original credit",
+    "journal.actualEvidence:others": "physical.movement.observation.1 decoded actual rows and explicit nativePortionWitnesses"
+  },
+  "originReferenceRoles": {
+    "opening": "opening.portion.1",
+    "aux_return_credit": "credit-attribution.1",
+    "other_actual_credit": "physical.movement.observation.1 (same actual new-birth witness, not a future document self-reference)"
+  },
+  "supportBoundary": "The lineage body has returnCore only; parent sourceSnapshot checks supplyCore. Do not add fictitious supplyCore to lineage. group/native branches not implemented are explicit incomplete. Case-opening7 is one independent actual opening portion; several baseline portions need equally genuine recorded origin division, never guessed split."
+}

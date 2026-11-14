@@ -1,0 +1,17 @@
+# 完整需求草稿UI修复独立复核
+
+原两个SSR真红已修复。独立相关26项SSR全部通过；之后UI仅两个unknown占位option加disabled，另做失源owner补例1项通过并机械核差异。未重跑模型55、未改产品或作者测试、未操作浏览器。原两红/原5d769015源码保留，修后首输出与脚本在《完整需求草稿UI修复独立首输出.json》，完整修后首字节在《完整需求草稿UI修复首审源码.json》，总记录见同名JSON。
+
+26项截点UI SHA256 `ca83ee43297990cdde2358ed09751694767536a09d4a81f007577d144c733de3`，实际前后同SHA。后继最新UI `a64226ad0f6a615971e2c5212d07e1218845e2e49ae695d0ea171c7dcc69fca8`；删除两处unknown option的disabled后逐字等26项受审字节，不称最新整页又重跑26。CSS `15d32dbdd93f5bcdd4c3e14a8d0b063a776acbe28b22e77aa75684d59c3f4c08`。model/hash/catalog仍原`4a331379…12071b5`、`9884c7b3…92217`、`467f8b8a…ff08`，与模型首55无变。
+
+原partner/specRevision expectedVersion对象现在均只保整个JSON修复片区，模型原bodyText逐值不变，React不再将对象作child。相关数组版本、item版本对象、quantity/source数组、数量/用途/命名域/证据/截止对象，以及坏JSON、null、数组顶层均可正常渲染原JSON和修复提示，不显示会误改非法结构的数量控件，没有过滤/重排/删除原字段。
+
+数量空串或0仍是string，数量框保留其精确值且模型saveIssue阻保存；不因无效量隐藏编辑控件。未知kind/item/namespace字符串有明确原输入未核option，不默认选有效项；实际item.expectedVersion单独显示，错版本string仍可见，不用原件版本覆盖。合法2000非BMP Unicode key/reason保持原文可渲染。完整原JSON始终保留，结果不是靠输入截断消错。
+
+撤事项读或来源读后，即使测试把rawOpen保持true，旧回执ID/草稿ID/来源正文与JSON输入也不渲染；原owner撤读后已复用事项的reuseOpen=true也不显示原R，仅给读取不足提示。force-open只在内存中改变面板初始boolean来覆盖已打开分支，使用实际私有模型及实际Provider，不是新的浏览器动作。静态确认UI只存open/key/public state，不存raw record缓存，fixed每render重读当前ACL，reuse取当前view。
+
+最新UI的source owner结束补例：实际WorkspaceSession context仅种入丢WeakMap的旧来源句柄，SSR正确显示unknown且禁用来源读控件，不冒allowed。首次补例断言错误要求`value="unknown"`和`selected`相邻，合法后继disabled属性插入使其误失败；原错误脚本单保《完整需求草稿UI失源补例断言准备首错.json》，后继按selected语义核通过，不计产品红。异步catch静态只设置localError与finally忙碌位，未set丢输入/伪结果；本审未声称SSR执行事件或实际网络异常。
+
+另只读主负责人已保存的案例1第1/2版完整B/R及案例2固定复用原件，14项归档对账全过（含两身份10有限Schema投影）。同稿CAS1→2、priorHead等首head、新替代全文本地digest与独立Node SHA一致且不同旧摘要；案例2原件与案例1固定R2完整逐值相等，没有新receipt。准确native R三根字段/三result列和source qualification未证标记保持。没有由归档重建owner、查询unknown或新进浏览器；有限Schema对账不等正式137/source/IAM批准。
+
+本轮仍只关闭两个输入渲染真红及列明相关分支，不把UI修复叠成旧11全部验收、六端完成或P07.01原38身份完成。

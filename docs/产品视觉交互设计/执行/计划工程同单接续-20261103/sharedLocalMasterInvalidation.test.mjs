@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {createSharedLocalMaster,createSharedLocalMasterReader,readSharedLocalMaster,setSharedLocalMasterRead,subscribeSharedLocalMasterInvalidation} from './sharedLocalMasterInvalidation.candidate.mjs';
+globalThis.crypto ||= webcrypto;
+const a=createSharedLocalMaster({tenantId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',itemCode:'I',itemName:'合成型材',customerCode:'C',customerName:'合成客户',uomCode:'P',uomName:'支',currencyCode:'CNY',paymentTermsDays:30});
+assert.equal(a.ok,true);const reader=createSharedLocalMasterReader(a.owner),seen=[];
+assert.equal(subscribeSharedLocalMasterInvalidation({...reader},()=>{}),null);
+const stop=subscribeSharedLocalMasterInvalidation(reader,()=>seen.push(readSharedLocalMaster(reader).ok));assert.equal(typeof stop,'function');
+assert.equal(setSharedLocalMasterRead(a.owner,false).ok,true);assert.deepEqual(seen,[false]);
+assert.equal(subscribeSharedLocalMasterInvalidation(reader,()=>{}),null);
+assert.equal(setSharedLocalMasterRead(a.owner,true).ok,true);assert.deepEqual(seen,[false,true]);
+stop();stop();assert.equal(setSharedLocalMasterRead(a.owner,false).ok,true);assert.deepEqual(seen,[false,true]);
+assert.equal(setSharedLocalMasterRead({...a.owner},true).ok,false);
+console.log('PASS: actual synthetic master owner notifies its reader on access changes; clone rejected and unsubscribe works');

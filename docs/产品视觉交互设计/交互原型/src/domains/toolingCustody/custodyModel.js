@@ -1,13 +1,13 @@
 import {custodyInstantMicros} from './custodyTime.js';
 
 export const tasks = [
-  { id: "normal", code: "DEMO-M-501", title: "内部移库或借出归还", note: "筹备、实际发出、本人实际接收各有一步；归还必须再有新的两条实际腿。" },
-  { id: "missing", code: "DEMO-M-502", title: "预期接收责任证据缺失", note: "目标可编辑，接收责任原件未齐，不能用筹备或备注代替已到位。" },
-  { id: "unknown", code: "DEMO-M-503", title: "原接收结果未知", note: "原transfer、dispatch、receive输入和key保留；只核原回执，不换key再签收。" },
-  { id: "correction", code: "DEMO-M-504", title: "原保管记录有据纠正与核对", note: "按原事件/错误证据追加更正；只是事实记录纠正，不再运输一次。" },
-  { id: "absence", code: "DEMO-M-505", title: "旧资料无可证control", note: "缺少control不等已证零行。bootstrap需完整absence与独立确认，本包不造版本0/1。" }
+  { id: "normal", code: "M-2026-501", title: "内部移库或借出归还", note: "筹备、实际发出、本人实际接收各有一步；归还必须再有新的两条实际腿。" },
+  { id: "missing", code: "M-2026-502", title: "预期接收责任证据缺失", note: "目标可编辑，接收责任原件未齐，不能用筹备或备注代替已到位。" },
+  { id: "unknown", code: "M-2026-503", title: "原接收结果未知", note: "原transfer、dispatch、receive输入和key保留；只核原回执，不换key再签收。" },
+  { id: "correction", code: "M-2026-504", title: "原保管记录有据纠正与核对", note: "按原事件/错误证据追加更正；只是事实记录纠正，不再运输一次。" },
+  { id: "absence", code: "M-2026-505", title: "旧资料无可证control", note: "缺少control不等已证零行。bootstrap需完整absence与独立确认，本包不造版本0/1。" }
 ];
-export const roles = [{ id: "planner", name: "林工 · 筹备/取消" }, { id: "dispatcher", name: "赵工 · 实际发出" }, { id: "receiver", name: "王工 · 实际受领演示" }, { id: "auditor", name: "周工 · 纠正/核对" }];
+export const roles = [{ id: "planner", name: "林工 · 筹备/取消" }, { id: "dispatcher", name: "赵工 · 实际发出" }, { id: "receiver", name: "王工 · 实际受领核对" }, { id: "auditor", name: "周工 · 纠正/核对" }];
 export const directions = [{ id: "internal_move", name: "内部移库" }, { id: "loan", name: "借出" }, { id: "loan_return", name: "借出归还" }, { id: "send_for_repair", name: "送修（本包未接维护申请）" }, { id: "return_from_repair", name: "维修返厂（本包未接维护申请）" }];
 export const workflow = [
   { title: "核原位置与责任", who: "模具保管/筹备岗", before: "真实mold、control/版本与currentHead、当前位置、未决transfer、预期接收责任。", done: "原位置与缺源明确；资格、占用、寿命不从位置推导。", boundary: "legacy_unknown不补control或version；缺权/未查不是absence。" },
@@ -20,8 +20,8 @@ export const positionText = (p) => !p ? "无可证control / 位置未知" : p.st
 const internal = (location) => ({ state: "at_internal", location, partner: null });
 function makeTask(id) {
   const unknown = id === "unknown", absent = id === "absence", correction = id === "correction";
-  const control = absent ? null : { id: `DEMO-CONTROL-${id}`, version: "7", head: `DEMO-HEAD-${id}-07`, occurredAt: unknown ? "2026-10-26T10:00:00+08:00" : "2026-10-26T09:00:00+08:00", position: unknown ? { state: "return_in_transit", location: null, partner: null } : correction ? { state: "unknown", location: null, partner: null } : internal("模具库 A-01") };
-  return { id, role: correction ? "auditor" : unknown ? "receiver" : "planner", moldVersion: "4", qualification: "ready（原技术事实；新用途另核）", control, transfer: unknown ? { id: "DEMO-TRANSFER-UNKNOWN-503", version: "2", state: "dispatched", direction: "loan_return", from: null, to: "模具库 A-01", partner: "伙伴08", sourceHead: "DEMO-HEAD-OLD-503", dispatch: "DEMO-DISPATCH-503", receive: null } : null, transfers: [], form: { direction: unknown ? "loan_return" : "internal_move", target: unknown ? "模具库 A-01" : "现场暂存 B-02", partner: "伙伴08", reason: "按真实交接责任登记，资格与现场准入另核。", dispatchAt: "2026-10-26T10:00:00+08:00", receiveAt: "2026-10-26T10:30:00+08:00", dispatcher: "赵工", receiver: "王工", correctedLocation: "模具库 A-01" }, history: [], unknown: unknown ? { key: "DEMO-RECEIVE-UNKNOWN-503", input: "DEMO-RECEIVE-INPUT-503", originalDispatch: "DEMO-DISPATCH-503" } : null, sourceRead: false, confirmation: null, selfProof: false, queried: false, correctionDone: false, reconciliationDone: false, error: "", notice: "" };
+  const control = absent ? null : { id: `CONTROL-2026-${id}`, version: "7", head: `HEAD-2026-${id}-07`, occurredAt: unknown ? "2026-10-26T10:00:00+08:00" : "2026-10-26T09:00:00+08:00", position: unknown ? { state: "return_in_transit", location: null, partner: null } : correction ? { state: "unknown", location: null, partner: null } : internal("模具库 A-01") };
+  return { id, role: correction ? "auditor" : unknown ? "receiver" : "planner", moldVersion: "4", qualification: "ready（原技术事实；新用途另核）", control, transfer: unknown ? { id: "TRANSFER-2026-UNKNOWN-503", version: "2", state: "dispatched", direction: "loan_return", from: null, to: "模具库 A-01", partner: "伙伴08", sourceHead: "HEAD-2026-OLD-503", dispatch: "DISPATCH-2026-503", receive: null } : null, transfers: [], form: { direction: unknown ? "loan_return" : "internal_move", target: unknown ? "模具库 A-01" : "现场暂存 B-02", partner: "伙伴08", reason: "按真实交接责任登记，资格与现场准入另核。", dispatchAt: "2026-10-26T10:00:00+08:00", receiveAt: "2026-10-26T10:30:00+08:00", dispatcher: "赵工", receiver: "王工", correctedLocation: "模具库 A-01" }, history: [], unknown: unknown ? { key: "RECEIVE-UNKNOWN-2026-503", input: "RECEIVE-INPUT-2026-503", originalDispatch: "DISPATCH-2026-503" } : null, sourceRead: false, confirmation: null, selfProof: false, queried: false, correctionDone: false, reconciliationDone: false, error: "", notice: "" };
 }
 export function initialCustodyState() {
   return { selected: "normal", cases: Object.fromEntries(tasks.map((t) => {
@@ -52,7 +52,7 @@ export function issue(c, action) {
   if (!c.control) return "control/absence未证，不补版本0/1；bootstrap完整来源与独立确认另包。";
   if (!c.sourceRead) return "本轮先核原control/head、位置与接收责任来源。";
   const role = ["prepare", "cancel"].includes(action) ? "planner" : action === "dispatch" ? "dispatcher" : action === "receive" ? "receiver" : "auditor";
-  if (c.role !== role) return "切到本步责任演示视图后仍须原证据，本人/批准不因视图切换获得。";
+  if (c.role !== role) return "切到本步责任核对视图后仍须原证据，本人/批准不因视图切换获得。";
   if (!c.form.reason.trim()) return "明确本次真实交接或纠正原因。";
   if (action === "prepare") {
     if (c.id === "missing") return "原expectedReceiverEvidenceRevisionId未核齐，不能筹备冒接收责任。";
@@ -74,7 +74,7 @@ export function issue(c, action) {
   if (action === "receive") {
     if (c.transfer?.state !== "dispatched" || !c.transfer.dispatch) return "先有同原transfer的真实dispatch，不跳接收。";
     if (c.form.receiver === c.transfer.actualDispatcher) return "本包无同人接收责任例外原件，不能发出人自代接收。";
-    if (!c.selfProof || c.form.receiver !== "王工") return "仅角色演示不够；须核预置王工本人绑定/实际受领证据及独立确认，不代他人签收。";
+    if (!c.selfProof || c.form.receiver !== "王工") return "仅角色核对不够；须核预置王工本人绑定/实际受领证据及独立确认，不代他人签收。";
     if (!timeValid(c.form.receiveAt)) return "实际接收时间须有有效日期、时刻及时区。";
     if (!timeValid(c.transfer.dispatchAt)) return "原发出实际时点不可证，先核同一发出原件，不以表单时点替代。";
     if (custodyInstantMicros(c.form.receiveAt) < custodyInstantMicros(c.transfer.dispatchAt)) return "实际接收时点须有据且不早于原发出。";
@@ -105,7 +105,7 @@ function reduceTask(c, a) {
   if (a.type === "query") return { ...c, queried: true, error: "", notice: "原receive回执仍未确认，不再签收或换key。" };
   if (a.type === "prepare") {
     const n = c.transfers.length + 1, returning = c.form.direction === "loan_return", outside = c.form.direction === "loan";
-    const t = { id: `DEMO-TRANSFER-${c.id}-${n}`, version: "1", state: "prepared", direction: c.form.direction, from: returning ? null : c.control.position.location, to: outside ? null : c.form.target, partner: c.form.direction === "internal_move" ? null : c.form.partner, sourceHead: c.control.head, dispatch: null, receive: null };
+    const t = { id: `TRANSFER-2026-${c.id}-${n}`, version: "1", state: "prepared", direction: c.form.direction, from: returning ? null : c.control.position.location, to: outside ? null : c.form.target, partner: c.form.direction === "internal_move" ? null : c.form.partner, sourceHead: c.control.head, dispatch: null, receive: null };
     return { ...c, transfer: t, transfers: [...c.transfers, t], confirmation: null, history: [...c.history, { command: "mold.prepareCustodyTransfer", transfer: t.id, eventId: null, eventKind: null }], error: "", notice: "仅prepared筹备；位置/head不动，eventId/eventKind=NULL，无实物腿。" };
   }
   if (a.type === "cancel") {
@@ -113,18 +113,18 @@ function reduceTask(c, a) {
     return finish(c, t, { command: "mold.cancelPreparedCustodyTransfer", transfer: t.id, eventId: null, eventKind: null }, c.control, "未发出任务已取消；不产生物理事件，原位置/资格不变。");
   }
   if (a.type === "dispatch") {
-    const t = { ...c.transfer, version: String(BigInt(c.transfer.version) + 1n), state: "dispatched", dispatch: `DEMO-DISPATCH-${c.transfer.id}`, dispatchAt: c.form.dispatchAt, actualDispatcher: c.form.dispatcher };
+    const t = { ...c.transfer, version: String(BigInt(c.transfer.version) + 1n), state: "dispatched", dispatch: `DISPATCH-2026-${c.transfer.id}`, dispatchAt: c.form.dispatchAt, actualDispatcher: c.form.dispatcher };
     const control = { ...c.control, version: String(BigInt(c.control.version) + 1n), head: t.dispatch, occurredAt: c.form.dispatchAt, position: { state: t.direction === "loan_return" ? "return_in_transit" : "outbound_in_transit", location: null, partner: null } };
     return finish(c, t, { command: "mold.dispatchCustodyTransfer", transfer: t.id, eventId: t.dispatch, eventKind: "custody_dispatched", actualPerson: c.form.dispatcher, occurredAt: c.form.dispatchAt }, control, "真实发出已在本地登记，仍在途；不补目标已收、不改技术资格。");
   }
   if (a.type === "receive") {
-    const t = { ...c.transfer, version: String(BigInt(c.transfer.version) + 1n), state: "received", receive: `DEMO-RECEIVE-${c.transfer.id}`, receiveAt: c.form.receiveAt, actualReceiver: c.form.receiver };
+    const t = { ...c.transfer, version: String(BigInt(c.transfer.version) + 1n), state: "received", receive: `RECEIVE-2026-${c.transfer.id}`, receiveAt: c.form.receiveAt, actualReceiver: c.form.receiver };
     const position = t.direction === "loan" ? { state: "at_external", location: null, partner: t.partner } : { state: "at_internal", location: t.to, partner: null };
     const control = { ...c.control, version: String(BigInt(c.control.version) + 1n), head: t.receive, occurredAt: c.form.receiveAt, position };
     return finish(c, t, { command: "mold.receiveCustodyTransfer", transfer: t.id, eventId: t.receive, eventKind: "custody_received", originalDispatch: t.dispatch, actualPerson: c.form.receiver, occurredAt: c.form.receiveAt }, control, "实际受领已本地登记；只改变真实保管位置，technicalEligibilityEffect=unchanged，非开机许可。");
   }
   if (a.type === "correct" || a.type === "reconcile") {
-    const id = `DEMO-${a.type.toUpperCase()}-${c.history.length + 1}`, control = { ...c.control, version: String(BigInt(c.control.version) + 1n), head: id, position: { state: "at_internal", location: c.form.correctedLocation, partner: null } }, event = { command: a.type === "correct" ? "mold.correctCustodyRecord" : "mold.reconcileCustody", eventId: id, eventKind: a.type === "correct" ? "custody_corrected" : "custody_reconciled", originalEvent: c.control.head, mode: a.type === "reconcile" ? "existing" : void 0 };
+    const id = `${a.type.toUpperCase()}-2026-${c.history.length + 1}`, control = { ...c.control, version: String(BigInt(c.control.version) + 1n), head: id, position: { state: "at_internal", location: c.form.correctedLocation, partner: null } }, event = { command: a.type === "correct" ? "mold.correctCustodyRecord" : "mold.reconcileCustody", eventId: id, eventKind: a.type === "correct" ? "custody_corrected" : "custody_reconciled", originalEvent: c.control.head, mode: a.type === "reconcile" ? "existing" : void 0 };
     return { ...c, control, [a.type === "correct" ? "correctionDone" : "reconciliationDone"]: true, confirmation: null, history: [...c.history, event], error: "", notice: "按原错误/现场与独立证据追加记录，未重演运输、初始化假control或授技术资格。" };
   }
   return c;

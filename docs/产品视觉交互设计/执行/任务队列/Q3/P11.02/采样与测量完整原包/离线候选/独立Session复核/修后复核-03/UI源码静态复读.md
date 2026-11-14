@@ -1,0 +1,9 @@
+# UI源码静态复读（不含浏览器）
+
+只读PhysicalMeasurementWorkspace.jsx与physical.css及WorkspaceSession；未操作tab/DOM、未改UI或共享模块，未做视觉/浏览器验收。受审UI复读SHA f388547f481f3bc48bb582ac2be03a383dddd9f910dfef4decadb25b26546760，CSS c9659a7c1f985c74cb0d24bcc37b86de123ed19e69201c5500c54b0e9484cf82。最初读UI时未单独冻结旧SHA，不伪补旧指纹；下列初读点按源码原片段报告后，作者已在本轮复读前更新。
+
+三个初读不一致点在当前源码均已修正：具名来源select换动作仍带retest/native等旧场景时，现在有“当前来源”真实option，不再value无option；保管unknown用custodyLabel独立表达，物理unknown也单列“实物效果未知”；cancel不再仅因payload无pieceEffects就声称不写逐件效果，完成后从已确认a.outcomes展示not_started与NULL实际人，准备期也明确该动作的逐件原证据职责。此处仅确认代码逻辑，未推为已渲染/全端通过。
+
+一个非写越权的可用性观察仍建议在后续工作中核实：selectGroup先清无attempt新组top并changed，再调用prepare；若当前kind还是旧组outcome/start，prepare可能因新组没有attempt失败，私有source/payload会保上次旧组值。guard会拒绝，不会合法写新事实，但“当前完整来源与办理输入”可能暂显示旧组草稿，需明确旧输入待重读，或把缺前置的当前来源置为未准备。该点本轮仅静态路径观察，未列为50/53中的已复现红，也未改源码或增加未经允许的自动业务动作。
+
+页面已明示record出生待齐、具名合成来源、whole-group实际同时开始、端切换不授真实账号/设备、完整raw/native与实际六端未完成。CSS有响应式列降级、表格水平容器、焦点outline及禁用状态；这些源码存在不能替实际布局/键盘/可访问性测试。

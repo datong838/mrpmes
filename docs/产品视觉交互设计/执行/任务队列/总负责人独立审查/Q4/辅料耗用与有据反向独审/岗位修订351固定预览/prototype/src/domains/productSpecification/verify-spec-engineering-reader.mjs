@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {initialSpecDraftSession,specDraftAuthority,createSpecEngineeringReader,readSpecEngineeringSource,markSpecDraftSourcesRead,confirmSpecDraftInput,submitSpecDraft,updateSpecDraftInput,setSpecDraftAuthority,setSpecDraftSource,readSpecDraftOriginal} from './specDraftSessionModel.js';
+const ready=s=>confirmSpecDraftInput(markSpecDraftSourcesRead(s),true),checks=[];
+const check=(n,f)=>{f();checks.push(n);};
+let s=await initialSpecDraftSession(),reader=createSpecEngineeringReader(s);
+check('no saved head before actual save',()=>assert.equal(readSpecEngineeringSource(reader).state,'unsaved'));
+s=await submitSpecDraft(ready(s));const first=readSpecEngineeringSource(reader);
+check('actual private current head and scope',()=>{assert.equal(first.state,'current_received');assert.deepEqual(first.head,s.draft);assert.equal(first.itemId,first.sources.spec.original.itemId);assert.equal(first.tenantId,first.record.input.pureBusiness.tenantId);});
+check('copied handles and fake read function rejected',()=>{assert.equal(readSpecEngineeringSource({...reader}).state,'missing_owner_or_reader');assert.equal(readSpecEngineeringSource({read:()=>first}).head,null);});
+s=updateSpecDraftInput(s,{delivery:'unknown'});s=await submitSpecDraft(ready(s));
+check('pending current does not leak newly saved head',()=>{const r=readSpecEngineeringSource(reader);assert.equal(r.state,'pending_original');assert.equal(r.head,null);assert.equal(r.record,null);});
+check('received fixed version remains available during pending',()=>{const r=readSpecEngineeringSource(reader,{revisionId:first.head.revision});assert.equal(r.state,'fixed_received');assert.equal(r.head.version,'1');assert.equal(r.pending,true);});
+s=readSpecDraftOriginal(s);
+check('explicit original read then reveals current second version',()=>assert.equal(readSpecEngineeringSource(reader).head.version,'2'));
+s=setSpecDraftSource(s,'stale');check('private source change blocks current adoption',()=>assert.equal(readSpecEngineeringSource(reader).state,'source_changed'));
+s=setSpecDraftSource(s,'current');s=setSpecDraftAuthority(s,{reader:false,author:false});check('old capability rechecks current read',()=>{assert.equal(readSpecEngineeringSource(reader).state,'denied');assert.equal(createSpecEngineeringReader(s),null);});
+s=setSpecDraftAuthority(s,{reader:true});check('read restored same head without author grant',()=>{assert.equal(readSpecEngineeringSource(reader).head.version,'2');assert.equal(readSpecEngineeringSource(reader).observation.authorityRevision,2);assert.equal(specDraftAuthority(s).author,false);});
+console.log(JSON.stringify({scope:'spec private source capability only; route/BOM integration pending',checks,passed:true},null,2));

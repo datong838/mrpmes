@@ -1,0 +1,49 @@
+{
+  "scope": "本地有限DTO和协议，不是正式订单确认",
+  "firstProductRed": {
+    "file": "本地支精度独立首红.json",
+    "modelSHA": "8ddd3fafd8405d6f0627310995aca133f3c50f0a2688ad6122b4928ecc28cffb",
+    "reproduced": true
+  },
+  "fixedPins": {
+    "orderConfirmationPreparation.js": "e7307f58f2fbd2851f82f341fe8a3302351fb1b38dc2459ff6f465ebefa9e392",
+    "OrderConfirmationPreparationWorkspace.jsx": "07ce50bc4b1a329f879593f690f0ab116b26718a4055925d4ea3b71ab5fe2960",
+    "orderConfirmationCatalog.json": "8c04c64e3e5d3303cb78ec247e01b4df5f64f5a108d112f6303cdc117f2f8400",
+    "orderConfirmation.css": "273069415196fc880d1e4725e398e028dc209d461d8ac4859539a17b42220cfb",
+    "orderMaterializationSource.js": "ab9e8a7a2050b629d7e2bd1ce922f7445c4db2ba3eeecead535e0a3d363a04eb",
+    "orderDraftSessionModel.js": "ce729c80e5f7a77ddd8602964dbe8fcd83305240acfe8b43e420bde88de47280"
+  },
+  "fixDiff": "--- 8ddd-first\n+++ e730-fixed\n@@ -10,10 +10,10 @@\n  const errors=orderSchemaErrors(schema,plan);if(errors.length)return freeze({state:'incomplete_or_invalid_candidate',issues:errors,lines:[],canConfirm:false});\n  const body=original?.head?.body;if(!body||orderSchemaErrors(draftCatalog.identities.create.roles.nativeRequest.schema.properties.payload,body).length)return freeze({state:'source_unavailable',issues:['实际已收候选行原件不足。'],lines:[],canConfirm:false});\n  const issues=[],seenLines=new Set(),seenBatches=new Set(),docs=Array.isArray(original.sourceOriginals?.customerEvidence)?original.sourceOriginals.customerEvidence:[],lines=[];let selectedCount=0,batchCount=0,totalStored=0;\n- for(const row of plan.lines){const line=body.lines.find(x=>x.clientLineKey===row.clientLineKey);totalStored+=row.batches.length;if(!line||seenLines.has(row.clientLineKey)){issues.push('原行键缺失、重复或不属本原稿：'+row.clientLineKey);continue;}seenLines.add(row.clientLineKey);if(!row.selected)continue;selectedCount++;batchCount+=row.batches.length;const keySet=new Set(),rowIssues=[];let sum=0n,allQuantities=true;\n+ for(const row of plan.lines){const line=body.lines.find(x=>x.clientLineKey===row.clientLineKey);totalStored+=row.batches.length;if(!line||seenLines.has(row.clientLineKey)){issues.push('原行键缺失、重复或不属本原稿：'+row.clientLineKey);continue;}seenLines.add(row.clientLineKey);if(!row.selected)continue;selectedCount++;batchCount+=row.batches.length;const keySet=new Set(),rowIssues=[],uom=Object.values(original.sourceOriginals?.uoms||{}).find(x=>sameId(x?.id,line.quantity.uomId)),localPrecision=Number.isInteger(uom?.quantityPrecision)&&uom.quantityPrecision>=0&&uom.quantityPrecision<=6?uom.quantityPrecision:null;let sum=0n,allQuantities=true;if(localPrecision===null)rowIssues.push('本地原单位数量精度未知，不能替它假设6位精度。');\n   if(!row.batches.length)rowIssues.push('本候选行还没有分批。');\n-  const batches=row.batches.map((b,i)=>{if(seenBatches.has(b.clientBatchKey))rowIssues.push('本候选计划分批键重复：'+b.clientBatchKey);keySet.add(b.clientBatchKey);seenBatches.add(b.clientBatchKey);if(!sameId(b.quantity.uomId,line.quantity.uomId)){rowIssues.push('第'+(i+1)+'批单位不等原候选行单位，不能无据换算。');allQuantities=false;}else sum+=amount(b.quantity.value);const doc=docs.find(d=>sameId(d.id,b.localEvidenceId));if(!doc)rowIssues.push('第'+(i+1)+'批未引用本事项可读的客户本地原文件。');return{...b,localEvidence:doc?{id:doc.id,name:doc.name,contentDigest:doc.contentDigest,enterpriseUploadVerified:doc.enterpriseUploadVerified===true,scope:'本地原文件引用，不证明客户已同意此分批'}:null,formalOrderLineId:null,formalEvidence:null,seriesId:null,seriesVersion:null,commitmentRevisionId:null};});\n-  const target=amount(line.quantity.value),diff=allQuantities?sum-target:null;if(diff!==null&&diff!==0n)rowIssues.push(diff<0n?'分批候选合计少于原候选行量。':'分批候选合计超过原候选行量。');issues.push(...rowIssues.map(x=>row.clientLineKey+'：'+x));lines.push({clientLineKey:row.clientLineKey,candidateQuantity:line.quantity,sumQuantity:allQuantities?decimal(sum):null,difference:diff===null?null:decimal(diff),quantityComparison:diff===null?'unknown_uom':diff===0n?'equal_candidate_only':diff<0n?'under_candidate':'over_candidate',batchCount:row.batches.length,batches,issues:rowIssues,approvedOrderedQuantity:null,formalOrderLineId:null,commercialTermsRevisionId:null});\n+  const batches=row.batches.map((b,i)=>{if(seenBatches.has(b.clientBatchKey))rowIssues.push('本候选计划分批键重复：'+b.clientBatchKey);keySet.add(b.clientBatchKey);seenBatches.add(b.clientBatchKey);if(localPrecision!==null&&/[1-9]/.test((b.quantity.value.split('.')[1]||'').slice(localPrecision)))rowIssues.push('第'+(i+1)+'批超本地原单位'+localPrecision+'位数量精度；这不是全域原生数量Schema上限。');if(!sameId(b.quantity.uomId,line.quantity.uomId)){rowIssues.push('第'+(i+1)+'批单位不等原候选行单位，不能无据换算。');allQuantities=false;}else sum+=amount(b.quantity.value);const doc=docs.find(d=>sameId(d.id,b.localEvidenceId));if(!doc)rowIssues.push('第'+(i+1)+'批未引用本事项可读的客户本地原文件。');return{...b,localEvidence:doc?{id:doc.id,name:doc.name,contentDigest:doc.contentDigest,enterpriseUploadVerified:doc.enterpriseUploadVerified===true,scope:'本地原文件引用，不证明客户已同意此分批'}:null,formalOrderLineId:null,formalEvidence:null,seriesId:null,seriesVersion:null,commitmentRevisionId:null};});\n+  const target=amount(line.quantity.value),diff=allQuantities?sum-target:null;if(diff!==null&&diff!==0n)rowIssues.push(diff<0n?'分批候选合计少于原候选行量。':'分批候选合计超过原候选行量。');issues.push(...rowIssues.map(x=>row.clientLineKey+'：'+x));lines.push({clientLineKey:row.clientLineKey,candidateQuantity:line.quantity,localQuantityPrecision:localPrecision,sumQuantity:allQuantities?decimal(sum):null,difference:diff===null?null:decimal(diff),quantityComparison:diff===null?'unknown_uom':diff===0n?'equal_candidate_only':diff<0n?'under_candidate':'over_candidate',batchCount:row.batches.length,batches,issues:rowIssues,approvedOrderedQuantity:null,formalOrderLineId:null,commercialTermsRevisionId:null});\n  }\n  if(seenLines.size!==body.lines.length||plan.lines.length!==body.lines.length)issues.push('计划必须保本原稿全部候选行，排除的行须显式selected=false。');if(!selectedCount)issues.push('尚未选本次候选范围。');if(totalStored>5000||batchCount>5000)issues.push('完整候选批次数超5000，不按页面分批静默提交。');\n  return freeze({state:issues.length?'candidate_needs_correction':'candidate_arithmetic_ready',issues,selectedLineCount:selectedCount,totalCandidateLineCount:body.lines.length,batchCount,lines,scope:'仅与本地原候选数量比较；不是获准ordered_qty守恒或正式客户资格',formalOrderId:null,customerEligibility:null,nativeRequest:null,nativeResponse:null,canConfirm:false});\n",
+  "original40CurrentRerun": {
+    "total": 40,
+    "passed": 40,
+    "failed": 0
+  },
+  "actualProviderCurrentRerun": {
+    "total": 25,
+    "passed": 25,
+    "failed": 0
+  },
+  "precisionBudgetCatalogControls": {
+    "total": 15,
+    "passed": 15,
+    "failed": 0
+  },
+  "remainingKnownRed": false,
+  "noFormalEffects": true,
+  "testHarnessCorrection": {
+    "first": "本地精度修复与完整预算独立增补.json",
+    "firstCounts": {
+      "total": 15,
+      "passed": 14,
+      "failed": 1
+    },
+    "meaning": "精度1.5先被canonical数字门拒为invalid_json；测试误要求到精度未知分支。非产品红，首脚本/输出保留；另文件15/15。"
+  },
+  "limits": [
+    "不证明正式codec/数据库/137/139/企业IAM或客户消费生产者",
+    "SSR不触发事件/浏览器",
+    "超预算拒不hash不等零所有分析开销",
+    "精度未知构造只用于公开有限analyzer，不冒私有source已注册"
+  ]
+}

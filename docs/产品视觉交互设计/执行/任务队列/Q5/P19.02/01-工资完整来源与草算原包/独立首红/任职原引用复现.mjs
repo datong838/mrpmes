@@ -1,0 +1,3 @@
+import * as m from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/payrollCalculation/payrollCase.mjs';
+let s=m.createPayrollCase();const p=await m.preparePayrollCase(s,m.initialPayrollCaseInput(s));s=await m.executePayrollCase(s,p);const o=m.payrollCaseOriginal(s,s.attempts[0].key,true),run=o.run,c=run.lines[0].calculation_snapshot;
+console.log(JSON.stringify({modelVersion:s.modelVersion,originalAssignmentDocument:{id:p.assignmentDocument.id,schemaRevisionId:p.assignmentDocument.schemaRevisionId,digest:p.assignmentDocument.digest},originalBReference:p.business.payload.assignmentSnapshotId,actualSnapshotReference:c.assignmentArchive,originalDocumentInRun:run.documents.some(d=>d.reference.documentRevisionId===p.assignmentDocument.id)},null,2));

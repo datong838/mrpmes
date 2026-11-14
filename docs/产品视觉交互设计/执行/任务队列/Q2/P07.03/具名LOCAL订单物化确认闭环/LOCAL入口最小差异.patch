@@ -1,0 +1,28 @@
+--- 挂LOCAL闭环入口前
++++ SalesOrdersWorkspace.jsx
+@@ -1,3 +1,4 @@
++import LocalOrderLifecycleWorkspace from './LocalOrderLifecycleWorkspace';
+ import OrderConfirmationPreparationWorkspace from './OrderConfirmationPreparationWorkspace';
+ import OrderMaterializationWorkspace from './OrderMaterializationWorkspace';
+ import OrderDraftWorkspace from './OrderDraftWorkspace';
+@@ -100,6 +101,7 @@
+   return <div className="sorder-fact"><small>{label}</small><strong>{children}</strong></div>;
+ }
+ export default function SalesOrdersWorkspace() {
++  const [localOrderLifecycleOpen,setLocalOrderLifecycleOpen]=useWorkspaceState("sales.order.local.lifecycle.open.v1",false);
+   const [confirmationPreparationOpen,setConfirmationPreparationOpen]=useWorkspaceState("sales.order.confirmation.open.v1",false);
+   const [materializationSourceOpen,setMaterializationSourceOpen]=useWorkspaceState("sales.order.materialization.open.v1",false);
+   const [completeOrderDraftOpen,setCompleteOrderDraftOpen]=useWorkspaceState("sales.order.completeDraft.open.v1",false);
+@@ -152,10 +154,12 @@
+     if (!c.source.complete || c.unknown) return "未知";
+     return fmt(c.series.filter((s) => s.status === "active").reduce((n, s) => n + dec(seriesTotals(s).R), 0n)) + "支";
+   };
++  if(localOrderLifecycleOpen)return <LocalOrderLifecycleWorkspace onBack={()=>setLocalOrderLifecycleOpen(false)}/>;
+   if(confirmationPreparationOpen)return <OrderConfirmationPreparationWorkspace onBack={()=>{setConfirmationPreparationOpen(false);setMaterializationSourceOpen(true);}}/>;
+   if(materializationSourceOpen)return <><button className="button secondary" onClick={()=>{setMaterializationSourceOpen(false);setCompleteOrderDraftOpen(false);}}>返回原订单任务工作区</button><button className="button secondary" onClick={()=>setConfirmationPreparationOpen(true)}>准备订单确认与分批候选</button><OrderMaterializationWorkspace onOpenDraft={()=>{setMaterializationSourceOpen(false);setCompleteOrderDraftOpen(true);}}/></>;
+   if(completeOrderDraftOpen)return <><button className="button secondary" onClick={()=>setCompleteOrderDraftOpen(false)}>返回原订单任务工作区</button><button className="button secondary" onClick={()=>setMaterializationSourceOpen(true)}>查看同稿订单物化来源</button><OrderDraftWorkspace/></>;
+   return <div className="sorder-workspace"><div className="sorder-main" inert={!!panel}>
++ <section className="surface"><h2>具名本地订单完整办理</h2><p>沿已收原稿，实际生产本地原件与独立核准，物化订单、确认全部分批，并核原结果恢复。</p><button className="button secondary" onClick={()=>setLocalOrderLifecycleOpen(true)}>办理这张本地订单</button></section>
+  <header className="sorder-heading"><div><small>销售工作台 · 订单与批次交付</small><h1>先形成订单，再逐批作出承诺</h1><p>订单稿件、商业条款和交付批次分别核对。确认交付承诺不代表已经完成生产或发货。</p></div><span className="sorder-demo">交互原型 · 演示资料</span></header>
+  <section className="surface"><h2>订单物化完整来源</h2><p>从已收原稿读全候选行与引用，核来源、长度差异与同稿办理材料，按准确映射接后继。</p><button className="button secondary" onClick={()=>setMaterializationSourceOpen(true)}>进入订单物化来源核对</button></section>
+  <section className="surface"><h2>完整订单草稿编制与修订</h2><p>沿原客户文件、准确版本和完整行保存，原输入结果与正式物化、确认分责。</p><button className="button secondary" onClick={()=>setCompleteOrderDraftOpen(true)}>进入完整订单草稿</button></section>

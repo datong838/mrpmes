@@ -1,0 +1,7 @@
+# 日期输入补正独立补核
+
+UI从07ce50…2960变为daef24210e313a8773c02dcbf778067029bf36acc6bd7dc246a7a6ed7b29fc8e，机械核对仅一处候选分批type=date处理器onChange→onInput，全文其余字节相等。完整新UI、差异及SHA另保。
+
+按新UI原25项实际WorkspaceSessionProvider SSR全量重跑25/25，前后pin一致；旧25与原模型40/精度15输出未覆盖，也未重复运行整模型。模型e730、catalog8c04、CSS2730、物化ab9及订单ce729保持。
+
+SSR只证明渲染、ACL/unknown/历史及损坏JSON修复入口，没有触发浏览器日期事件。父保存的CUA日期DOM/原文差异与补正后同owner实际结果是独立浏览器证据；本补核不声称所有原生用户均复现旧事件差异，不冒正式确认成功。

@@ -1,0 +1,58 @@
+import fs from 'node:fs';
+import {decodeOriginalValueDraft as decode,encodeOriginalValueDraft as encode} from '../originalValueDraftCodec.mjs';
+import {validateSchema} from '../originalValueSchema.mjs';
+const checks=[],u='11111111-1111-4111-8111-111111111111',time='2026-10-28T04:00:01.001001Z';
+const cp=x=>structuredClone(x);
+function check(name,role,value,accept){let result,error;try{result=encode(role,value);}catch(e){error=String(e);}const passed=!!result===accept;checks.push({name,role,expectedAccept:accept,passed,accepted:!!result,...(error?{error}:{})});return result;}
+function mutate(name,role,base,fn,accept=false){const v=cp(base);fn(v);return check(name,role,v,accept);}
+const common={characteristicId:u,clientObservationKey:'structure-only',valueOrigin:{kind:'manual_entry'},actualResponsibleEmployeeId:u};
+const noPhysical={kind:'no_physical_sample',criterionSourceId:u};
+const missing={...common,reasonCode:'measurement_failed',reason:'original missing fact, not admitted',attemptedAt:time,scope:'sample',sampleNo:1,responsibleRoleId:u,unmeasuredOrigins:[{kind:'linked',criterionSourceId:u,sampleUseId:u,attemptCoverageId:null,pieceOutcomeId:null}]};
+check('missing linked null/null retained','missing',missing,true);
+mutate('missing linked null coverage cannot carry outcome','missing',missing,v=>v.unmeasuredOrigins[0].pieceOutcomeId=u);
+mutate('missing linked missing nullable key rejected','missing',missing,v=>delete v.unmeasuredOrigins[0].pieceOutcomeId);
+mutate('missing sample requires sampleNo','missing',missing,v=>delete v.sampleNo);
+const whole=cp(missing);whole.scope='whole_characteristic';delete whole.sampleNo;whole.unmeasuredOrigins=[noPhysical];check('missing whole-characteristic no-physical structural','missing',whole,true);
+mutate('whole-characteristic cannot carry sampleNo','missing',whole,v=>v.sampleNo=1);
+mutate('whole-characteristic cannot use linked origin','missing',whole,v=>v.unmeasuredOrigins=missing.unmeasuredOrigins);
+mutate('missing reason false is not text','missing',missing,v=>v.reason=false);
+mutate('missing invalid calendar/time rejected','missing',missing,v=>v.attemptedAt='2026-02-30T04:00:01.001001Z');
+const na={...common,reasonCode:'product_not_applicable',reason:'controlled policy structure only',determinedAt:time,applicabilityPolicyRevisionId:u,evidenceRevisionIds:[u],scope:'whole_characteristic',applicabilityApprovalRef:u,unmeasuredOrigins:[noPhysical]};
+check('NA complete structure not approval issuance','notApplicable',na,true);
+mutate('NA cannot omit approval reference','notApplicable',na,v=>delete v.applicabilityApprovalRef);
+mutate('NA cannot use null approval','notApplicable',na,v=>v.applicabilityApprovalRef=null);
+mutate('NA duplicate evidence rejected','notApplicable',na,v=>v.evidenceRevisionIds.push(u));
+mutate('NA cannot claim linked physical','notApplicable',na,v=>v.unmeasuredOrigins=missing.unmeasuredOrigins);
+const choice={sampleUseId:u,clientObservationKey:'choose-only',selectionAction:'initial',selectionReason:'original choice',previousChoice:null,selectionApprovalBinding:null};
+check('initial choice null parents retained','choice',choice,true);
+mutate('retain requires original choice','choice',choice,v=>v.selectionAction='retain_original');
+const replace={...choice,selectionAction:'replace_with_retest',previousChoice:{id:u,resultSetRevisionId:u},selectionApprovalBinding:{id:u,expectedVersion:'9223372036854775807'}};
+check('retest exact int64 string max','choice',replace,true);
+mutate('retest int64 max+1 rejected','choice',replace,v=>v.selectionApprovalBinding.expectedVersion='9223372036854775808');
+mutate('retest number CAS rejected','choice',replace,v=>v.selectionApprovalBinding.expectedVersion=1);
+mutate('retest approval null rejected','choice',replace,v=>v.selectionApprovalBinding=null);
+mutate('choice null parent cannot be missing','choice',choice,v=>delete v.previousChoice);
+const measurement={characteristicId:u,sampleNo:1,valueKind:'boolean',booleanValue:false,measuredAt:time,actualMeasurerId:u,clientObservationKey:'false-only',valueOrigin:{kind:'manual_entry'},physicalOrigin:{attemptPieceId:u,pieceOutcomeId:u,attemptCoverageIds:[u]}};
+const bool=check('boolean false retained','measurement',measurement,true);checks.push({name:'false stays false in encoded body',passed:bool?.body.booleanValue===false});
+mutate('boolean null rejected','measurement',measurement,v=>v.booleanValue=null);
+mutate('dependentRequired instrument requires calibration','measurement',measurement,v=>v.instrumentId=u);
+mutate('dependentRequired calibration requires instrument','measurement',measurement,v=>v.calibrationRevisionId=u);
+mutate('time non-UTC offset rejected by exact root','measurement',measurement,v=>v.measuredAt='2026-10-28T12:00:01.001001+08:00');
+mutate('time seven digits rejected','measurement',measurement,v=>v.measuredAt='2026-10-28T04:00:01.0010011Z');
+const payload={inspection:{id:u,expectedVersion:'1'},planRevisionId:u,inspectedAt:time,measurements:[measurement],submissionMode:'initial',actualInspectorId:u,missingItems:[],notApplicableItems:[],resultChoices:[choice]};
+const submission={schemaVersion:'quality.result-submission.input.1',requestSchemaVersion:'u21-physical-result.1',normalizedPayload:payload,requestDigest:'a'.repeat(64),actualInspectorId:u};
+check('submission exact u21 complete structure only','submissionInput',submission,true);
+mutate('submission not current u22','submissionInput',submission,v=>v.requestSchemaVersion='u22-physical-result.1');
+mutate('submission all three lists empty rejected','submissionInput',submission,v=>v.normalizedPayload.measurements=[]);
+mutate('submission correction requires correctionRef','submissionInput',submission,v=>v.normalizedPayload.submissionMode='correction');
+mutate('initial submission cannot contain correctionRef','submissionInput',submission,v=>v.normalizedPayload.correctionRef={originalResultSetRevisionId:u,impactSnapshotId:u,reason:'structure'});
+mutate('submission nested measurement null rejected','submissionInput',submission,v=>v.normalizedPayload.measurements[0].booleanValue=null);
+const consumer={schemaVersion:'quality.sample-result-consumer.input.1',inspectionId:u,resultSetRevisionId:u,submissionInputRevisionId:u,planRevisionId:u,sourceRowIds:[],selectionRowIds:[],measuredLinkIds:[],unmeasuredOriginIds:[],choiceIds:[],completeOriginManifestDigest:'a'.repeat(64)};
+check('consumer all explicit empty lists structural only','consumerInput',consumer,true);
+mutate('consumer absent list rejected','consumerInput',consumer,v=>delete v.choiceIds);
+mutate('consumer null list rejected','consumerInput',consumer,v=>v.choiceIds=null);
+mutate('consumer duplicate IDs rejected','consumerInput',consumer,v=>v.sourceRowIds=[u,u]);
+for(const role of ['__proto__','constructor','toString','valueOf',new String('measurement')]){let rejected=false;try{decode(role,'{}');}catch{rejected=true;}checks.push({name:'reject inherited/nonprimitive role '+String(role),passed:rejected});}
+let coercions=0;try{decode({toString(){coercions++;return 'measurement';}},'{}');}catch{}checks.push({name:'role object coercion never invoked',passed:coercions===0});
+for(const [name,schema,value,valid]of [['not true',{not:true},{},false],['not false',{not:false},{},true],['dependent presence false',{dependentRequired:{a:['b']}},{a:false},false],['dependent present null',{dependentRequired:{a:['b']}},{a:null,b:null},true],['unsupported hidden keyword',{if:{const:1},then:{unevaluatedProperties:false}},2,false]]){const result=validateSchema(schema,value);checks.push({name,passed:result.valid===valid,result});}
+fs.writeFileSync(new URL('six-role-results.json',import.meta.url),JSON.stringify({scope:'pure structure labels/UUIDs only; not admitted input or real qualification, no owners',passed:checks.every(c=>c.passed),checks},null,2)+'\n');console.log(JSON.stringify({passed:checks.every(c=>c.passed),checks:checks.length,failed:checks.filter(c=>!c.passed)}));if(checks.some(c=>!c.passed))process.exitCode=1;

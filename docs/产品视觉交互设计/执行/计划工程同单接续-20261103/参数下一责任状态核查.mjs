@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as p from '../../交互原型/src/domains/parameterProfiles/profileModel.js';
+import {profileNextResponsibility as hint} from '../../交互原型/src/domains/parameterProfiles/profileNextResponsibility.js';
+globalThis.crypto ||= webcrypto;
+let s=p.initialProfileState();const act=a=>{s=p.profileReducer(s,a);return p.current(s);};
+assert.match(hint(p.current(s)),/编制岗/);
+for(const a of [{type:'read'},{type:'open'},{type:'ack',value:true},{type:'submit'},{type:'read'},{type:'submitReview'}])act(a);
+assert.match(hint(p.current(s)),/工艺/);assert.match(hint(p.current(s)),/工程/);
+for(const role of ['processReviewer','engineeringReviewer'])for(const a of [{type:'role',role},{type:'read'},{type:'reviewStep',decision:'approve',comment:'合成核对'}])act(a);
+assert.match(hint(p.current(s)),/发布岗位/);
+for(const a of [{type:'role',role:'publisher'},{type:'read'},{type:'open'},{type:'ack',value:true},{type:'submitUnknown'}])act(a);
+assert.match(hint(p.current(s)),/原键/);assert.match(hint(p.current(s)),/不要换键/);
+act({type:'queryOriginal'});assert.match(hint(p.current(s)),/路线设计岗/);assert.match(hint(p.current(s)),/保留原引用/);
+console.log('PASS: actual synthetic draft, two independent reviews, unknown publication and original-result read show corresponding next responsibility');

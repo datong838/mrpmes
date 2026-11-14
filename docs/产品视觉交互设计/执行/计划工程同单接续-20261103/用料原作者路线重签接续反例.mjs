@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as spec from '../../交互原型/src/domains/productSpecification/specDraftSessionModel.js';
+import * as route from '../../交互原型/src/domains/engineeringBundle/routeSessionModel.js';
+import * as bom from '../../交互原型/src/domains/engineeringBundle/bomSessionModel.js';
+globalThis.crypto ||= webcrypto;
+const ready=s=>({...s,read:true,ack:true});
+let sp=await spec.initialSpecDraftSession();sp=await spec.submitSpecDraft(spec.confirmSpecDraftInput(spec.markSpecDraftSourcesRead(sp),true));const specReader=spec.createSpecEngineeringReader(sp);
+const author=route.createLocalRouteAuthorFromSpec(specReader);let rs=await route.submitRoute(ready(author.session));assert.ok(rs.draft,rs.error);
+const oldRoute=route.issueLocalRouteReader(author.issuer,'engineering_basis'),ba=await bom.createLocalBomAuthor(oldRoute,rs);let bs=await bom.submitBom(ready(ba.session),rs);assert.ok(bs.draft,bs.error);const oldBom=bom.issueLocalBomReader(ba.issuer,'engineering_basis'),before=bom.readLocalBomReader(oldBom);assert.equal(before.state,'current_received');const fixed=structuredClone(before.current);
+assert.equal(bom.rebindLocalBomIssuerRoute(ba.issuer,oldRoute),false);
+rs=route.setRouteAuthority(rs,{reader:false});rs=route.setRouteAuthority(rs,{reader:true});assert.equal(route.readLocalRouteReader(oldRoute),null);assert.equal(bom.readLocalBomReader(oldBom),null);assert.equal(bom.issueLocalBomReader(ba.issuer,'engineering_basis'),null);
+const fresh=route.issueLocalRouteReader(author.issuer,'engineering_basis');assert.ok(fresh);assert.equal(bom.rebindLocalBomIssuerRoute({...ba.issuer},fresh),false);
+const foreign=route.createLocalRouteAuthorFromSpec(specReader);const foreignState=await route.submitRoute(ready(foreign.session));assert.ok(foreignState.draft);const foreignReader=route.issueLocalRouteReader(foreign.issuer,'engineering_basis');assert.equal(bom.rebindLocalBomIssuerRoute(ba.issuer,foreignReader),false);
+assert.equal(bom.rebindLocalBomIssuerRoute(ba.issuer,fresh),true);const freshBom=bom.issueLocalBomReader(ba.issuer,'engineering_basis');assert.ok(freshBom);assert.equal(bom.readLocalBomReader(oldBom),null);assert.deepEqual(bom.readLocalBomReader(freshBom).current,fixed);assert.equal(bom.rebindLocalBomIssuerRoute(ba.issuer,fresh),false);
+rs=route.setRouteAuthority(rs,{reader:false});rs=route.setRouteAuthority(rs,{reader:true});rs=await route.submitRoute(ready(rs));assert.ok(rs.draft,rs.error);const changed=route.issueLocalRouteReader(author.issuer,'engineering_basis');assert.ok(changed);assert.equal(bom.rebindLocalBomIssuerRoute(ba.issuer,changed),false);assert.equal(bom.issueLocalBomReader(ba.issuer,'engineering_basis'),null);const historical=bom.readBomMaterial(bs,{revisionId:fixed.head.revision});assert.deepEqual(historical.fixed,fixed);
+console.log('PASS: original LOCAL BOM issuer explicitly rebinds only the same actual route head after old reader invalidation; old readers stay invalid and original BOM is unchanged');

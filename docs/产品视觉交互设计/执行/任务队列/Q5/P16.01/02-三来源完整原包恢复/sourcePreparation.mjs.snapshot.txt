@@ -1,0 +1,41 @@
+// Local synthetic preparation only. No receipt, execution authority or business effect.
+const freeze=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
+const uuid=n=>`16010000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+export const identity=freeze({schemaVersion:'mes.finance510.p1.design.1',commandCode:'settlement.confirmSources',actionVariantKey:'AV458-7ed712f1e937cfca8766',unitKey:'UNIT515-029bde207a390d698ae0b91c'});
+export const decimal=(s,d)=>{if(typeof s!=='string'||!new RegExp(`^(?:0|[1-9][0-9]{0,${d===6?13:d===8?11:15}})(?:\\.[0-9]{1,${d}})?$`).test(s))throw Error('分量格式或精度不符');const[a,b='']=s.split('.');return BigInt(a)*10n**BigInt(d)+BigInt(b.padEnd(d,'0'));};
+export const format=(n,d)=>`${n/10n**BigInt(d)}.${String(n%10n**BigInt(d)).padStart(d,'0')}`;
+export const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+export async function digest(v){return [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical(v))))].map(v=>v.toString(16).padStart(2,'0')).join('');}
+const row=(n,kind,label,uom,total,history,unitPrice,taxRate)=>({id:uuid(n),version:'9007199254740993',kind,label,legalEntityId:uuid(1),partnerId:uuid(2),currencyCode:'CNY',direction:'payable',sourceMeasureKind:uom?'quantity':'amount',uomId:uom?uuid(uom):null,uomLabel:uom===20?'kg':uom===21?'件':null,total,amountBasis:uom?null:'net',history:history.map((amount,i)=>({id:uuid(n*100+i),amount,financialLineId:uuid(n*100+i+20),financialDocumentId:uuid(n*100+i+40),effect:'committed_settlement'})),historyComplete:true,eligible:true,price:{revisionId:uuid(n+100),unitPrice,taxRate,basis:'net',rounding:'half_up_line_4',synthetic:true,approved:false}});
+export const catalog=freeze([
+ row(10,'receipt','采购实收 GR-701 / 原收货行',20,'1000.000000',['200.000000','100.000000'],'2.50000000','0.130000'),
+ row(11,'subcontract','委外回收 SC-702 / 原回收',21,'80.000000',['20.000000'],'12.00000000','0.130000'),
+ row(12,'transport','运输 TR-703 / 已完成运输',null,'600.0000',['100.0000'],null,'0.090000'),
+]);
+export function available(source){if(!source.historyComplete)throw Error('历史全集未采齐，剩余未知');const d=source.sourceMeasureKind==='quantity'?6:4;const ids=new Set();let used=0n;for(const h of source.history){if(ids.has(h.id)||h.effect!=='committed_settlement'||!h.financialLineId||!h.financialDocumentId)throw Error('历史效力或成员身份待核');ids.add(h.id);used+=decimal(h.amount,d);}const rest=decimal(source.total,d)-used;if(rest<0n)throw Error('历史净量超原源，需来源责任岗核查');return format(rest,d);}
+export const initialSelection=()=>catalog.map((s,i)=>({sourceId:s.id,expectedVersion:s.version,selected:true,amount:['200.000000','10.000000','200.0000'][i]}));
+export function inspectSelection(selections,{sources=catalog,allowed=true,online=true,periodOpen=true}={}){
+ if(!allowed)throw Error('无当前数据范围或结算准备权限');if(!online)throw Error('离线不能核当前来源');if(!periodOpen)throw Error('应付期间范围关闭，交期间控制岗');
+ const chosen=selections.filter(s=>s.selected);if(!chosen.length||chosen.length>500)throw Error('请选择1至500个来源分量');const seen=new Set();const lines=[];
+ for(const request of chosen){const source=sources.find(s=>s.id===request.sourceId);if(!source||!source.eligible)throw Error('来源缺失或效力不足');if(seen.has(source.id))throw Error('同一来源本次重复；请合并同口径分量');seen.add(source.id);if(source.version!==request.expectedVersion)throw Error('来源版本变化，保原输入并重读差异');if(!['receipt','subcontract','transport'].includes(source.kind)||source.direction!=='payable'||source.price?.basis!=='net'||source.price?.rounding!=='half_up_line_4')throw Error('本包未覆盖该来源或价格口径');if(source.legalEntityId!==chosenSource(chosen,sources).legalEntityId||source.partnerId!==chosenSource(chosen,sources).partnerId||source.currencyCode!==chosenSource(chosen,sources).currencyCode)throw Error('不同主体、往来方或币种须分别准备');
+ const validId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+ if(![source.id,source.legalEntityId,source.partnerId,source.price.revisionId].every(validId)||!/^\d+$/.test(source.version)||BigInt(source.version)<1n||BigInt(source.version)>9223372036854775807n||source.version.startsWith('0')||!/^\d{1,19}$/.test(source.version)||!/^[A-Z]{3}$/.test(source.currencyCode))throw Error('原来源身份、版本或币码不符');
+ if(['receipt','subcontract'].includes(source.kind)&&(source.sourceMeasureKind!=='quantity'||!validId(source.uomId)))throw Error('实物来源须有真实数量与单位');
+ if(source.kind==='transport'&&(source.sourceMeasureKind!=='amount'||source.amountBasis!=='net'||source.uomId!==null||source.price.unitPrice!==null))throw Error('本包运输须为具名净额计量，无伪数量单价');
+ const taxRate=decimal(source.price.taxRate,6);if(taxRate>1000000n)throw Error('原税率须在0至1之间');
+ const d=source.sourceMeasureKind==='quantity'?6:4,amount=decimal(request.amount,d);if(amount<=0n||amount>decimal(available(source),d))throw Error('本次分量须为正且不超原源历史净余');
+ let net;if(d===6){if(source.price.unitPrice===null)throw Error('原价未知，交商业计价责任岗补源');net=(amount*decimal(source.price.unitPrice,8)+5000000000n)/10000000000n;}else net=amount;
+ const tax=(net*taxRate+500000n)/1000000n;for(const n of [net,tax,net+tax])decimal(format(n,4),4);
+ lines.push({sourceId:source.id,label:source.label,sourceKind:source.kind,remaining:available(source),measure:format(amount,d),uomLabel:source.uomLabel,netAmount:format(net,4),taxAmount:format(tax,4),totalAmount:format(net+tax,4),currencyCode:source.currencyCode,price:structuredClone(source.price)});
+ }
+ const sum=key=>format(lines.reduce((n,l)=>n+decimal(l[key],4),0n),4);return {lines,netAmount:sum('netAmount'),taxAmount:sum('taxAmount'),totalAmount:sum('totalAmount'),currencyCode:lines[0].currencyCode};
+}
+const chosenSource=(chosen,sources)=>sources.find(s=>s.id===chosen[0].sourceId);
+export async function prepareSources(selections,options={}){
+ // Capture before hashing: caller edits during await cannot alter the prepared original.
+ const frame=structuredClone({selections,options:{...options,sources:options.sources||catalog}});const preview=inspectSelection(frame.selections,frame.options);const src=frame.options.sources;const first=src.find(s=>s.id===preview.lines[0].sourceId);
+ const priceSnapshot={scope:'local_synthetic_preparation',enterpriseCollectorVerified:false,lines:preview.lines.map(l=>({sourceId:l.sourceId,price:l.price,measure:l.measure})),rounding:'half_up_line_4'};
+ const business={...identity,businessDate:'2026-10-27',reason:'核对采购、委外及运输原来源逐行分量；本地合成准备',payload:{legalEntityId:first.legalEntityId,partnerId:first.partnerId,direction:'payable',currencyCode:first.currencyCode,issuedOn:'2026-10-27',dueOn:'2026-11-26',sources:preview.lines.map(l=>{const s=src.find(s=>s.id===l.sourceId),quantity=s.sourceMeasureKind==='quantity';return {sourceLine:{id:s.id,expectedVersion:s.version},sourceKind:s.kind,sourceRowKey:s.id,sourceMeasureKind:s.sourceMeasureKind,pricingOrigin:'source_policy',expectedCurrencyCode:s.currencyCode,expectedTaxRate:s.price.taxRate,billingMode:quantity?'quantity':'amount_only',...(quantity?{sourceQuantity:{value:l.measure,uomId:s.uomId},settledQuantity:{value:l.measure,uomId:s.uomId},pricePolicyRevisionId:s.price.revisionId}:{settledAmount:l.measure})};}),roundingPolicyRevisionId:uuid(200),priceSnapshotDigest:await digest(priceSnapshot),documentKind:'settlement',balanceDateIntent:{requestedOn:'2026-10-27',requestedBasis:'source_value_date',dateBasisEvidence:{id:uuid(201),contentSchemaRevisionId:uuid(202),contentDigest:await digest({sourceDates:preview.lines.map(l=>({sourceId:l.sourceId,valueDate:'2026-10-27'})),scope:'synthetic_date_evidence'})}}}};
+ const dateEvidence={sourceDates:preview.lines.map(l=>({sourceId:l.sourceId,valueDate:'2026-10-27'})),scope:'synthetic_date_evidence'};
+ return freeze({kind:'local_preparation',business,requestDigest:await digest(business),preview,priceSnapshot,dateEvidence,sourceCapture:frame.options.sources,executionAuthorized:false,result:null});
+}

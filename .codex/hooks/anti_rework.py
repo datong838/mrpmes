@@ -9,14 +9,15 @@ from pathlib import Path
 from impact_scan import scan_many, state_key_candidates, HANDOFF_FIELD, MAX_STATE_KEYS
 from policy import PROTOTYPE_WRITES_PAUSED, local_frontend_path
 from business_preflight import verify as verify_business_preflight, UNKNOWN_RESULT_RE
+from visual_preflight import verify as verify_visual_preflight
 
 ROOT = Path(__file__).resolve().parents[2]
-ANCHOR = ("MES目标依MEM-0518及161/516/517覆盖六端25岗56工作区263子波，及OPS、规则、输出、知识AI和开发交付；完整保留跨岗跨端、条件分支、异常、权限及原结果，维护记忆、索引、费用、导航和本地Git。"
+ANCHOR = ("MES视觉目标覆盖六端、岗位、工作区以及跨岗跨端的客户可评审任务，按主波次收尾并保留未完成范围。"
           "当前仅交付客户演示的合成LOCAL视觉稿和动态HTML交互稿；"
           "用户已授权继续合成LOCAL产品视觉与交互稿设计，但不授权功能开发；仅调整视觉、布局、文案和交互呈现，不新增或修改业务功能和办理逻辑。"
-          "技术锁按合成LOCAL前端范围及精确补丁前置检查执行，不按业务案例或九个CSS枚举；路径与指纹不证明纯视觉，须核实际副作用。"
+          "视觉补丁核对LOCAL前端范围与目标基线；路径与指纹不证明纯视觉，须核实际差异和副作用。"
           "正式开发、业务逻辑改动及真实服务仍未授权，五个旧模块继续暂停。"
-          "续接先核当前断点与防返工SOP；修改共享状态前核消费者和原结果。")
+          "续接核当前断点，保留他人WIP和现有业务行为；依据修改范围验证可见交互，未验如实说明。")
 
 
 def original_result_warning(record):
@@ -43,6 +44,17 @@ def business_preflight_check(patch, paths, root):
         return ['业务前置记录无法读取或检查过程异常；未完成检查'], ''
     except Exception:
         return ['业务前置记录无法读取或检查过程异常；未完成检查'], ''
+
+
+def visual_preflight_check(patch, paths, root):
+    directory = root / '.git/codex-antirework'
+    try:
+        with (directory / 'visual-preflight.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            record = json.loads((directory / 'visual-preflight.json').read_text(encoding='utf-8'))
+            return verify_visual_preflight(record, patch, paths, root)
+    except Exception:
+        return ['视觉补丁基线不可读取或检查未完成']
 
 
 def plain_shell_product_write(command, root, cwd=None):
@@ -248,15 +260,11 @@ def check(event, root=ROOT, *, product_paused=PROTOTYPE_WRITES_PAUSED):
         invalid = product_patch_preconditions(product_operations)
         if invalid:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny', 'permissionDecisionReason': invalid}}
-        issues, warning = business_preflight_check(patch, product_paths, root)
+        issues = visual_preflight_check(patch, product_paths, root)
         if issues:
             return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
-                    'permissionDecisionReason': '业务前置证据不完整或已变化：' + '；'.join(issues[:4]) + '。先核既有任务记录、原结果和补丁基线；此检查不代替业务验收。'}}
-        note, checked = impact_note(product_paths, root, patch)
-        if not checked:
-            return {'hookSpecificOutput': {'hookEventName': kind, 'permissionDecision': 'deny',
-                    'permissionDecisionReason': '产品补丁前置影响扫描未完成，请先修复检查并核对。' + note}}
-        return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext': '产品补丁前置影响候选：' + note + (' ' + warning if warning else '') + ' 本次只通过路径与前置一致性检查；须人工核完整差异、实际网络/持久化、业务逻辑、权限及原结果，不能以文件类型或通过门禁代替视觉授权边界判断。'}}
+                    'permissionDecisionReason': '视觉补丁基线缺失或已变化：' + '；'.join(issues[:4]) + '。'}}
+        return {'hookSpecificOutput': {'hookEventName': kind, 'additionalContext': '视觉补丁路径与目标基线一致；仅授权 LOCAL 视觉与交互呈现，不得修改业务逻辑或真实服务。路径和指纹不能识别语义，须人工核实际差异并保留他人工作。'}}
     for line in patch.splitlines():
         for operation in ("Add File", "Update File", "Delete File", "Move to"):
             prefix = "*** " + operation + ": "

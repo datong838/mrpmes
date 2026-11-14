@@ -1,0 +1,61 @@
+import {decimal,display} from '../materialConversion/conversionLedgerModel.js';
+import {sha256} from '../../shared/localDigest.js';
+import {isOffsetDateTime} from '../../shared/calendarTime.js';
+const copy=x=>structuredClone(x),canon=x=>Array.isArray(x)?'['+x.map(canon).join(',')+']':x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join(',')+'}':JSON.stringify(x);
+export const directLocalDigest=x=>sha256(canon(x));
+const quantity=x=>typeof x==='string'?decimal(x):null;
+function intervals(rows,original){
+ if(!Array.isArray(rows))return null;
+ const result=[];
+ for(const row of rows){if(!row||Object.keys(row).sort().join(',')!=='end,start')return null;const start=quantity(row.start),end=quantity(row.end);if(start===null||end===null||start<0n||end<=start||end>original)return null;result.push({start,end});}
+ result.sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0);
+ return result.some((x,i)=>i&&result[i-1].end>x.start)?null:result;
+}
+const total=rows=>rows.reduce((n,r)=>n+r.end-r.start,0n);
+const intersection=(a,b)=>a.flatMap(x=>b.flatMap(y=>{const start=x.start>y.start?x.start:y.start,end=x.end<y.end?x.end:y.end;return end>start?[{start,end}]:[];}));
+const minus=(a,b)=>b.reduce((rows,x)=>rows.flatMap(y=>x.end<=y.start||x.start>=y.end?[y]:[...(x.start>y.start?[{start:y.start,end:x.start}]:[]),...(x.end<y.end?[{start:x.end,end:y.end}]:[])]),a.map(x=>({...x})));
+const text=rows=>rows.map(x=>({start:display(x.start),end:display(x.end)}));
+
+// Physical stock is counted by its actual origin ledger. Order assignment is a relationship.
+export function computeDirectCreditPresence({originalNative,present,claimed,ownBindings,nonDirectVendorNative,otherCreditNative}){
+ const original=quantity(originalNative),base=quantity(nonDirectVendorNative),other=quantity(otherCreditNative),empty={state:'incomplete',physicalNative:null,eligibleNative:null,eligible:null,ownBoundStillPresent:null,orderVendorNative:null,allVendorNative:null};
+ if(original===null||original<=0n||base===null||base<0n||other===null||other<0n)return empty;
+ const p=intervals(present,original),c=intervals(claimed,original),own=intervals(ownBindings,original);if(!p||!c||!own)return empty;
+ if(total(minus(own,c))!==0n)return empty; // A private current claim must be in the complete claim ledger.
+ const physical=total(p),eligible=minus(p,c),ownedCurrent=total(intersection(p,own));
+ return{state:'complete',physicalNative:display(physical),eligibleNative:display(total(eligible)),eligible:text(eligible),ownBoundStillPresent:display(ownedCurrent),orderVendorNative:display(base+ownedCurrent),allVendorNative:display(base+physical+other)};
+}
+
+export function inspectDirectCreditLineage(f){
+ const errors=[];
+ if(!f||f.scope!=='private_local_complete_credit_history'||!f.credit||!f.goodsReceiptLine||!f.receiptSourceBinding||!f.originalReceipt||!f.purchaseOrderLine||!f.vendorLocation||!f.parent||!f.originalDeliveryIdentity||!Array.isArray(f.otherCredits)||!Array.isArray(f.history))return{state:'incomplete',errors:['原实收、来源分量、credit或真实库存父链欠页'],presence:null};
+ const cr=f.credit,g=f.goodsReceiptLine,s=f.receiptSourceBinding,r=f.originalReceipt,positive=f.history.find(x=>x?.kind==='original_credit');
+ if(!isOffsetDateTime(cr.createdAt)||!positive?.line||positive.line.id!==cr.id||positive.line.createdAt!==cr.createdAt||positive.txnId!==r.inventoryTxnId||positive.lotId!==g.lotId||positive.uomId!==g.uomId||positive.parentBalanceId!==f.parent.id||quantity(positive.quantity)!==quantity(cr.originalNative))errors.push('原credit全时间→实际txn/库存父/lot/UOM关联不符');
+ if(g.receiptId!==r.id||s.receiptId!==r.id||s.receiptLineId!==g.id||s.purchaseOrderLineId!==f.purchaseOrderLine.id||s.uomId!==g.uomId||quantity(s.quantity)===null||quantity(s.quantity)>quantity(g.receivedNative)||quantity(cr.originalNative)!==quantity(g.receivedNative))errors.push('原goods receipt/source binding/采购分量不一致');
+ if(g.sourceDigest!==directLocalDigest(f.originalDeliveryIdentity)||g.lotId!==cr.lotId||g.uomId!==cr.uomId||g.destinationLocationId!==f.vendorLocation.id||f.parent.locationId!==f.vendorLocation.id||f.parent.lotId!==cr.lotId||f.parent.uomId!==cr.uomId||f.vendorLocation.custodyPartnerId!==f.supplierId)errors.push('原送货稳定摘要/真实供应商位置/lot/UOM不一致');
+ const events=new Set();let present=quantity(cr.originalNative);
+ if(present===null||present<=0n)errors.push('原credit量不准确');
+ for(const row of f.history){
+  if(!row||typeof row!=='object'){errors.push('实际原历史子对象欠页');continue;}
+  if(row.kind==='original_credit')continue;
+  const q=quantity(row.quantity);if(q===null||q<=0n||!['consumed_elsewhere','transferred_out'].includes(row.kind)||row.originalCredit?.id!==cr.id||row.originalCredit?.createdAt!==cr.createdAt||!isOffsetDateTime(row.line?.createdAt)||events.has(row.line?.id)){errors.push('原credit正反/转出链有缺页、重复或错父');continue;}
+  events.add(row.line.id);if(present!==null)present-=q;
+ }
+ const view=computeDirectCreditPresence({originalNative:cr.originalNative,present:f.present,claimed:f.claimed,ownBindings:f.ownBindings,nonDirectVendorNative:f.nonDirectVendorNative,otherCreditNative:f.otherCreditNative});
+ if(view.state!=='complete'||present===null||present<0n||display(present)!==view.physicalNative)errors.push('原实际正负/转出与当前仍在片段不闭合；不能借同lot其它credit');
+ let others=0n;const ids=new Set([cr.id]);
+ for(const other of f.otherCredits){const q=quantity(other?.currentNative);if(q===null||ids.has(other.id)||other.lotId!==cr.lotId||other.uomId!==cr.uomId||other.parentBalanceId!==f.parent.id){errors.push('同父其它credit重复或错lot/UOM/父');continue;}ids.add(other.id);others+=q;}
+ if(display(others)!==f.otherCreditNative||view.physicalNative===null||quantity(f.parent.physicalNative)!==quantity(view.physicalNative)+others)errors.push('完整同父来源集合与真实parent当前物量不符');
+ return{state:errors.length?'incomplete':'complete',errors,presence:errors.length?null:view};
+}
+
+export function inspectDirectHandoverEvent(event,{tenantId,supplierId,credit,eligible,registeredEvents,orderRemaining}){
+ const errors=[];if(!event||!event.credit||!credit||!Array.isArray(eligible)||!Array.isArray(registeredEvents))return{errors:['实际handover事件或全租户加工方事件登记欠页'],selection:null};
+ for(const key of ['originNamespace','originEventKey','sourceLineKey','sourceDeliveryKey'])if(typeof event[key]!=='string'||[...event[key]].length<1||[...event[key]].length>128)errors.push(`${key}须原件中的1—128字符物理身份；原B sourceDeliveryKey可2000，超161物理列不得截断`);
+ if(event.tenantId!==tenantId||event.supplierId!==supplierId||event.credit.id!==credit.id||event.credit.createdAt!==credit.createdAt||!isOffsetDateTime(event.observedAt))errors.push('原事件租户/实际加工方/原credit全时间或观察时间不符');
+ if(registeredEvents.some(x=>x?.tenantId===tenantId&&x.supplierId===supplierId&&x.originNamespace===event.originNamespace&&x.originEventKey===event.originEventKey))errors.push('同供应商namespace/event已正式本地登记，换order/line/delivery/command键不能重领');
+ const q=quantity(event.nativeQuantity),a=quantity(event.selection?.start),b=quantity(event.selection?.end),remaining=quantity(orderRemaining);
+ if(q===null||q<=0n||a===null||b===null||b-a!==q||remaining===null||q>remaining||!eligible.some(x=>x&&quantity(x.start)!==null&&quantity(x.end)!==null&&quantity(x.start)<=a&&quantity(x.end)>=b))errors.push('原件所证完整份额不在当前原credit自由仍在片段或订单余量内；不能改量切原事件');
+ if(typeof event.evidenceBytes!=='string'||!event.evidenceBytes||event.evidenceDigest!==sha256(event.evidenceBytes)||event.originEvidenceDigest!==directLocalDigest({tenantId:event.tenantId,supplierId:event.supplierId,originNamespace:event.originNamespace,originEventKey:event.originEventKey,sourceDeliveryKey:event.sourceDeliveryKey,sourceLineKey:event.sourceLineKey,credit:event.credit,nativeQuantity:event.nativeQuantity,selection:event.selection,observedAt:event.observedAt}))errors.push('实际事件原字节或固定份额身份摘要不符');
+ return{errors,selection:errors.length?null:copy(event.selection)};
+}

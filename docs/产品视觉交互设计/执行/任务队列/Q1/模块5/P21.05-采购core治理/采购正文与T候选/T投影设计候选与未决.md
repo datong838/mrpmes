@@ -1,0 +1,13 @@
+# PurchaseRequestDraftBody.local.1 本地正文投影候选
+
+2026-10-27。既有精确475三B已经单独提成小catalog（无ref，不静态导入31MB完整477/485审查包）。完整继承链与五角色仍沿采购领域原合同闭包，不能用此475 B冒477完整执行包。
+
+候选T=create B.payload；revise剔除且仅剔除draft/contentDigest控制字段，保完整替代业务正文。原94 NEW-DRAFT-14明确payload.contentDigest为“替代完整正文摘要”，但这里不借此宣布新T Schema/最终codec已发行。投影注册名PurchaseRequestDraftBody.local.1，仅本地候选；source pin指原475 create B /properties/payload，原Schema不改，无schema_revision UUID。businessDate作为原B经营日另保，reason仍属于原B；提交B只引用既有draft/digest/report，不提取为T。
+
+行候选linePayload保持原行全体，stable key不合并不同工单；引用输出是义务清单，所有resolvedSubjectId=null、registeredKindAndModeVerified=false；不会拿Q4旧观察或本义务数组冒domain_draft_reference原行。生产用途原Schema要求真实productionOrder，普通用途原Schema禁止夹带它；价格存在时计价单位不能NULL。源Schema允许clientLineKey至2000 Unicode字符，161 varchar128，实际129emoji正控可Shape通过但明确representationIssues；不偷偷改原B来掩盖差异。
+
+所有candidateDraftProjection.adopted=false/revisionContentDigest=null/rawReferencesComplete=false/reportAuthorized=false。待根审T投影及独立新案例注册、最终content/line/reference摘要和原行来源责任后才可写raw；本包只实现准确B有限Shape与引用义务解析，无写者/UUID/回执/报告。普通用途typed父、币种/单位启用、真实business_subject/注册kind-mode/IAM全谓词仍必需。
+
+当前四checker capture只登记58原表，58节点正确不等覆盖所有采购可选分支。requestedSupplier涉及真实业务主体及来源（例如准确business_partner/供应商资格链）须按原模型再取完整源；尚未映射者应incomplete，不能把58当全业务闭包或将可选供方删除冒全适用覆盖。若需扩原checker candidate table enum，须出新版本/差异并保此前16文件冻结，不就地改旧候选。
+
+作者20组有限核覆盖三行/完整修订/非T提交、NULL/六位量/大版/日期/闭合字段/重复与超长行键/元数据共享修改隔离；不是标准Schema编译或完整producer验收。子Agent正独立复核。

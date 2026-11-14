@@ -6,7 +6,7 @@ import './acceptedQuoteCase.css';
 const statusText=v=>({recorded:'已有原结果',unknown:'结果未知'}[v]||v);
 export default function AcceptedQuoteCasePanel(){
  const[profile,setProfile]=useWorkspaceState('fin01-accepted-quote-scene-v1',()=> 'unit');
- return <><DesignTool title="首次来源组合设计条件"><label className="settlement-field aq-scene"><span>独立合成来源场景</span><select aria-label="首次来源确认独立场景" value={profile} onChange={e=>setProfile(e.target.value)}><option value="unit">同一原价，两来源分别分配接受</option><option value="split_prices">不同原条款价格，拆两来源行</option></select><small>两个场景各保原键和历史；切换不重做原未知尝试。</small></label></DesignTool><AcceptedQuoteTask key={profile} profile={profile}/></>;
+ return <><DesignTool title="首次来源组合设计条件"><label className="settlement-field aq-scene"><span>本地来源场景</span><select aria-label="首次来源确认独立场景" value={profile} onChange={e=>setProfile(e.target.value)}><option value="unit">同一原价，两来源分别分配接受</option><option value="split_prices">不同原条款价格，拆两来源行</option></select><small>两个场景各保原键和历史；切换不重做原未知尝试。</small></label></DesignTool><AcceptedQuoteTask key={profile} profile={profile}/></>;
 }
 function AcceptedQuoteTask({profile}){
  const[s,set]=useWorkspaceState(`fin01-accepted-quote-${profile}-v1`,()=>m.createAcceptedQuoteCase(profile));
@@ -23,7 +23,7 @@ function AcceptedQuoteTask({profile}){
  function lookup(key){try{const next=m.lookupAcceptedQuote(s,key);set(next);setError(next.attempts.find(a=>a.key===key).status==='unknown'?'尚未查得原结果，继续保留原键和未知状态，不换键重做。':'');}catch(e){setError(e.message);}}
  function independent(){if(owns)return;clear();const next=m.createAcceptedQuoteCase(profile);set(next);setRows(m.initialAcceptedQuoteSelection(next));setIntent(m.initialAcceptedQuoteIntent());}
  return <section className="settlement-workspace settlement-source-preparation aq-case">
- <header className="surface settlement-section"><h1>接受报价的首次来源确认</h1><details className="product-page-intro"><summary>页面简介</summary><div><p>结算会计核真实交付 → 商务核原接受及价税 → 获权确认岗核完整输入 → 发票/应收岗分别接续。本地合成设计，不连接正式MES或银行。</p></div></details><ol><li>核两份原交付和先前已计费分量。</li><li>为每个本次来源选择真实原接受，逐份完整覆盖。</li><li>核日期、原版本和价税；不同原价拆行，不取平均价。</li><li>一次确认同时形成债务、来源与接受桥，不再另做绑定。</li><li>沿原键读完整结果，再按职责分别交接。</li></ol><details className="product-page-intro"><summary>页面简介</summary><div><p>本例两个原交付各100kg，交付一先前已确认20kg，已占原接受A；新确认只用净余。原报价为单位价，报价金额基数不适用，不能填成0。正式条件写集接合仍待补，当前为未批准政策的有限合成投影。</p></div></details>
+ <header className="surface settlement-section"><h1>接受报价的首次来源确认</h1><p className="ui-hint">结算会计核真实交付 → 商务核原接受及价税 → 获权确认岗核完整输入 → 发票/应收岗分别接续。本地合成设计，不连接正式MES或银行。</p><ol><li>核两份原交付和先前已计费分量。</li><li>为每个本次来源选择真实原接受，逐份完整覆盖。</li><li>核日期、原版本和价税；不同原价拆行，不取平均价。</li><li>一次确认同时形成债务、来源与接受桥，不再另做绑定。</li><li>沿原键读完整结果，再按职责分别交接。</li></ol><p className="ui-hint">本例两个原交付各100kg，交付一先前已确认20kg，已占原接受A；新确认只用净余。原报价为单位价，报价金额基数不适用，不能填成0。正式条件写集接合仍待补，当前为未批准政策的有限合成投影。</p>
  <p className="settlement-help">来源组合：{profile==='split_prices'?'不同原条款价格，拆两来源行':'同一原价，两来源分别分配接受'}。读取条件{s.access.read?'可用':'受限'}，办理条件{s.access.write?'可用':'受限'}；{s.online?'在线':'离线'}，应收期间{s.periodOpen?'开放':'关闭'}。</p><DesignTool title="结算办理设计条件"><div className="settlement-package-tabs">
   <button className="button" disabled={!owns||busy} onClick={()=>change(s.access.read?'revoke_read':'restore_read')}>{s.access.read?'模拟撤销读取权限':'恢复本例读取（仍只读）'}</button>
   <button className="button" disabled={!owns||busy||!s.access.read} onClick={()=>change(s.access.write?'revoke_write':'restore_write')}>{s.access.write?'模拟撤销办理权限':'独立恢复本例办理权限'}</button>

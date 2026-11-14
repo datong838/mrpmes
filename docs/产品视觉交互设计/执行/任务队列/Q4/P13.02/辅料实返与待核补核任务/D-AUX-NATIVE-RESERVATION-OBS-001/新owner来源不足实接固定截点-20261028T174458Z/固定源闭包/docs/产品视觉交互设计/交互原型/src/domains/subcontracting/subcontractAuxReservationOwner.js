@@ -1,0 +1,40 @@
+import {createAuxNativeReservationSource,AUX_NATIVE_RESERVATION_URIS} from './subcontractAuxNativeReservationSource.js';
+import {createAuxNativePhysicalSource,AUX_NATIVE_PHYSICAL_URIS} from './subcontractAuxNativePhysicalSource.js';
+import {inspectAuxReservationRaw} from './subcontractAuxReservationRaw.js';
+import {directLocalDigest as digest} from './subcontractDirectCreditLedger.js';
+
+const copy=x=>structuredClone(x);
+// Private owner composition only. This factory is not an ingress for caller
+// rows, a supplied qualified/pass flag, M1 fixtures or historical receipts.
+// It runs once while the NEW owner is being built. Older live owners/packets
+// are not rewritten, repaired in-place or imported into this namespace.
+export function createAuxReservationOwner({owner,allocate,allowed}){
+ const o=owner();let cached=null;
+ const environment=()=>({ownerId:o.nativeSourceOwnerId,tenantId:o.tenantId,actorId:o.actors[o.role],epoch:o.frame,readAllowed:allowed()&&!o.pending&&!o.consumption?.pending()&&!o.returnsTask?.pending()});
+ const physical=createAuxNativePhysicalSource({ownerId:o.nativeSourceOwnerId,tenantId:o.tenantId,allocate,readEnvironment:environment,readInitialParent:()=>copy(o.ledger.parents.get(o.sourceParentId)),readCurrentParent:balanceId=>copy(o.ledger.parents.get(balanceId))});
+ const native=createAuxNativeReservationSource({ownerId:o.nativeSourceOwnerId,tenantId:o.tenantId,allocate,readEnvironment:environment,readPhysicalOrigins:balanceId=>physical.readPhysicalOrigins(balanceId),readSourceParent:()=>null,readReservationUniverse:balanceId=>({complete:o.reservationCoverage==='complete',tenantId:o.tenantId,balanceId,uomId:o.ledger.parents.get(balanceId)?.uom_id,epoch:o.frame,rows:o.reservations.filter(r=>r.balance_id===balanceId).map(copy)})});
+ // An unresolved foreign identifier is a reference needing a real M1 reader,
+ // never an entity created by this module. Its FK is explicitly unqualified.
+ const genesis=native.reserve({key:'LOCAL-AUX-INITIAL-NATIVE-RESERVATION',balanceId:o.sourceParentId,uomId:o.uomId,sourceKind:'sales_order_line',sourceId:o.pendingReservationSalesLineId,quantity:'20.000000',allocations:[{origin:physical.readPhysicalOrigins(o.sourceParentId).slices[0].origin,start:'0.000000',end:'20.000000'}]});
+ o.reservations.push(native.currentRaw(genesis.reservationId));
+ function refresh(){cached=native.observeBalance(o.sourceParentId,o.uomId);return read();}
+ function read(){
+  const errors=[],rawReservations=o.reservations.map(copy);
+  for(const row of rawReservations){const v=inspectAuxReservationRaw(row,o.ledger.parents.get(row.balance_id));if(v.state!=='valid_raw_bridge'||row.reservation_basis!=='native')errors.push(row.id+':'+(v.errors.join(',')||'本任务仅接native全NULL桥'));
+  }
+  const report=cached&&native.inspectBalance(cached.reference),budgets=[];
+  if(report?.state==='complete_local_reservation_set'){
+   for(const reference of report.observations){const v=native.inspect(reference);budgets.push({reservationId:v.raw?.id??null,state:v.state,heldNative:v.heldNative??null,qualifiedHeldNative:v.qualifiedHeldNative??null,reference:copy(reference)});}
+   if(report.qualifiedHeldNative===null)errors.push('外部销售订单行/工序真实父链来源未交付；原生预约账可核，但用途自由量仍待核');
+  }else errors.push(...(report?.errors??['当前原生预约预算观察尚缺，请按本次原件重新核源']));
+  if(o.reservationCoverage!=='complete')errors.push('实际当前预约完整读取欠页，不补空或0');
+  const complete=errors.length===0&&report?.qualifiedHeldNative!==null&&report?.qualifiedHeldNative!==undefined;
+  return{coverage:complete?'complete':'incomplete',held:complete?report.qualifiedHeldNative:null,knownHeldNative:report?.state==='complete_local_reservation_set'?report.heldNative:null,errors,rawReservations,budgets,historyCoverage:report?.state==='complete_local_reservation_set'?'complete':'incomplete',externalParentQualification:'unknown_M1_actual_producer_not_delivered',observation:cached?copy(cached.reference):null,physicalOrigin:physical.readPhysicalOrigins(o.sourceParentId),nativeAdmission:false};
+ }
+ function readOriginal(reference,uri){if(!allowed())return null;return Object.values(AUX_NATIVE_RESERVATION_URIS).includes(uri)?native.readOriginal(reference,uri):Object.values(AUX_NATIVE_PHYSICAL_URIS).includes(uri)?physical.readOriginal(reference,uri):null;}
+ function snapshot(){return{native:native.snapshot(),cached:copy(cached)};}
+ function restore(state){native.restore(state.native);cached=copy(state.cached);}
+ const initial=refresh();
+ if(initial.historyCoverage!=='complete'||initial.knownHeldNative!=='20.000000'||initial.held!==null||initial.rawReservations.length!==1)throw Error('新LOCAL原生预约源出生未完整，或未知外父被误授用途资格');
+ return{read,refresh,readOriginal,registry:()=>allowed()?[...native.registry(),...physical.registry()].map(copy):[],snapshot,restore,genesis:copy(genesis),sourceFingerprint:()=>digest({rows:o.reservations,epoch:native.currentEpoch(),frame:o.frame,role:o.role})};
+}

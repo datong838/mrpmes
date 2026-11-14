@@ -1,0 +1,23 @@
+# 质量raw与材料依赖闭包增量独立复核
+
+只核本轮新增raw2接合/typed历史decoder及私有native依赖，不跑旧54或暂缓10，不改产品。完整首/末源码与raw SHA各有JSON，父期间有界追加的公共健壮性/result绑定与原首封存分列，不冒同字节全通过。
+
+## raw准确接合与首红
+
+实际新建材料支持全部十种模式，同一质量稿两组各十标准，保false、非BMP文本、完整方法名单和跨组同key。标准raw逐值等259原完整Schema，clientLineKey仅物理元数据；group raw无groupKey/standards，子标准全部独立真实父行。原typed正文逐值重建，无擅自过滤字段。
+
+首24项23绿1红：只将一standard行tenant_id改为外租户，decoder仍ok typed_historical_rows_decoded。它违反161 domain_draft_line到revision及parent的同tenant复合关系；即使不授source资格，也不应将已知不一致图报告成功。首反例/实际20行原件及源码保留。
+
+当前decoder7cdf3b9041b0f7d753e5f53e95f669bd29c13e6bc4ad361c8f9603d472fffbf4定向16/16通过：上述tenant首红以及group/draft/revision跨tenant拒；原十模式跨组同key保false正控；result draft ID/revision ID/CAS/计数与member typed正文绑定拒；坏行排序前拒、零/重复line_no拒，旧rows1不冒rows2。首23没有冒当前同字节全跑。
+
+另用标准Draft202012+FormatChecker按259原Schema核20实际standard raw，20/20通过，来源SHA c85bff2c…5ea1b。该标准解释器结果仅证明这20原件符合其Schema，不代语义闭包/当前来源/企业治理。
+
+## native依赖闭包
+
+独立14/14：缺operation或全部route defs不能profile；profile→defs→unit深层停用拒；spec policy缺draft/全spec defs/requireDrawing实际图逐门拒，齐后真实独立审阅签发；terminal缺materials拒，terminal→materials→unit停用传递拒；同父另一owner不能借已发行集合；起草后停用在实际review再次拒。实际原件与脚本见原生材料依赖闭包独立首跑.json/mjs。Materials0affdd…e0a34/Dependencies091831…553cd前后pin不变。
+
+当前依赖校验在draft/review/issue调用，动态独审覆盖draft与review；未冒另跑issue前停用。读出的历史原件/其父帧current标志本身不代实际依赖全闭包准入，后继private consumer仍须核每项当下control及完整引用。
+
+## 准入边界
+
+public decoder不建owner、不建立当前读权，sourceQualified/currentAuthority始终false。registry/完整refs/material实际原文准入仍由后继private consumer承担；group raw是具名LOCAL，标准raw使用准确旧原Schema而未换原SchemaID。没有UI/compose/独立整包审查/原子发布成功声明，没有借Q3 fixture或签发原生历史4/6。本轮不将通过项相加作业务完成率。

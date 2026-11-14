@@ -1,0 +1,11 @@
+# 普通工资发布原生来源门与LOCAL实施建议
+
+已核当前516 entry261 /515 entry9，普通publishApproved Unit488be /AV9e237。native489原business=bd16a0137ff1c4da515b9b83/business，response=93525a37853ef3d7f232b9fb；B有经营日/原因/subjectId及8必需payload，无可选业务字段。顶层approvalBinding为必需非NULL原DocRef，不是提成可选approvalRef。
+
+原R 7字段全部必需：kind/runId/runVersion/statements/statementChunks/statementCount/sourceContextUsed。R.sourceContextUsed与outer.currentSourceUsed同指native489 cbb1bce9e023121684f4b8e8，19项必需字段（按原required数组）含actual139ExecutionOrigin/actualTransactionEvidence/actualObjectSet及source/guard等，均非可空。guard488 posted.execution.origin硬绑定currentModelSha256=265652c0f6346d32153991816ba247be8bb5c4f8e9230bc28946ec96c5947651，即139；当前本项目采用161 hash46f27...，515 §5逐实际源列重绑并明确旧raw不能换hash冒相容。§7单签收514建议不是本域已生成新wire。
+
+模块5已按现有运行与交付回复：未交/未根采payroll.publishApproved完整LOCAL SourceUsed或139→161桥；采购LOCAL四件及原子提交不能借到薪酬，不能临时造issuer或139-origin。不存在可直接消费的既有producer。
+
+建议：继续完成本域普通发布LOCAL完整业务闭环（整run原来源/独立复核、完整publicationSource与业务B、typed statement/line/basis/control/run、原键unknown与历史/撤权），以独立localSourceTrace明确当前161/实际本地读门与效果；不填139假来源、不过度声称native7项R或外层已绿。原合同两处required SourceUsed完整列映射与未交门，不删除字段改Schema。LOCAL结果与原native wire验收明确分列；正式来源/统一桥仍待具名采用，不将缺后端误作全本域停工。
+
+此为需根确定的共享接口接缝，不是业务金额规则歧义，不请求放宽权限/真实服务。其余领域来源、独立复核与statement-basis模型继续推进；不等例行ACK、不改变50包Goal。根如已有可用当前模型来源桥按准确路径消费，未有则本包留原生来源门，不以LOCAL替全普通发布原生验收。

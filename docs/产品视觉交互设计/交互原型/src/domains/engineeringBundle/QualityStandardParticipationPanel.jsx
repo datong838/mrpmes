@@ -4,7 +4,7 @@ import {DesignTool} from '../../shared/DesignReviewTools';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {createQualityStandardParticipation,selectQualityStandardParticipationRole,qualityStandardParticipationTemplate,saveQualityStandardParticipationDraft,reviewQualityStandardParticipation,issueQualityStandardParticipation,recoverQualityStandardParticipation,inspectQualityStandardParticipation,readQualityStandardParticipationInput} from './qualityStandardParticipation.js';
 const roleNames={author:'标准编制岗',reviewer:'独立审核岗',issuer:'规则签发岗'};
-const stateNames={unsaved:'待确认适用要求',draft:'待独立审核',reviewed:'已审核，待签发',rejected:'已退回，待修订',pending_original:'签发结果待核',current_received:'已签发',historical:'标准已修订，原规则仅供追溯'};
+const stateNames={unsaved:'待确认适用要求',draft:'待独立审核',reviewed:'已审核，待签发',rejected:'已退回，待修订',pending_original:'签发结果待核',current_received:'已签发',historical:'标准已修订，原规则用于追溯'};
 export default function QualityStandardParticipationPanel({materialReader,qualityOwner,sessionKey,stepLabel,characteristicName,standardBody,standardVersion,unitName,onContinue}){
  const [saved,set]=useWorkspaceState(sessionKey,()=>({owner:null,text:'',reason:'确认本工程检验要求的适用范围',observedPending:null}));
  const [tick,refresh]=useState(0),[error,setError]=useState(''),[busy,setBusy]=useState(false),[read,setRead]=useState(false),[delivery,setDelivery]=useState('known'),running=useRef(false);

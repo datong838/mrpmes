@@ -1,0 +1,32 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+import {createRegisteredPurchaseEvidenceContentCase} from './create-registered-content-case.mjs';
+const here=path.dirname(fileURLToPath(import.meta.url));let root=here;while(!fs.existsSync(path.join(root,'HANDOFF.md')))root=path.dirname(root);
+const src=path.join(root,'docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance');
+const {createPurchaseRoleRegistry}=await import(pathToFileURL(path.join(src,'corePurchaseRoleRegistry.js')));
+const {inspectPurchaseEvidenceBody}=await import(pathToFileURL(path.join(src,'corePurchaseEvidenceBodies.js')));
+const {coreCanonical}=await import(pathToFileURL(path.join(src,'corePurchaseCodec.js')));
+const {sha256}=await import(pathToFileURL(path.join(src,'localDigest.js')));
+const registry=createPurchaseRoleRegistry(),host=createRegisteredPurchaseEvidenceContentCase({roleRegistry:registry,registeredAt:'2026-10-28T05:00:00.000001Z'});
+const frame={...host.context,frameId:crypto.randomUUID(),ownerId:crypto.randomUUID(),epoch:'3'};
+const bodies=host.captureEvidenceBodies(frame),registration=host.inspectSourceRegistration(),results=[];
+for(const [role,body]of Object.entries(bodies)){const actual=inspectPurchaseEvidenceBody(body.schemaCode,body);assert(actual.shapeValid&&actual.semanticConsistent&&actual.gaps.length===0);results.push({name:'actual registered private capture '+role,actual});}
+assert.equal(bodies.current_source.localRegistrations.schemas.length,14);assert.equal(bodies.current_source.localRegistrations.commands.length,2);
+assert.equal(bodies.current_source.sourceSets.find(s=>s.table==='contract_command_revision').rows.length,0);
+assert.equal(bodies.current_source.sourceSets.find(s=>s.table==='contract_schema_revision').rows.length,2);
+assert.equal(results[0].actual.derived.localRuntimeRegistrations.physical161SchemaMirrors.filter(s=>!s.physical161SchemaMirrorCompatible).length,4);
+assert.equal(bodies.write_plan.physicalAssembly.commandRevisionId,registry.command('create').commandRevisionId);
+assert.equal(bodies.authorization.requestSchemaRevisionId,registry.command('create').roles.logical.schemaRevisionId);
+for(const [role,schema]of Object.entries(registry.command('create').roles))assert.equal(bodies.write_plan.physicalAssembly.schemaRoles[role].schemaRevisionId,schema.schemaRevisionId);
+const badContext={...frame,tenantId:crypto.randomUUID()};assert.throws(()=>host.captureEvidenceBodies(badContext));
+const publicValue=host.captureEvidenceBodies(frame);publicValue.current_source.sourceSets.length=0;assert.equal(host.captureEvidenceBodies(frame).current_source.sourceSets.length,59);
+const sourceFile=path.join(src,'corePurchaseEvidenceBodies.js'),factoryFile=path.join(here,'create-registered-content-case.mjs');
+const timeControls=[];
+for(const value of ['2026-02-30T05:00:00.000001Z','2026-10-28T25:00:00.000001Z']){assert.throws(()=>createRegisteredPurchaseEvidenceContentCase({roleRegistry:registry,registeredAt:value}));timeControls.push({registeredAt:value,invalidCalendarOrClockRejected:true});}
+const future=createRegisteredPurchaseEvidenceContentCase({roleRegistry:registry,registeredAt:'2027-10-28T05:00:00.000001Z'});assert.throws(()=>future.captureEvidenceBodies({...future.context,frameId:crypto.randomUUID(),ownerId:crypto.randomUUID(),epoch:'1'}));timeControls.push({registeredAt:'2027-10-28T05:00:00.000001Z',captureAt:'2026-10-28T05:00:00.000001Z',futureRegistrationRejected:true});
+const later=createRegisteredPurchaseEvidenceContentCase({roleRegistry:registry,registeredAt:'2026-10-28T06:00:00.000001Z'});const laterBodies=later.captureEvidenceBodies({...later.context,observedAt:'2026-10-28T07:00:00.000001Z',frameId:crypto.randomUUID(),ownerId:crypto.randomUUID(),epoch:'1'});for(const body of Object.values(laterBodies)){const v=inspectPurchaseEvidenceBody(body.schemaCode,body);assert(v.shapeValid&&v.semanticConsistent&&!v.gaps.length);}timeControls.push({registeredAt:'2026-10-28T06:00:00.000001Z',captureAt:'2026-10-28T07:00:00.000001Z',laterThanSeedButBeforeActualFrameAccepted:true});
+const report={scope:'actual local registry constructor allocation and private registered source capture, no parent evidence-store issuance/final writer/UI claim',sourceSHA256:sha256(fs.readFileSync(sourceFile)),factorySHA256:sha256(fs.readFileSync(factoryFile)),registration,frame,results,timeControls,metadata:{runtimeSchemaCount:14,runtimeCommandCount:2,rawRepresentableBodyLineCount:2,rawNewR2SchemaCount:0,rawNewR2CommandCount:0,sourceSetCount:59,rawRowCount:bodies.current_source.sourceSets.reduce((n,s)=>n+s.rows.length,0)},publicContextSpoofRejected:true,publicMutationDoesNotChangePrivateCollections:true,bodies,finalWriterExecuted:false};
+if(!process.argv.includes('--check'))fs.writeFileSync(path.join(here,'实际registry四正文接合结果.json'),JSON.stringify(report,null,2)+'\n');
+console.log(JSON.stringify({fourBodiesZeroGap:true,actualRegistrationIds:true,fourNulSchemasKeptAsBytes:true,checkMode:process.argv.includes('--check')}));

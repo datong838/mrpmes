@@ -1,0 +1,26 @@
+--- isolated-candidate-f033
++++ observed-live-83d3
+@@ -1,5 +1,5 @@
+ import React,{useEffect,useMemo,useRef,useState}from'react';
+-import{useWorkspaceState}from'../../../../../../../../../交互原型/src/shared/WorkspaceSession.jsx';
++import{useWorkspaceState}from'../../shared/WorkspaceSession';
+ import './reconciliation.css';
+ import ReconciliationEndPurpose from './ReconciliationEndPurpose.jsx';
+ import {reconciliationDisplayPolicy,reconciliationStatusText} from './reconciliationDisplayPolicy.mjs';
+@@ -11,7 +11,7 @@
+ const friendlyError=(message,restricted)=>restricted?'当前用途不能读取完整资料。原任务和已知原键仍保留。':/epoch|old target|old.*frame|confirmation|CAS|current.*head/i.test(message)?'当前观察或复核适用条件已变化，请按当前头重新核验，必要时编制新复核周期。':/^[\u4e00-\u9fff]/.test(message)?message:'本次处理未完成，请保留原任务并核对当前资料。';
+ function addDemoMicros(at,amount){if(!at)return null;const n=BigInt(Date.parse(at.slice(0,23)+'Z'))*1000n+BigInt(at.slice(23,26))+BigInt(amount);return new Date(Number(n/1000n)).toISOString().slice(0,-1)+String(n%1000n).padStart(3,'0')+'Z';}
+ function createBroker(){
+- const worker=new Worker(new URL('../../../../../../../../../交互原型/src/domains/inspection/measurement-reconciliation-worker.v3.bundle.mjs',import.meta.url),{type:'module'}),pending=new Map(),listeners=new Set();let view={revision:0,stage:'empty',pieces:[],end:'desktop',mode:'normal'},progress='',operationKey=null;
++ const worker=new Worker(new URL('./measurement-reconciliation-worker.v3.bundle.mjs',import.meta.url),{type:'module'}),pending=new Map(),listeners=new Set();let view={revision:0,stage:'empty',pieces:[],end:'desktop',mode:'normal'},progress='',operationKey=null;
+  const emit=()=>listeners.forEach(fn=>fn({view,progress}));
+  worker.onmessage=event=>{const message=event.data;if(message.type==='progress'){progress=message.stage;if(message.operationKey)operationKey=message.operationKey;if(message.view)view=message.view;emit();return;}if(message.type!=='result')return;if(message.view){view=message.view;progress='';emit();}const request=pending.get(message.id);if(!request)return;pending.delete(message.id);message.error?request.reject(Error(message.error)):request.resolve(message.value);};
+  worker.onerror=event=>{view={...view,restricted:true,pending:view.pending||(operationKey?{key:operationKey}:null),error:event.message||'本次私有演练进程不可达。保留已知原键，归档不能重建原owner。'};for(const request of pending.values())request.reject(Error(view.error));pending.clear();emit();};
+@@ -48,6 +48,7 @@
+  <div className="qphysical-controls"><label>端与读取用途<select value={v.end??'desktop'} disabled={busy||stage==='empty'} onChange={e=>{setChecked(false);run({type:'end',end:e.target.value});}}>{Object.entries(ends).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>{stage==='empty'&&<label>本次记录返回方式<select value={responseMode} disabled={busy} onChange={e=>setResponseMode(e.target.value)}><option value="normal">正常返回</option><option value="lost">记录后响应丢失</option></select></label>}</div>
+  {isDesktop&&<ol className="qmeasurement-steps"><li>1 核原首报</li><li>2 补逐件证据</li><li>3 独立校验与批准</li><li>4 记录与原键恢复</li></ol>}
+  <p role="status">当前：{reconciliationStatusText(v,{stageLabel:stages[stage]||stage,progress:model.progress,busy})}</p>
++ {canReadFull&&v.notice&&<p role="status">{v.notice}</p>}
+  {isDesktop&&['empty','prefix_error'].includes(stage)&&<button className="button primary" disabled={busy} onClick={()=>run({type:'bootstrap',responseMode})}>{stage==='prefix_error'?'继续当前演练前置步骤':'建立本地演练原尝试'}</button>}
+  {!isDesktop?<>
+  <ReconciliationEndPurpose view={v} busy={busy} onReadOriginal={openOriginal} onQueryOriginal={key=>run({type:'query',key})} onReturnDesktop={()=>{setChecked(false);run({type:'end',end:'desktop'});}}/>

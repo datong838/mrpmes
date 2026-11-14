@@ -1,0 +1,1074 @@
+{
+  "modelSHA256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "fxRate": {
+    "name": "fx_rate_revision",
+    "domain": "资金核销与原始估值",
+    "title": "受控本地汇率版",
+    "grain": "一真实from-to及效期不可变来源",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "全时间稳定身份",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "可信本地租户",
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "服务器初次登记时间，不是业务日",
+        "ref": ""
+      },
+      {
+        "name": "created_by",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "可信执行者或具名服务身份",
+        "ref": "user_account"
+      },
+      {
+        "name": "from_currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "1单位原币",
+        "ref": ""
+      },
+      {
+        "name": "to_currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "兑换目标币",
+        "ref": ""
+      },
+      {
+        "name": "rate",
+        "type": "numeric(20,6)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "1from对应目标币量",
+        "ref": ""
+      },
+      {
+        "name": "effective_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实开始",
+        "ref": ""
+      },
+      {
+        "name": "valid_until",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": null,
+        "description": "有界有效截止",
+        "ref": ""
+      },
+      {
+        "name": "source_kind",
+        "type": "varchar(24)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "market/bank/contract/manual_approved",
+        "ref": ""
+      },
+      {
+        "name": "source_key",
+        "type": "varchar(2000)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实不可改来源键",
+        "ref": ""
+      },
+      {
+        "name": "source_digest",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "来源原文规范摘要",
+        "ref": ""
+      },
+      {
+        "name": "policy_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "允许来源政策",
+        "ref": "business_rule_revision"
+      },
+      {
+        "name": "approval_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "实际批准",
+        "ref": "approval_instance"
+      }
+    ],
+    "origin": "U21整合工作稿.10",
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "source_digest"
+      ]
+    ],
+    "check_constraints": [
+      {
+        "columns": [
+          "rate"
+        ],
+        "expression": "rate>0 AND rate<>'NaN'::numeric",
+        "meaning": "真实正量或汇率"
+      },
+      {
+        "columns": [
+          "effective_at",
+          "valid_until"
+        ],
+        "expression": "valid_until>effective_at",
+        "meaning": "有限率效期"
+      },
+      {
+        "columns": [
+          "from_currency_code",
+          "to_currency_code"
+        ],
+        "expression": "from_currency_code ~ '^[A-Z]{3}$' AND to_currency_code ~ '^[A-Z]{3}$' AND from_currency_code<>to_currency_code",
+        "meaning": "跨币真实方向"
+      },
+      {
+        "columns": [
+          "source_kind"
+        ],
+        "expression": "source_kind IN ('market','bank','contract','manual_approved')",
+        "meaning": "受控率来源"
+      },
+      {
+        "columns": [
+          "source_digest"
+        ],
+        "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+        "meaning": "规范来源摘要"
+      }
+    ],
+    "indexes": [
+      [
+        "tenant_id"
+      ],
+      [
+        "tenant_id",
+        "created_by"
+      ],
+      [
+        "tenant_id",
+        "policy_revision_id"
+      ],
+      [
+        "tenant_id",
+        "approval_id"
+      ]
+    ],
+    "partial_unique_indexes": [],
+    "nulls_not_distinct_uniques": [],
+    "legacy_tables": [],
+    "record_kind": "追加版本/受控关系",
+    "rules": "信任本地镜像/真实批准，不能客户端造ID；每币启用/业务日/目的另核。",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null,
+    "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+    "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+    "mutation_policy": "135正式登记后本行正文、关系身份/原值固定；修改追加新修订/原反向/新事实，由所属父源和实际额度事务保护，不物理覆写历史。",
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "created_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "policy_revision_id"
+        ],
+        "target": "business_rule_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "approval_id"
+        ],
+        "target": "approval_instance",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ]
+  },
+  "payrollAllocation": {
+    "name": "payroll_payment_allocation",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "服务分配的真实全时间身份",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "可信业务租户",
+        "default_sql": null,
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "description": "登记时刻，不代业务发生时刻",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "created_by",
+        "type": "uuid",
+        "nullable": false,
+        "description": "实际具名登记主体",
+        "default_sql": null,
+        "ref": "user_account"
+      },
+      {
+        "name": "effective_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "description": "本事实实际效力时刻，非随意回填创建时刻",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "command_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "实际执行命令固定修订",
+        "default_sql": null,
+        "ref": "contract_command_revision"
+      },
+      {
+        "name": "receipt_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "本次原完成回执",
+        "default_sql": null,
+        "ref": "command_receipt"
+      },
+      {
+        "name": "policy_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "有企业可变政策时必需；确证产品固定合同分支才可无",
+        "default_sql": null,
+        "ref": "business_rule_revision"
+      },
+      {
+        "name": "approval_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "原目的/范围要求批准时必需，批准不代应用",
+        "default_sql": null,
+        "ref": "approval_instance"
+      },
+      {
+        "name": "evidence_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "原实际固定证据文件",
+        "default_sql": null,
+        "ref": "document_revision"
+      },
+      {
+        "name": "statement_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_employee_statement"
+      },
+      {
+        "name": "employee_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "employee"
+      },
+      {
+        "name": "legal_entity_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "legal_entity"
+      },
+      {
+        "name": "payment_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payment"
+      },
+      {
+        "name": "payment_valuation_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payment_valuation_snapshot"
+      },
+      {
+        "name": "payroll_currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "payment_currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "payroll_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "payment_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "valuation_mode",
+        "type": "varchar(16)",
+        "nullable": false,
+        "description": "same_currency/converted",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "fx_rate_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "",
+        "default_sql": null,
+        "ref": "fx_rate_revision"
+      },
+      {
+        "name": "conversion_schema_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "contract_schema_revision"
+      },
+      {
+        "name": "conversion_document_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "document_revision"
+      },
+      {
+        "name": "bank_statement_document_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "",
+        "default_sql": null,
+        "ref": "document_revision"
+      },
+      {
+        "name": "bank_row_key_digest",
+        "type": "varchar(64)",
+        "nullable": true,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "allocation_kind",
+        "type": "varchar(16)",
+        "nullable": false,
+        "description": "allocate/reverse/refund；refund实际新incoming付款",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "original_allocation_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_payment_allocation"
+      },
+      {
+        "name": "payment_evidence_kind",
+        "type": "varchar(32)",
+        "nullable": true,
+        "default_sql": null,
+        "description": "NULL旧bank解释；现代bank_statement/cash_receipt，bill/other待具名受准能力不能自动paid",
+        "ref": ""
+      },
+      {
+        "name": "payment_evidence_schema_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "现代实际证据布局",
+        "ref": ""
+      },
+      {
+        "name": "payment_evidence_document_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "现代实际付款/受益人/源完整性与清偿证据",
+        "ref": ""
+      },
+      {
+        "name": "payment_evidence_digest",
+        "type": "varchar(64)",
+        "nullable": true,
+        "default_sql": null,
+        "description": "现代固定证据摘要",
+        "ref": ""
+      },
+      {
+        "name": "bank_event_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "仅bank现代强制真实canonical事件，与付款/法人/币同源",
+        "ref": ""
+      },
+      {
+        "name": "source_event_key",
+        "type": "varchar(128)",
+        "nullable": true,
+        "default_sql": null,
+        "description": "本次实际匹配事件幂等，不以新key重复consume",
+        "ref": ""
+      },
+      {
+        "name": "liability_basis_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "本次实际批准责任basis，不改原statement identity",
+        "ref": ""
+      },
+      {
+        "name": "liability_root_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "冗余原statement真实责任根，与本次basis同根复合FK，不用不同statement UUID猜",
+        "ref": ""
+      },
+      {
+        "name": "liability_period_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "冗余固定原责任期，与statement/basis真实同父",
+        "ref": ""
+      },
+      {
+        "name": "payment_counterparty_line_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "实际成功员工行；allocate/reverse/refund均有确证原资金行",
+        "ref": ""
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "statement_id",
+        "id"
+      ]
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "created_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "command_revision_id"
+        ],
+        "target": "contract_command_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id"
+        ],
+        "target": "command_receipt",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "policy_revision_id"
+        ],
+        "target": "business_rule_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "approval_id"
+        ],
+        "target": "approval_instance",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "evidence_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "target": "command_receipt_snapshot",
+        "target_columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id"
+        ],
+        "target": "employee",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "legal_entity_id"
+        ],
+        "target": "legal_entity",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_id"
+        ],
+        "target": "payment",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_valuation_id"
+        ],
+        "target": "payment_valuation_snapshot",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "fx_rate_revision_id"
+        ],
+        "target": "fx_rate_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "conversion_schema_revision_id"
+        ],
+        "target": "contract_schema_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "conversion_document_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "bank_statement_document_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "payroll_currency_code",
+          "statement_id"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_id",
+          "legal_entity_id",
+          "payment_currency_code"
+        ],
+        "target": "payment",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_id",
+          "payment_valuation_id"
+        ],
+        "target": "payment_valuation_snapshot",
+        "target_columns": [
+          "tenant_id",
+          "payment_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "statement_id",
+          "original_allocation_id"
+        ],
+        "target": "payroll_payment_allocation",
+        "target_columns": [
+          "tenant_id",
+          "statement_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "statement_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "payroll_currency_code"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "liability_basis_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "payroll_currency_code"
+        ],
+        "target": "payroll_liability_basis",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "bank_event_id",
+          "payment_id",
+          "legal_entity_id",
+          "payment_currency_code"
+        ],
+        "target": "payment_bank_event",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "payment_id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_evidence_schema_revision_id"
+        ],
+        "target": "contract_schema_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_evidence_document_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_evidence_document_revision_id",
+          "payment_evidence_digest"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "sha256"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payment_counterparty_line_id",
+          "payment_id",
+          "employee_id",
+          "legal_entity_id",
+          "payment_currency_code"
+        ],
+        "target": "payment_counterparty_line",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "payment_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "deferrable": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "expression": "payroll_amount>0 AND payment_amount>0 AND ((valuation_mode='same_currency' AND payroll_currency_code=payment_currency_code AND payroll_amount=payment_amount AND fx_rate_revision_id IS NULL) OR (valuation_mode='converted' AND payroll_currency_code<>payment_currency_code AND fx_rate_revision_id IS NOT NULL))",
+        "meaning": "原薪资币与实际支付币分开；转换用固定真实率证据"
+      },
+      {
+        "expression": "(allocation_kind='allocate' AND original_allocation_id IS NULL) OR (allocation_kind IN ('reverse','refund') AND original_allocation_id IS NOT NULL)",
+        "meaning": "解除清偿不等真实退款；退款引用原清偿但用真实新incoming付款"
+      },
+      {
+        "expression": "payroll_currency_code ~ '^[A-Z]{3}$'",
+        "meaning": "形式校验不等企业启用币种许可"
+      },
+      {
+        "expression": "payment_currency_code ~ '^[A-Z]{3}$'",
+        "meaning": "形式校验不等企业启用币种许可"
+      },
+      {
+        "expression": "bank_row_key_digest IS NULL OR bank_row_key_digest ~ '^[0-9a-f]{64}$'",
+        "meaning": "固定规范摘要"
+      },
+      {
+        "expression": "original_allocation_id IS NULL OR original_allocation_id<>id",
+        "meaning": "原前版/反向不可自指；多步环另守卫"
+      },
+      {
+        "expression": "(payment_evidence_kind IS NULL AND payment_evidence_schema_revision_id IS NULL AND payment_evidence_document_revision_id IS NULL AND payment_evidence_digest IS NULL AND bank_event_id IS NULL AND source_event_key IS NULL AND liability_basis_id IS NULL AND liability_root_id IS NULL AND liability_period_id IS NULL AND bank_statement_document_revision_id IS NOT NULL AND bank_row_key_digest IS NOT NULL) OR (payment_evidence_kind IS NOT NULL AND payment_evidence_schema_revision_id IS NOT NULL AND payment_evidence_document_revision_id IS NOT NULL AND payment_evidence_digest IS NOT NULL AND source_event_key IS NOT NULL AND liability_basis_id IS NOT NULL AND liability_root_id IS NOT NULL AND liability_period_id IS NOT NULL AND policy_revision_id IS NOT NULL AND approval_id IS NOT NULL AND length(source_event_key)>0 AND ((payment_evidence_kind='bank_statement' AND bank_event_id IS NOT NULL AND bank_statement_document_revision_id IS NOT NULL AND bank_row_key_digest IS NOT NULL) OR (payment_evidence_kind='cash_receipt' AND bank_event_id IS NULL AND bank_statement_document_revision_id IS NULL AND bank_row_key_digest IS NULL)))",
+        "meaning": "旧银行约束条件保持；现代bank真实银行证据齐，cash真实cash证据且无假银行行；bill/other无受准codec不自动清偿"
+      },
+      {
+        "expression": "payment_evidence_kind IS NULL OR (payroll_amount<>'NaN'::numeric AND payment_amount<>'NaN'::numeric)",
+        "meaning": "现代两个原币分量有限，原正量/同币转换CHECK保留"
+      },
+      {
+        "expression": "payment_evidence_digest IS NULL OR payment_evidence_digest ~ '^[0-9a-f]{64}$'",
+        "meaning": "真实规范原档摘要形式，实际原字节及Schema解码另核"
+      }
+    ],
+    "partition": null,
+    "mutation_policy": "不可变已提交事实；仅通过真实反向/新修订解释历史",
+    "domain": "财务经营计量",
+    "title": "工资实际清偿分配",
+    "grain": "一次真实付款、匹配纠正或真实退款的分量",
+    "origin": "U21-working.100 / MEM-0230",
+    "indexes": [],
+    "partial_unique_indexes": [
+      {
+        "columns": [
+          "tenant_id",
+          "payment_id",
+          "source_event_key"
+        ],
+        "predicate": "payment_evidence_kind IS NOT NULL",
+        "predicate_columns": [
+          "payment_evidence_kind"
+        ],
+        "meaning": "可信原匹配事件防重；按真实部分分配事件编码，不能换caller key绕银行/付款总预算"
+      }
+    ],
+    "nulls_not_distinct_uniques": [],
+    "legacy_tables": [],
+    "record_kind": "独立新MES来源实体",
+    "rules": "遵循337/342/343及原精确版本；不因注册而授予执行权 typed payment_evidence_kind区分旧bank/现代bank/cash；basis与历史statement同原责任；refund新incoming消费不释放旧outgoing，反向同原payment且有界。",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "physical_scope": "租户业务分片",
+    "routing_unit": "tenant_id",
+    "partition_status": "普通表；created_at为登记时间，不代表业务生效时间",
+    "deletion_policy": "历史引用保留，禁止级联删除真实事实"
+  }
+}

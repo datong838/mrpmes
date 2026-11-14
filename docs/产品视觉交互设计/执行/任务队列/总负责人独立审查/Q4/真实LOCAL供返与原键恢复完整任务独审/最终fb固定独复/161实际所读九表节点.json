@@ -1,0 +1,2754 @@
+{
+  "modelSHA": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "nodes": {
+    "warehouse": {
+      "name": "warehouse",
+      "domain": "基础",
+      "title": "仓库",
+      "grain": "一个工厂仓库",
+      "legacy_tables": [
+        "pubStoreCata"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "工厂",
+          "ref": "site"
+        },
+        {
+          "name": "code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "编码",
+          "ref": ""
+        },
+        {
+          "name": "name",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "名称",
+          "ref": ""
+        },
+        {
+          "name": "warehouse_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "raw/wip/finished/subcontract/scrap",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'active'",
+          "description": "active/inactive",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "code"
+        ]
+      ],
+      "rules": "保留历史引用；停用不删除；业务写入统一由服务事务执行。",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "warehouse_kind"
+          ],
+          "expression": "warehouse_kind IN ('raw', 'wip', 'finished', 'subcontract', 'scrap')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('active', 'inactive')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "主数据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "site_id"
+          ],
+          "target": "site",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    },
+    "inventory_txn": {
+      "name": "inventory_txn",
+      "domain": "库存质量",
+      "title": "库存事务单",
+      "grain": "一次可过账库存动作",
+      "legacy_tables": [
+        "clrkdml",
+        "clckdml",
+        "outDoCkdCata",
+        "outDoRkdCata",
+        "wasteOutCata",
+        "wasteAlRkCata",
+        "yearInitStoreForMegerPh"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "工厂",
+          "ref": "site"
+        },
+        {
+          "name": "txn_no",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "事务号",
+          "ref": ""
+        },
+        {
+          "name": "txn_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "receipt/issue/transfer/adjustment/return/scrap/opening/reversal",
+          "ref": ""
+        },
+        {
+          "name": "business_date",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "业务日",
+          "ref": ""
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "事件时间",
+          "ref": ""
+        },
+        {
+          "name": "idempotency_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "幂等键",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'draft'",
+          "description": "draft/posted/reversed",
+          "ref": ""
+        },
+        {
+          "name": "posted_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "过账时间",
+          "ref": ""
+        },
+        {
+          "name": "posted_by",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "过账人",
+          "ref": "user_account"
+        },
+        {
+          "name": "reversal_of_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "冲销对象",
+          "ref": "inventory_txn"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本方经营/记账法律主体；owner_partner空才表示本主体自有，非空为第三方货权",
+          "ref": "legal_entity"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "txn_no"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "idempotency_key"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "txn_kind"
+        ]
+      ],
+      "rules": "草稿不记账；过账后不可变；冲销新单与反向分录；同业务来源只过账一次。",
+      "indexes": [
+        [
+          "tenant_id",
+          "posted_by"
+        ],
+        [
+          "tenant_id",
+          "reversal_of_id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "txn_kind"
+          ],
+          "expression": "txn_kind IN ('receipt', 'issue', 'transfer', 'adjustment', 'return', 'scrap', 'opening', 'reversal')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('draft', 'posted', 'reversed')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "追加事实",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "site_id"
+          ],
+          "target": "site",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "posted_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "reversal_of_id"
+          ],
+          "target": "inventory_txn",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "登记后业务载荷不可覆盖；更正追加原事实引用/反向链。历史通用updated_at/row_version仅技术封存字段，不授予改量改款权限。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    },
+    "inventory_txn_line": {
+      "name": "inventory_txn_line",
+      "domain": "库存质量",
+      "title": "库存分录",
+      "grain": "一条库存分录的稳定身份/全时间业务唯一键与载荷路由",
+      "legacy_tables": [
+        "clrkdnr",
+        "clckdnr",
+        "outDoCkDetails",
+        "outDoRkDetails",
+        "wasteOutDetails",
+        "wasteAlRkDetails"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "txn_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库存单",
+          "ref": "inventory_txn"
+        },
+        {
+          "name": "line_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "分录次序",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "txn_id",
+          "line_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at",
+          "txn_id",
+          "line_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at",
+          "txn_id"
+        ]
+      ],
+      "rules": "native主量变化非零；明确dimension_only零主量需实际至少一group非零分配，母quantity/weight不变；转库实际守恒、货权独立",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "line_no"
+          ],
+          "expression": "line_no > 0",
+          "meaning": "序号正数"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "全时间身份锚",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "普通身份锚，不做时间分区",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "txn_id"
+          ],
+          "target": "inventory_txn",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "created_at"
+          ],
+          "target": "inventory_txn_line_data",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ],
+      "deletion_policy": "与身份锚互相延迟FK；保留正式引用时不DETACH/DROP；冷数据保持挂载，只调整存储层级。",
+      "mutation_policy": "身份、自然业务键及created_at一经正式登记冻结；载荷与锚同事务完整插入，不能重路由更新时间。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    },
+    "inventory_balance": {
+      "name": "inventory_balance",
+      "domain": "库存质量",
+      "title": "库存余额投影",
+      "grain": "一个库位/批次/归属/工序/质量维度余额",
+      "legacy_tables": [
+        "wlGyStore",
+        "pass_wlGyStore",
+        "futureSpotBalance"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "location_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库位",
+          "ref": "location"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "批次",
+          "ref": "material_lot"
+        },
+        {
+          "name": "owner_partner_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "寄存归属",
+          "ref": "business_partner"
+        },
+        {
+          "name": "operation_type_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "在制工序",
+          "ref": "operation_type"
+        },
+        {
+          "name": "stock_status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "available/hold/rejected/scrap",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "主单位",
+          "ref": "uom"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": "0",
+          "description": "现存主量",
+          "ref": ""
+        },
+        {
+          "name": "piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "现存支数",
+          "ref": ""
+        },
+        {
+          "name": "weight_kg",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "现存重量",
+          "ref": ""
+        },
+        {
+          "name": "last_txn_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "最后库存分录",
+          "ref": "inventory_txn_line"
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "本方经营/记账法律主体；owner_partner空才表示本主体自有，非空为第三方货权",
+          "ref": "legal_entity"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "location_id",
+          "lot_id",
+          "owner_partner_id",
+          "operation_type_id",
+          "stock_status",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "lot_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "lot_id",
+          "uom_id",
+          "legal_entity_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "lot_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "lot_id",
+          "uom_id"
+        ]
+      ],
+      "rules": "可空维度唯一使用NULLS NOT DISTINCT；余额是账本可重建投影；过账同时行锁更新；非负策略由企业确认。",
+      "indexes": [
+        [
+          "tenant_id",
+          "lot_id"
+        ],
+        [
+          "tenant_id",
+          "owner_partner_id"
+        ],
+        [
+          "tenant_id",
+          "operation_type_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "last_txn_line_id"
+        ],
+        [
+          "tenant_id",
+          "location_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [
+        [
+          "tenant_id",
+          "legal_entity_id",
+          "location_id",
+          "lot_id",
+          "owner_partner_id",
+          "operation_type_id",
+          "stock_status",
+          "uom_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "stock_status"
+          ],
+          "expression": "stock_status IN ('available', 'hold', 'rejected', 'scrap')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "weight_kg"
+          ],
+          "expression": "weight_kg <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity>=0",
+          "meaning": "实物余额不允许负库存开关"
+        },
+        {
+          "columns": [
+            "piece_count",
+            "weight_kg"
+          ],
+          "expression": "(piece_count IS NULL OR piece_count>=0) AND (weight_kg IS NULL OR weight_kg>=0)",
+          "meaning": "可选件数/重量也非负"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "可重建投影",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "location_id"
+          ],
+          "target": "location",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "owner_partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "operation_type_id"
+          ],
+          "target": "operation_type",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "last_txn_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    },
+    "subcontract_order": {
+      "name": "subcontract_order",
+      "domain": "供应销售",
+      "title": "委外工单",
+      "grain": "一次委外加工委托",
+      "legacy_tables": [
+        "outDoCapacityPrice",
+        "outDoCkdCata"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "工厂",
+          "ref": "site"
+        },
+        {
+          "name": "order_no",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "委外号",
+          "ref": ""
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "加工方",
+          "ref": "business_partner"
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "委外工序",
+          "ref": "work_operation"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "委托量",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "单位",
+          "ref": "uom"
+        },
+        {
+          "name": "unit_price",
+          "type": "numeric(20,4)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "加工价",
+          "ref": ""
+        },
+        {
+          "name": "due_on",
+          "type": "date",
+          "nullable": false,
+          "default_sql": null,
+          "description": "交期",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'draft'",
+          "description": "draft/approved/sent/part_received/received/closed",
+          "ref": ""
+        },
+        {
+          "name": "job_kind",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "job_kind",
+          "ref": ""
+        },
+        {
+          "name": "conversion_order_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "conversion_order_id",
+          "ref": ""
+        },
+        {
+          "name": "current_commercial_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "正式普通工序委外当前商业版；独立转换不借本字段替原转换条款",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "site_id",
+          "order_no"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "supplier_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "conversion_order_id",
+          "job_kind",
+          "site_id",
+          "supplier_id",
+          "uom_id",
+          "quantity"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "job_kind",
+          "supplier_id"
+        ]
+      ],
+      "rules": "工艺允许委外；物料所有权仍需独立记录，不等于销售出库。",
+      "indexes": [
+        [
+          "tenant_id",
+          "supplier_id"
+        ],
+        [
+          "tenant_id",
+          "work_operation_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "unit_price"
+          ],
+          "expression": "unit_price <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('draft', 'approved', 'sent', 'part_received', 'received', 'closed')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "job_kind",
+            "conversion_order_id",
+            "work_operation_id"
+          ],
+          "expression": "(job_kind IS NULL AND conversion_order_id IS NULL AND work_operation_id IS NOT NULL) OR (job_kind IS NOT NULL AND job_kind='production_operation' AND conversion_order_id IS NULL AND work_operation_id IS NOT NULL) OR (job_kind IS NOT NULL AND job_kind='material_conversion' AND conversion_order_id IS NOT NULL AND work_operation_id IS NULL)",
+          "meaning": "旧NULL只生产工序；独立转换无假工序；现代kind严格分支"
+        },
+        {
+          "columns": [
+            "job_kind",
+            "current_commercial_revision_id"
+          ],
+          "expression": "current_commercial_revision_id IS NULL OR (job_kind IS NOT NULL AND job_kind='production_operation')",
+          "meaning": "474明确计价/普通工序分支，不代跨行批准"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "业务单据或关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "site_id"
+          ],
+          "target": "site",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "supplier_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "work_operation_id"
+          ],
+          "target": "work_operation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "conversion_order_id",
+            "id"
+          ],
+          "target": "material_conversion_order",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "subcontract_order_id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true,
+          "meaning": "同tenant及明确转换/原委外/真实源同父"
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_commercial_revision_id"
+          ],
+          "target": "subcontract_commercial_revision",
+          "target_columns": [
+            "tenant_id",
+            "subcontract_order_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false,
+          "initially_deferred": false,
+          "meaning": "474同租户真实商业/计价父与原币金额目标；跨行当前性/资格仍由领域守卫核"
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    },
+    "subcontract_aux_material": {
+      "name": "subcontract_aux_material",
+      "domain": "采购委外",
+      "title": "委外辅料事实",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定标识",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "服务器建立时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "创建执行主体；迁移/后台使用租户内具名服务账号，旧操作者另存来源",
+          "ref": "user_account"
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "乐观锁版本",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "default_sql": null,
+          "description": "对象独立状态",
+          "ref": ""
+        },
+        {
+          "name": "subcontract_order_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "外协单",
+          "ref": "subcontract_order"
+        },
+        {
+          "name": "item_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "辅料",
+          "ref": "item"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "批次",
+          "ref": "material_lot"
+        },
+        {
+          "name": "txn_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "领退流水",
+          "ref": "inventory_txn_line"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "数量",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "单位",
+          "ref": "uom"
+        },
+        {
+          "name": "ownership_party_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "所属方",
+          "ref": "business_partner"
+        },
+        {
+          "name": "included_in_price",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "含价快照",
+          "ref": ""
+        },
+        {
+          "name": "ownership_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "self/partner",
+          "ref": ""
+        },
+        {
+          "name": "agreement_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "",
+          "default_sql": null,
+          "ref": "supplier_agreement_revision"
+        },
+        {
+          "name": "native_fact_kind",
+          "type": "varchar(16)",
+          "nullable": true,
+          "description": "supply；旧未分类不猜",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "description": "",
+          "default_sql": null,
+          "ref": ""
+        },
+        {
+          "name": "command_receipt_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "",
+          "default_sql": null,
+          "ref": "command_receipt"
+        },
+        {
+          "name": "origin_event_key",
+          "type": "varchar(128)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "355：实际供应原事件稳定行键，现代必需旧NULL保留",
+          "ref": ""
+        }
+      ],
+      "origin": "v0.4",
+      "grain": "一条委外辅料事实；身份自然范围：txn_line_id",
+      "legacy_tables": [],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "txn_line_id"
+        ],
+        [
+          "tenant_id",
+          "subcontract_order_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "subcontract_order_id",
+          "agreement_revision_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "lot_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "subcontract_order_id",
+          "lot_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "txn_line_id",
+          "quantity"
+        ],
+        [
+          "tenant_id",
+          "subcontract_order_id",
+          "origin_event_key"
+        ]
+      ],
+      "indexes": [
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "subcontract_order_id"
+        ],
+        [
+          "tenant_id",
+          "item_id"
+        ],
+        [
+          "tenant_id",
+          "lot_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "ownership_party_id"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "version"
+          ],
+          "expression": "version>0",
+          "meaning": "版本/序号正数"
+        },
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；可空表示不适用，不表示零"
+        },
+        {
+          "columns": [
+            "ownership_kind",
+            "ownership_party_id"
+          ],
+          "expression": "(ownership_kind='self' AND ownership_party_id IS NULL) OR (ownership_kind='partner' AND ownership_party_id IS NOT NULL)",
+          "meaning": "辅料真实货权"
+        },
+        {
+          "expression": "(native_fact_kind IS NULL AND agreement_revision_id IS NULL AND effective_at IS NULL AND command_receipt_id IS NULL) OR (native_fact_kind IS NOT NULL AND native_fact_kind='supply' AND agreement_revision_id IS NOT NULL AND effective_at IS NOT NULL AND command_receipt_id IS NOT NULL)",
+          "meaning": "native供应原协议/回执成组；旧未分类不猜"
+        },
+        {
+          "expression": "origin_event_key IS NULL OR char_length(origin_event_key)>0",
+          "meaning": "355现代原事件键非空，旧NULL不伪补；同业务根跨command唯一"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "rules": "来源流水唯一；供/耗/退区分，所有权不依靠供应商位置猜测；创建主体非空；S1对应组合/版本/授权约束见33审查修订",
+      "record_kind": "业务单据或关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "subcontract_order_id"
+          ],
+          "target": "subcontract_order",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "item_id"
+          ],
+          "target": "item",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "txn_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "ownership_party_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "agreement_revision_id"
+          ],
+          "target": "supplier_agreement_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "command_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    },
+    "inventory_txn_line_data": {
+      "name": "inventory_txn_line_data",
+      "domain": "库存质量",
+      "title": "库存分录：按月载荷",
+      "grain": "一次库存动作在一个库位的有符号变化的唯一完整载荷",
+      "legacy_tables": [
+        "clrkdnr",
+        "clckdnr",
+        "outDoCkDetails",
+        "outDoRkDetails",
+        "wasteOutDetails",
+        "wasteAlRkDetails"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "txn_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库存单",
+          "ref": "inventory_txn"
+        },
+        {
+          "name": "line_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "分录次序",
+          "ref": ""
+        },
+        {
+          "name": "location_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库位",
+          "ref": "location"
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "批次",
+          "ref": "material_lot"
+        },
+        {
+          "name": "owner_partner_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "客户/供应商寄存归属，NULL自有",
+          "ref": "business_partner"
+        },
+        {
+          "name": "operation_type_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "在制工序维度",
+          "ref": "operation_type"
+        },
+        {
+          "name": "stock_status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "available/hold/rejected/scrap",
+          "ref": ""
+        },
+        {
+          "name": "quantity_delta",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有符号主量",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "主单位",
+          "ref": "uom"
+        },
+        {
+          "name": "piece_delta",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有符号支数",
+          "ref": ""
+        },
+        {
+          "name": "weight_delta_kg",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "有符号重量",
+          "ref": ""
+        },
+        {
+          "name": "line_effect_kind",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "legacy NULL原非零；native_change非零/dimension_only有据群组零主量",
+          "ref": ""
+        },
+        {
+          "name": "consumption_route",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "新issue整笔direct或staged明确；legacy NULL不是自动未耗用",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "tenant_id",
+        "id",
+        "created_at"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id",
+          "created_at",
+          "lot_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at",
+          "lot_id",
+          "uom_id",
+          "txn_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at",
+          "lot_id",
+          "uom_id",
+          "txn_id",
+          "quantity_delta"
+        ]
+      ],
+      "rules": "native主量变化非零；明确dimension_only零主量需实际至少一group非零分配，母quantity/weight不变；转库实际守恒、货权独立；438有据0原量但实际负片领出可显式direct/staged，必须真实负group allocation和非零片流；不得造native_change或空受领。",
+      "indexes": [
+        [
+          "tenant_id",
+          "lot_id",
+          "created_at"
+        ],
+        [
+          "tenant_id",
+          "location_id",
+          "created_at"
+        ],
+        [
+          "tenant_id",
+          "owner_partner_id"
+        ],
+        [
+          "tenant_id",
+          "operation_type_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "location_id"
+        ],
+        [
+          "tenant_id",
+          "lot_id"
+        ],
+        [
+          "tenant_id",
+          "txn_id",
+          "line_no"
+        ],
+        [
+          "tenant_id",
+          "txn_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "created_at",
+          "txn_id",
+          "line_no"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "line_no"
+          ],
+          "expression": "line_no > 0",
+          "meaning": "序号正数"
+        },
+        {
+          "columns": [
+            "stock_status"
+          ],
+          "expression": "stock_status IN ('available', 'hold', 'rejected', 'scrap')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "quantity_delta"
+          ],
+          "expression": "quantity_delta <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "weight_delta_kg"
+          ],
+          "expression": "weight_delta_kg <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "line_effect_kind",
+            "quantity_delta",
+            "weight_delta_kg"
+          ],
+          "expression": "(line_effect_kind IS NULL AND quantity_delta<>0) OR (line_effect_kind IS NOT NULL AND ((line_effect_kind='native_change' AND quantity_delta<>0) OR (line_effect_kind='dimension_only' AND quantity_delta=0 AND (weight_delta_kg IS NULL OR weight_delta_kg=0))))",
+          "meaning": "legacy/native非零；明确dimension_only零native且无重量变化，实际非零group全集服务核"
+        },
+        {
+          "columns": [
+            "line_effect_kind"
+          ],
+          "expression": "line_effect_kind IS NULL OR line_effect_kind IN ('native_change','dimension_only')",
+          "meaning": "显式效果类别，不能凭字符串授权"
+        },
+        {
+          "columns": [
+            "consumption_route",
+            "quantity_delta",
+            "line_effect_kind",
+            "piece_delta"
+          ],
+          "expression": "consumption_route IS NULL OR (consumption_route IN ('direct','staged') AND (quantity_delta<0 OR (consumption_route='staged' AND quantity_delta=0 AND line_effect_kind='dimension_only' AND piece_delta IS NOT NULL AND piece_delta<0)))",
+          "meaning": "NULL历史不伪未用，新route仅负量实际issue由header核"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "分区事实载荷",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "v0.7按月候选；DDL/性能未执行",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "txn_id"
+          ],
+          "target": "inventory_txn",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "location_id"
+          ],
+          "target": "location",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "lot_id"
+          ],
+          "target": "material_lot",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "owner_partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "operation_type_id"
+          ],
+          "target": "operation_type",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "txn_id",
+            "line_no"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "created_at",
+            "txn_id",
+            "line_no"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ],
+      "deletion_policy": "与身份锚互相延迟FK；保留正式引用时不DETACH/DROP；冷数据保持挂载，只调整存储层级。",
+      "mutation_policy": "登记后业务载荷不可覆盖；更正追加原事实引用/反向链。历史通用updated_at/row_version仅技术封存字段，不授予改量改款权限。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": {
+        "method": "RANGE",
+        "columns": [
+          "created_at"
+        ],
+        "granularity": "UTC calendar month",
+        "default_partition": false,
+        "immutable": true
+      }
+    },
+    "auxiliary_return_source": {
+      "name": "auxiliary_return_source",
+      "domain": "直发退货与商业折让",
+      "title": "辅料返还真实供应来源",
+      "grain": "原供应一真实返还分量",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "source_supply_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原辅料供应",
+          "ref": "subcontract_aux_material"
+        },
+        {
+          "name": "return_txn_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际返还库存行",
+          "ref": "inventory_txn_line"
+        },
+        {
+          "name": "subcontract_order_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实原委外单",
+          "ref": "subcontract_order"
+        },
+        {
+          "name": "agreement_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原含价与货权协议",
+          "ref": "supplier_agreement_revision"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际返量",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实单位",
+          "ref": "uom"
+        },
+        {
+          "name": "included_in_price",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "获准原含价状态，不自动改应付",
+          "ref": ""
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际完成回执",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "origin_event_key",
+          "type": "varchar(128)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "355：实际未耗实返原事件稳定行键，现代必需旧NULL保留",
+          "ref": ""
+        },
+        {
+          "name": "quality_return_status",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "355：实物已返与quality来源pending/complete分开，现代由服务推导",
+          "ref": ""
+        }
+      ],
+      "origin": "U21整合工作稿.8",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "return_txn_line_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "source_supply_id",
+          "subcontract_order_id",
+          "return_txn_line_id",
+          "uom_id",
+          "quantity"
+        ],
+        [
+          "tenant_id",
+          "source_supply_id",
+          "origin_event_key"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "quantity"
+          ],
+          "expression": "quantity>0 AND quantity<>'NaN'::numeric",
+          "meaning": "实际正量"
+        },
+        {
+          "expression": "origin_event_key IS NULL OR char_length(origin_event_key)>0",
+          "meaning": "355现代原事件键非空，旧NULL不伪补；同业务根跨command唯一"
+        },
+        {
+          "expression": "quality_return_status IS NULL OR quality_return_status IN ('pending','complete')",
+          "meaning": "355实际实返原量与quality归属分开；旧NULL保原未知"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "source_supply_id"
+        ],
+        [
+          "tenant_id",
+          "return_txn_line_id"
+        ],
+        [
+          "tenant_id",
+          "subcontract_order_id"
+        ],
+        [
+          "tenant_id",
+          "agreement_revision_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "锁原供-耗用-已返；货权/实际保管方从真源/协议复核，不能自己写含价改变债务。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "355实际返还原业务列/原事件键不可变；quality_return_status是派生状态，仅在原sourceSupply真实领域CAS下补核，保原回执/源档案，不覆写原返还量/时间/协议。固定内容引用只对原业务核心，当前质量状态按根CAS观察。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "return_txn_line_id"
+          ],
+          "target": "inventory_txn_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "subcontract_order_id"
+          ],
+          "target": "subcontract_order",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "agreement_revision_id"
+          ],
+          "target": "supplier_agreement_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "subcontract_order_id",
+            "source_supply_id"
+          ],
+          "target": "subcontract_aux_material",
+          "target_columns": [
+            "tenant_id",
+            "subcontract_order_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    "location": {
+      "name": "location",
+      "domain": "基础",
+      "title": "库位",
+      "grain": "仓库内一个库位",
+      "legacy_tables": [
+        "pubStorePosition"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "warehouse_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "仓库",
+          "ref": "warehouse"
+        },
+        {
+          "name": "code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库位码",
+          "ref": ""
+        },
+        {
+          "name": "name",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "名称",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'active'",
+          "description": "active/inactive",
+          "ref": ""
+        },
+        {
+          "name": "custody_partner_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实外部保管方；企业内位置为空。subcontract外部库位必须明确保管方，不从名称猜",
+          "ref": "business_partner"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "warehouse_id",
+          "code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "custody_partner_id"
+        ]
+      ],
+      "rules": "保留历史引用；停用不删除；业务写入统一由服务事务执行。",
+      "indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('active', 'inactive')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "主数据",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "warehouse_id"
+          ],
+          "target": "warehouse",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "custody_partner_id"
+          ],
+          "target": "business_partner",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    }
+  }
+}

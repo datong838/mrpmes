@@ -70,7 +70,7 @@ export function seriesTotals(s) {
 export function validate(c, key) {
   if (!actions[key]) return "未知动作。";
   if (c.unknown) return "原确认结果UNKNOWN，只查原key，不重分批/改价/换key重发。";
-  if (c.role !== actions[key][2]) return "当前演示责任不办该动作；真实岗位/对象/字段权限另核。";
+  if (c.role !== actions[key][2]) return "当前责任不办该动作；真实岗位/对象/字段权限另核。";
   if (!c.source.complete) return "完整客户/条款/series/全履约关闭来源未齐；未知不当0或空集。";
   if (!c.read || c.confirmation !== key) return "请核本轮完整原源并确认本步效力；此勾选不生成批准。";
   const f = c.form;

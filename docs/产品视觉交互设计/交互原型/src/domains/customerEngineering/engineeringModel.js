@@ -17,7 +17,7 @@ function before(a,b){return microTime(a)&&microTime(b)&&a<b;}
 export function validate(s){const c=current(s),t=taskOf(c),f=c.form;
  if(c.unknown)return'上次提交结果尚未确定。只可查询原提交记录，不能换键或再次采用。';
  if(c.completed)return'本任务已经办理，原结果保存在历史中。不会重复生成第二笔事实。';
- if(s.role!==t.role)return'当前演示岗位没有本步办理职责。请由任务列明的责任岗办理；演示切换不授予真实权限。';
+ if(s.role!==t.role)return'当前核对岗位没有本步办理职责。请由任务列明的责任岗办理；核对切换不授予真实权限。';
  if(!c.read)return'请先查阅本任务的原件、当前版本和条件。查阅确认只表示本轮已看，不产生业务批准。';
  if(!isCalendarDate(f.businessDate)||!f.reason.trim()||f.reason.length>4000)return'请填写合法业务日期和本步办理原因。';
  if(['freeze','claim'].includes(t.action)){

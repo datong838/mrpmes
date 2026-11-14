@@ -1,0 +1,36 @@
+from pathlib import Path
+import json,gzip,hashlib,re
+from jsonschema import Draft202012Validator,FormatChecker
+root=Path.cwd();E=root/'docs/产品视觉交互设计/执行/任务队列/Q2/P08.02/具名LOCAL工程整包闭环/方法报告生命周期独立审查/首红修后';run=Path((E/'当前目录.txt').read_text());cat=json.loads((run/'完整运行依赖/docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/localEngineeringMethodRowCatalog.json').read_text())['tables'];canon=lambda x:json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'));sha=lambda x:hashlib.sha256(canon(x).encode()).hexdigest();checks=0;cases=[]
+for file in ['实际已收passed报告原件','实际缺SOP加错器具版混合报告原件','修订3实际passed报告原件']:
+ r=json.loads(gzip.decompress((run/(file+'.json.gz')).read_bytes()));v=r['validation'];c=r['checker'];report=v['report'];reg=r['registry'];schemaRows=reg['schemas']+c['schemas'];schemas={s['id']:s for s in schemaRows};
+ for s in schemaRows:Draft202012Validator.check_schema(s['schema_document']);assert s['schema_digest']==sha(s['schema_document']);checks+=2
+ for part in ['request','response','event']:
+  cmd=next(x for x in reg['commands'].values() if x['id']==r['head']['revision']['command_revision_id']) if part=='request' else reg['commands']['validate']
+  # Report record is validate, while its head revision source is draft/revise.
+  cmd=reg['commands']['validate'];Draft202012Validator(schemas[cmd[part+'_schema_id']]['schema_document'],format_checker=FormatChecker()).validate(r[part]);checks+=1
+ assert report['source_command_revision_id']==r['head']['revision']['command_revision_id'];assert report['target_schema_revision_id']==reg['commands']['publish']['request_schema_id'];assert report['schema_revision_id']==r['head']['revision']['schema_revision_id'];assert report['command_revision_id']==reg['commands']['publish']['id'];checks+=4
+ assert c['checker']['algorithm_revision_id']==c['algorithm']['id'];assert c['checker']['capture_schema_id']==c['algorithm']['input_schema_id'];assert c['checker']['result_schema_id']==c['algorithm']['output_schema_id'];checks+=3
+ impl=c['manifest']['implementation'];assert c['algorithm']['implementation_digest']==sha(impl);checks+=1
+ for f in impl['files']:
+  b=f['utf8Bytes'].encode();assert hashlib.sha256(b).hexdigest()==f['sha256'];rel=Path(f['path']).relative_to(root);assert (run/'完整运行依赖'/rel).read_bytes()==b;checks+=2
+ for schemaKey,body in [('capture_schema_id',v['capture']['capture_body']),('result_schema_id',v['outcome']['result_body'])]:Draft202012Validator(schemas[c['checker'][schemaKey]]['schema_document'],format_checker=FormatChecker()).validate(body);checks+=1
+ if v['outcome']['comparison_body'] is not None:Draft202012Validator(schemas[c['checker']['comparison_schema_id']]['schema_document'],format_checker=FormatChecker()).validate(v['outcome']['comparison_body']);checks+=1
+ sourceRows=v['capture']['capture_body']['sources'];subjects={s['id']:s for s in v['subjects']};assert len(subjects)==len(v['subjects']);checks+=1
+ for m in v['members']:
+  subject=subjects[m['subject_id']];projection=next(x for x in sourceRows if x['table']==subject['subject_kind'] and x['row']['id']==subject['object_id']);row=projection['row'];schema=c['sourceSchemas'][projection['table']];assert m['source_schema_id']==schema['id'];assert schemas[m['source_schema_id']]['schema_digest']==sha(schema['schema_document']);Draft202012Validator(schema['schema_document'],format_checker=FormatChecker()).validate(row);assert set(schema['schema_document']['required'])==set(col['name'] for col in cat[projection['table']]['columns']);assert schema['schema_document']['additionalProperties'] is False;assert m['observed_digest']==sha(row);assert m['report_id']==report['id'] and m['dependency_set_id']==v['set']['id'];checks+=7
+  assert (m['version_mode']=='mutable' and m['observed_version'] is not None and int(m['observed_version'])>0 and m['observed_digest'] is not None) or (m['version_mode']=='immutable' and m['observed_version'] is None and m['observed_digest'] is not None);checks+=1
+ for item in v['items']:
+  m=next(m for m in v['members'] if m['subject_id']==item['subject_id']);assert m['version_mode']=='mutable';assert item['subject_version']==m['observed_version'];assert item['source_digest']==m['observed_digest'];assert item['snapshot_id']==v['snapshot']['id'];checks+=4
+ for image in r['encodedRows']:
+  row=json.loads(image['canonicalRowBytes']);assert set(row)==set(c['name'] for c in cat[image['table']]['columns']);assert image['rowDigest']==sha(row);checks+=2
+ assert report['receipt_id']==r['receiptRow']['id']==v['outcome']['receipt_id'];assert report['dependency_snapshot_id']==v['snapshot']['id'];assert (report['draft_revision_id'],report['scope_digest'],report['content_digest'],report['schema_manifest_digest'])==(v['snapshot']['draft_revision_id'],v['snapshot']['scope_digest'],v['snapshot']['content_digest'],v['snapshot']['schema_manifest_digest']);checks+=3
+ assert report['started_at']<=report['completed_at']<report['expires_at'];assert v['outcome']['started_at']<=v['outcome']['completed_at'];checks+=2
+ o=v['outcome'];capture=v['capture'];assert o['outcome'] in ['passed','failed','incomplete'] and (o['outcome']=='incomplete' or o['comparison_body'] is not None);assert sum(o[k] is not None for k in ['comparison_schema_id','comparison_body','comparison_digest']) in [0,3];assert capture['report_kind']=='draft' and capture['draft_report_id']==report['id'] and capture['bundle_report_id'] is None and capture['draft_dependency_set_id']==v['set']['id'] and capture['bundle_dependency_set_id'] is None;assert o['capture_id']==capture['id'];assert o['result_digest']==sha(o['result_body']);assert capture['capture_digest']==sha(capture['capture_body']);assert capture['byte_size']==str(len(canon(capture['capture_body']).encode()));checks+=7
+ s=v['set'];assert s['report_id']==report['id'] and s['command_revision_id']==report['command_revision_id'];assert s['parameter_digest']==sha(s['parameters']);assert s['not_applicable_policy_id'] is None
+ if s['completeness']=='complete':assert s['member_count']==str(len(v['members'])) and s['set_digest'];assert capture['capture_state']=='complete' and capture['comparison_schema_id'] is not None and capture['comparison_digest'] is not None
+ else:assert s['completeness']=='incomplete' and s['member_count'] is None;assert report['outcome']=='incomplete' and o['comparison_body'] is None;assert capture['capture_state']=='incomplete'
+ checks+=5
+ for i,issue in enumerate(v['issues'],1):assert issue['issue_no']==i and issue['severity'] in ['blocking','warning','info'] and issue['report_id']==report['id'] and issue['checker_revision_id']==c['checker']['id'] and issue['dependency_set_id']==s['id'];checks+=1
+ cases.append({'file':file,'reportOutcome':report['outcome'],'sourceRows':len(sourceRows),'members':len(v['members']),'items':len(v['items']),'issues':len(v['issues']),'encodedRows':len(r['encodedRows'])})
+out={'scope':'independent standard schema, exact-row and selected original CHECK/composite-parent assertions for three actually issued private reports; no SQL execution or publication claim','passed':True,'checks':checks,'cases':cases};(run/'标准原生关联独立核对.json').write_text(json.dumps(out,ensure_ascii=False,indent=2));(run/'标准原生关联独立核对.py').write_text(Path('/tmp/method-report-standard.py').read_text());print(json.dumps(out,ensure_ascii=False))

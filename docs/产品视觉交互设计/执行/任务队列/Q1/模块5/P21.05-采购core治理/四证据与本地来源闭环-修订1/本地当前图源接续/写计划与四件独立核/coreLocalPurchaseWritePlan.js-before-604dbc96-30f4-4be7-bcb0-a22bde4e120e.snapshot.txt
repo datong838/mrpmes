@@ -1,0 +1,189 @@
+import authorCatalog from './corePurchaseAuthorCatalog.json' with { type: 'json' };
+import { coreCanonical, coreCopy } from './corePurchaseCodec.js';
+import { sha256 } from './localDigest.js';
+import { purchaseAuthorDigest } from './corePurchaseAuthorCodec.js';
+import { inspectPurchaseBusiness } from './corePurchaseBody.js';
+import { inspectPurchaseRoleSchema } from './corePurchaseRoleRegistry.js';
+import { inspectActualLocalAuthorityCurrentFrame, qualifyActualLocalAuthorityCurrentFrame } from './coreLocalAuthorityCurrentFrame.js';
+import { inspectActualLocalPurchaseReferenceSource, qualifyActualLocalPurchaseReferenceFrame, assertActualLocalPurchaseReferenceFrameAt } from './coreLocalPurchaseReferenceSource.js';
+import { inspectActualLocalPurchaseAuthorizationIssuer, assertActualLocalPurchaseAuthorizationAt } from './coreLocalPurchaseAuthorizationIssuer.js';
+import { LOCAL_PURCHASE_WRITE_CATALOG, LOCAL_PURCHASE_WRITE_TABLES, encodePurchasePhysical, assertPurchaseWriteRow, auditPurchaseWriteState } from './coreLocalPurchaseWriteCodec.js';
+
+const NS = 'LOCAL-PURCHASE-WRITE-PLAN.1', origins = new Set(), services = new WeakMap();
+const freeze = x => { if (x && typeof x === 'object') { Object.values(x).forEach(freeze); Object.freeze(x); } return x; };
+const hash = x => sha256(coreCanonical(x)), equal = (a, b) => coreCanonical(a) === coreCanonical(b);
+const must = (x, why) => { if (!x) throw Error(why); };
+const closed = (x, keys) => x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).sort().join('|') === [...keys].sort().join('|');
+const uuid = x => typeof x === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.exec(x)?.[0] === x;
+const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+must(hash(authorCatalog) === '82df996811a6e15ab15b0ef2b1453be3be566f014660af1714064ca0e2cec294', 'fixed_author_catalog_required');
+export const LOCAL_PURCHASE_WRITE_PROFILE = freeze({ namespace: NS, modelSHA256: LOCAL_PURCHASE_WRITE_CATALOG.modelSHA256,
+  actions: ['create', 'revise'], businessTables: ['domain_draft', 'domain_draft_revision', 'domain_draft_line', 'domain_draft_reference',
+    'business_subject', 'draft_reference_kind_mode', 'business_state_event', 'business_state_event_data'],
+  receiptTables: ['command_receipt', 'command_receipt_snapshot'], lateAssemblyTables: ['command_execution_binding', 'document', 'document_revision',
+    'command_result_document', 'command_result_document_data', 'outbox_event'],
+  lateAssembly: 'after_four_exact_originals; no execution self-reference inside write-plan body',
+  canonicalBinding: LOCAL_PURCHASE_WRITE_CATALOG.canonicalAdoption.bindingName,
+  initialState: 'new_empty_owned_LOCAL_namespace_only', nativeParentQualification: false,
+});
+function bytes(s) { must(typeof s === 'string' && s.length > 0 && /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.exec(s)?.[0] === s, 'canonical_base64_required');
+  const raw = atob(s); must(btoa(raw) === s, 'canonical_base64_required'); return Uint8Array.from(raw, c => c.charCodeAt(0)); }
+export function inspectActualLocalPurchaseWritePlan(service) { const s = services.get(service); must(s, 'actual_registered_write_plan_service_required'); return s.descriptor; }
+export function qualifyActualLocalPurchaseWritePlan(service, token) { const s = services.get(service); must(s, 'actual_registered_write_plan_service_required'); return s.qualify(token); }
+
+export async function openLocalPurchaseWritePlan({ signedConfiguration, trustedRootPublicKeySpkiBase64, expectedImplementationSHA256,
+  commonFrameService, referenceSource, authorizationIssuer, allocateId = () => crypto.randomUUID() }) {
+  const common = inspectActualLocalAuthorityCurrentFrame(commonFrameService), refs = inspectActualLocalPurchaseReferenceSource(referenceSource),
+    issuer = inspectActualLocalPurchaseAuthorizationIssuer(authorizationIssuer), e = freeze(coreCopy(signedConfiguration)), c = e.configuration;
+  must(closed(e, ['configuration', 'signatureBase64']) && closed(c, ['namespace', 'namespaceId', 'tenantId', 'implementationSHA256', 'profileDigest', 'modelSHA256',
+    'semanticNamespaceId', 'employmentNamespaceId', 'referenceNamespaceId', 'issuerNamespaceId', 'localSimulationOnly', 'enterpriseOwnershipVerified', 'productionExecutionAuthorized'])
+    && c.namespace === NS && uuid(c.namespaceId) && c.tenantId === common.tenantId && c.tenantId === refs.tenantId && c.tenantId === issuer.tenantId
+    && common.runtimeTrustRootSHA256 === sha256(trustedRootPublicKeySpkiBase64) && common.runtimeTrustRootSHA256 === refs.runtimeTrustRootSHA256
+    && common.runtimeTrustRootSHA256 === issuer.runtimeTrustRootSHA256 && c.semanticNamespaceId === common.semanticNamespaceId
+    && c.employmentNamespaceId === common.employmentNamespaceId && c.referenceNamespaceId === refs.namespaceId && c.issuerNamespaceId === issuer.issuerNamespaceId
+    && /^[0-9a-f]{64}$/u.exec(expectedImplementationSHA256)?.[0] === expectedImplementationSHA256 && c.implementationSHA256 === expectedImplementationSHA256
+    && c.profileDigest === hash(LOCAL_PURCHASE_WRITE_PROFILE) && c.modelSHA256 === LOCAL_PURCHASE_WRITE_CATALOG.modelSHA256
+    && c.localSimulationOnly === true && c.enterpriseOwnershipVerified === false && c.productionExecutionAuthorized === false, 'explicit_same_root_write_plan_adoption_required');
+  const root = await crypto.subtle.importKey('spki', bytes(trustedRootPublicKeySpkiBase64), { name: 'Ed25519' }, false, ['verify']);
+  must(await crypto.subtle.verify('Ed25519', root, bytes(e.signatureBase64), new TextEncoder().encode(coreCanonical(c))), 'write_plan_signature_invalid');
+  const origin = hash({ root: trustedRootPublicKeySpkiBase64, tenantId: c.tenantId, namespaceId: c.namespaceId.toLowerCase() });
+  must(!origins.has(origin), 'write_namespace_already_initialized'); origins.add(origin);
+  const used = new Set(), allocate = () => { const id = allocateId(); must(uuid(id) && !used.has(id.toLowerCase()), 'unique_write_plan_identity_required'); used.add(id.toLowerCase()); return id.toLowerCase(); };
+  const schemas = Object.fromEntries(['body', 'line'].map(role => { const schema = authorCatalog.entries[role + '.local.schema.json'].schema;
+    return [role, freeze({ id: allocate(), schemaCode: authorCatalog.schemaPins[role + 'Code'], schema, digest: hash(schema) })]; }));
+  let state = freeze(Object.fromEntries(LOCAL_PURCHASE_WRITE_TABLES.map(t => [t, []]))), stateEpoch = 0n, active = true;
+  const owners = new WeakMap(), stages = new WeakMap(), manager = Object.freeze({});
+  const owner = token => { const o = owners.get(token); must(active && o?.active, 'actual_active_write_owner_required'); return o; };
+  function qualify(saved) {
+    const final = qualifyActualLocalPurchaseReferenceFrame(referenceSource, saved.referenceFrame);
+    const ref = assertActualLocalPurchaseReferenceFrameAt(referenceSource, saved.referenceFrame, final.evaluatedAt, saved.commonDigest);
+    const auth = assertActualLocalPurchaseAuthorizationAt(authorizationIssuer, saved.authorizationOwner, saved.authorizationOriginal, final.evaluatedAt, saved.commonDigest);
+    const o = owner(saved.ownerToken);
+    must(o.epoch === saved.ownerEpoch && o.actorId === auth.body.actorId && auth.body.logicalRequestDigest === saved.logicalDigest
+      && ref.logicalRequestDigest === saved.logicalDigest && stateEpoch === saved.stateEpoch && final.validUntil > final.evaluatedAt,
+    'write_plan_owner_source_or_CAS_fence_changed');
+    return { evaluatedAt: final.evaluatedAt, validUntil: final.validUntil, ref, auth };
+  }
+  function prepare(ownerToken, input) {
+    const o = owner(ownerToken); must(input && closed(input, ['commonFrame', 'referenceFrame', 'authorizationOwner', 'authorizationOriginal', 'logicalRequest']), 'closed_private_write_inputs_required');
+    const logical = freeze(coreCopy(input.logicalRequest)), original = freeze(coreCopy(input.authorizationOriginal));
+    const commonRead = qualifyActualLocalAuthorityCurrentFrame(commonFrameService, input.commonFrame), observed = commonRead.observation;
+    must(o.actorId === observed.actorContext.actorId && equal(logical.identity, observed.parameters.entry)
+      && inspectPurchaseRoleSchema('urn:mrpmes:local-candidate:purchase-author-command:2:' + logical.action + '.logical', logical).status === 'shape_valid', 'exact_current_write_actor_and_L_required');
+    const saved = { ownerToken, ownerEpoch: o.epoch, stateEpoch, referenceFrame: input.referenceFrame, authorizationOwner: input.authorizationOwner,
+      authorizationOriginal: original, commonDigest: commonRead.observationDigest, logicalDigest: hash(logical) };
+    const first = qualify(saved), at = first.evaluatedAt, context = observed.actorContext;
+    const physicalL = encodePurchasePhysical(logical); must(physicalL.jsonbRepresentable, 'original_L_not_representable_in_161_JSONB');
+    const registration = observed.sets.policies.filter(r => r.sourceName === 'role_registry').map(r => JSON.parse(r.rowBytes));
+    must(registration.length === 1 && registration[0].schemas.length === 14 && registration[0].commands.length === 2, 'actual_exact_R14_registry_required');
+    const command = registration[0].commands.find(x => x.action === logical.action); must(command && equal(command.identity, logical.identity), 'actual_registered_command_required');
+    const publisherManifest = freeze({ namespace: 'LOCAL-PURCHASE-WRITER-PUBLISHER.1', writerNamespaceId: c.namespaceId,
+      adoption: e, roleRegistry: registration[0], contentSchemas: schemas, referenceSourceNamespaceId: refs.namespaceId,
+      modelSHA256: c.modelSHA256, canonicalBinding: LOCAL_PURCHASE_WRITE_CATALOG.canonicalAdoption.bindingName,
+      nativeParentQualification: false });
+    const analyzed = inspectPurchaseBusiness(logical.action, logical.originalBusiness);
+    must(analyzed.originalBusinessShapePassed && analyzed.candidateDraftProjection && analyzed.candidateDraftProjection.representationIssues.length === 0, 'exact_representable_purchase_B_required');
+    const T = analyzed.candidateDraftProjection.T;
+    const matching = state.domain_draft.filter(d => same(d.tenant_id, c.tenantId) && d.create_key === logical.idempotencyKey);
+    let oldHead = null, oldRevision = null, draftId, version, revisionNo;
+    if (logical.action === 'create') { must(matching.length === 0, 'actual_owned_creation_key_already_exists'); draftId = allocate(); version = '1'; revisionNo = 1; }
+    else {
+      const wanted = logical.originalBusiness.payload;
+      oldHead = state.domain_draft.find(d => same(d.id, wanted.draft.id));
+      oldRevision = state.domain_draft_revision.find(r => same(r.id, oldHead?.current_revision_id));
+      must(oldHead && oldRevision && same(oldHead.tenant_id, c.tenantId) && same(oldRevision.draft_id, oldHead.id)
+        && oldHead.state === 'draft' && oldHead.converted_receipt_id === null && oldHead.version === wanted.draft.expectedVersion
+        && oldRevision.content_digest === wanted.contentDigest, 'actual_owned_editable_draft_CAS_required');
+      draftId = oldHead.id; version = String(BigInt(oldHead.version) + 1n); revisionNo = oldRevision.revision_no + 1;
+    }
+    const revisionId = allocate(), receiptId = allocate(), snapshotId = allocate(), executionId = allocate(), eventId = allocate(), outboxId = allocate();
+    const documentIds = { business: { documentId: allocate(), revisionId: allocate(), typedId: allocate() }, source: { documentId: allocate(), revisionId: allocate(), typedId: allocate() } };
+    const lineIds = T.lines.map(() => allocate()), referenceIds = first.ref.references.map(() => allocate());
+    const logicalReferences = first.ref.references.map(({ path, lineKey, role, targetKind, referenceMode, objectId, expectedVersion }) => ({ path, lineKey, role, targetKind, referenceMode, objectId, expectedVersion }));
+    const lineProjections = T.lines.map(linePayload => ({ lineSchema: { code: authorCatalog.schemaPins.lineCode, digest: authorCatalog.schemaPins.lineDigest },
+      clientLineKey: linePayload.clientLineKey, lineKind: 'flat', linePayload }));
+    const content = { schemaPins: authorCatalog.schemaPins, tenantId: c.tenantId, legalEntityId: context.legalEntityId,
+      businessDate: logical.originalBusiness.businessDate, T, lines: lineProjections, references: logicalReferences };
+    const contentDigest = purchaseAuthorDigest('content', content);
+    const scope = { tenantId: c.tenantId, legalEntityId: context.legalEntityId, site: T.site, purposeCode: 'purchase.draft.author',
+      fieldPurposeContextDigest: first.auth.body.fieldPolicyDigest, authorizationContextDigest: original.contentDigest };
+    const scopeDigest = purchaseAuthorDigest('scope', scope), writes = [];
+    function write(table, row, before = null) { assertPurchaseWriteRow(table, row); writes.push(freeze({ table, operation: before === null ? 'insert' : 'update', before, after: row })); }
+    const actor = context.actorId, base = { tenant_id: c.tenantId, created_at: at }, audit = { ...base, created_by: actor };
+    const head = oldHead ? { ...oldHead, current_revision_id: revisionId, version } : { id: draftId, ...audit, draft_kind: 'purchase.request',
+      create_key: logical.idempotencyKey, creator_id: actor, current_revision_id: revisionId, version, state: 'draft', converted_receipt_id: null };
+    write('domain_draft', head, oldHead);
+    write('domain_draft_revision', { id: revisionId, ...audit, draft_id: draftId, revision_no: revisionNo, command_revision_id: command.commandRevisionId,
+      schema_revision_id: schemas.body.id, previous_revision_id: oldRevision?.id || null, payload: T, content_digest: contentDigest,
+      legal_entity_id: context.legalEntityId, business_date: logical.originalBusiness.businessDate });
+    T.lines.forEach((line, i) => write('domain_draft_line', { id: lineIds[i], ...audit, draft_revision_id: revisionId, client_line_key: line.clientLineKey,
+      line_no: i + 1, schema_revision_id: schemas.line.id, line_payload: line, line_digest: purchaseAuthorDigest('line', lineProjections[i]), line_kind: 'flat', parent_line_id: null, parent_line_kind: null }));
+    const needed = new Set(first.ref.references.map(r => r.subjectId.toLowerCase()));
+    for (const subject of first.ref.subjects.filter(s => needed.has(s.id.toLowerCase()))) {
+      const row = { id: subject.id, ...base, row_version: '1', subject_kind: subject.targetKind, object_id: subject.targetId };
+      const existing = state.business_subject.find(s => same(s.id, subject.id));
+      if (existing) must(existing.subject_kind === row.subject_kind && same(existing.object_id, row.object_id) && same(existing.tenant_id, row.tenant_id), 'actual_subject_identity_conflict');
+      else write('business_subject', row);
+    }
+    for (const reference of first.ref.references) if (!state.draft_reference_kind_mode.some(r => r.subject_kind === reference.targetKind && r.reference_mode === reference.referenceMode)
+      && !writes.some(w => w.table === 'draft_reference_kind_mode' && w.after.subject_kind === reference.targetKind && w.after.reference_mode === reference.referenceMode))
+      write('draft_reference_kind_mode', { id: allocate(), ...audit, subject_kind: reference.targetKind, reference_mode: reference.referenceMode,
+        version_column: reference.referenceMode === 'cas' ? 'row_version' : null, publisher_manifest_digest: hash(publisherManifest) });
+    first.ref.references.forEach((r, i) => write('domain_draft_reference', { id: referenceIds[i], ...audit, draft_revision_id: revisionId,
+      draft_line_id: r.lineKey === null ? null : lineIds[T.lines.findIndex(l => l.clientLineKey === r.lineKey)], reference_path: r.path,
+      reference_kind: r.role, subject_id: r.subjectId, expected_version: r.expectedVersion, purpose: 'purchase.draft.author', target_kind: r.targetKind,
+      reference_mode: r.referenceMode, content_schema_revision_id: null, content_digest: null }));
+    let draftSubject = state.business_subject.find(s => s.subject_kind === 'domain_draft' && same(s.object_id, draftId));
+    if (!draftSubject) { draftSubject = { id: allocate(), ...base, row_version: '1', subject_kind: 'domain_draft', object_id: draftId }; write('business_subject', draftSubject); }
+    write('business_state_event', { id: eventId, ...base, subject_id: draftSubject.id, sequence_no: version });
+    write('business_state_event_data', { id: eventId, ...base, row_version: '1', subject_id: draftSubject.id, sequence_no: version,
+      from_state: oldHead?.state || null, to_state: 'draft', actor_id: actor, occurred_at: at, reason: logical.originalBusiness.reason, receipt_id: receiptId });
+    const committedBusinessObjects = writes.filter(w => ['domain_draft', 'domain_draft_revision', 'domain_draft_line', 'domain_draft_reference'].includes(w.table))
+      .map(w => ({ objectType: w.table, objectKey: { tenant_id: c.tenantId, id: w.after.id }, versionKind: w.table === 'domain_draft' ? 'physical_column' : 'no_independent_version',
+        ...(w.table === 'domain_draft' ? { version, versionColumn: 'version' } : {}) }));
+    const result = { draftId, draftVersion: version, currentRevisionId: revisionId, contentDigest, formalObjectsCreated: false,
+      committedBusinessObjects, authorRevision: logical.authorRevision, action: logical.action, bodySchemaRevisionId: schemas.body.id,
+      lineSchemaRevisionId: schemas.line.id, scopeDigest };
+    const response = { schemaVersion: 'purchase-author.response.local.2', authorRevision: logical.authorRevision, action: logical.action, status: 'completed',
+      receipt: { receiptId, commandCode: logical.identity.command, idempotencyKey: logical.idempotencyKey, completedAt: at, replayed: false }, snapshotId, result };
+    must(inspectPurchaseRoleSchema(command.roles.response.schemaCode, response).status === 'shape_valid', 'exact_registered_original_R_required');
+    const physicalR = encodePurchasePhysical(response); must(physicalR.jsonbRepresentable, 'original_R_not_representable_in_JSONB');
+    write('command_receipt', { id: receiptId, ...base, row_version: '1', command_code: logical.identity.command, idempotency_key: logical.idempotencyKey,
+      payload_digest: physicalL.sha256, actor_id: actor, outcome: 'posted', completed_at: at });
+    write('command_receipt_snapshot', { id: snapshotId, ...audit, receipt_id: receiptId, command_revision_id: command.commandRevisionId,
+      command_code: logical.identity.command, idempotency_key: logical.idempotencyKey, payload_digest: physicalL.sha256, actor_id: actor,
+      receipt_outcome: 'posted', completed_at: at, request_schema_id: command.roles.logical.schemaRevisionId, response_schema_id: command.roles.response.schemaRevisionId,
+      canonicalization_code: 'mes.command-envelope.1', request_json: logical, response_json: response, response_digest: physicalR.sha256 });
+    const candidate = coreCopy(state);
+    for (const w of writes) {
+      if (w.operation === 'insert') candidate[w.table].push(w.after);
+      else { const i = candidate[w.table].findIndex(r => same(r.id, w.before.id)); must(i >= 0 && equal(candidate[w.table][i], w.before), 'actual_before_row_changed'); candidate[w.table][i] = w.after; }
+    }
+    const auditResult = auditPurchaseWriteState(candidate);
+    const final = qualify(saved); must(final.evaluatedAt === at, 'prepared_operation_time_changed_reprepare_without_effect');
+    const observation = freeze({ namespace: NS, namespaceId: c.namespaceId, tenantId: c.tenantId, actorId: actor, logicalRequest: logical,
+      logicalRequestDigest: saved.logicalDigest, physicalPayloadDigest: physicalL.sha256, commonObservationDigest: saved.commonDigest,
+      referenceObservationDigest: hash(first.ref), authorizationOriginal: original, stateEpoch: String(stateEpoch), preparedAt: at, validUntil: final.validUntil,
+      commonObservation: observed, referenceObservation: first.ref, authorizationBody: first.auth.body, currentOwnedState: state,
+      oldObservation: oldHead ? { draftId, expectedVersion: oldHead.version, currentRevisionId: oldRevision.id, fixedContentDigest: oldRevision.content_digest } : null,
+      writes, response, contentPreimage: content, scopePreimage: scope, registration: registration[0], contentSchemas: schemas, publisherManifest,
+      assembly: { receiptId, snapshotId, executionId, eventId, outboxId, documentIds, command, canonicalBinding: LOCAL_PURCHASE_WRITE_CATALOG.canonicalAdoption.bindingName,
+        lateTables: LOCAL_PURCHASE_WRITE_PROFILE.lateAssemblyTables }, audit: auditResult,
+      businessCommitted: false, lateAssemblyCompleted: false, nativeParentQualification: false,
+      localSimulationOnly: true, enterpriseOwnershipVerified: false, productionExecutionAuthorized: false });
+    const token = Object.freeze({}); stages.set(token, { ...saved, observation, candidate: freeze(candidate) });
+    return freeze({ token, observation });
+  }
+  const service = freeze({ host: { managementCapability: manager,
+    openOwner(actorId) { must(active && uuid(actorId), 'write_owner_actor_required'); const token = Object.freeze({}), id = allocate(); must(active, 'writer_closed_during_allocation'); owners.set(token, { id, actorId, epoch: 1n, active: true }); return token; },
+    closeOwner(token) { const o = owner(token); o.active = false; o.epoch++; },
+    close(handle) { must(handle === manager, 'actual_write_management_required'); active = false; },
+    inspect: () => freeze({ namespace: NS, namespaceId: c.namespaceId, stateEpoch: String(stateEpoch), rows: state, contentSchemas: schemas,
+      businessCommitted: stateEpoch > 0n, lateAssemblyCompleted: false, nativeParentQualification: false }),
+  }, reader: { prepare } });
+  services.set(service, { descriptor: freeze({ namespace: NS, namespaceId: c.namespaceId, tenantId: c.tenantId, runtimeTrustRootSHA256: common.runtimeTrustRootSHA256 }),
+    qualify(token) { const s = stages.get(token); must(s, 'actual_opaque_write_plan_required'); const current = qualify(s);
+      must(current.evaluatedAt === s.observation.preparedAt, 'write_plan_operation_time_changed');
+      return freeze({ observation: s.observation, observationDigest: hash(s.observation), evaluatedAt: current.evaluatedAt, validUntil: current.validUntil }); } });
+  return service;
+}

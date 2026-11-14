@@ -1,0 +1,18 @@
+# coding: utf-8
+from pathlib import Path
+import json,gzip,hashlib
+from jsonschema import Draft202012Validator,FormatChecker
+root=Path('/Users/ddt/work/projects/aiagent/mrpmes');base=root/'docs/产品视觉交互设计/执行/任务队列/Q2/P08.02/具名LOCAL工程整包闭环/质量成员具名方法接续读源/特性主源完整读取候选';run=Path((base/'独立源码副本/当前目录.txt').read_text());proof=json.loads(gzip.decompress((run/'已收当前完整proof.json.gz').read_bytes()));historical=json.loads(gzip.decompress((run/'历史完整proof.json.gz').read_bytes()));birth=proof['birth'];reg=proof['registry'];checks=[]
+def ok(name,value):
+ if not value:raise AssertionError(name)
+ checks.append(name)
+def dg(v):return hashlib.sha256(json.dumps(v,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+for key,slot in [('request','request_schema_id'),('response','response_schema_id'),('event','event_schema_id')]:
+ schema=next(s['schema_document']for s in reg['schemas']if s['id']==reg['commandRow'][slot]);ok('registered_'+key,not list(Draft202012Validator(schema,format_checker=FormatChecker()).iter_errors(birth[key])))
+ok('complete_request_digest',dg(birth['request'])==birth['requestDigest']);ok('same_registered_command',birth['request']['command']==reg['commandRow']['command_code']);ok('response_real_root',birth['response']['result']['characteristicId']==proof['characteristicId']==proof['row']['id']);ok('event_same_receipt',birth['event']['receiptId']==birth['response']['receipt']['id']);ok('registry_exact_birth_bytes',reg==birth['registry'])
+for s in reg['schemas']:ok('schema_digest_'+s['id'],dg(s['schema_document'])==s['schema_digest'])
+model=json.loads((root/'docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json').read_text());table=model['tables'][50];ok('actual_table50',table['name']=='quality_characteristic');ok('full_11column_set',set(proof['row'])=={c['name']for c in table['columns']});row=proof['row'];ok('native_master_allowed_kind',row['value_kind']in ['numeric','text','boolean']);ok('native_master_status',row['status']=='active');ok('native_positive_CAS',int(row['row_version'])>=1);ok('native_actual_uom_FK',proof['unitObservation']['row']['id']==row['uom_id']and proof['unitObservation']['row']['tenant_id']==row['tenant_id']);ok('current_birth_vs_historical_qualification',proof['current']is True and historical['current']is False);ok('immutable_birth_identical_after_source_CAS',proof['birth']==historical['birth']);ok('history_only_same_root',all(x['row']['id']==proof['characteristicId']for x in historical['history']));ok('no_287_or_fake_approval',proof['birth']['characteristicRevision']is None and proof['birth']['approval']is None);ok('root_source_definition_hash',dg(proof['sourceDefinition']['body'])==proof['qualification']['sourceContentDigest']);ok('consumption_digest',dg({k:v for k,v in proof['consumption'].items()if k!='digest'})==proof['consumption']['digest']);ok('birth_digest',dg(proof['birth'])==proof['consumption']['birthDigest']);ok('qualification_digest',dg(proof['qualification'])==proof['consumption']['qualificationDigest'])
+idx=[]
+for f in run.glob('*.json.gz'):
+ data=f.read_bytes();raw=gzip.decompress(data);idx.append({'path':str(f),'gzipBytes':len(data),'gzipSha256':hashlib.sha256(data).hexdigest(),'rawBytes':len(raw),'rawSha256':hashlib.sha256(raw).hexdigest()})
+(run/'实现者标准形状与字节自测.json').write_text(json.dumps({'role':'implementation author checks, not independent review','checks':len(checks),'allPass':True,'cases':checks,'originals':idx,'scope':'registered B/R/E, complete native50 row, selected actual UOM and source codec; no enterprise IAM/SQL or full source chain claim'},ensure_ascii=False,indent=2));(run/'实现者标准形状与字节自测.py').write_text(Path(__file__).read_text());print({'checks':len(checks),'allPass':True})

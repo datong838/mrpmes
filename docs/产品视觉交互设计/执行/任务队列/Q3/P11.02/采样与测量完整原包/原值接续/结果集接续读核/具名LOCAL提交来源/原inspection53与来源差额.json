@@ -1,0 +1,428 @@
+{
+  "source": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+  "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "pointer": "/tables/53",
+  "original": {
+    "name": "inspection",
+    "domain": "库存质量",
+    "title": "检验单",
+    "grain": "批次一次检验事件",
+    "legacy_tables": [
+      "qaItemRecorder",
+      "zjlcd"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "稳定技术主键",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "所属企业/租户",
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "创建时间",
+        "ref": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "最近更新时间；不可变记录不更新",
+        "ref": ""
+      },
+      {
+        "name": "row_version",
+        "type": "bigint",
+        "nullable": false,
+        "default_sql": "1",
+        "description": "并发版本，修改时加一",
+        "ref": ""
+      },
+      {
+        "name": "site_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "工厂",
+        "ref": "site"
+      },
+      {
+        "name": "inspection_no",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "检验号",
+        "ref": ""
+      },
+      {
+        "name": "lot_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "检验批次",
+        "ref": "material_lot"
+      },
+      {
+        "name": "report_line_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "报工来源",
+        "ref": "production_report_line"
+      },
+      {
+        "name": "plan_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "方案",
+        "ref": "quality_plan_revision"
+      },
+      {
+        "name": "inspected_at",
+        "type": "timestamptz",
+        "nullable": true,
+        "default_sql": null,
+        "description": "实际检验完成时刻；待检为空，不用登记时间冒充",
+        "ref": ""
+      },
+      {
+        "name": "inspector_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "实际检验责任人；未完成为空，任务指派与操作账号另记",
+        "ref": "employee"
+      },
+      {
+        "name": "status",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": "'draft'",
+        "description": "draft/submitted/reviewed/cancelled",
+        "ref": ""
+      },
+      {
+        "name": "decision",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": "'pending'",
+        "description": "pending/accepted/hold/rejected",
+        "ref": ""
+      },
+      {
+        "name": "current_result_set_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "本任务当前不可变结果集合",
+        "ref": "quality_result_set_revision"
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "site_id",
+        "inspection_no"
+      ],
+      [
+        "tenant_id",
+        "lot_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "lot_id",
+        "plan_revision_id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "plan_revision_id"
+      ]
+    ],
+    "rules": "判定必须满足必检项及版本标准；临时项目保留定义快照，不能自动合格。",
+    "indexes": [
+      [
+        "tenant_id",
+        "lot_id"
+      ],
+      [
+        "tenant_id",
+        "report_line_id"
+      ],
+      [
+        "tenant_id",
+        "plan_revision_id"
+      ],
+      [
+        "tenant_id",
+        "inspector_id"
+      ],
+      [
+        "tenant_id",
+        "current_result_set_revision_id"
+      ]
+    ],
+    "nulls_not_distinct_uniques": [],
+    "check_constraints": [
+      {
+        "columns": [
+          "row_version"
+        ],
+        "expression": "row_version >= 1",
+        "meaning": "并发版本正数"
+      },
+      {
+        "columns": [
+          "status"
+        ],
+        "expression": "status IN ('draft', 'submitted', 'reviewed', 'cancelled')",
+        "meaning": "受限状态或类别值"
+      },
+      {
+        "columns": [
+          "decision"
+        ],
+        "expression": "decision IN ('pending', 'accepted', 'hold', 'rejected')",
+        "meaning": "受限状态或类别值"
+      }
+    ],
+    "partial_unique_indexes": [],
+    "origin": "v0.3",
+    "record_kind": "业务单据或关系",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "site_id"
+        ],
+        "target": "site",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "lot_id"
+        ],
+        "target": "material_lot",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "report_line_id"
+        ],
+        "target": "production_report_line",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "plan_revision_id"
+        ],
+        "target": "quality_plan_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "inspector_id"
+        ],
+        "target": "employee",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "id",
+          "current_result_set_revision_id"
+        ],
+        "target": "quality_result_set_revision",
+        "target_columns": [
+          "tenant_id",
+          "inspection_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    ],
+    "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+    "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null
+  },
+  "localSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:local:mrpmes:p11-02:submit-material-source.1:inspection-row-local",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "tenant_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "created_at": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+      },
+      "updated_at": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
+      },
+      "row_version": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,18}$"
+      },
+      "site_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "inspection_no": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "lot_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "report_line_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "plan_revision_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "inspected_at": {
+        "type": "null"
+      },
+      "inspector_id": {
+        "type": "null"
+      },
+      "status": {
+        "const": "draft"
+      },
+      "decision": {
+        "const": "pending"
+      },
+      "current_result_set_revision_id": {
+        "type": "null"
+      }
+    },
+    "required": [
+      "id",
+      "tenant_id",
+      "created_at",
+      "updated_at",
+      "row_version",
+      "site_id",
+      "inspection_no",
+      "lot_id",
+      "report_line_id",
+      "plan_revision_id",
+      "inspected_at",
+      "inspector_id",
+      "status",
+      "decision",
+      "current_result_set_revision_id"
+    ]
+  },
+  "rules": [
+    "15列全部显式声明，NULL不是缺省；审核新LOCAL namespace，不冒e90历史。",
+    "row_version只是初始声明，不是第二当前CAS。",
+    "initial history only this namespace; allTenantResultHistoryComplete=false.",
+    "所有UUID需活源或显式新LOCAL材料输入；不分配input/result UUID。"
+  ],
+  "full161FKVerified": false,
+  "sourceCurrentQualityCAS": false
+}

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as spec from '../../交互原型/src/domains/productSpecification/specDraftSessionModel.js';
+globalThis.crypto ||= webcrypto;
+let session=await spec.initialSpecDraftSession('metal');const reader=spec.createSpecEngineeringReader(session),seen=[];
+assert.equal(spec.subscribeSpecEngineeringInvalidation({...reader},()=>{}),null);
+const stop=spec.subscribeSpecEngineeringInvalidation(reader,()=>seen.push(spec.readSpecEngineeringSource(reader).state));assert.equal(typeof stop,'function');
+session=spec.setSpecDraftSource(session,'stale');assert.deepEqual(seen,['source_changed']);assert.equal(spec.subscribeSpecEngineeringInvalidation(reader,()=>{}),null);
+session=spec.setSpecDraftSource(session,'current');assert.deepEqual(seen,['source_changed','unsaved']);session=spec.setSpecDraftAuthority(session,{reader:false});assert.equal(seen.at(-1),'denied');
+assert.equal(spec.subscribeSpecEngineeringInvalidation(reader,()=>{}),null);session=spec.setSpecDraftAuthority(session,{reader:true});assert.equal(seen.at(-1),'unsaved');
+stop();stop();session=spec.setSpecDraftSource(session,'stale');assert.equal(seen.length,4);
+console.log('PASS: actual synthetic spec owner authority/source notifications, clone rejection and unsubscribe; no submitted revision');

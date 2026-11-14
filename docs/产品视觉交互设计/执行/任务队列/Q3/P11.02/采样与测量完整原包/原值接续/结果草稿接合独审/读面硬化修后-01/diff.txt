@@ -1,0 +1,74 @@
+--- 5fb.first
++++ 670.hardened
+@@ -1,6 +1,7 @@
+ import {types} from 'node:util';
+ import * as D from '../resultDeclarationSource.mjs';
+ import * as R from '../receivedMeasurementOriginals.v2.mjs';
++import * as P from '../measurementPhysicalReader.v3.mjs';
+ import {assembleResultDraft} from '../结果集接续读核/resultDraftAssembler.mjs';
+ import {parseBirthJSON} from '../../离线候选/本地出生内容/physicalBirthCodec.mjs';
+ import * as ActualRoot from '../../离线候选/本地测量工作单元3/physicalMeasurementUnit.mjs';
+@@ -19,9 +20,19 @@
+ export function createResultDraftPreviewController({prefix,Root}){
+   must(Root===ActualRoot&&prefix.resultCandidateBridge&&prefix.resultDeclarationSource?.ready,'actual retained result sources required');
+   const bridge=prefix.resultCandidateBridge,decl=prefix.resultDeclarationSource,reception=prefix.retainedFixedMethodReception;
+-  let revision='0',role='reader',notice='',compiled=null,observed=null,lastDeclaration=null;
++  const physicalReader=reception.physicalReader,anchor=P.readMeasurementPhysicalContext(physicalReader);
++  P.verifyMeasurementPhysicalContext(physicalReader,anchor);
++  const actualHead=Root.readLocalBornHead(prefix.state,anchor.birthCommandKey);Root.verifyLocalBornHead(prefix.state,actualHead);
++  must(actualHead.aggregate.inspection.id===anchor.inspectionId&&actualHead.aggregate.collection.id===anchor.collectionId&&actualHead.aggregate.attempt.id===anchor.attemptId,'actual retained Root parent required');
++  R.readReceivedMeasurementSchemas(reception.receiver.owner);
++  R.inspectReceivedMeasurementRuntime(reception.receiver.authority);
++  let revision='0',role='reader',notice='',compiled=null,observed=null,lastDeclaration=null,lastDeclarationAttemptKey=null;
+   function purpose(name){return name==='responsible'?'declare_missing':name==='inspector'?'inspect_result_draft':'read_result_declarations';}
+-  function actor(name){const p=purpose(name),reader=decl.readers[p];return D.readResultDeclarationContext(reader,p);}
++  function actor(name){
++    const p=purpose(name),reader=decl.readers[p],context=D.readResultDeclarationContext(reader,p);
++    must(context.tenantId===anchor.tenantId&&context.siteId===anchor.siteId&&context.inspectionId===anchor.inspectionId&&context.attemptId===anchor.attemptId,'current responsibility purpose belongs to a different physical root');
++    return context;
++  }
+   function metadata(frame){
+     const sources=[...new Set(frame.physical.facts.flatMap(f=>f.coverage.map(c=>c.criterionSourceId)))];
+     const labels=new Map(frame.labels.map(x=>[x.pieceId,x.label]));
+@@ -30,6 +41,22 @@
+   function read(){
+     try{
+       const frame=bridge.read();observed=frame;
++      const physical=P.readMeasurementPhysicalContext(physicalReader);P.verifyMeasurementPhysicalContext(physicalReader,physical);
++      must(JSON.stringify(physical)===JSON.stringify(frame.physical),'candidate display cannot replace the genuine current physical context');
++      actor('reader');
++      const counts=R.inspectReceivedMeasurementRuntime(reception.receiver.authority);
++      must(!counts.pending&&frame.originalPackets.length===counts.inputCount&&frame.originalPackets.length===counts.receiptCount&&frame.originalPackets.length===counts.sourceKeyCount&&new Set(frame.originalPackets.map(p=>p.key)).size===frame.originalPackets.length,'complete actual retained R2 counts required');
++      for(const packet of frame.originalPackets){
++        must(typeof packet.key==='string','actual candidate operation key required');
++        const fresh=R.readReceivedMeasurementByKey(reception.receiver.owner,packet.key);
++        must(fresh.status==='completed'&&JSON.stringify(fresh)===JSON.stringify(packet),'displayed candidate cannot substitute an unregistered original or receipt');
++        must(fresh.original.tenantId===physical.tenantId&&fresh.original.siteId===physical.siteId&&fresh.original.sourceChecks.every(x=>x.physical.inspectionId===physical.inspectionId&&x.physical.collectionId===physical.collectionId&&x.physical.attemptId===physical.attemptId),'candidate original physical parent mismatch');
++      }
++      const actualDirectory=D.readResultDeclarationDirectory(decl.readers.read_result_declarations);
++      must(JSON.stringify(actualDirectory)===JSON.stringify(frame.directory),'displayed missing/identity/policy directory must be the actual declaration source');
++      const localCharacteristic=reception.method.bodies.characteristic;
++      const characteristic={id:localCharacteristic.characteristicId,revisionId:localCharacteristic.characteristicRevisionId,valueKind:localCharacteristic.valueKind,numberDomain:localCharacteristic.numberDomain,uomId:localCharacteristic.uomId};
++      must(JSON.stringify(characteristic)===JSON.stringify(frame.characteristic),'current explicit characteristic source required; no inferred numeric domain');
+       if(compiled&&compiled.sourceRevision!==frame.revision){
+         compiled=freeze({...compiled,sourceCurrent:false,currentlyUsable:false,stale:true});
+         notice='来源或缺测声明目录已变化；旧草稿仅供回看，须沿当前来源重新核对。';
+@@ -46,7 +73,9 @@
+         must(person&&responsibleRole,'missing original responsibility source unavailable');
+         return{id:d.id,pieceId:f.pieceId,item:copy(item),declaredBy:person.body.displayName,roleName:responsibleRole.body.name};
+       });
+-      return freeze({version:V,revision,sourceRevision:frame.revision,readable:true,restricted:false,role,roleAvailable,pieces:metadata(frame),candidates,missingOriginals,responsibility,inspector,notice,lastDeclaration:copy(lastDeclaration),compiled:copy(compiled),boundary:{completeThisRetainedR2Namespace:true,allExternalCandidatesComplete:false,initialResultHistoryProven:false,submissionInputCreated:false,inspectionSubmitAllowed:false,resultSetSubmitted:false,qualityReleaseAllowed:false,newLOCALResponsibilityPolicy:true,enterpriseIAM:false},remainingSourceGates:['本次初始结果集及前选择完整历史尚待独立来源','完整跨来源候选与选用政策及批准尚待核对','当前u22请求与旧u21规范输入须具名映射','submit专用准入、规范输入、writer与完整B/R尚未形成']});
++      const found=lastDeclarationAttemptKey?frame.directory.missingOriginals.find(d=>d.receipt.key===lastDeclarationAttemptKey):null;
++      const declarationLookup=lastDeclarationAttemptKey?{key:lastDeclarationAttemptKey,state:found?'completed':'not_found',...(found?{inputId:found.id,receiptId:found.receipt.id}:{})}:null;
++      return freeze({version:V,revision,sourceRevision:frame.revision,readable:true,restricted:false,role,roleAvailable,pieces:metadata(frame),candidates,missingOriginals,responsibility,inspector,notice,lastDeclaration:copy(lastDeclaration),declarationLookup,compiled:copy(compiled),boundary:{completeThisRetainedR2Namespace:true,trustedRetainedTupleOnly:true,arbitraryOwnerAuthorityPairProven:false,allExternalCandidatesComplete:false,initialResultHistoryProven:false,submissionInputCreated:false,inspectionSubmitAllowed:false,resultSetSubmitted:false,qualityReleaseAllowed:false,newLOCALResponsibilityPolicy:true,enterpriseIAM:false},remainingSourceGates:['本次初始结果集及前选择完整历史尚待独立来源','完整跨来源候选与选用政策及批准尚待核对','当前u22请求与旧u21规范输入须具名映射','submit专用准入、规范输入、writer与完整B/R尚未形成']});
+     }catch{
+       observed=null;compiled=null;
+       return freeze({version:V,revision,readable:false,restricted:true,role,notice:'当前来源不可读或候选全集尚未闭合。保留原资料，恢复对应来源资格后重新读取。',compiled:null});
+@@ -71,6 +100,7 @@
+       }else if(command.type==='declareMissing'){
+         must(role==='responsible','请先显式切换缺测声明责任岗');
+         must(text(command.key,128)&&typeof command.json==='string','stable declaration key and exact JSON required');
++        lastDeclarationAttemptKey=command.key;
+         const input=parseBirthJSON(command.json);closed(input,['pieceId','reasonCode','reason','attemptedAt','clientObservationKey','sampleNo']);
+         const fact=frame.physical.facts.find(f=>f.pieceId===input.pieceId);
+         must(fact&&!fact.physicalSourceEligible,'此准备流程只为当前两件待核物理来源登记明确缺测声明');

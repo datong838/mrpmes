@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {initial,reducer,problem} from './executionModel.js';
+let s=initial();const send=a=>(s=reducer(s,a));const c=()=>s.cases[s.selected];const edit=patch=>send({type:'EDIT',patch});const read=()=>send({type:'READ',value:true});
+read();send({type:'COMMIT'});assert.equal(c().holds.length,3);assert.equal(c().history.length,1);
+edit({action:'phase',phase:'production',time:'2026-10-26T10:00',clear:['AUX'],proofs:[]});read();send({type:'COMMIT'});assert.equal(c().history.length,1);assert.match(c().error,/证据/);
+edit({clear:['M08'],proofs:['M08']});read();assert.match(problem(c()),/必需资源/);edit({clear:['AUX'],proofs:['AUX']});read();send({type:'COMMIT'});assert.equal(c().holds.length,2);assert.equal(c().result.continuedHoldCount,2);assert.equal(c().result.clearedHoldCount,1);assert.equal(c().history.length,2);
+edit({action:'finish',time:'2026-10-26T09:30'});read();assert.match(problem(c()),/晚于/);
+edit({time:'2026-10-26T11:00'});read();send({type:'COMMIT'});assert.equal(c().ended,true);assert.equal(c().holds.length,2);assert.equal(c().result.activeHoldCount,2);const frozen=c().history;send({type:'COMMIT'});assert.equal(c().history,frozen);
+send({type:'SELECT',id:'unknown'});read();send({type:'COMMIT'});assert.equal(c().execution,null);assert.equal(c().history.length,0);assert.match(c().error,/原key/);send({type:'QUERY'});assert.equal(c().execution,null);
+send({type:'SELECT',id:'blocked'});edit({action:'phase',phase:'hold',time:'2026-10-26T10:00'});read();send({type:'COMMIT'});assert.equal(c().phase,'hold');edit({phase:'production',time:'2026-10-26T11:00'});read();send({type:'COMMIT'});assert.equal(c().phase,'hold');assert.match(c().error,/资格/);
+send({type:'SELECT',id:'late'});read();send({type:'COMMIT'});assert.equal(c().ended,true);assert.equal(c().result.activeHoldCount,3);
+send({type:'SELECT',id:'normal'});const previous=c().history;read();send({type:'RESET_REVIEW'});assert.equal(c().read,false);assert.equal(c().history,previous);assert.equal(c().holds.length,2);
+console.log('SHOP01 finite checks passed: exact holds, evidence, chronology, unknown, prospective qualification, historical end and review reset');

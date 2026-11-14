@@ -1,0 +1,58 @@
+{
+  "scope": "independent exact source extraction, not field-description inference",
+  "source": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+  "sourceSha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "tablePointer": "/tables/47",
+  "checks": [
+    {
+      "pointer": "/tables/47/check_constraints/4",
+      "expressionPointer": "/tables/47/check_constraints/4/expression",
+      "columns": [
+        "fulfilled_qty",
+        "reserved_qty",
+        "reservation_basis",
+        "initial_piece_count"
+      ],
+      "expression": "fulfilled_qty>=0 AND fulfilled_qty<=reserved_qty AND (((reservation_basis IS NULL OR reservation_basis='native') AND reserved_qty>0) OR (reservation_basis IS NOT NULL AND reservation_basis='piece' AND reserved_qty>=0 AND initial_piece_count IS NOT NULL AND initial_piece_count>0))",
+      "meaning": "预留数量边界"
+    },
+    {
+      "pointer": "/tables/47/check_constraints/6",
+      "expressionPointer": "/tables/47/check_constraints/6/expression",
+      "columns": [
+        "initial_piece_count",
+        "fulfilled_piece_count",
+        "released_piece_count",
+        "released_qty"
+      ],
+      "expression": "num_nonnulls(initial_piece_count,fulfilled_piece_count,released_piece_count,released_qty) IN (0,4)",
+      "meaning": "旧桥接全NULL或两维全部完整"
+    },
+    {
+      "pointer": "/tables/47/check_constraints/7",
+      "expressionPointer": "/tables/47/check_constraints/7/expression",
+      "columns": [
+        "initial_piece_count",
+        "fulfilled_piece_count",
+        "released_piece_count",
+        "released_qty",
+        "uom_id",
+        "reserved_qty",
+        "fulfilled_qty",
+        "status"
+      ],
+      "expression": "initial_piece_count IS NULL OR (uom_id IS NOT NULL AND initial_piece_count>0 AND fulfilled_piece_count>=0 AND released_piece_count>=0 AND fulfilled_piece_count::numeric+released_piece_count<=initial_piece_count AND released_qty>=0 AND fulfilled_qty+released_qty<=reserved_qty AND ((status='active' AND (fulfilled_piece_count::numeric+released_piece_count<initial_piece_count OR fulfilled_qty+released_qty<reserved_qty)) OR (status='fulfilled' AND fulfilled_piece_count=initial_piece_count AND fulfilled_qty=reserved_qty AND released_piece_count=0 AND released_qty=0) OR (status='released' AND fulfilled_piece_count::numeric+released_piece_count=initial_piece_count AND fulfilled_qty+released_qty=reserved_qty AND (released_piece_count>0 OR released_qty>0))))",
+      "meaning": "完整双维主预算及关闭，不改旧全NULL状态"
+    },
+    {
+      "pointer": "/tables/47/check_constraints/9",
+      "expressionPointer": "/tables/47/check_constraints/9/expression",
+      "expression": "reservation_basis IS NULL OR reservation_basis IN ('native','piece')",
+      "columns": [
+        "reservation_basis"
+      ]
+    }
+  ],
+  "inference": "Current native reservation uses reservation_basis=native; quantity is not permitted by the exact IN CHECK. Legacy NULL is structurally allowed under the separate positive native guard but is not automatically accepted as known current native provenance. Piece basis requires actual positive initial piece budget. This extraction does not authorize rewriting issued historical source bytes or treating old quantity seed as DB-valid.",
+  "relatedFaultSource": "subcontractAuxNativeLineage.js:134 quantity literal rejected valid native and accepted invalid quantity; report independent-results.json carries actual paired counterexamples."
+}

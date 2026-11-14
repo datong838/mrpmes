@@ -1,0 +1,322 @@
+{
+  "candidateId": "Q2-ORDER-LONGVALUE-A.design.1",
+  "issueId": "Q2-ORDER-TYPED-PHYSICAL-LENGTH-001",
+  "status": "minimal_design_candidate_for_review_not_adopted_or_executed",
+  "purpose": "保原两订单合同完整1..2000码点及原值身份；当前161与原Schema只读",
+  "sourcePins": [
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/native489/contracts/future139.entry.bundle.schema.json",
+      "sha256": "aa431decc89abee23b765bf43c376747dc5678e321169757c3a8aec96532179c"
+    },
+    {
+      "path": "docs/产品视觉交互设计/执行/任务队列/总负责人独立审查/Q2/订单长度差异统筹/准确影响与提案准备.md",
+      "sha256": "62de5b55cb13dce752bcd8f49d6a26c9de85c427fa91f2e624e1a6f505a26c3b"
+    }
+  ],
+  "physicalModelChanged": false,
+  "nativeSchemaChanged": false,
+  "sqlExecuted": false,
+  "databaseOrWriterQualified": false,
+  "choice": {
+    "primary": "A：直接扩完整值列，值身份小索引与短生产FK镜像分责",
+    "fallback": "B：若完整准入字符串不能由PG text/JSONB表示，另具名无损字节原文载体/codec与关系设计；未实现，不以编码或hash冒旧列原值",
+    "notChosen": "不默收紧原native2000，不截断、不trim/NFC/大小写归一化，不新增客户号唯一"
+  },
+  "columnChanges": [
+    {
+      "pointer": "/tables/278/columns/5",
+      "table": "domain_draft_line",
+      "column": "client_line_key",
+      "old": "varchar(128) NOT NULL",
+      "candidate": "varchar(2000) NOT NULL",
+      "logicalValue": "完整原稳定行键",
+      "newRawLayoutRequired": true
+    },
+    {
+      "pointer": "/tables/24/columns/8",
+      "table": "sales_order",
+      "column": "customer_order_no",
+      "old": "varchar(200) NULL",
+      "candidate": "varchar(2000) NULL",
+      "logicalValue": "完整原客户来源号",
+      "newRequestStillRequired": true,
+      "historicalNullNotConvertedToEmpty": true,
+      "newUniqueConstraint": false
+    }
+  ],
+  "keyValueIdentity": {
+    "newCandidateSymbol": "draft_line_key_value",
+    "tableNumberAndRuntimeUUIDs": "unassigned; proposal only",
+    "columns": {
+      "id": "uuid PK",
+      "tenant_id": "uuid NOT NULL; actual tenant FK",
+      "full_value": "varchar(2000) NOT NULL, immutable exact original text",
+      "value_digest": "bytea NOT NULL; CHECK octet_length(value_digest)=32; 非唯一bucket"
+    },
+    "identityMeaning": "字符串完整值身份，不是草稿行身份；不同parent/草稿/修订不得因同valueId合并line",
+    "exactEquality": "不trim、不Unicode归一化、不fold case；候选UTF8+确定性C等值，部署encoding/collation及旧等值规则必须另核",
+    "interningInvariant": "同tenant完整相等原值恰一valueId；hash碰撞的不同原值允许不同valueId，必须全文比较",
+    "concurrencyCandidate": "所有insert/update/import/recovery通过同固定DB guard，在事务隔离SERIALIZABLE下执行bucket+全值查询/插入、处理serialization retry；不可只依客户端或hash UNIQUE。若改用锁方案须单列锁顺序/快照/并发实证",
+    "crossRowGuard": "新278.key_value_id与行原全文必须逐字相同；跨行依赖不用CHECK假实现，需受准DB constraint trigger/固定过程及DML权限，字典值不允许改名或原地改值，删除RESTRICT；所有入口统一",
+    "implementationNotYetProven": true,
+    "routing": "与domain_draft_line同tenant业务分片及事务边界；不靠跨分片客户端锁守唯一"
+  },
+  "constraintMapping": {
+    "unchanged278UniqueIndices": [
+      0,
+      1,
+      3,
+      4,
+      5,
+      7
+    ],
+    "oldUnique2": {
+      "original": [
+        "tenant_id",
+        "draft_revision_id",
+        "parent_line_id",
+        "client_line_key"
+      ],
+      "candidatePhysical": [
+        "tenant_id",
+        "draft_revision_id",
+        "parent_line_id",
+        "client_line_key_value_id"
+      ],
+      "exactSemanticsConditionalOn": "DB强制完整值intern唯一及行原文=valueId原文；不得用任意UUID代换后宣称全值唯一"
+    },
+    "rootNull": {
+      "original": [
+        "tenant_id",
+        "draft_revision_id",
+        "parent_line_id",
+        "client_line_key"
+      ],
+      "candidatePhysical": [
+        "tenant_id",
+        "draft_revision_id",
+        "parent_line_id",
+        "client_line_key_value_id"
+      ],
+      "nullsNotDistinct": true,
+      "otherParentSameKeyStillPermitted": true
+    },
+    "oldUnique6": {
+      "original": [
+        "tenant_id",
+        "id",
+        "draft_revision_id",
+        "client_line_key",
+        "schema_revision_id",
+        "line_digest"
+      ],
+      "logicalUniqueness": "同id PK蕴含该全六元组唯一；原全文关系断言保留",
+      "physicalFullKeyBtree": "不保留并声称可容全部2000；若保留它则宽索引问题未解",
+      "replacementFor642Target": [
+        "tenant_id",
+        "id",
+        "draft_revision_id",
+        "client_line_key_fk128",
+        "schema_revision_id",
+        "line_digest"
+      ]
+    }
+  },
+  "production642": {
+    "policy": "保原production分支<=128，不放宽为订单source；原长生产输入是否另有债由本域合同另核，非本案自动许可",
+    "newParentMirror": {
+      "symbol": "domain_draft_line.client_line_key_fk128",
+      "candidateType": "varchar(128) NULL, generated/stored or equally strong row-local invariant",
+      "definition": "按PG字符计数，当完整client_line_key<=128时逐字复制同值，否则NULL；绝不截断/hash/短别名",
+      "overLimitMeaning": "不可由642非空原key引用，不等丢失原2000值"
+    },
+    "nativeFKChange": {
+      "pointer": "/tables/642/foreign_keys/3",
+      "old": {
+        "columns": [
+          "tenant_id",
+          "source_draft_line_id",
+          "source_draft_revision_id",
+          "client_line_key",
+          "source_schema_revision_id",
+          "source_line_digest"
+        ],
+        "target": "domain_draft_line",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "draft_revision_id",
+          "client_line_key",
+          "schema_revision_id",
+          "line_digest"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      "candidateTargetColumns": [
+        "tenant_id",
+        "id",
+        "draft_revision_id",
+        "client_line_key_fk128",
+        "schema_revision_id",
+        "line_digest"
+      ],
+      "childColumnsRemain": [
+        "tenant_id",
+        "source_draft_line_id",
+        "source_draft_revision_id",
+        "client_line_key",
+        "source_schema_revision_id",
+        "source_line_digest"
+      ],
+      "semanticProof": "有效生产完整元组非NULL：mirror非NULL蕴含parent完整值<=128且逐字等于mirror；故child key仍须等完整parent key，同tenant/id/revision/Schema/digest仍原六元闭合。长订单parent mirrorNULL不得借该consumer成为production",
+      "nullMatchingAndCurrentNotNullGuards": "原规则逐项保留，不因新mirrorNULL制造MATCH SIMPLE跳过"
+    },
+    "unchanged": {
+      "childKeyType": "varchar(128)",
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "conversion_id",
+          "source_draft_line_id"
+        ],
+        [
+          "tenant_id",
+          "conversion_id",
+          "client_line_key"
+        ]
+      ],
+      "indexes": [
+        [
+          "tenant_id",
+          "production_order_id"
+        ],
+        [
+          "tenant_id",
+          "conversion_id",
+          "source_draft_revision_id",
+          "formal_subject_id",
+          "approval_binding_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        [
+          "tenant_id",
+          "formal_subject_id",
+          "production_order_id"
+        ],
+        [
+          "tenant_id",
+          "source_draft_line_id",
+          "source_draft_revision_id",
+          "client_line_key",
+          "source_schema_revision_id",
+          "source_line_digest"
+        ],
+        [
+          "tenant_id",
+          "order_allocation_id",
+          "production_order_id",
+          "sales_order_line_id"
+        ],
+        [
+          "tenant_id",
+          "sales_order_line_id"
+        ],
+        [
+          "tenant_id",
+          "approval_binding_id",
+          "source_draft_revision_id",
+          "command_revision_id"
+        ],
+        [
+          "tenant_id",
+          "source_schema_revision_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "command_revision_id"
+        ],
+        [
+          "tenant_id",
+          "release_policy_revision_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ]
+      ],
+      "productionKindAndSourceGuards": true
+    },
+    "other20IncomingFKs": "不按同名列改宽；UUID/修订/parent/kind等原目标与约束全保，详独立矩阵"
+  },
+  "consumerAndCodec": {
+    "newModelAndRawLayout": "独立新候选指纹；所有required source/layout/Schema/decoder显式新登记或兼容证据，不贴旧SHA",
+    "logicalBAndPreimage": "完整原字符串与原codec职责保留，若仅物理容器/小索引变更，不能据此改原B/R/event/line_digest；实际等价要按原codec核",
+    "draftWriter": "先真实intern完整值并闭合value FK与全文校验，同事务创建全部真实draft lines；不能仅JSON归档/首500行或假future ID",
+    "revise": "原key/父/来源保持；删除/替换留去向，同层和跨修订守卫保留，不能新token当新来源",
+    "materialize": "真实draft_line_id/revision转换；lineMappings返回原完整2000 key，不返token/mirror/hash；全line+terms同事务、原key unknown lookup/原R不二次出生",
+    "customerRead": "SAL-03 F426-cf7b4725c8da及product511 fields18等实际source必须无损读回完整customer_order_no；不是order_no",
+    "legacyWriter": "任何依原raw长度/ON CONFLICT四列/六元FK定义的旧writer或consumer未有新准确适配即拒新layout，不能静默跑旧路径"
+  },
+  "migrationAndRollback": {
+    "before": "核部署版本、encoding/collation/block/index/opclass、现存行/违规值、全部writer/权限与源；先建独立采用/兼容计划",
+    "data": "既有短字符串原值/身份不变；为其创建真实valueId及exact mirror，逐行校验后才切新small unique/FK/guard；原B/R/event/签名/旧源原件只读",
+    "atomicCutover": "所有新增约束validated且old/new关系双向核后一次切版本；不留无唯一/无FK空窗",
+    "rollback": "出现>128/200值后不能窄列截断回滚；保原全文及不可变关系，冻结新写/保新可读布局，按已采用反向迁移恢复；备份/重放/unknown另实证"
+  },
+  "representationBoundary": {
+    "known": "原两字段形状只min1/max2000，未单列NUL禁项；PG18 text/JSONB有额外表示约束",
+    "notClaimed": "字段形状允许NUL不等该完整B经全部领域规则已准；未找到本案已采用字符域收紧，不自行增加",
+    "candidateAQualification": "只扩varchar并不能据此证明覆盖所有typed字符串。须准确原codec/业务准入字符域与PG表示一致，或采用B的完整字节载体/新物理codec；原不具表示域不截断/换hash，不宣称物理出生",
+    "noFurtherExpansionInCurrentMainline": true
+  },
+  "officialTechnicalReferences": [
+    {
+      "url": "https://www.postgresql.org/docs/18/btree.html",
+      "claim": "索引项约受1/3页限制，适用时压缩后计算；不能凭varchar2000保证可建"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/18/indexes-unique.html",
+      "claim": "unique由B-tree支撑；NULLS NOT DISTINCT使NULL按相等处理"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/18/ddl-constraints.html",
+      "claim": "FK须实际目标PK/unique/非partial唯一索引；跨行关系不以CHECK假实现"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/18/datatype-json.html",
+      "claim": "jsonb拒NUL，字符表示及处理约束不能靠JSON归档绕过"
+    },
+    {
+      "url": "https://www.postgresql.org/docs/18/transaction-iso.html",
+      "claim": "SERIALIZABLE需完整事务及重试；本候选未做PG并发实测"
+    }
+  ],
+  "adoptionGates": [
+    "所有28当前源pin/21入向FK及实际Schema/codec职责",
+    "2000 ASCII/非BMP、129/201与2001边界、同前128后缀不同、全值重复/root NULL/不同parent",
+    "故意同digest不同全文与并发首次intern，所有DML/恢复/import入口不能绕exact guard",
+    "642短值6元正例、同ID错key/Schema/digest与长订单冒production反例",
+    ">500完整物化/冻结分页、原key unknown/旧短B-R字节、SAL03完整读回",
+    "实际PG8KB等部署参数和最坏索引/TOAST/DDL/锁/回滚测证；当前未做"
+  ],
+  "next": "供根评审最小候选与真实缺口，不关闭原长值物化；本模块优先回采购七源/actor与办理闭环"
+}

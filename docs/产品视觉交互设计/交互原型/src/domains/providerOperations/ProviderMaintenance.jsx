@@ -6,7 +6,7 @@ export default function ProviderMaintenance({onBack,onExplain}) {
  const [tab,setTab]=useState('periods');
  const chooseTab=value=>setTab(value);
  return <div className="ops-maintenance">
-  <div className="ops-heading"><div><button className="ops-back" onClick={onBack}><ArrowLeft/>返回任务首页</button><h1>维护与续维护</h1><p>示例客户 · 合同范围与服务期间分别核对</p></div><span className="ops-status">起算依据待确认</span></div>
+  <div className="ops-heading"><div><button className="ops-back" onClick={onBack}><ArrowLeft/>返回任务首页</button><h1>维护与续维护</h1><p>对照客户 · 合同范围与服务期间分别核对</p></div><span className="ops-status">起算依据待确认</span></div>
   <div className="ops-maintenance-summary">
    <section className="ops-card"><span className="ops-kicker">安装 / 实施收费口径</span><strong>¥300,000</strong><p>包含首年维护</p><small>具体交付内容按确认合同范围</small></section>
    <section className="ops-card"><span className="ops-kicker">第二年起维护口径</span><strong>¥10,000<span> / 年</span></strong><p>按实际服务期间核对</p><small>当前不产生应收、收款或续期结果</small></section>

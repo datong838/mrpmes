@@ -1,0 +1,14 @@
+--- docs/产品视觉交互设计/执行/任务队列/Q4/P13.02/辅料实返与待核补核任务/D-AUX-NATIVE-RESERVATION-OBS-001/独立源账复核/after-fix-reviewed-source.js
++++ docs/产品视觉交互设计/交互原型/src/domains/subcontracting/subcontractAuxNativeReservationSource.js
+@@ -115,4 +115,10 @@
+  function inspectBalance(reference){try{return atomic(()=>{const result=inspectBalanceCurrent(reference);environment();return result;});}catch(e){return{state:'incomplete',errors:[e.message],heldNative:null,qualifiedHeldNative:null};}}
+  const reserveProducer=register('producer','actual-native-reserve-genesis',reserve),producer=register('producer','actual-native-reserve-successors',transition),queryProgram=register('query','complete-native-history-pages',query),observer=register('observer','current-native-budget-and-portions',collectObservation),balanceQueryProgram=register('query','complete-balance-reservation-set',observeBalance);
+- return{reserve,transition,observe,inspect,observeBalance,inspectBalance,prepare,recheck,readOriginal:read,registry:()=>copy([...revisions.values()]),currentRaw:reservationId=>{environment();return copy(rows.get(reservationId)??null);},currentRows:()=>{environment();return copy([...rows.values()]);},currentEpoch:()=>epoch};
++ // Only the enclosing private owner retains these checkpoint capabilities. Its
++ // global identity allocator and physical ledger must join the same checkpoint.
++ // Opaque approval tickets are never cloned; restored documents/current heads
++ // still have to satisfy the full live read before any old ticket is accepted.
++ function snapshot(){need(!busy,'原子源内不可截取外层checkpoint');return copy({docs,rows,histories,keys,epoch,ids:[...ids]});}
++ function restore(state){need(!busy,'原子源内不可恢复外层checkpoint');const s=copy(state);docs=s.docs;rows=s.rows;histories=s.histories;keys=s.keys;epoch=s.epoch;ids.clear();s.ids.forEach(v=>ids.add(v));}
++ return{reserve,transition,observe,inspect,observeBalance,inspectBalance,prepare,recheck,readOriginal:read,registry:()=>copy([...revisions.values()]),currentRaw:reservationId=>{environment();return copy(rows.get(reservationId)??null);},currentRows:()=>{environment();return copy([...rows.values()]);},currentEpoch:()=>epoch,snapshot,restore};
+ }

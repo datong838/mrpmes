@@ -1,0 +1,53 @@
+// Explicit initial bank+cash+FX content composition. This does not establish a
+// live database/source watermark or authorize a private writer.
+import {canonical,digest,freeze} from '../payrollCalculation/payrollExact.mjs';
+import {verifyLocalReconciliationSourceContent} from './reconciliationSources.mjs';
+import {verifyLocalCashSupplementContent} from './reconciliationCashSource.mjs';
+import {verifyLocalFxSupplementContent} from './reconciliationFxSource.mjs';
+import {assertCashSourceRow} from './reconciliationCashTables.mjs';
+import {collectReconciliationBudgetContent} from './reconciliationBudget.mjs';
+const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+const copy=x=>structuredClone(x),same=(a,b)=>canonical(a)===canonical(b);
+const typed={payments:'payment',valuations:'payment_valuation_snapshot',bankEvents:'payment_bank_event',lines:'payment_counterparty_line',revisions:'payment_counterparty_line_revision',initialReceipts:'command_receipt',initialApprovals:'approval_instance',subjects:'business_subject',cashVaults:'cash_vault',cashCustodies:'cash_vault_custody_event',cashMovements:'cash_account_movement',fxRates:'fx_rate_revision'};
+export async function composeLocalPayrollInitialContent(input){
+ const x=freeze(copy(input));if(!same(Object.keys(x).sort(),['origin','base','baseDocuments','cash','cashDocuments','fx','fxDocuments'].sort()))throw Error('联合初始来源必须显式原父及三套完整来源/原件');
+ const exact=(value,keys)=>value&&same(Object.keys(value).sort(),keys.slice().sort());
+ const baseKeys=['profileCode','fixtureKey','sourceOnlyNotCurrentHeads','scope','policy','policyRevisionId','accounts','bankAccountProjection','payments','valuations','bankEvents','lines','revisions','initialReceipts','initialReceiptEvidence','initialApprovals','initialApprovalBindings','subjects','payrollAllocations','financialDocuments','allocationValuations','purposeAttributions','settlementAllocations','settlementReversals','useScopes','useEvents','otherConsumers','selections','newClearingApprovalGranted','nativeSourceUsedGatesPassed','formalBankOrIssuerIssued'];
+ const cashKeys=['profileCode','fixtureKey','modelSha256','parentBaseScope','parentPublishedReader','siteProjection','policyRevisionId','sourceOnlyNotCurrentHeads','sourceAuthorityEstablished','newClearingApprovalGranted','formalSignatureVerified','formalIssuerIssued','balanceStatus','paymentEvidenceCashReceiptMapping','payments','valuations','cashVaults','cashCustodies','cashMovements','lines','revisions','initialReceipts','initialReceiptEvidence','subjects','cashReceipts','payrollAllocations','financialDocuments','allocationValuations','settlementAllocations','settlementReversals','useScopes','useEvents','otherConsumers','purposeAttributions','approvedOpenings','approvedBalanceCuts','policy','scope'];
+ if(!exact(x.base,baseKeys)||!exact(x.cash,cashKeys))throw Error('联合来源只接受具名profile准确顶层，未知元数据不作语义根');
+ await verifyLocalReconciliationSourceContent(x.base,x.origin,x.baseDocuments);
+ await verifyLocalCashSupplementContent(x.cash,x.origin,x.base,x.baseDocuments,x.cashDocuments);
+ await verifyLocalFxSupplementContent(x.fx,x.origin,x.base,x.baseDocuments,x.fxDocuments);
+ const data=copy(x.base);
+ for(const k of ['payments','valuations','lines','revisions','initialReceipts','subjects','initialReceiptEvidence'])data[k].push(...copy(x.cash[k]));
+ for(const k of ['cashVaults','cashCustodies','cashMovements','cashReceipts'])data[k]=copy(x.cash[k]);
+ for(const k of ['payments','valuations','bankEvents','lines','revisions','initialReceipts','initialApprovals','subjects','initialReceiptEvidence','initialApprovalBindings'])data[k].push(...copy(x.fx[k]));
+ data.fxRates=copy(x.fx.fxRates);data.fxBankAccountProjections=copy(x.fx.bankAccountProjections);data.cashInitialSourceScope=copy(x.cash.scope);data.cashInitialPolicy=copy(x.cash.policy);data.cashSourceProfile=x.cash.profileCode;data.fxInitialSourceScope=copy(x.fx.scope);data.fxInitialPolicy=copy(x.fx.policy);data.fxSourceProfile=x.fx.profileCode;data.legalEntityProjection=copy(x.fx.legalEntityProjection);
+ const maps={};for(const[k,table]of Object.entries(typed)){if(!Array.isArray(data[k]))throw Error('联合来源缺具名实体集合 '+k);const ids=new Set();for(const row of data[k]){assertCashSourceRow(table,row);if(ids.has(row.id))throw Error('联合来源同表PK碰撞 '+k);ids.add(row.id);}maps[k]=ids;}
+ const unique=(rows,keys,label)=>{const seen=new Set();for(const r of rows){const key=canonical(keys.map(k=>r[k]));if(seen.has(key))throw Error('联合来源自然键碰撞 '+label);seen.add(key);}};
+ for(const [k,keys]of [['payments',['tenant_id','source_namespace','source_event_key']],['payments',['tenant_id','direction','payment_no']],['valuations',['tenant_id','payment_id','revision_no']],['bankEvents',['tenant_id','event_namespace','event_key']],['lines',['tenant_id','source_namespace','source_event_key','source_line_key']],['revisions',['tenant_id','line_id','revision_no']],['cashMovements',['tenant_id','cash_vault_id','source_event_key']],['fxRates',['tenant_id','source_digest']],['fxRates',['tenant_id','source_kind','source_key']]])unique(data[k],keys,k);
+ const accounts=[{id:x.base.bankAccountProjection.id,tenantId:x.base.bankAccountProjection.tenant_id,legalEntityId:x.base.bankAccountProjection.legal_entity_id,currencyCode:x.base.bankAccountProjection.currency_code},...copy(x.fx.bankAccountProjections)];
+ unique(accounts,['id'],'bank account identity projection');for(const p of data.payments.filter(p=>p.method==='bank')){const a=accounts.find(a=>a.id===p.bank_account_id);if(!a||a.tenantId!==p.tenant_id||a.legalEntityId!==p.legal_entity_id||a.currencyCode!==p.currency_code)throw Error('联合来源银行款未核同账户法人币投影');}
+ const documents=[...copy(x.baseDocuments),...copy(x.cashDocuments),...copy(x.fxDocuments)],documentIds=new Set();for(const d of documents){if(!same(Object.keys(d).sort(),['reference','codec','localSchemaRole','formalIssuerIssued','body'].sort())||!exact(d.reference,['documentRevisionId','schemaRevisionId','digest'])||!uuid(d.reference.documentRevisionId)||!uuid(d.reference.schemaRevisionId)||documentIds.has(d.reference.documentRevisionId))throw Error('联合来源文档封套/跨源身份碰撞');documentIds.add(d.reference.documentRevisionId);}
+ for(const row of [...data.initialReceipts,...data.initialApprovals])if(documentIds.has(row.id))throw Error('文档ID不能冒联合初始回执/批准实体');
+ // Only supported semantic fields are edges. An enumerated ID or an unknown
+ // metadata DocRef must never make its own orphan document reachable.
+ const own=new Map(documents.map(d=>[d.reference.documentRevisionId,d])),external=new Map(x.origin.original.effect.documents.map(d=>[d.reference.documentRevisionId,d])),reached=new Set(),pending=[];
+ const visit=(id,ref=null,schemaId=null,bodyDigest=null)=>{if(id===null||id===undefined)return;const d=own.get(id)??external.get(id);if(!d||ref&&(!exact(ref,['documentRevisionId','schemaRevisionId','digest'])||!same(ref,d.reference))||schemaId&&schemaId!==d.reference.schemaRevisionId||bodyDigest&&bodyDigest!==d.reference.digest)throw Error('联合引用完整身份未解析');if(own.has(id)&&!reached.has(id)){reached.add(id);pending.push(id);}};
+ const full=ref=>{if(!ref)throw Error('联合语义引用缺失');visit(ref.documentRevisionId,ref);};
+ const rows=source=>{for(const key of ['bankEvents','lines','revisions','payrollAllocations','cashVaults','cashCustodies','cashMovements']){if(!source[key])continue;for(const row of source[key]){for(const prefix of ['source','resolution','payment_evidence','conversion'])if(row[prefix+'_document_revision_id'])visit(row[prefix+'_document_revision_id'],null,row[prefix+'_schema_revision_id'],row[prefix+'_digest']);for(const key of ['bank_statement_document_revision_id','evidence_revision_id','creation_evidence_revision_id','count_evidence_revision_id','old_confirmation_revision_id','new_confirmation_revision_id','watermark_document_revision_id'])if(row[key])visit(row[key]);}}};
+ for(const source of [x.base,x.cash,x.fx]){full(source.scope);full(source.policy);for(const r of source.initialReceiptEvidence)full(r.source);for(const r of source.initialApprovalBindings??[])full(r.source);rows(source);}
+ for(const r of x.cash.cashReceipts){full(r.source);full(r.paymentEvidence.cashReceipt);full(r.paymentEvidence.beneficiaryProof);}
+ for(const r of x.fx.conversions)full(r.conversion.conversion);
+ const roleEdges={
+  'PAYROLL-RECONCILE-LOCAL161.1':{initial_scope:[],policy:[],bank_statement:[],beneficiary:['bankStatement'],line_resolution:['beneficiaryProof','sourceStatement'],conversion:[],initial_receipt:[],prior_allocation_authority:['originalPublicationPaidExplanation'],payment_evidence:['bankEvent.evidence','bankStatement','beneficiaryProof']},
+  'PAYROLL-CASH-SOURCE-LOCAL161.1':{policy:[],fixture_fact:[],vault_creation:[],custody_confirmation:[],custody_watermark:[],employee_receipt:[],movement_evidence:[],beneficiary_identity:[],cash_receipt_aggregate:['signedReceipt','actualCashMovementEvidence','beneficiaryIdentityEvidence'],line_resolution:['sourceReceipt','beneficiaryProof'],scope:['parentBaseScope']},
+  'PAYROLL-FX-SOURCE-LOCAL161.1':{policy:[],rate_source:[],rate_approval:['policy','rateSource'],rate_snapshot:['source','approval','policy'],initial_fact:[],bank_statement:[],beneficiary:['bankStatement'],line_resolution:['beneficiaryProof','sourceStatement'],conversion:['paymentSource','rateSnapshot'],scope:['parentBaseScope']}
+ };
+ while(pending.length){const d=own.get(pending.pop()),profile=d.codec.slice(0,-(d.localSchemaRole.length+1)),paths=roleEdges[profile]?.[d.localSchemaRole];if(!paths)throw Error('联合引用角色缺具名语义边');for(const path of paths)full(path.split('.').reduce((v,k)=>v?.[k],d.body));}
+ if(reached.size!==documents.length)throw Error('联合来源存在未被实际语义引用的孤立文档');
+
+ const initialBudgets=data.payments.map(p=>collectReconciliationBudgetContent(data,p.id));
+ const composition={profileCode:'PAYROLL-INITIAL-COMPOSITION-LOCAL161.1',parentPublishedReader:copy(x.origin.reader),baseScope:copy(x.base.scope),cashScope:copy(x.cash.scope),fxScope:copy(x.fx.scope),collectionIds:Object.fromEntries(Object.keys(typed).map(k=>[k,data[k].map(r=>r.id)])),documentIds:[...documentIds],declaredInitialCompositionVerified:true,semanticReferenceClosureVerified:true,liveSourceCompletenessEstablished:false,sourceAuthorityEstablished:false,currentWriterAuthorized:false,fullPhysicalFKClosureEstablished:false};
+ return freeze({composition,compositionDigest:await digest(composition),data,documents,initialBudgets,contentOnly:true,doesNotGrantExecution:true});
+}

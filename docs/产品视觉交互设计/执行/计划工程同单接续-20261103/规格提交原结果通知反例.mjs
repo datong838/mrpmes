@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as spec from '../../交互原型/src/domains/productSpecification/specDraftSessionModel.js';
+globalThis.crypto ||= webcrypto;
+const ready=s=>spec.confirmSpecDraftInput(spec.markSpecDraftSourcesRead(s),true);
+let s=await spec.initialSpecDraftSession(),reader=spec.createSpecEngineeringReader(s),events=[];
+const stop=spec.subscribeSpecEngineeringInvalidation(reader,()=>{const v=spec.readSpecEngineeringSource(reader);events.push({state:v.state,version:v.head?.version??null});});assert.equal(typeof stop,'function');
+s=await spec.submitSpecDraft(ready(s));assert.ok(s.draft,s.error);assert.deepEqual(events,[{state:'current_received',version:'1'}]);const first=spec.readSpecEngineeringSource(reader);
+s=spec.updateSpecDraftInput(s,{delivery:'unknown'});s=await spec.submitSpecDraft(ready(s));assert.ok(s.unknown,s.error);assert.deepEqual(events.at(-1),{state:'pending_original',version:null});assert.equal(spec.readSpecEngineeringSource(reader,{revisionId:first.head.revision}).state,'fixed_received');
+s=spec.readSpecDraftOriginal(s);assert.equal(s.unknown,null);assert.deepEqual(events.at(-1),{state:'current_received',version:'2'});stop();stop();s=spec.setSpecDraftSource(s,'stale');assert.equal(events.length,3);
+console.log('PASS: actual synthetic spec save, unknown original recovery and notifications; old fixed revision preserved');

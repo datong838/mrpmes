@@ -1,0 +1,166 @@
+{
+  "registrationMap": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/finalReview517/P3-数据库复杂度与技术边界/对象目录最小差异与27宽引用审查517.json",
+    "sha256": "e101782cb032797fa613d30d728afbbbf21860a62a4971ace07043b4674b0f04",
+    "pointer": "/typedRegistrationMap/369",
+    "definition": {
+      "subjectKind": "payroll_employee_statement",
+      "oldSlot": "payroll_employee_statement_id",
+      "targetTable": "payroll_employee_statement",
+      "targetObjectColumn": "id",
+      "oldSlotShape": {
+        "name": "payroll_employee_statement_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "349：实际员工工资责任单；受准有限角色才可解析，不自动授予操作",
+        "ref": "payroll_employee_statement"
+      },
+      "oldForeignKeyIndex": 370,
+      "newDirectoryIdentity": [
+        "tenant_id",
+        "subject_kind",
+        "object_id"
+      ],
+      "registrationPredicate": "真实领域writer在同一tenant/shard事务核payroll_employee_statement.id=object_id；只允许本kind实际repo，不允许用户输入表名/SQL；原领域其余FK/守恒/状态/批准独立保持。",
+      "notDatabaseDynamicForeignKey": true,
+      "actualTargetLifecycleMetadata": {
+        "record_kind": "独立新MES来源实体",
+        "deletion_policy": "历史引用保留，禁止级联删除真实事实",
+        "mutation_policy": "不可变已提交事实；仅通过真实反向/新修订解释历史"
+      },
+      "registeredLifecycle": "一旦登记，不物理删该真实领域身份；不可变历史按原保留/反向，主数据按原停用，草稿按原cancel/withdraw/合法状态事件；目录映射不删不重定向，不新设通用注销API。原明确政策缺失不能猜可删。",
+      "unregisteredCleanup": "仅原领域本已允许且保留/法定/其它真实FK无阻的未登记对象可清理；与注册writer共锁真实领域父，再查tenant/kind/object自然键与引用完整集；未知或注册已存在则不删。",
+      "concurrentReferenceWriter": "注册、引用新增及受控清理共同沿真实领域父/既有根与固定锁序，锁后新语句核目录自然键/真实父及当前资格；只锁目录不等锁实体，不能先查空后跨事务删除。不可变父只作真实锚，不造推进CAS，也不按390表扩390根。",
+      "orphanControlLimit": "禁止通用DML/常规DELETE是权限与writer约束，不冒目录到实体仍有数据库直接FK；管理员维护越过协议仍可能造孤儿，恢复检查不能取代即时注册/删除协议。"
+    }
+  },
+  "subjectNode": {
+    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+    "pointer": "/tables/233",
+    "definition": {
+      "name": "business_subject",
+      "title": "受控类型化对象目录",
+      "domain": "文档平台",
+      "grain": "一真实领域对象的稳定身份目录，一tenant/kind/object全时间一行",
+      "legacy_tables": [],
+      "record_kind": "对象身份",
+      "origin": "U19新增",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定UUID；领域服务生成，不依赖数据库默认",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务端登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "目录身份记录实际正版本；仅保真实观察及归档语义，正式身份不重定向、不授业务可推进CAS；本方案不增加状态转移。",
+          "ref": ""
+        },
+        {
+          "name": "subject_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定产品类型码，varchar(64)；受准领域writer按静态kind→实际领域repo映射核真实性；格式CHECK不证明类型已注册或目标存在。",
+          "ref": ""
+        },
+        {
+          "name": "object_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实领域对象主键值；同tenant与subject_kind构成全时间自然身份。不是表名/任意JSON/未来ID；目标存在与类型由真实领域writer同事务核。",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "tenant_id",
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "subject_kind",
+          "object_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "subject_kind"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "subject_kind",
+          "object_id"
+        ]
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version>0",
+          "meaning": "真实正版本仅作身份观察；业务当前CAS回实际领域根"
+        },
+        {
+          "columns": [
+            "subject_kind"
+          ],
+          "expression": "subject_kind ~ '^[a-z][a-z0-9_]{0,63}$'",
+          "meaning": "类型码格式；合法产品类型与真实目标存在不靠此CHECK证明"
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "rules": "只由实际领域writer与真实对象同一事务创建/复用；用户、AI、导入、通用PATCH均无任意目录注册权。目录不是事实账本或权限许可。",
+      "mutation_policy": "tenant/id/subject_kind/object_id/created_at登记后不变；不能retarget或按目标状态推进目录版本。实际业务状态和CAS沿真实领域对象/控制头。",
+      "deletion_policy": "普通业务角色不DELETE目录和已注册领域对象；领域正式对象保持原不删/停用/反向政策。目录被引用DB仍限制删除；真实目标删除防孤儿由现有受控领域清理writer及同父锁核验，不谎称动态FK。"
+    }
+  },
+  "scope": "Explicit LOCAL initial historical approval uses a distinct directory ID whose real object is the immutable original statement. No new directory registration or current clearing approval/issuer asserted."
+}

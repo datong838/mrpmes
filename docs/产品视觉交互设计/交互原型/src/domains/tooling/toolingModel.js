@@ -1,8 +1,8 @@
 export const caseDefinitions = [
-  { id: "new", title: "新模具：定义到首次资格", code: "DEMO-M-401", note: "先形成真实定义；发布只到待资格。首次验收、保管接收和现场资源准入分别办理。" },
-  { id: "missing", title: "试模/保证缺源，记录负结论", code: "DEMO-M-402", note: "原检验可核，试模和保证依据未齐。可保真实负结论，不把缺项当已合格。" },
-  { id: "maintenance", title: "维修后复验，恢复资格另办", code: "DEMO-M-403", note: "复验引用同原maintenance/current event；accept即使accepted也不直接restore或清占用。" },
-  { id: "unknown", title: "原验收提交未知", code: "DEMO-M-404", note: "固定原mold.accept、输入、basis和key，只核原回执，不再验收一次补结果。" }
+  { id: "new", title: "新模具资料登记与验收", code: "M-2026-401", note: "先登记模具资料，再办理首次验收与保管交接。" },
+  { id: "missing", title: "试模资料不齐，等待补充", code: "M-2026-402", note: "试模和保证资料尚未齐全，需补充后继续验收。" },
+  { id: "maintenance", title: "维修后的模具复验", code: "M-2026-403", note: "查看维修记录并办理复验，恢复使用资格另行确认。" },
+  { id: "unknown", title: "验收提交结果待确认", code: "M-2026-404", note: "核对原验收记录的处理结果，避免重复提交。" }
 ];
 export const roles = [{ id: "master", name: "林工 · 另授模具主数据" }, { id: "publisher", name: "周工 · 另授定义发布" }, { id: "technical", name: "王工 · 获权技术验收" }];
 export const route = [
@@ -14,7 +14,7 @@ export const route = [
 ];
 function makeCase(id) {
   const existing = id !== "new";
-  return { id, role: id === "new" ? "master" : "technical", form: { code: caseDefinitions.find((x) => x.id === id).code, cavityCount: existing ? "2" : "", item: "bound", owner: "none", receivedOn: "", reason: "依据原图纸及身份记录登记，不把资产定义当技术资格。" }, draft: null, publication: existing ? { id: caseDefinitions.find((x) => x.id === id).code, definition: "DEMO-DEFINITION-v3", effect: "definition_only", technicalGranted: false } : null, assetState: id === "maintenance" ? "repair" : "pending_qualification", objectVersion: id === "new" ? null : "3", acceptForm: { decision: "accepted", scope: "supported", reason: "按原检验、试模、保证与真实资格依据核本次技术结论。" }, acceptance: null, history: [], sourceRead: false, confirmation: null, unknown: id === "unknown" ? { key: "DEMO-MOLD-ACCEPT-UNKNOWN-404", action: "mold.accept", basis: "initial_definition", input: "DEMO-ACCEPT-INPUT-404", moldVersion: "3" } : null, queried: false, error: "", notice: "" };
+  return { id, role: id === "new" ? "master" : "technical", form: { code: caseDefinitions.find((x) => x.id === id).code, cavityCount: existing ? "2" : "", item: "bound", owner: "none", receivedOn: "", reason: "依据原图纸及身份记录登记，不把资产定义当技术资格。" }, draft: null, publication: existing ? { id: caseDefinitions.find((x) => x.id === id).code, definition: "DEFINITION-2026-v3", effect: "definition_only", technicalGranted: false } : null, assetState: id === "maintenance" ? "repair" : "pending_qualification", objectVersion: id === "new" ? null : "3", acceptForm: { decision: "accepted", scope: "supported", reason: "按原检验、试模、保证与真实资格依据核本次技术结论。" }, acceptance: null, history: [], sourceRead: false, confirmation: null, unknown: id === "unknown" ? { key: "MOLD-ACCEPT-UNKNOWN-2026-404", action: "mold.accept", basis: "initial_definition", input: "ACCEPT-INPUT-2026-404", moldVersion: "3" } : null, queried: false, error: "", notice: "" };
 }
 export function initialToolingState() {
   return { selected: "new", cases: Object.fromEntries(caseDefinitions.map((x) => [x.id, makeCase(x.id)])) };
@@ -43,7 +43,7 @@ export function issue(c, action) {
   if (["create", "revise", "publish"].includes(action)) {
     if (c.id !== "new") return "本首包既有资产只读原定义，不另造重定义周期。";
     if (c.publication) return "定义已正式发布，不覆盖原内容或重复物化。";
-    if (c.role !== (action === "publish" ? "publisher" : "master")) return "主数据编制/发布另授职责，当前演示视图不承担本步。";
+    if (c.role !== (action === "publish" ? "publisher" : "master")) return "主数据编制/发布另授职责，当前责任岗不承担本步。";
     if (action === "create" && c.draft) return "已有草稿，按原版本修订。";
     if (action === "revise" && !c.draft) return "先登记本草稿。";
     if (action !== "publish") return formIssue(c);
@@ -57,7 +57,7 @@ export function issue(c, action) {
     if (c.unknown) return "原验收结果未知，保同一输入/basis/key，只核原结果。";
     if (c.acceptance) return "本次验收已记录，原事实保留，不重复执行。";
     if (!c.publication) return "先发布真实模具定义；发布仍只是待资格。";
-    if (c.role !== "technical") return "由获权技术验收演示视图承担，不能主数据发布后自推验收。";
+    if (c.role !== "technical") return "由获权技术验收责任岗承担，不能主数据发布后自推验收。";
     if (!c.sourceRead) return "先看当前资格依据、检验/试模/保证和请求Scope。";
     if (!c.acceptForm.reason.trim()) return "明确本次技术结论原因。";
     if (c.acceptForm.decision === "accepted" && c.id === "missing") return "试模报告与保证修订缺源；不能授正向资格。真实负结论可有据记录。";
@@ -84,14 +84,14 @@ function reduceCase(c, a) {
   if (a.type === "query") return { ...c, queried: true, error: "", notice: "原回执仍未确认，原key保留，未再次验收。" };
   if (a.type === "create" || a.type === "revise") {
     const v = a.type === "create" ? "1" : String(BigInt(c.draft.version) + 1n);
-    return { ...c, draft: { id: "DEMO-MOLD-DRAFT-401", version: v, revision: `DEMO-MOLD-DRAFT-401-R${v}`, content: { ...c.form } }, confirmation: null, history: [...c.history, { kind: a.type === "create" ? "master.mold.createDraft" : "master.mold.reviseDraft", version: v }], error: "", notice: "合成草稿已记录，未生成正式资产资格。" };
+    return { ...c, draft: { id: "MOLD-DRAFT-2026-401", version: v, revision: `MOLD-DRAFT-2026-401-R${v}`, content: { ...c.form } }, confirmation: null, history: [...c.history, { kind: a.type === "create" ? "master.mold.createDraft" : "master.mold.reviseDraft", version: v }], error: "", notice: "合成草稿已记录，未生成正式资产资格。" };
   }
-  if (a.type === "publish") return { ...c, publication: { id: c.form.code, definition: "DEMO-DEFINITION-v4", sourceDraft: c.draft.revision, effect: "created_pending_qualification", technicalGranted: false }, assetState: "pending_qualification", objectVersion: "1", confirmation: null, history: [...c.history, { kind: "master.mold.publishDraft", version: c.draft.version }], error: "", notice: "新定义已发布；technicalQualificationGranted=false，仅待资格。保管/寿命/费用未变。" };
+  if (a.type === "publish") return { ...c, publication: { id: c.form.code, definition: "DEFINITION-2026-v4", sourceDraft: c.draft.revision, effect: "created_pending_qualification", technicalGranted: false }, assetState: "pending_qualification", objectVersion: "1", confirmation: null, history: [...c.history, { kind: "master.mold.publishDraft", version: c.draft.version }], error: "", notice: "新定义已发布；technicalQualificationGranted=false，仅待资格。保管/寿命/费用未变。" };
   if (a.type === "accept") {
     const decision = c.acceptForm.decision;
     const effect = decision === "restricted" ? "restricted" : decision === "rejected" ? "not_granted" : basis(c) === "maintenance" ? "awaiting_maintenance_restore" : "granted_initial";
     const state = effect === "granted_initial" ? "ready" : effect === "restricted" ? "pending_qualification" : c.assetState;
-    const acceptance = { id: `DEMO-ACCEPTANCE-${c.id}`, decision, effect, basis: basis(c), scope: c.acceptForm.scope, inspection: `DEMO-INSPECTION-${c.id}`, state, custodyChanged: false, financialPaymentEffect: false, sourceMoldVersion: c.objectVersion, originalInput: `DEMO-ACCEPT-INPUT-${c.id}` };
+    const acceptance = { id: `ACCEPTANCE-2026-${c.id}`, decision, effect, basis: basis(c), scope: c.acceptForm.scope, inspection: `DEMO-INSPECTION-${c.id}`, state, custodyChanged: false, financialPaymentEffect: false, sourceMoldVersion: c.objectVersion, originalInput: `DEMO-ACCEPT-INPUT-${c.id}` };
     return { ...c, acceptance, assetState: state, objectVersion: String(BigInt(c.objectVersion) + 1n), confirmation: null, history: [...c.history, { kind: "mold.accept", decision, effect }], error: "", notice: effect === "awaiting_maintenance_restore" ? "维修复验已记录；资产未直接ready，restoreQualified及完整当前门另办。" : effect === "granted_initial" ? "首次技术资格已记录；真实位置/保管/占用/用途另核，不是开机许可。" : "真实负/受限结论已保留，未授正向资格。" };
   }
   return c;

@@ -10,8 +10,8 @@ export const orderSources={
  kg:{id:id(5),expectedVersion:'2'},tonne:{id:id(6),expectedVersion:'3'},commercial:{id:id(7),expectedVersion:'4'},rounding:{id:id(8),expectedVersion:'2'},draftPolicy:id(9),
  demands:[{id:id(11),expectedVersion:'9007199254740995',label:'Q4-SYN-REQ-A',quantity:'60.000000',alreadyAllocated:'0.000000',uomId:id(5)},{id:id(12),expectedVersion:'4',label:'Q4-SYN-REQ-B',quantity:'50.000000',alreadyAllocated:'10.000000',uomId:id(5)}],
  conversions:[{unit:'kg',policyId:id(21),evidenceId:id(22),numerator:'1',denominator:'1',text:'Q4-SYN-CONV-KG：原需求kg到采购kg，明确1:1；不是缺省无证换算。'},{unit:'t',policyId:id(23),evidenceId:id(24),numerator:'1',denominator:'1000',text:'Q4-SYN-CONV-T：合成单位定义1 t=1000 kg，需原值与精度整除；无舍入许可。'}],
- exception:{policyRevisionId:id(31),documentId:id(32),documentRevisionId:id(33),observedLifecycleVersion:'1',bytes:'Q4独立合成无需求例外提案\n仅为拟稿材料，不是实际例外批准或允许无计划采购的政策。\n用途、原因及数量由责任岗另行校验与独立审批。\n'},
- boundary:'以上仅独立合成算术与身份观察，真实核准、当前活动分配全集、例外批准/来源ACL/签发资格未取得。'
+ exception:{policyRevisionId:id(31),documentId:id(32),documentRevisionId:id(33),observedLifecycleVersion:'1',bytes:'Q4本地无需求例外提案\n仅为拟稿材料，不是实际例外批准或允许无计划采购的政策。\n用途、原因及数量由责任岗另行校验与独立审批。\n'},
+ boundary:'以上仅本地算术与身份观察，真实核准、当前活动分配全集、例外批准/来源ACL/签发资格未取得。'
 };
 export function amount(s){if(typeof s!=='string'||!/^(?:0|[1-9][0-9]{0,13})(?:[.][0-9]{1,6})?$/.test(s))throw Error('数量应为最多14整数、6位小数的非负十进制字符串');const[a,b='']=s.split('.');return BigInt(a)*1000000n+BigInt(b.padEnd(6,'0'));}
 export function decimal(n){const sign=n<0n?'-':'',v=n<0n?-n:n,a=v/1000000n,b=(v%1000000n).toString().padStart(6,'0').replace(/0+$/,'');return sign+String(a)+(b?'.'+b:'');}

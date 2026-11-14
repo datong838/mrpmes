@@ -1,0 +1,7 @@
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve,dirname} from 'node:path';
+const here=dirname(fileURLToPath(import.meta.url));
+const app=resolve(here,'../../交互原型');
+const mapping={'specDraftSessionModel.js':'specDraftSessionModel.shared-profile-candidate.js','createEngineeringWithdrawalCase.js':'createEngineeringWithdrawalCase.shared-candidate.js','createEngineeringProfileBundleCase.js':'createEngineeringProfileBundleCase.shared-candidate.js','planningOrderEngineeringMatch.js':'planningOrderEngineeringMatch.identity-candidate.js','orderDraftSessionModel.js':'orderDraftSessionModel.shared-candidate.js','planningEngineeringHandoff.js':'planningEngineeringHandoff.identity-candidate.js','localEngineeringBundleLifecycle.js':'localEngineeringBundleLifecycle.identity-candidate.js'};
+export default {root:here,resolve:{alias:{react:resolve(app,'node_modules/react'), 'react-dom':resolve(app,'node_modules/react-dom')}},plugins:[{name:'isolated-candidate-source',enforce:'pre',resolveId(source){if(source.endsWith('/sharedLocalMasterCandidate.mjs'))return resolve(here,'sharedLocalMasterCandidate.mjs');},async load(id){if(!id.startsWith(app+'/'))return null;const file=id.split('/').at(-1),candidate=mapping[file];return candidate?{code:await readFile(resolve(here,candidate),'utf8'),map:null}:null;}}],server:{host:'127.0.0.1',port:54352,strictPort:true,fs:{allow:[resolve(here,'../../..')]}}};

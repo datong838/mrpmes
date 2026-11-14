@@ -30,7 +30,7 @@ function fixture(t) {
     draft = { id: "DEMO-DEMAND-DRAFT-" + t.id, version: t.id === "stale" ? "8" : "7", content: { ...fixedDemand }, digest: "DEMO-DEMAND-CONTENT-R" + (t.id === "stale" ? "8" : "7") };
     approval = { draftVersion: "7", content: { ...fixedDemand }, reportId: "DEMO-DEMAND-VALIDATION-R7", dependency: "DEMO-DEMAND-DEPS-R7", approvalId: "DEMO-DEMAND-APPROVAL-R7", independentActor: "孟远 · 独立授权审核" };
   }
-  if (isFormal) demand = { id: "DEMO-DEMAND-" + t.id, version: "9", quantity: "300", customer: "MY-001", spec: "SPEC-MY-6063-R6", uom: "piece", kind: t.id === "expired" ? "stock_authorized" : "forecast", revision: "DEMO-DEMAND-SOURCE-R7" };
+  if (isFormal) demand = { id: "XQ-2026-" + t.id, version: "9", quantity: "300", customer: "MY-001", spec: "SPEC-MY-6063-R6", uom: "piece", kind: t.id === "expired" ? "stock_authorized" : "forecast", revision: "XQ-2026-SOURCE-R7" };
   if (t.id === "partner") {
     pf.code = "HZ-009";
     pf.name = "海泽精工有限公司";
@@ -44,7 +44,7 @@ function fixture(t) {
     approval = { draftVersion: "3", content: { ...pf }, reportId: "DEMO-PARTNER-REPORT-R3", dependency: "DEMO-PARTNER-DEPS-R3", approvalId: "DEMO-PARTNER-APPROVAL-R3", independentActor: "董清 · 独立主档批准" };
   }
   const conversions = isFormal ? [{ id: "DEMO-CONVERT-OLD80", quantity: "80", reversesId: null }, { id: "DEMO-CONVERT-REVERSE20", quantity: "20", reversesId: "DEMO-CONVERT-OLD80" }] : [];
-  return { id: t.id, form: f, partnerForm: pf, draft, demand, partnerDraft, partner, approval, conversions, closedQuantity: isFormal ? "40" : "0", sourceComplete: t.id !== "missing", sourceAuthorization: { id: "DEMO-SOURCE-AUTH-200", remaining: "200", until: t.id === "expired" ? "2026-10-25T18:00:00+08:00" : "2026-11-30T18:00:00+08:00", customer: "MY-001", spec: "SPEC-MY-6063-R6", uom: "piece" }, orderVersion: "12", lineVersion: "5", role: t.group === "partner" ? "master" : "sales", read: false, confirmation: null, preview: null, previewPage: 0, history: [], error: "", notice: "", published: false, unknown: t.id === "unknown" ? { key: "DEMO-DEMAND-CONVERT-UNKNOWN-01", command: "demand.convertToOrder", input: "原需求R7 / 既有MY-SO-026 / 原行MY-SO-026-L1 / 120支 / 2026-11-15", queryCount: 0 } : null };
+  return { id: t.id, form: f, partnerForm: pf, draft, demand, partnerDraft, partner, approval, conversions, closedQuantity: isFormal ? "40" : "0", sourceComplete: t.id !== "missing", sourceAuthorization: { id: "SQ-2026-200", remaining: "200", until: t.id === "expired" ? "2026-10-25T18:00:00+08:00" : "2026-11-30T18:00:00+08:00", customer: "MY-001", spec: "SPEC-MY-6063-R6", uom: "piece" }, orderVersion: "12", lineVersion: "5", role: t.group === "partner" ? "master" : "sales", read: false, confirmation: null, preview: null, previewPage: 0, history: [], error: "", notice: "", published: false, unknown: t.id === "unknown" ? { key: "DEMO-DEMAND-CONVERT-UNKNOWN-01", command: "demand.convertToOrder", input: "原需求R7 / 既有MY-SO-026 / 原行MY-SO-026-L1 / 120支 / 2026-11-15", queryCount: 0 } : null };
 }
 export function initialDemandState() {
   return { selected: "convert", cases: Object.fromEntries(tasks.map((t) => [t.id, fixture(t)])) };
@@ -86,7 +86,7 @@ export function issue(c, key) {
   const a = actions[key];
   if (!a) return "未知动作。";
   if (c.unknown) return "原回执未知；只按原key查询，不换key或改输入重发。";
-  if (c.role !== a.role) return "当前演示责任无此动作；实际仍须服务端岗位/对象/字段目的准入。";
+  if (c.role !== a.role) return "当前责任无此动作；实际仍须服务端岗位/对象/字段目的准入。";
   if (!c.sourceComplete) return "来源缺页或无权；完整正反腿/关闭事实未证实，不能假0。";
   if (!c.read) return "请先核本轮完整原源、版本和权源。";
   if (!c.confirmation || c.confirmation.action !== key) return "本轮实际效力确认尚未完成。";

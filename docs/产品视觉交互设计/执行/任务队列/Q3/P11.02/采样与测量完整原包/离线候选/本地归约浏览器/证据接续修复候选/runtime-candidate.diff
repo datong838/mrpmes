@@ -1,0 +1,69 @@
+--- active-runtime26dd.source
++++ isolated-evidence-resume-candidate
+@@ -1,13 +1,14 @@
+-import * as U from '../本地测量工作单元3/physicalMeasurementUnit.mjs';
+-import * as O from '../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs';
+-import * as Reserve from '../本地测量工作单元3/bornReserveOriginRegistry3.mjs';
+-import * as Start from '../本地测量工作单元3/actualStartOriginalRegistry.mjs';
+-import * as Session from '../本地归约工作单元/reconciliationSession.mjs';
+-import {actualReconciliationBoundary as Boundary} from '../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v2.mjs';
+-import {physicalSources as People} from '../来源/physicalSources.mjs';
+-import {addPhysicalMicros as plus} from '../physicalClock.mjs';
+-import {clone} from '../physicalCodec.mjs';
+-import {encodeBirthJSON as enc,parseBirthJSON} from '../本地出生内容/physicalBirthCodec.mjs';
++import {createResumableEvidenceRegistration} from './resumableEvidenceRegistration.mjs';
++import * as U from '../../本地测量工作单元3/physicalMeasurementUnit.mjs';
++import * as O from '../../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs';
++import * as Reserve from '../../本地测量工作单元3/bornReserveOriginRegistry3.mjs';
++import * as Start from '../../本地测量工作单元3/actualStartOriginalRegistry.mjs';
++import * as Session from '../../本地归约工作单元/reconciliationSession.mjs';
++import {actualReconciliationBoundary as Boundary} from '../../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v2.mjs';
++import {physicalSources as People} from '../../来源/physicalSources.mjs';
++import {addPhysicalMicros as plus} from '../../physicalClock.mjs';
++import {clone} from '../../physicalCodec.mjs';
++import {encodeBirthJSON as enc,parseBirthJSON} from '../../本地出生内容/physicalBirthCodec.mjs';
+ 
+ const must=(v,m)=>{if(!v)throw Error(m);},data=x=>parseBirthJSON(enc(x).canonicalText);
+ /** Private worker lifetime controller. Public JSON is observation only: neither
+@@ -17,7 +18,7 @@
+  let prefix=null,root=null,session=null,target=null,issuerVersion='0',stage='empty',revision=0,flight=false,held=null,lastError='',sourceReadable=true,sourceIssuable=true,historyKey='';
+  // Immutable observed data only. Permission is re-read through the genuine Root
+  // and all linked source gates on every request, including cached documents.
+- const originalData=new Map();let actualBindingObservation=null;
++ const originalData=new Map();let actualBindingObservation=null;let evidenceRegistration=null;
+  const phase=(value,extra={})=>onProgress({type:'progress',stage:value,...extra});
+  const fresh=()=>root?U.localPhysicalBirthView(root):null;
+  function read(){
+@@ -67,17 +68,21 @@
+    if(command.type==='bootstrap'){
+     await prepareActualPrefix(command.responseMode);stage='original';
+    }else if(command.type==='evidence'){
+-    must(prefix&&!session&&stage==='original','先完成本任务原首报');const s=fresh(),a=s.aggregate,t=a.attempt.startedAt;
+-    const requested=command.members;must(Array.isArray(requested),'逐件已核确认内容必需');const needed=a.outcomes.filter(o=>o.physicalEffect==='unknown'||o.operatorIdentityState==='unknown');
+-    must(requested.length===needed.length&&new Set(requested.map(p=>p.attemptPieceId)).size===needed.length&&needed.every(o=>requested.some(p=>p.attemptPieceId===o.attemptPieceId&&p.confirmed===true&&p.operatorEmployeeId===People.actors.operator.employeeId)),'每个未明成员都须独立核对检测人员与原执行事实');
+-    session=Session.createActualReconciliationSession(s,prefix.birthKey,prefix.outcomeKey,{outcomeOwner:prefix.outcomeOwner,reportKey:prefix.reportKey});for(const[action,expectedVersion]of[['declare','0'],['check','1'],['activate','2']])Session.transitionReconciliationSchemas(session.owner,{key:'schema/'+action,action,expectedVersion});
+-    Session.setReconciliationSessionCurrent(session.authority,{source:{observedAt:plus(t,5000n)}});const pieceEvidenceIds=[];
+-    for(const old of needed){const member=a.attemptPieces.find(m=>m.id===old.attemptPieceId),provided=requested.find(p=>p.attemptPieceId===member.id),unknown=old.physicalEffect==='unknown';must(!unknown||['none','consumed','damaged'].includes(provided.effect),'必须明确本件确证物理效果');
+-     const body={schemaVersion:Boundary.version+'/piece',tenantId:a.tenantId,attemptId:a.attempt.id,originalExecutionKey:a.attempt.executionKey,originalPieceInputRevisionId:old.originInputRevisionId,evidenceObservedAt:plus(t,5000n),actualEvidenceReporterId:People.actors.reporter.employeeId,facts:{attemptPieceId:member.id,pieceId:member.pieceId,previousOutcome:{id:old.id,revisionNo:old.revisionNo},physicalEffect:unknown?provided.effect:old.physicalEffect,startedAt:old.startedAt,finishedAt:unknown?plus(t,2100n):old.finishedAt,observedAt:old.observedAt,actors:{actualReporterId:old.actualReporterId,actualOperatorId:provided.operatorEmployeeId,operatorIdentityState:'confirmed'}},basis:'independent_original_execution_observation',reason:'本地合成演练：逐件核同原执行观察与实际检测身份，已知物理事实保持原样。'};
+-     pieceEvidenceIds.push(Session.registerReconciliationEvidence(session.owner,{key:'piece/'+member.id,role:'piece',expectedSchemaVersion:'3',body}).originalId);phase('已登记一份独立逐件原件');
+-    }
+-    const original=O.readActualOutcomeOriginalByKey(prefix.outcomeOwner,prefix.reportKey).original;historyKey='report/browser-actual';Session.registerReconciliationEvidence(session.owner,{key:historyKey,role:'report',expectedSchemaVersion:'3',body:{schemaVersion:Boundary.version+'/report',tenantId:a.tenantId,attemptId:a.attempt.id,originalExecutionKey:a.attempt.executionKey,originalReportInputRevisionId:original.id,pieceEvidenceIds,actualStateOperatorId:People.actors.reporter.employeeId,observedAt:plus(t,5000n),measurementFailed:original.body.measurementFailed,reason:'完整五件观察集合，独立批准另行办理，不重新测量。'}});
+-    target=Session.projectReconciliationApprovalTarget(session.owner,historyKey,{expiresAt:plus(t,60000000n)});stage='evidence';
++    must(prefix&&stage==='original','先完成本任务原首报，保留原登记进度');
++    must(Object.keys(command).every(k=>['type','expectedRevision','members'].includes(k)),'证据请求字段必须闭合');
++    const s=fresh();must(s.rawReadable&&s.currentReadable!==false&&sourceReadable&&sourceIssuable&&s.end==='desktop'&&!s.pending,'当前来源和专业桌面办理资格必需');
++    if(!evidenceRegistration)evidenceRegistration=createResumableEvidenceRegistration({
++     createSession:()=>Session.createActualReconciliationSession(fresh(),prefix.birthKey,prefix.outcomeKey,{outcomeOwner:prefix.outcomeOwner,reportKey:prefix.reportKey}),
++     onSession:value=>{session=value;},
++     verifyCurrent:value=>{Session.readReconciliationSession(value.owner);must(sourceReadable&&sourceIssuable,'当前来源读取与办理资格必需');},
++     transitionSchema:(value,command)=>Session.transitionReconciliationSchemas(value.owner,command),
++     setCurrent:(value,patch)=>Session.setReconciliationSessionCurrent(value.authority,patch),
++     registerOriginal:(value,command)=>Session.registerReconciliationEvidence(value.owner,command),
++     readOriginalReport:()=>O.readActualOutcomeOriginalByKey(prefix.outcomeOwner,prefix.reportKey).original,
++     projectTarget:(value,key,options)=>Session.projectReconciliationApprovalTarget(value.owner,key,options)
++    });
++    const result=evidenceRegistration.run({aggregate:s.aggregate,members:command.members,operatorEmployeeId:People.actors.operator.employeeId,reporterEmployeeId:People.actors.reporter.employeeId,sourceVersion:Boundary.version});
++    session=result.session;target=result.target;historyKey=result.reportKey;stage='evidence';
+    }else if(['createDraft','validate','submit','approve','bind'].includes(command.type)){
+     must(session&&target,'先齐全逐件原件与完整复核目标');const t=fresh().aggregate.attempt.startedAt;
+     if(command.type==='createDraft'){Session.beginIndependentReconciliationApproval(session.owner);issuerVersion='0';}

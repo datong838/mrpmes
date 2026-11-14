@@ -1,0 +1,1 @@
+首轮15检查中2条 harness 红原样保留：JSON.stringify 对 parse canonical 后对象比较了属性插入顺序，现改本地 canonical codec 相等；误写表名 quality_result_observation，原投影准确表名 quality_observation。另删除一个仅构造未调用的重复检查计数，不将其称真实反例。源码 adc 未改。02 是新 synthetic 诊断，不是实际品牌或业务运行。

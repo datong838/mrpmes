@@ -1,0 +1,28 @@
+--- 物化入口前原订单工作区.jsx.txt
++++ SalesOrdersWorkspace.jsx
+@@ -1,3 +1,4 @@
++import OrderMaterializationWorkspace from './OrderMaterializationWorkspace';
+ import OrderDraftWorkspace from './OrderDraftWorkspace';
+ import { createPortal } from "react-dom";
+ import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useId } from "react";
+@@ -98,6 +99,7 @@
+   return <div className="sorder-fact"><small>{label}</small><strong>{children}</strong></div>;
+ }
+ export default function SalesOrdersWorkspace() {
++  const [materializationSourceOpen,setMaterializationSourceOpen]=useWorkspaceState("sales.order.materialization.open.v1",false);
+   const [completeOrderDraftOpen,setCompleteOrderDraftOpen]=useWorkspaceState("sales.order.completeDraft.open.v1",false);
+   const [state, dispatch] = useWorkspaceReducer("sales.orders.workspace.v1", ordersReducer, initialOrdersState), [tab, setTab] = useWorkspaceState("sales.orders.tab.v1", "task");
+   const [panel, setPanel] = useState(null), [action, setAction] = useState("confirm"), [step, setStep] = useState(0), [search, setSearch] = useState(""), [busy, setBusy] = useState(false);
+@@ -148,9 +150,11 @@
+     if (!c.source.complete || c.unknown) return "未知";
+     return fmt(c.series.filter((s) => s.status === "active").reduce((n, s) => n + dec(seriesTotals(s).R), 0n)) + "支";
+   };
+-  if(completeOrderDraftOpen)return <><button className="button secondary" onClick={()=>setCompleteOrderDraftOpen(false)}>返回原订单任务工作区</button><OrderDraftWorkspace/></>;
++  if(materializationSourceOpen)return <><button className="button secondary" onClick={()=>{setMaterializationSourceOpen(false);setCompleteOrderDraftOpen(false);}}>返回原订单任务工作区</button><OrderMaterializationWorkspace onOpenDraft={()=>{setMaterializationSourceOpen(false);setCompleteOrderDraftOpen(true);}}/></>;
++  if(completeOrderDraftOpen)return <><button className="button secondary" onClick={()=>setCompleteOrderDraftOpen(false)}>返回原订单任务工作区</button><button className="button secondary" onClick={()=>setMaterializationSourceOpen(true)}>查看同稿订单物化来源</button><OrderDraftWorkspace/></>;
+   return <div className="sorder-workspace"><div className="sorder-main" inert={!!panel}>
+  <header className="sorder-heading"><div><small>销售工作台 · 订单与批次交付</small><h1>先形成订单，再逐批作出承诺</h1><p>订单稿件、商业条款和交付批次分别核对。确认交付承诺不代表已经完成生产或发货。</p></div><span className="sorder-demo">交互原型 · 演示资料</span></header>
++ <section className="surface"><h2>订单物化完整来源</h2><p>从已收原稿读全候选行与引用，核来源、长度差异与同稿办理材料，按准确映射接后继。</p><button className="button secondary" onClick={()=>setMaterializationSourceOpen(true)}>进入订单物化来源核对</button></section>
+  <section className="surface"><h2>完整订单草稿编制与修订</h2><p>沿原客户文件、准确版本和完整行保存，原输入结果与正式物化、确认分责。</p><button className="button secondary" onClick={()=>setCompleteOrderDraftOpen(true)}>进入完整订单草稿</button></section>
+  <div className="sorder-toolbar"><label className="sorder-field">本次演示岗位<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><p><Info size={18} />查阅不代替批准，切换演示岗位不授予实际业务权限。</p></div>
+  <section className="surface sorder-route"><Hint text="先看完整办理路线，了解每一步需要什么资料、由谁接手，以及怎样才算完成。"><button className="sorder-route-heading" onClick={() => setPanel("journey")}><ListChecks size={24} /><span><strong>办理前先看完整路线</strong><small>准备订单 · 独立审核 · 逐批承诺 · 履约跟踪</small></span></button></Hint><div className="sorder-route-steps">{route.map(([title, before, after], i) => <Hint key={title} text={before + " " + after}><button onClick={() => {

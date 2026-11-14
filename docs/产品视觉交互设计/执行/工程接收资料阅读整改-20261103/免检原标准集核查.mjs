@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {qualityGroupState} from '../../交互原型/src/domains/engineeringBundle/engineeringCriterionPresentation.js';
+const path='docs/产品视觉交互设计/执行/任务队列/Q3/P11.01/质量计划完整原包/正式物化/formal-actual-result.json';
+const original=JSON.parse(fs.readFileSync(path)),before=JSON.stringify(original),groups=original.content.members;
+assert.deepEqual(groups.map(qualityGroupState),['inspect','exempt']);
+assert.equal(groups[0].items.length,10);assert.equal(groups[1].plan,null);assert.equal(groups[1].items.length,0);
+assert.ok(groups[1].member.exemption_policy_revision_id);assert.ok(groups[1].member.exemption_reason);
+assert.equal(JSON.stringify(original),before);
+console.log('P11原物化标准集需检十项与免检路线步骤原字段均可识别；归档不恢复读权、不授批次免检');

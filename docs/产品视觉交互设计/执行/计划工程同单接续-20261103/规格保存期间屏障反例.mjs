@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as spec from '../../交互原型/src/domains/productSpecification/specDraftSessionModel.js';
+globalThis.crypto ||= webcrypto;
+const ready=s=>spec.confirmSpecDraftInput(spec.markSpecDraftSourcesRead(s),true);
+let s=await spec.initialSpecDraftSession();s=await spec.submitSpecDraft(ready(s));assert.ok(s.draft,s.error);
+const reader=spec.createSpecEngineeringReader(s),first=spec.readSpecEngineeringSource(reader),oldFence=spec.captureSpecEngineeringSourceFence(reader),seen=[];assert.equal(oldFence(),true);
+const stop=spec.subscribeSpecEngineeringInvalidation(reader,()=>seen.push(spec.readSpecEngineeringSource(reader).state));assert.equal(typeof stop,'function');
+s=spec.updateSpecDraftInput(s,{delivery:'unknown'});const pending=spec.submitSpecDraft(ready(s));
+assert.equal(spec.readSpecEngineeringSource(reader).state,'inflight');const fixed=spec.readSpecEngineeringSource(reader,{revisionId:first.head.revision});assert.equal(fixed.state,'fixed_received');assert.equal(fixed.pending,true);assert.equal(spec.captureSpecEngineeringSourceFence(reader),null);assert.equal(oldFence(),false);assert.equal(spec.subscribeSpecEngineeringInvalidation(reader,()=>{}),null);
+s=await pending;assert.ok(s.unknown,s.error);assert.equal(spec.readSpecEngineeringSource(reader).state,'pending_original');assert.equal(oldFence(),false);s=spec.readSpecDraftOriginal(s);assert.equal(spec.readSpecEngineeringSource(reader).head.version,'2');assert.ok(seen.includes('inflight'));assert.ok(seen.includes('pending_original'));assert.equal(seen.at(-1),'current_received');stop();
+console.log('PASS: actual synthetic spec save barrier hides current source, retains fixed original and rejects prior fence');

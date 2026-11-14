@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createSharedLocalMaster,createSharedLocalMasterReader,setSharedLocalMasterRead} from './sharedLocalMasterCandidate.mjs';
+import {newTestFence} from './受控围栏测试桩.mjs';
+import * as spec from '../../交互原型/src/domains/productSpecification/specDraftSessionModel.js';
+import * as order from '../../交互原型/src/domains/salesOrders/orderDraftSessionModel.js';
+const m=createSharedLocalMaster({tenantId:crypto.randomUUID(),itemCode:'TEST-ITEM',itemName:'合成型材',customerCode:'TEST-CUSTOMER',customerName:'合成客户',uomCode:'PCS',uomName:'支',currencyCode:'CNY',paymentTermsDays:30});assert.ok(m.ok);const r=createSharedLocalMasterReader(m.owner);
+await assert.rejects(()=>spec.initialSpecDraftSessionForSharedMaster({...r}));assert.equal(await order.createOrderSourceContext({sharedMasterReader:{...r}}),null);assert.equal(await order.createOrderSourceContext({sharedMasterReader:r,engineeringHandoff:newTestFence()}),null);
+let s=await spec.initialSpecDraftSessionForSharedMaster(r),c=await order.createOrderSourceContext({sharedMasterReader:r}),o=await order.startOrderDraft(c,{kind:'mixed'});
+const ss=spec.specDraftSources(s),os=order.readOrderSources(c).source;assert.equal(ss.spec.original.itemId,m.record.rows.item.id);assert.equal(ss.spec.original.customerId,m.record.rows.customer.id);assert.equal(os.items[0].id,ss.spec.original.itemId);assert.equal(os.items[0].version,m.record.rows.item.row_version);assert.equal(os.customer.id,ss.spec.original.customerId);assert.equal(os.customer.version,m.record.rows.customer.row_version);assert.equal(os.tenantId,m.record.tenantId);assert.equal(ss.sharedMaster.original.id,m.record.id);
+s=spec.markSpecDraftSourcesRead(s);o=order.markOrderSourcesRead(o);setSharedLocalMasterRead(m.owner,false);setSharedLocalMasterRead(m.owner,true);assert.ok(spec.confirmSpecDraftInput(s,true).error);assert.ok(order.confirmOrderDraft(o,true).error);
+s=spec.markSpecDraftSourcesRead(s);s=spec.confirmSpecDraftInput(s,true);s=await spec.submitSpecDraft(s);assert.ok(s.draft,s.error);o=order.markOrderSourcesRead(o);o=order.confirmOrderDraft(o,true);o=await order.submitOrderDraft(o);const before=order.inspectOrderDraft(o);assert.ok(before.head);
+setSharedLocalMasterRead(m.owner,false);assert.equal(spec.readSpecEngineeringSource(spec.createSpecEngineeringReader(s)).state,'source_changed');const stale=order.inspectOrderDraft(o);assert.equal(stale.sourceObservation.state,'stale');assert.equal(stale.head.id,before.head.id);assert.ok(stale.saveIssue);
+console.log('PASS: real shared LOCAL master rows feed both actual candidate authors; ABA rejects old preparation and withdrawal retains order draft');

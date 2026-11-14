@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {qualityParticipationLabel as participation,qualityRequiredLabel as required,qualityMandatoryLabel as mandatory,qualitySamplingLabel as sampling} from '../../交互原型/src/domains/engineeringBundle/engineeringCriterionPresentation.js';
+const source={id:'s',sample_size:2,required:false};
+const selection=(decision,extra={})=>({source_id:'s',decision,mandatory:false,reason:'范围不适用',exception_approval_id:null,...extra});
+const item=(selections,requirements=[])=>({selections,resolution:{sample_plan:{requirements}}});
+assert.equal(mandatory(item([selection('include',{mandatory:true})]),source),'适用政策标记强制');
+assert.equal(mandatory(item([selection('include')]),source),'适用政策未标强制');
+assert.equal(mandatory(item([selection('include'),selection('include')]),source),'适用强制标记待核');
+assert.equal(required({required:true}),'原标准标记必采');
+assert.equal(required(source),'原标准未标必采；不等于免检');
+for(const v of [null,undefined,0,'false'])assert.equal(required({required:v}),'原标准必采标记待核');
+assert.equal(participation(item([selection('exclude')]),source),'本次排除；原理由：范围不适用');
+assert.equal(sampling(item([selection('exclude')]),source),'未列入本版参与来源抽样计划');
+assert.equal(participation(item([selection('waive',{exception_approval_id:'approved'})]),source),'本次豁免（原例外批准已引用）；原理由：范围不适用');
+for(const bad of [selection('exclude',{mandatory:true}),selection('exclude',{reason:' '}),selection('exclude',{exception_approval_id:'unexpected'}),selection('waive'),selection('waive',{reason:''})])assert.equal(participation(item([bad]),source),'适用决定待核');
+assert.equal(participation(item([selection('exclude'),selection('exclude')]),source),'适用决定待核');
+assert.equal(sampling(item([selection('exclude')],[{sourceId:'s',sampleSize:2,samplingGroupKey:'g',sharingMode:'independent'}]),source),'抽样方式待核');
+console.log('原必采真/假/缺失及排除、豁免、反例通过；仅显示，不生成免检');

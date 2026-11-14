@@ -1,0 +1,25 @@
+from pathlib import Path
+import json,hashlib,datetime
+pkg=Path('docs/产品视觉交互设计/执行/任务队列/Q5/P19.03/01-原工资独立复核与责任发布');chg=pkg/'文本框已有正文标签补正';domain=Path('docs/产品视觉交互设计/交互原型/src/domains/payrollSettlement');actual=pkg/'措辞与标签补正/实际浏览器'
+sha=lambda x:hashlib.sha256(x).hexdigest();canonical=lambda x:json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'));dig=lambda x:sha(canonical(x).encode());read=lambda n:json.loads((actual/n).read_text());checks=[]
+def ck(n,v):checks.append({'check':n,'passed':bool(v)})
+manifest=json.loads((chg/'候选ready源码.json').read_text());oldManifest=json.loads((chg/'8813原ready.json').read_text());oldPins={Path(x['path']).name:x['sha256'] for x in oldManifest['sourcePins']};pins=[];changed=[]
+for r in manifest['sourcePins']:
+ p=Path(r['path']);old=(chg/'实施前8813源码'/p.name).read_bytes();new=p.read_bytes();pins.append({'path':str(p),'expected':r['sha256'],'actual':sha(new),'matches':sha(new)==r['sha256'],'oldArchiveMatches8813':sha(old)==oldPins[p.name]});
+ if old!=new:changed.append(p.name)
+text=(domain/'PublicationCasePanel.jsx').read_text();labels=['提请原因','本岗独立判断与办理说明'];rev=text
+for label in labels:
+ attr=' aria-label="'+label+'"';ck('exact_one_'+label,text.count(attr)==1);rev=rev.replace(attr,'')
+ck('only_panel_changed',changed==['PublicationCasePanel.jsx']);ck('reverse_two_attributes_exact_bytes',rev.encode()==(chg/'实施前8813源码/PublicationCasePanel.jsx').read_bytes())
+ck('request_reason_bound_to_intent','<textarea aria-label="提请原因" disabled={busy} value={intent.reason} onChange={e=>setIntent({...intent,reason:e.target.value})}' in text)
+ck('review_reason_bound_to_reviewReason','<textarea aria-label="本岗独立判断与办理说明" value={reviewReason} disabled={busy} onChange={e=>setReviewReason(e.target.value)}' in text)
+calc=read('01-8813正常草算完整原件.json');review=read('05-8813实际独立批准全文.json');original=read('07-8813正常发布完整原件.json');combo=read('08-8813实际标准核验输入.json');e=original['effect'];tr=e['traceBody'];docs={d['reference']['documentRevisionId']:d for d in e['documents']};binding=docs[original['approvalBinding']['documentRevisionId']]['body']
+ck('8813_combined_input_exact_saved_originals',combo['original']==original and combo['review']==review)
+ck('same_actual_parent_current_original',review['snapshot']['original']==calc and review['snapshot']['reader']['caseId']==calc['prepared']['source']['sourceCaseId'] and review['snapshot']['reader']['selectedKey']==calc['attempt']['key'] and review['snapshot']['reader']['selectedRunId']==review['snapshot']['reader']['currentLatestRunId']==calc['run']['id']==original['business']['payload']['run']['id'])
+ck('all75_original_documents_unchanged_and108_digests',len(calc['run']['documents'])==75 and len(docs)==len(e['documents'])==108 and all(docs[d['reference']['documentRevisionId']]==d for d in calc['run']['documents']) and all(dig(d['body'])==d['reference']['digest'] for d in e['documents']))
+ck('actual_native_B_approval_binding',original['business']==review['approval']['business'] and original['approvalBinding']==review['approval']['approvalBinding'] and dig(original['business'])==original['requestDigest']==binding['businessDigest'] and dig(binding['decision'])==original['business']['payload']['resultApprovalDigest'])
+ck('same_three_actual_natural_people',binding['threeIndependentNaturalPersonIds']==[binding['author']['naturalPersonId'],binding['validation']['validator']['naturalPersonId'],binding['decision']['approver']['naturalPersonId']] and len(set(binding['threeIndependentNaturalPersonIds']))==3)
+ck('actual_normal_recorded_result_run3',original['attempt']['status']=='recorded' and len(e['objects']['payroll_employee_statement'])==2 and e['result']['runVersion']=='3' and tr['runBefore']['version']=='2' and not calc['attempt']['result']['hasExceptions'] and '本地责任已发布；查看结果并交后继核对原清偿。' in (actual/'06-正常响应直接发布.txt').read_text())
+ck('full_receipt_result_trace_digest',dig(e['result'])==original['attempt']['resultDigest']==e['resultDigest']==e['receipt']['responseDigest'] and dig(e['receipt'])==e['receiptDigest'] and dig(tr)==e['traceRef']['digest'] and e['result']['sourceContextUsed']==e['receipt']['currentSourceUsed']==e['traceRef'])
+ck('existing_value_label_red_preserved',read('04-已有正文说明框精确标签首红.json')[0]['ariaLabel'] is None)
+report={'recordedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'scope':'Two attribute source-only reverse comparison, ten new pins, necessary incremental digest/same-parent checks on saved actual8813 DOM. No new owner/case/browser/model execution.','pins':pins,'changedFiles':changed,'checks':checks,'facts':{'actual8813Parent':review['snapshot']['reader']['caseId'],'runId':calc['run']['id'],'publicationKey':original['attempt']['key'],'documents':len(docs)},'remaining':'8813 captures prove prior normal local business path only; corrected textareas with existing values need next fixed candidate actual browser exact-label proof. Native outer/issuer gates remain unpassed.'};print(json.dumps(report,ensure_ascii=False,indent=2));assert all(p['matches'] and p['oldArchiveMatches8813'] for p in pins) and all(c['passed'] for c in checks)

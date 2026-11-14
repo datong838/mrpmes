@@ -27,7 +27,7 @@ function actionFrame(s){return stable(Object.fromEntries(['owner','bodyText','bu
 function assertOwner(s){const o=owner(s);if(!o)throw new Error('本地作者会话已结束，不能恢复或重放旧结果。');return o;}
 export function initialRouteSession(){
  const aliases=new Map(),sources=[];
- const resolve=alias=>{if(!aliases.has(alias)){const id=uid();aliases.set(alias,id);sources.push({alias,id,origin:'本次独立合成源；未连接正式MES',state:'synthetic_reference'});}return aliases.get(alias);};
+ const resolve=alias=>{if(!aliases.has(alias)){const id=uid();aliases.set(alias,id);sources.push({alias,id,origin:'本次本地源；未连接正式MES',state:'synthetic_reference'});}return aliases.get(alias);};
  const convert=v=>Array.isArray(v)?v.map(convert):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,convert(x)])):typeof v==='string'&&v.startsWith('DEMO-')?resolve(v):v;
  const body=convert(routePayload(initialDrafts())),draftBody=convert(routePayload({...initialDrafts(),specKind:'draft'})),id=uid();
  owners.set(id,{head:null,pending:null,originals:new Map(),locators:new Map(),authority:{reader:true,author:true,revision:0},delivered:new Set(),sequence:0,tenantId:uid(),actorId:uid(),requestRevisions:{create:uid(),revise:uid()},sources:freeze(clone(sources)),baseline:freeze(clone(body)),specs:freeze({formal:clone(body.specRevision),draft:clone(draftBody.specDraft)})});

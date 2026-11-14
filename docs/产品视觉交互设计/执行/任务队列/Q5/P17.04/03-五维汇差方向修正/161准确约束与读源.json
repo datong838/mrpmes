@@ -1,0 +1,238 @@
+{
+  "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+  "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "readScope": "三表相关列及完整CHECK；非全911表语义审阅",
+  "tables": [
+    {
+      "pointer": "/tables/366",
+      "name": "fx_rate_revision",
+      "columns": [
+        {
+          "name": "from_currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "1单位原币",
+          "ref": ""
+        },
+        {
+          "name": "to_currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "兑换目标币",
+          "ref": ""
+        },
+        {
+          "name": "rate",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "1from对应目标币量",
+          "ref": ""
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "rate"
+          ],
+          "expression": "rate>0 AND rate<>'NaN'::numeric",
+          "meaning": "真实正量或汇率"
+        },
+        {
+          "columns": [
+            "effective_at",
+            "valid_until"
+          ],
+          "expression": "valid_until>effective_at",
+          "meaning": "有限率效期"
+        },
+        {
+          "columns": [
+            "from_currency_code",
+            "to_currency_code"
+          ],
+          "expression": "from_currency_code ~ '^[A-Z]{3}$' AND to_currency_code ~ '^[A-Z]{3}$' AND from_currency_code<>to_currency_code",
+          "meaning": "跨币真实方向"
+        },
+        {
+          "columns": [
+            "source_kind"
+          ],
+          "expression": "source_kind IN ('market','bank','contract','manual_approved')",
+          "meaning": "受控率来源"
+        },
+        {
+          "columns": [
+            "source_digest"
+          ],
+          "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "规范来源摘要"
+        }
+      ]
+    },
+    {
+      "pointer": "/tables/369",
+      "name": "allocation_valuation_snapshot",
+      "columns": [
+        {
+          "name": "payment_carrying_base",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际资金原账面分量",
+          "ref": ""
+        },
+        {
+          "name": "debt_carrying_base",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际债务原账面分量",
+          "ref": ""
+        },
+        {
+          "name": "fx_difference_base",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "signed付款账面-债务账面",
+          "ref": ""
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "payment_carrying_base"
+          ],
+          "expression": "payment_carrying_base>=0 AND payment_carrying_base<>'NaN'::numeric",
+          "meaning": "允许真实舍入零本位金额"
+        },
+        {
+          "columns": [
+            "debt_carrying_base"
+          ],
+          "expression": "debt_carrying_base>=0 AND debt_carrying_base<>'NaN'::numeric",
+          "meaning": "允许真实舍入零本位金额"
+        },
+        {
+          "columns": [
+            "fx_difference_base"
+          ],
+          "expression": "fx_difference_base<>'NaN'::numeric",
+          "meaning": "拒绝非真实数值"
+        },
+        {
+          "columns": [
+            "payment_carrying_base",
+            "debt_carrying_base",
+            "fx_difference_base"
+          ],
+          "expression": "payment_carrying_base-debt_carrying_base=fx_difference_base",
+          "meaning": "原汇差方向固定"
+        }
+      ]
+    },
+    {
+      "pointer": "/tables/370",
+      "name": "settlement_allocation_reversal",
+      "columns": [
+        {
+          "name": "document_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际恢复原债务币量",
+          "ref": ""
+        },
+        {
+          "name": "payment_amount",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际恢复原付款币量",
+          "ref": ""
+        },
+        {
+          "name": "payment_carrying_base",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "恢复原付款本位分量",
+          "ref": ""
+        },
+        {
+          "name": "debt_carrying_base",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "恢复原债务本位分量",
+          "ref": ""
+        },
+        {
+          "name": "fx_difference_base",
+          "type": "numeric(20,4)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "被撤原汇差分量的原符号",
+          "ref": ""
+        }
+      ],
+      "checks": [
+        {
+          "columns": [
+            "document_amount"
+          ],
+          "expression": "document_amount>0 AND document_amount<>'NaN'::numeric",
+          "meaning": "真实正量或汇率"
+        },
+        {
+          "columns": [
+            "payment_amount"
+          ],
+          "expression": "payment_amount>0 AND payment_amount<>'NaN'::numeric",
+          "meaning": "真实正量或汇率"
+        },
+        {
+          "columns": [
+            "payment_carrying_base"
+          ],
+          "expression": "payment_carrying_base>=0 AND payment_carrying_base<>'NaN'::numeric",
+          "meaning": "允许真实舍入零本位金额"
+        },
+        {
+          "columns": [
+            "debt_carrying_base"
+          ],
+          "expression": "debt_carrying_base>=0 AND debt_carrying_base<>'NaN'::numeric",
+          "meaning": "允许真实舍入零本位金额"
+        },
+        {
+          "columns": [
+            "fx_difference_base"
+          ],
+          "expression": "fx_difference_base<>'NaN'::numeric",
+          "meaning": "拒绝非真实数值"
+        },
+        {
+          "columns": [
+            "payment_carrying_base",
+            "debt_carrying_base",
+            "fx_difference_base"
+          ],
+          "expression": "payment_carrying_base-debt_carrying_base=fx_difference_base",
+          "meaning": "恢复原汇差分量守恒"
+        },
+        {
+          "columns": [
+            "effective_date_basis"
+          ],
+          "expression": "effective_date_basis IN ('source_value_date','contractual_effective_date','current_period_correction','authorized_prior_period_restatement')",
+          "meaning": "允许的日期依据分支；实际权源/证据和追溯许可由源writer核，不能caller自选绕期间"
+        }
+      ]
+    }
+  ],
+  "sourceSchemasUnmodified": true
+}

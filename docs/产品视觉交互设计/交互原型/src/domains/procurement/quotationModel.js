@@ -16,18 +16,18 @@ export const quoteIdentity = {
 export const quoteMaterial = {
   legalEntityId: id(1), siteId: id(2), supplierId: id(3), itemId: id(4), kg: id(5), piece: id(6), policyId: id(7), pricePolicy: id(8), roundingPolicy: id(9), commercialPolicy: id(10),
   supplierName: '合成资料供方 · 来价核对',
-  original: { label: 'Q4-SYN-QUOTE-ORIGINAL-01.txt', bytes: 'Q4独立合成来价原件\n供方参考号 SYN-20261027-01\n6063铝棒，生产用途，按采购行数量分档，kg计价，CNY，含税13%。\n100≤量<500：18.5000；500≤量<1000：18.2000。\n有效窗[2026-10-27T08:00:00+08:00,2026-11-01T00:00:00+08:00)。\n仅供原型核对，不是供应商真实承诺、批准或报价许可。\n', documentId: id(20), documentRevisionId: id(21), observedLifecycleVersion: '9007199254740993' },
+  original: { label: 'Q4-SYN-QUOTE-ORIGINAL-01.txt', bytes: 'Q4本地来价原件\n供方参考号 SYN-20261027-01\n6063铝棒，生产用途，按采购行数量分档，kg计价，CNY，含税13%。\n100≤量<500：18.5000；500≤量<1000：18.2000。\n有效窗[2026-10-27T08:00:00+08:00,2026-11-01T00:00:00+08:00)。\n用于原型核对，不是供应商真实承诺、批准或报价许可。\n', documentId: id(20), documentRevisionId: id(21), observedLifecycleVersion: '9007199254740993' },
   terms: { label: 'Q4-SYN-QUOTE-TERMS-01.json', schemaRevisionId: id(30), documentRevisionId: id(31), body: { provenance: 'Q4 independent synthetic terms, not an issued commercial contract', payment: '待合同岗确认', freight: '待供方明确', currency: 'CNY', taxBasis: 'inclusive', taxRate: '0.130000', scopeInterpretation: { purpose:'production', tierBasis:'order_line_quantity', sourceLine:'各具名原件第3行，逐档数量与价格见第4行' } } },
 };
 export const quoteEvents = [
   { key:'Q4-SYN-EVENT-20261027-01', reference:'SYN-20261027-01', receivedAt:'2026-10-27T09:00:00.000001+08:00', original:quoteMaterial.original, prices:['18.5000','18.2000'] },
-  { key:'Q4-SYN-EVENT-20261027-02', reference:'SYN-20261027-02', receivedAt:'2026-10-27T10:00:00.000002+08:00', original:{ ...quoteMaterial.original, label:'Q4-SYN-QUOTE-ORIGINAL-02.txt', documentId:id(22), documentRevisionId:id(23), observedLifecycleVersion:'1', bytes:'Q4独立合成追加来价原件\n供方参考号 SYN-20261027-02\n6063铝棒，生产用途，按采购行数量分档，kg计价，CNY，含税13%。\n100≤量<500：18.3000；500≤量<1000：18.1000。\n有效窗[2026-10-27T08:00:00+08:00,2026-11-01T00:00:00+08:00)。\n仅供原型核对，不是供应商真实承诺、批准或报价许可。\n' }, prices:['18.3000','18.1000'] },
+  { key:'Q4-SYN-EVENT-20261027-02', reference:'SYN-20261027-02', receivedAt:'2026-10-27T10:00:00.000002+08:00', original:{ ...quoteMaterial.original, label:'Q4-SYN-QUOTE-ORIGINAL-02.txt', documentId:id(22), documentRevisionId:id(23), observedLifecycleVersion:'1', bytes:'Q4本地追加来价原件\n供方参考号 SYN-20261027-02\n6063铝棒，生产用途，按采购行数量分档，kg计价，CNY，含税13%。\n100≤量<500：18.3000；500≤量<1000：18.1000。\n有效窗[2026-10-27T08:00:00+08:00,2026-11-01T00:00:00+08:00)。\n用于原型核对，不是供应商真实承诺、批准或报价许可。\n' }, prices:['18.3000','18.1000'] },
 ];
 export function quoteOriginal(s) { return quoteEvents.find(x => x.key === s?.sourceEventKey)?.original || quoteMaterial.original; }
 export function loadQuoteEvent(s, key) {
   if (s.pending) return s;
   const event = quoteEvents.find(x => x.key === key); if (!event) return s;
-  return { ...s, sourceEventKey:event.key, supplierReference:event.reference, receivedAt:event.receivedAt, scopes:[ { ...scopeLine(1), unitPrice:event.prices[0], sourceLocator:event.original.label+' 第4行，第1价档' }, { ...scopeLine(2), minQuantity:'500.000000',maxQuantity:'1000.000000',unitPrice:event.prices[1],sourceLocator:event.original.label+' 第4行，第2价档' } ], nextScope:3, notice:'已明确选用该独立合成来源事件作为本次编制起点；历史候选保留。' };
+  return { ...s, sourceEventKey:event.key, supplierReference:event.reference, receivedAt:event.receivedAt, scopes:[ { ...scopeLine(1), unitPrice:event.prices[0], sourceLocator:event.original.label+' 第4行，第1价档' }, { ...scopeLine(2), minQuantity:'500.000000',maxQuantity:'1000.000000',unitPrice:event.prices[1],sourceLocator:event.original.label+' 第4行，第2价档' } ], nextScope:3, notice:'已明确选用该本地来源事件作为本次编制起点；历史候选保留。' };
 }
 export function ordinaryReference(s) {
   const o = quoteOriginal(s);
@@ -91,7 +91,7 @@ export function scopeErrors(scopes, mode = 'local') {
     if (!['per_uom', 'per_piece', 'per_weight', 'per_length'].includes(x.priceBasis)) errors.push(prefix + '计价基准无效。');
     if (mode !== 'comparison' && (x.currencyCode !== 'CNY' || x.quantityUomId !== quoteMaterial.kg || x.priceUomId !== quoteMaterial.kg || x.priceBasis !== 'per_weight')) errors.push(prefix + '本例无其它币种/量纲/计价基准的固定转换来源。');
     if (mode !== 'comparison' && (x.itemId !== quoteMaterial.itemId || x.specification?.mode !== 'item_only' || Object.keys(x.specification).length !== 1)) errors.push(prefix + '本例缺其它物料/固定规格修订来源。');
-    if (x.inquiryLineId !== null) errors.push(prefix + '主动来价不得夹带虚构询价行。');
+    if (x.inquiryLineId !== null) errors.push(prefix + '主动来价不得夹带参考询价行。');
     if (!x.sourceLocator?.trim() || [...x.sourceLocator].length > 2000) errors.push(prefix + '原件定位必填且最多2000字符。');
     for (const [key, v] of Object.entries({ pricePolicyRevisionId:quoteMaterial.pricePolicy, roundingPolicyRevisionId:quoteMaterial.roundingPolicy, commercialPolicyRevisionId:quoteMaterial.commercialPolicy })) if (x[key] !== v) errors.push(prefix + '政策观察身份不符。');
   }

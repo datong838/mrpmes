@@ -1,0 +1,580 @@
+{
+  "outbox_event": {
+    "pointer": "/tables/112",
+    "definition": {
+      "name": "outbox_event",
+      "domain": "文档平台",
+      "title": "可靠事件发件箱",
+      "grain": "一次事务提交的事件",
+      "legacy_tables": [
+        "inforcall"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "event_key",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "事件幂等码",
+          "ref": ""
+        },
+        {
+          "name": "aggregate_type",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "聚合类型",
+          "ref": ""
+        },
+        {
+          "name": "aggregate_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "聚合ID快照",
+          "ref": ""
+        },
+        {
+          "name": "aggregate_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "聚合版本",
+          "ref": ""
+        },
+        {
+          "name": "event_type",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "事件类型",
+          "ref": ""
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false,
+          "default_sql": null,
+          "description": "事件负载",
+          "ref": "",
+          "json_contract": {
+            "schema_key": "outbox_event.payload.v1",
+            "validation": "服务端类型化schema；关键身份/量/金额不靠JSON唯一约束；完整接口schema在U21收敛"
+          }
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "发生时间",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'pending'",
+          "description": "pending/published",
+          "ref": ""
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default_sql": null,
+          "description": "发布时刻",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "event_key"
+        ]
+      ],
+      "rules": "与业务写同事务；至少一次投递，消费者幂等；外部失败不回滚已过账事实。",
+      "indexes": [
+        [
+          "tenant_id",
+          "status",
+          "occurred_at"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('pending', 'published')",
+          "meaning": "受限状态或类别值"
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "业务单据或关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    }
+  },
+  "payroll_liability_control": {
+    "pointer": "/tables/688",
+    "definition": {
+      "name": "payroll_liability_control",
+      "title": "工资原责任当前版与清偿CAS控制",
+      "domain": "工资资金清偿",
+      "grain": "一原工资责任根当前控制",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实责任控制身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信租户",
+          "ref": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": null,
+          "description": "登记时刻",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实具名主体",
+          "ref": ""
+        },
+        {
+          "name": "liability_root_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实original statement根",
+          "ref": ""
+        },
+        {
+          "name": "employee_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根员工",
+          "ref": ""
+        },
+        {
+          "name": "legal_entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同根法人",
+          "ref": ""
+        },
+        {
+          "name": "liability_period_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定原责任期",
+          "ref": ""
+        },
+        {
+          "name": "currency_code",
+          "type": "varchar(3)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定原责任币",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": null,
+          "description": "责任发布/调整/清偿按原实际变化推进CAS",
+          "ref": ""
+        },
+        {
+          "name": "current_basis_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "当前已批准责任basis，不拿statement.created_at猜最新",
+          "ref": ""
+        },
+        {
+          "name": "last_receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "最近该控制真实变化原回执",
+          "ref": ""
+        },
+        {
+          "name": "liability_namespace",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受准薪酬义务流稳定命名空间，跨run/版本稳定，不能调用者任意换名",
+          "ref": ""
+        },
+        {
+          "name": "liability_key",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定Scope compiler按真实合同/薪酬流/原期等派生，不含新run或随机UUID",
+          "ref": ""
+        },
+        {
+          "name": "identity_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际责任业务身份定义Schema",
+          "ref": ""
+        },
+        {
+          "name": "identity_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定canonical身份原档及真实依据，不用名字猜",
+          "ref": ""
+        },
+        {
+          "name": "identity_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "实际身份定义原档摘要",
+          "ref": ""
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "liability_root_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code",
+          "liability_namespace",
+          "liability_key"
+        ]
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "legal_entity_id"
+          ],
+          "target": "legal_entity",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "employee_id"
+          ],
+          "target": "employee",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "liability_period_id",
+            "legal_entity_id"
+          ],
+          "target": "accounting_period",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "legal_entity_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "liability_root_id",
+            "employee_id",
+            "legal_entity_id",
+            "liability_period_id",
+            "currency_code"
+          ],
+          "target": "payroll_employee_statement",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "employee_id",
+            "legal_entity_id",
+            "liability_period_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "last_receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_basis_id",
+            "liability_root_id",
+            "employee_id",
+            "legal_entity_id",
+            "liability_period_id",
+            "currency_code"
+          ],
+          "target": "payroll_liability_basis",
+          "target_columns": [
+            "tenant_id",
+            "control_id",
+            "id",
+            "liability_root_id",
+            "employee_id",
+            "legal_entity_id",
+            "liability_period_id",
+            "currency_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "identity_document_revision_id",
+            "identity_digest"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "sha256"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "check_constraints": [
+        {
+          "expression": "row_version>0",
+          "meaning": "真实当前控制正CAS，不对不可变basis假造版本"
+        },
+        {
+          "expression": "currency_code ~ '^[A-Z]{3}$'",
+          "meaning": "原币形式，真实企业启用及scope不由形式证明"
+        },
+        {
+          "expression": "length(liability_namespace)>0 AND length(liability_key)>0 AND identity_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "真实稳定业务身份非空，规范派生及跨policy版本稳定由受准compiler核，不给旧unknown填随机key"
+        }
+      ],
+      "indexes": [],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "origin": "U21-working.114 / MEM-0261",
+      "rules": "原责任/原资金事实不覆盖；完整真实来源、scope、跨行额度与原批准由正式领域协议核",
+      "mutation_policy": "仅真实责任或清偿命令锁内推进CAS/current basis/原回执",
+      "record_kind": "独立新MES工资资金关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间身份；created_at登记时点不代liability period/业务发生期，未来分区须联合键/引用提案",
+      "deletion_policy": "RESTRICT保历史，禁止级联删除原责任或原银行事件"
+    }
+  }
+}

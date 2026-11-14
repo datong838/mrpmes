@@ -1,0 +1,1 @@
+首个实际world2作者运行在有效notStarted原件注册时报actual recorded started evidence cannot be erased。根因：真实reserve typed attempt在该阶段没有startedAt属性，误把合法未声明字段当必须NULL；不能把这类字段缺省充未开始证明。保原01输出和原源。修后仍要求真实reserved原R/控制、完整无started事件链、独立具名未开始原件和实际私有封派发证明；仅对typed尚未声明startedAt的形态正确读取。另静读补同root/attempt只可创建一个私有fence controller，避免新runtime绕已关闭状态，02定向实测。均未改旧Root3/O3/O4或原Schema。

@@ -1,0 +1,16 @@
+from pathlib import Path
+import json,gzip,hashlib
+b=Path('docs/产品视觉交互设计/执行/任务队列/Q2/P08.02/具名LOCAL工程整包闭环/质量成员具名方法接续读源/真实质量来源聚合集成候选');r=b/'聚合器修后独立动态路径修正';p=json.load(gzip.open(r/'independent-positive.json.gz','rt'));facts=[]
+def ck(n,v):
+ assert v,n
+ facts.append({'name':n,'pass':True})
+h=lambda x:hashlib.sha256(x).hexdigest()
+lock=json.loads((r/'startup47-lock.json').read_text());ck('47_start_end_full_bytes_equal',all(h((r/'完整运行依赖'/x['path']).read_bytes())==x['sha256'] for x in lock['files']))
+s=p['sources'];sop=s['sops'][0]['record'];sr=sop['formal']['revision'];sf=sop['formal'];ck('SOP105_exact12_no_created_by',len(sr)==12 and 'created_by' not in sr);ck('SOP_actual_actor_registry_scope',sop['request']['actorId']==sop['registry']['manifest']['issuerActorId']==p['scope']['roles']['issuer'] and sop['registry']['manifest']['issuerId']==p['scope']['issuerId']);ck('SOP_raw_utf8_digest_and_size',h(sf['object']['utf8Bytes'].encode())==sr['sha256'] and str(len(sf['object']['utf8Bytes'].encode()))==sr['byte_size']);ck('SOP_revision_parent',sr['document_id']==sf['document']['id']);ck('characteristic50_287_parent',s['characteristicRevision']['record']['formal']['row']['characteristic_id']==s['characteristicMaster']['row']['id']);ck('measurement_original_CAS',s['measurementUnit']['row']['row_version']==p['selection']['uom']['expectedVersion']);ck('sample_unit_count_not_measurement',s['countUnits'][0]['row']['dimension']=='count' and s['countUnits'][0]['row']['scale_digits']==0 and s['countUnits'][0]['row']['id']!=s['measurementUnit']['row']['id']);
+ids=sorted(x['instrumentId'] for z in s['instrumentSets'] for x in z['proofs']);ms=s['methods'][0];ck('two_583_members_exact_collection',ids==sorted(x['instrument_id'] for x in ms['view']['semanticView']['instruments']) and len(ids)==2);ck('selected_sort7_not_instrument_sort',ms['selection']['sortNo']==7 and all(x['sort_no']!=7 for x in ms['view']['semanticView']['instruments']));ck('full582_previous_null_declared_not_applicable',p['methodPreviousClosure']=='not_applicable' and ms['view']['closure']['predecessors']=='not_applicable');
+for f,q in s['policies'].items():ck(f+'_real154_basis',q['revision']['id']==p['selection']['policyRevisions'][f]['id'] and q['revision']['row_version']=='4' and q['definition']['matching_date_basis']==('event_date' if f=='sampling_sharing' else 'engineering_effective_at'))
+ck('resolver_selected_real_applicability',s['policies']['quality_resolver']['revision']['parameter_payload']['applicabilityPolicyRevisionId']==s['policies']['quality_applicability']['revision']['id']);ck('no_application_or_subject_qualification',not p['policyApplicationQualified'] and not p['referenceSubjectsAndModesComplete'] and not p['executionEligible'] and not p['public139Qualified'] and not p['m5Qualified']);
+transport=[]
+for f in sorted(r.glob('*.gz')):
+ raw=gzip.decompress(f.read_bytes());json.loads(raw);transport.append({'path':f.name,'gzipSha256':h(f.read_bytes()),'rawSha256':h(raw),'rawBytes':len(raw)})
+(r/'独立原件关联与运输核对.json').write_text(json.dumps({'role':'independent bounded association checks, not full schema/source qualification','checks':facts,'count':len(facts),'allPass':True,'transport':transport},ensure_ascii=False,indent=2)+'\n');print(json.dumps({'count':len(facts),'allPass':True,'transport':len(transport)}))

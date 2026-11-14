@@ -1,0 +1,20 @@
+--- before
++++ after
+@@ -86,3 +86,17 @@
+  const observedAt=new Date(Date.now()).toISOString(),history=[...p.received].map(k=>p.records.get(k)).filter(r=>r.head.formal?.method.id===methodId).sort((a,b)=>a.sequence-b.sequence),out=copy({profile:'engineering.method-root-proof.local.1',methodId,row:formal.method,instruments:formal.instruments,control:formal.control,subject:formal.subject,formalRegistry:p.formalRegistry,fixedContent:formal.fixedContent,formalSource:formal.formalSource,birth,history,current:observationCurrent,available,latestForCode:code?.methodId===methodId,pending:pendingForMethod,observedAt,consumption,writeCapabilityIncluded:false,ownerRestored:false,scope:'actual received LOCAL fixed method root; report expiry does not erase birth; not physical sampling, calibration, measurement or enterprise qualification'});
+  const after=observe(p);if(!same(initial,frame(p,after))||!guard())return null;return frozen(out);
+ }
++
++// Explicit grant recovery changes only the existing private writer capability.
++// It neither receives a pending result nor changes any business head or record.
++export function renewLocalEngineeringMethodAuthority(handle,authority){
++ const p=owners.get(handle);if(!p)return fail('owner_ended');if(p.inflight)return fail('operation_inflight');if(authority===p.authority)return fail('new_actual_source_authority_required');
++ p.inflight=true;try{
++  const previousAuthority=p.authority,sequence=p.sequence,view=p.view,pending=p.pending,guard=captureEngineeringProviderFence(p);if(!guard)return fail('actual_source_reader_required');
++  const trial={...p,authority},before=observe(trial),a=before.authority;if(!current(trial,before)||!a||a.role!=='issuer'||a.actorId!==p.identity.roles.issuer||!same(identity(a),p.identity))return fail('actual_same_owner_current_issuer_required');
++  const out=frozen(copy({ok:true,state:'authority_explicitly_renewed',pendingPreserved:pending!==null,scope:'existing LOCAL method owner grant only; no business effect or receipt'})),after=observe(trial);
++  // No caller callbacks, source reads, clock or serialization after this fence.
++  if(!current(trial,after)||!same(before,after)||p.authority!==previousAuthority||p.sequence!==sequence||p.view!==view||p.pending!==pending||!p.inflight||!guard())return fail('source_or_actor_changed');
++  p.authority=authority;p.view++;return out;
++ }finally{p.inflight=false;}
++}

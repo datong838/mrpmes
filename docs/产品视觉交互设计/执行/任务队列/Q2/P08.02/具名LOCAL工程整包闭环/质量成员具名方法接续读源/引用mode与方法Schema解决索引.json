@@ -1,0 +1,3004 @@
+{
+  "executedProduct": false,
+  "tables": {
+    "279": {
+      "name": "domain_draft_reference",
+      "domain": "U21共性合同与草稿读取",
+      "title": "草稿真正业务引用",
+      "grain": "一处typed路径的真实主体版",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "draft_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "不可变草稿版",
+          "ref": "domain_draft_revision"
+        },
+        {
+          "name": "draft_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "行引用；头引用为null",
+          "ref": "domain_draft_line"
+        },
+        {
+          "name": "reference_path",
+          "type": "varchar(256)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "注册Schema确定路径，非用户表名",
+          "ref": ""
+        },
+        {
+          "name": "reference_kind",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "受控引用类别与subject_kind核对",
+          "ref": ""
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "有限真FK主体桥",
+          "ref": "business_subject"
+        },
+        {
+          "name": "expected_version",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "引用时真实版本",
+          "ref": ""
+        },
+        {
+          "name": "purpose",
+          "type": "varchar(128)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "来源/目标/单位/角色用途",
+          "ref": ""
+        },
+        {
+          "name": "target_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实桥目标种类，不是引用类别",
+          "ref": ""
+        },
+        {
+          "name": "reference_mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": "'cas'",
+          "description": "产品登记cas/immutable_identity/content",
+          "ref": ""
+        },
+        {
+          "name": "content_schema_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "固定内容规范镜像，不是request Schema",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "content_digest",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "该固定内容规范的真实digest",
+          "ref": ""
+        }
+      ],
+      "origin": "U21整合工作稿.1",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "draft_revision_id",
+          "reference_path"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "reference_mode",
+            "expected_version",
+            "content_schema_revision_id",
+            "content_digest"
+          ],
+          "expression": "(reference_mode='cas' AND expected_version IS NOT NULL AND expected_version>0 AND content_schema_revision_id IS NULL AND content_digest IS NULL) OR (reference_mode='immutable_identity' AND expected_version IS NULL AND content_schema_revision_id IS NULL AND content_digest IS NULL) OR (reference_mode='content' AND expected_version IS NULL AND content_schema_revision_id IS NOT NULL AND content_digest IS NOT NULL AND content_digest ~ '^[0-9a-f]{64}$')",
+          "meaning": "三模式完整空值守卫，禁止默认假CAS或无规范hash"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "draft_revision_id"
+        ],
+        [
+          "tenant_id",
+          "draft_line_id"
+        ],
+        [
+          "tenant_id",
+          "subject_id"
+        ],
+        [
+          "tenant_id",
+          "draft_revision_id",
+          "draft_line_id"
+        ],
+        [
+          "tenant_id",
+          "subject_id",
+          "target_kind"
+        ],
+        [
+          "tenant_id",
+          "target_kind",
+          "reference_mode"
+        ],
+        [
+          "tenant_id",
+          "content_schema_revision_id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "行必须同revision，路径从解析器产生、每必需业务ID必须规范引用，不允许payload藏未解析身份；零引用不是兼容任意类型。",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "135正式登记后本行正文、关系身份/原值固定；修改追加新修订/原反向/新事实，由所属父源和实际额度事务保护，不物理覆写历史。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "subject_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "draft_revision_id",
+            "draft_line_id"
+          ],
+          "target": "domain_draft_line",
+          "target_columns": [
+            "tenant_id",
+            "draft_revision_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "subject_id",
+            "target_kind"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "subject_kind"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "target_kind",
+            "reference_mode"
+          ],
+          "target": "draft_reference_kind_mode",
+          "target_columns": [
+            "tenant_id",
+            "subject_kind",
+            "reference_mode"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "content_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    "287": {
+      "name": "quality_characteristic_revision",
+      "domain": "质量原始事实与责任",
+      "title": "质量特性不可变修订",
+      "grain": "特性一个受控修订",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信本地租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器初次登记时间，不是业务日",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "可信执行者或具名服务身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "characteristic_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "特性全时间身份",
+          "ref": "quality_characteristic"
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "正修订号",
+          "ref": ""
+        },
+        {
+          "name": "value_kind",
+          "type": "varchar(16)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "numeric/text/boolean/evidence",
+          "ref": ""
+        },
+        {
+          "name": "number_domain",
+          "type": "varchar(16)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "数值signed/nonnegative；其他空",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "数值测量真实单位",
+          "ref": "uom"
+        },
+        {
+          "name": "schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "冻结输入结构",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "标准采纳批准",
+          "ref": "approval_instance"
+        }
+      ],
+      "origin": "U21整合工作稿.2",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "characteristic_id",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "characteristic_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "characteristic_id",
+          "id",
+          "value_kind"
+        ],
+        [
+          "tenant_id",
+          "characteristic_id",
+          "id",
+          "number_domain"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "revision_no"
+          ],
+          "expression": "revision_no>0",
+          "meaning": "正修订"
+        },
+        {
+          "columns": [
+            "value_kind",
+            "number_domain",
+            "uom_id"
+          ],
+          "expression": "(value_kind='numeric' AND number_domain IS NOT NULL AND number_domain IN ('signed','nonnegative') AND uom_id IS NOT NULL) OR (value_kind IN ('text','boolean','evidence') AND number_domain IS NULL AND uom_id IS NULL)",
+          "meaning": "类型与数量域明确"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "characteristic_id"
+        ],
+        [
+          "tenant_id",
+          "uom_id"
+        ],
+        [
+          "tenant_id",
+          "schema_revision_id"
+        ],
+        [
+          "tenant_id",
+          "approval_id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "追加版本/受控关系",
+      "rules": "",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+      "mutation_policy": "135正式登记后本行正文、关系身份/原值固定；修改追加新修订/原反向/新事实，由所属父源和实际额度事务保护，不物理覆写历史。",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "characteristic_id"
+          ],
+          "target": "quality_characteristic",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    "574": {
+      "name": "draft_reference_kind_mode",
+      "domain": "U21共性合同与草稿读取",
+      "title": "草稿目标引用模式产品准入镜像",
+      "grain": "租户内一个受信产品登记的目标kind/mode组合",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "228 id",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "228 tenant_id",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "228 created_at",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "228 created_by",
+          "ref": "user_account"
+        },
+        {
+          "name": "subject_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "228 subject_kind",
+          "ref": ""
+        },
+        {
+          "name": "reference_mode",
+          "type": "varchar(24)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "228 reference_mode",
+          "ref": ""
+        },
+        {
+          "name": "version_column",
+          "type": "varchar(64)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "228 version_column",
+          "ref": ""
+        },
+        {
+          "name": "publisher_manifest_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "228 publisher_manifest_digest",
+          "ref": ""
+        }
+      ],
+      "origin": "U21-working.73",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "subject_kind",
+          "reference_mode"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "reference_mode",
+            "version_column"
+          ],
+          "expression": "(reference_mode='cas' AND version_column IS NOT NULL AND version_column IN ('version','row_version','lifecycle_version')) OR (reference_mode IN ('immutable_identity','content') AND version_column IS NULL)",
+          "meaning": "引用模式与真实版列职责"
+        },
+        {
+          "columns": [
+            "publisher_manifest_digest"
+          ],
+          "expression": "publisher_manifest_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "受信产品签发包规范digest"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "不可变产品准入镜像",
+      "rules": "受信产品镜像准入，目标真实列/签发包服务核；企业/AI不可写，不自动把CAS候选登记",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "被引用RESTRICT；固定准入登记保留历史",
+      "mutation_policy": "固定签发镜像追加；运行授权另核，引用历史不删除不覆盖",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ]
+    },
+    "582": {
+      "name": "quality_sampling_method_revision",
+      "domain": "质量采样方法与实物来源",
+      "title": "quality_sampling_method_revision",
+      "grain": "250 quality_sampling_method_revision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "全时间稳定身份",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "服务器首次登记审计，不是采样时点",
+          "ref": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实应用执行身份",
+          "ref": "user_account"
+        },
+        {
+          "name": "method_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "企业方法码",
+          "ref": ""
+        },
+        {
+          "name": "revision_no",
+          "type": "integer",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定语义修订，不是CAS",
+          "ref": ""
+        },
+        {
+          "name": "method_name",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "方法名称",
+          "ref": ""
+        },
+        {
+          "name": "destructive",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定方法是否破坏样本",
+          "ref": ""
+        },
+        {
+          "name": "sharing_allowed",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "固定许可，当前版破坏样强制false",
+          "ref": ""
+        },
+        {
+          "name": "sample_piece_uom_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "物理样件计数单位，非检测结果单位",
+          "ref": "uom"
+        },
+        {
+          "name": "applicable_value_kinds",
+          "type": "jsonb",
+          "nullable": false,
+          "default_sql": null,
+          "description": "封闭numeric/text/boolean/evidence非空集合，严格Role解析",
+          "ref": ""
+        },
+        {
+          "name": "window_policy_code",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "同inspection/lot/window的固定计算协议码",
+          "ref": ""
+        },
+        {
+          "name": "requires_instrument",
+          "type": "boolean",
+          "nullable": false,
+          "default_sql": null,
+          "description": "是否必须指定受控器具",
+          "ref": ""
+        },
+        {
+          "name": "sop_document_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "真实固定SOP文件修订/sha256，不从PDF名字猜许可",
+          "ref": "document_revision"
+        },
+        {
+          "name": "source_schema_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "方法内容镜像",
+          "ref": "contract_schema_revision"
+        },
+        {
+          "name": "previous_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "同method_code原固定修订，初版null",
+          "ref": "quality_sampling_method_revision"
+        },
+        {
+          "name": "source_draft_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原已准方法草稿",
+          "ref": "domain_draft"
+        },
+        {
+          "name": "source_draft_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原冻结正文",
+          "ref": "domain_draft_revision"
+        },
+        {
+          "name": "approval_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原审批实例",
+          "ref": "approval_instance"
+        },
+        {
+          "name": "approval_binding_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原方法publish限定批准",
+          "ref": "approval_command_binding"
+        },
+        {
+          "name": "conversion_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原ordinary转换",
+          "ref": "draft_conversion"
+        },
+        {
+          "name": "formal_subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "方法真实业务主体槽，整合时新增",
+          "ref": "business_subject"
+        },
+        {
+          "name": "receipt_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原出生回执",
+          "ref": "command_receipt"
+        },
+        {
+          "name": "content_digest",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "原规范内容，不含自身hash或审批审计",
+          "ref": ""
+        },
+        {
+          "name": "formal_subject_kind",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "该准确subject引用的固定产品类型；数据库生成不可输入。固定目标为常量，多结果治理由原operation有限CASE派生；不是租户可配置政策。",
+          "ref": "",
+          "generated": "STORED",
+          "generation_expression": "'quality_sampling_method_revision'",
+          "input_writable": false
+        }
+      ],
+      "origin": "U21-working.80",
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "method_code",
+          "revision_no"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "method_code"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "formal_subject_id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "sample_piece_uom_id",
+          "destructive"
+        ]
+      ],
+      "check_constraints": [
+        {
+          "columns": [
+            "revision_no"
+          ],
+          "expression": "revision_no>0",
+          "meaning": "真实正数 revision_no"
+        },
+        {
+          "columns": [
+            "content_digest"
+          ],
+          "expression": "content_digest ~ '^[0-9a-f]{64}$'",
+          "meaning": "规范sha256 content_digest"
+        },
+        {
+          "columns": [
+            "destructive",
+            "sharing_allowed"
+          ],
+          "expression": "NOT destructive OR NOT sharing_allowed",
+          "meaning": "破坏样本版不能共享"
+        },
+        {
+          "columns": [
+            "previous_revision_id",
+            "id"
+          ],
+          "expression": "previous_revision_id IS NULL OR previous_revision_id<>id",
+          "meaning": "方法前版不指自己"
+        },
+        {
+          "columns": [
+            "applicable_value_kinds",
+            "requires_instrument"
+          ],
+          "expression": "jsonb_typeof(applicable_value_kinds)='array' AND jsonb_array_length(applicable_value_kinds)>0 AND (NOT (applicable_value_kinds ? 'numeric') OR requires_instrument)",
+          "meaning": "允许值种数组非空，numeric保仪器义务；具体enum/成员全集服务核"
+        }
+      ],
+      "indexes": [
+        [
+          "tenant_id"
+        ],
+        [
+          "tenant_id",
+          "created_by"
+        ],
+        [
+          "tenant_id",
+          "sample_piece_uom_id"
+        ],
+        [
+          "tenant_id",
+          "sop_document_revision_id"
+        ],
+        [
+          "tenant_id",
+          "source_schema_revision_id"
+        ],
+        [
+          "tenant_id",
+          "previous_revision_id"
+        ],
+        [
+          "tenant_id",
+          "source_draft_id"
+        ],
+        [
+          "tenant_id",
+          "source_draft_revision_id"
+        ],
+        [
+          "tenant_id",
+          "approval_id"
+        ],
+        [
+          "tenant_id",
+          "approval_binding_id"
+        ],
+        [
+          "tenant_id",
+          "conversion_id"
+        ],
+        [
+          "tenant_id",
+          "formal_subject_id"
+        ],
+        [
+          "tenant_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "source_draft_id",
+          "source_draft_revision_id"
+        ],
+        [
+          "tenant_id",
+          "approval_binding_id",
+          "source_draft_revision_id",
+          "approval_id"
+        ],
+        [
+          "tenant_id",
+          "conversion_id",
+          "source_draft_id",
+          "source_draft_revision_id",
+          "approval_binding_id",
+          "formal_subject_id",
+          "receipt_id"
+        ],
+        [
+          "tenant_id",
+          "previous_revision_id",
+          "method_code"
+        ],
+        [
+          "tenant_id",
+          "formal_subject_id",
+          "id"
+        ]
+      ],
+      "partial_unique_indexes": [],
+      "nulls_not_distinct_uniques": [],
+      "legacy_tables": [],
+      "record_kind": "不可变采样方法/实际来源事实",
+      "rules": "250真实来源/同父/NULL强守卫；当前权限和全源数量/单位/窗口/批准需事务服务核",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null,
+      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+      "deletion_policy": "固定成员/源行/原回执被引用RESTRICT",
+      "mutation_policy": "出生/原处置后固定，改正追加新事实不覆写",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "created_by"
+          ],
+          "target": "user_account",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "sample_piece_uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "sop_document_revision_id"
+          ],
+          "target": "document_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_schema_revision_id"
+          ],
+          "target": "contract_schema_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id"
+          ],
+          "target": "quality_sampling_method_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_draft_id"
+          ],
+          "target": "domain_draft",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_id"
+          ],
+          "target": "approval_instance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "conversion_id"
+          ],
+          "target": "draft_conversion",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formal_subject_id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "receipt_id"
+          ],
+          "target": "command_receipt",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "source_draft_id",
+            "source_draft_revision_id"
+          ],
+          "target": "domain_draft_revision",
+          "target_columns": [
+            "tenant_id",
+            "draft_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "approval_binding_id",
+            "source_draft_revision_id",
+            "approval_id"
+          ],
+          "target": "approval_command_binding",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "draft_revision_id",
+            "approval_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "conversion_id",
+            "source_draft_id",
+            "source_draft_revision_id",
+            "approval_binding_id",
+            "formal_subject_id",
+            "receipt_id"
+          ],
+          "target": "draft_conversion",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "draft_id",
+            "draft_revision_id",
+            "approval_binding_id",
+            "formal_subject_id",
+            "receipt_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "previous_revision_id",
+            "method_code"
+          ],
+          "target": "quality_sampling_method_revision",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "method_code"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "formal_subject_id",
+            "formal_subject_kind",
+            "id"
+          ],
+          "target": "business_subject",
+          "target_columns": [
+            "tenant_id",
+            "id",
+            "subject_kind",
+            "object_id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": true,
+          "initially_deferred": true
+        }
+      ]
+    }
+  },
+  "historicalProductSeed": {
+    "status": "19CAS/6identity职责明确的符号种子，非运行注册",
+    "baseModelVersion": "U21-working.77",
+    "fixedIdentityKinds": [
+      "quality_characteristic_revision",
+      "quality_evidence_policy_revision",
+      "engineering_parameter_definition_revision",
+      "route_parameter_profile_revision",
+      "quality_plan_item_criterion_source",
+      "quality_criterion_resolution"
+    ],
+    "contentKinds": [],
+    "casKinds": [
+      {
+        "kind": "business_rule_revision",
+        "versionColumn": "row_version",
+        "designEvidence": "145§1/5：正文/status变更真实CAS；released内容固定，native control流程另核"
+      },
+      {
+        "kind": "engineering_parameter_definition",
+        "versionColumn": "version",
+        "designEvidence": "143§3：头身份/code/当前可用性真实CAS，固定修订无CAS"
+      },
+      {
+        "kind": "approval_instance",
+        "versionColumn": "row_version",
+        "designEvidence": "148§3：审批实例操作进真实版本，不借subject原观察版"
+      },
+      {
+        "kind": "approval_step",
+        "versionColumn": "row_version",
+        "designEvidence": "148§3：真实步骤裁决/分配CAS，不能当subject版本"
+      },
+      {
+        "kind": "domain_draft",
+        "versionColumn": "version",
+        "designEvidence": "140/148：原包草稿生命周期推进，冻结修订固定"
+      },
+      {
+        "kind": "engineering_bundle_control",
+        "versionColumn": "version",
+        "designEvidence": "140：整包control并发版，与内容/成员观察版分开"
+      },
+      {
+        "kind": "business_rule_binding",
+        "versionColumn": "row_version",
+        "designEvidence": "146§3：真实binding变更/原后版与半开时间历史"
+      },
+      {
+        "kind": "product_spec",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "item",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "business_partner",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "operation_type",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "uom",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "quality_characteristic",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "product_spec_revision",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "bom_revision",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "formula_revision",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "document_revision",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "equipment",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      },
+      {
+        "kind": "mold",
+        "versionColumn": "row_version",
+        "designEvidence": "238十二来源维护协议；未运行验证"
+      }
+    ],
+    "notAdmittedReason": "其余主数据/版本候选逐域核维护责任；fixed content模式需相应规范/codec及来源权限确切登记",
+    "requiredAtPublish": [
+      "真实tenant和具名产品发布身份",
+      "真实受信manifest摘要",
+      "目标kind实际桥槽存在",
+      "固定族无数值CAS且内容/审批合法",
+      "普通业务与AI写准入登记拒绝"
+    ]
+  },
+  "selectedCurrentSourceTrace": {
+    "516Entries": [
+      75,
+      76
+    ],
+    "515Overrides": [
+      147,
+      148
+    ],
+    "P2Entries": [
+      18,
+      19
+    ],
+    "nativeForkPointer": "/$defs/e8daf396d6c0ba6ce36afd36",
+    "nativeFork": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "mes.cohort137.design.451.1.native464.diagnostic470.source139.487"
+        },
+        "profileCode": {
+          "const": "cohort450/QLT-01/quality.plan.createDraft/3e7242379f4787e4"
+        },
+        "entryCode": {
+          "const": "quality.plan.createDraft"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "actorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "businessIntent": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "contentSchemaRevisionId",
+            "contentDigest"
+          ]
+        },
+        "current137Source": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "contentSchemaRevisionId",
+            "contentDigest"
+          ]
+        },
+        "current137Guard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "contentSchemaRevisionId",
+            "contentDigest"
+          ]
+        },
+        "nativeInput": {
+          "$ref": "urn:mrpmes:native489:fork:8e338d4a82047ca645fd4eb3#/$defs/ncca7f9b15d8f3af4f1f0d784"
+        },
+        "native137RoleBindings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "contentSchemaRevisionId",
+            "contentDigest"
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "profileCode",
+        "entryCode",
+        "tenantId",
+        "actorId",
+        "idempotencyKey",
+        "businessIntent",
+        "current137Source",
+        "current137Guard",
+        "nativeInput",
+        "native137RoleBindings"
+      ],
+      "$id": "urn:mrpmes:native489:fork:e8daf396d6c0ba6ce36afd36",
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "nativeInnerPointer": "/$defs/8e338d4a82047ca645fd4eb3/$defs/ncca7f9b15d8f3af4f1f0d784",
+    "nativeInner": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "u22-operations437.c165bb84.1"
+        },
+        "commandCode": {
+          "const": "quality.plan.createDraft"
+        },
+        "profileCode": {
+          "const": "quality.plan.createDraft--c165bb84"
+        },
+        "businessIntent": {
+          "$ref": "urn:mrpmes:native489:fork:8e338d4a82047ca645fd4eb3#/$defs/n0dd66cb5bd415cd000a2f9ec"
+        },
+        "source": {
+          "$ref": "urn:mrpmes:native489:fork:8e338d4a82047ca645fd4eb3#/$defs/n0dd66cb5bd415cd000a2f9ec"
+        },
+        "guard": {
+          "$ref": "urn:mrpmes:native489:fork:8e338d4a82047ca645fd4eb3#/$defs/n0dd66cb5bd415cd000a2f9ec"
+        },
+        "nativeRequest": {
+          "$ref": "urn:mrpmes:native489:fork:8e338d4a82047ca645fd4eb3#/$defs/n6df982540f02ac6a472e5ae5"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "commandCode",
+        "profileCode",
+        "businessIntent",
+        "source",
+        "guard",
+        "nativeRequest"
+      ]
+    },
+    "sourceDocRefPointer": "/$defs/8e338d4a82047ca645fd4eb3/$defs/n0dd66cb5bd415cd000a2f9ec",
+    "sourceDocRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentSchemaRevisionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "contentDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "contentSchemaRevisionId",
+        "contentDigest"
+      ]
+    },
+    "semanticPredecessor": {
+      "actionVariantKey": "AV458-28ff1a9c84af4076562f",
+      "pageId": "QLT-01",
+      "commandCode": "quality.plan.createDraft",
+      "profileCode": "cohort450/QLT-01/quality.plan.createDraft/3e7242379f4787e4",
+      "variantKey": "quality.plan.createDraft--c165bb84",
+      "routeKind": "451_candidate",
+      "parentWireVersion": "mes.cohort137.design.451.1",
+      "exactRoles": [
+        {
+          "role": "request",
+          "uri": "urn:mrpmes:adapters451:endpoints#/$defs/3e7242379f4787e4.request",
+          "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/adapters451/contracts/endpoints.schema.json",
+          "sha256": "1500e6d3e5ff273019b84d43070c4fcc96ce2f5b9d5472341ea9e47edf39c67a",
+          "fragment": "/$defs/3e7242379f4787e4.request"
+        },
+        {
+          "role": "response",
+          "uri": "urn:mrpmes:adapters451:endpoints#/$defs/3e7242379f4787e4.response",
+          "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/adapters451/contracts/endpoints.schema.json",
+          "sha256": "1500e6d3e5ff273019b84d43070c4fcc96ce2f5b9d5472341ea9e47edf39c67a",
+          "fragment": "/$defs/3e7242379f4787e4.response"
+        },
+        {
+          "role": "event",
+          "uri": "urn:mrpmes:adapters451:endpoints#/$defs/3e7242379f4787e4.event",
+          "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/adapters451/contracts/endpoints.schema.json",
+          "sha256": "1500e6d3e5ff273019b84d43070c4fcc96ce2f5b9d5472341ea9e47edf39c67a",
+          "fragment": "/$defs/3e7242379f4787e4.event"
+        }
+      ],
+      "parentRoles": [
+        {
+          "role": "request",
+          "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.request",
+          "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.request.schema.json",
+          "sha256": "9acdd5b5a59f31480790b1664c9797e2a97d869e763215c828acdeeb0af3d00f"
+        },
+        {
+          "role": "response",
+          "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.response",
+          "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.response.schema.json",
+          "sha256": "6cd3a4b28290d91cb9fded48ac25dc44c64b5d51748719fd8aa0206c2cd6de26"
+        },
+        {
+          "role": "event",
+          "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.event",
+          "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.event.schema.json",
+          "sha256": "768226619b3c60b2b276ba235289c59b6e39d438d3a05b7b33f2d0872ce18894"
+        }
+      ],
+      "semanticDesign": {
+        "group": "supply448",
+        "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/supply448/一百三十七入口137来源语义与原判据角色目录.json",
+        "sha256": "badab419c2579b3eb39e0d88c743c596e8bd3437a13e554dcb7418e1ec5af7b7",
+        "profile": {
+          "pageId": "QLT-01",
+          "commandCode": "quality.plan.createDraft",
+          "profileCode": "supply448/QLT-01/quality.plan.createDraft",
+          "originalBinding": {
+            "profileCode": "quality.plan.createDraft--c165bb84",
+            "commandCode": "quality.plan.createDraft",
+            "priorWire": "u21-engineering-structure.6",
+            "wireVersion": "u22-operations437.c165bb84.1",
+            "family": "quality_plan",
+            "nativeRuleCodes": [
+              "same_original_group_standard_and_draft_schema",
+              "complete_spec_route_criteria_and_quantity_units",
+              "published_plan_fixed_methods_current_availability",
+              "source_and_five_checkers_original_proofs",
+              "draft_or_publish_independent_approval_stage"
+            ],
+            "diagnosticOnlyAllowed": false,
+            "pageIds": [
+              "QLT-01"
+            ],
+            "runtimeAdmission": false,
+            "allowedTables": [
+              "access_assignment_revision",
+              "access_authority_control",
+              "access_authority_dependency",
+              "access_authority_event",
+              "access_invalidation_task",
+              "access_policy_revision",
+              "access_role_assignment",
+              "access_role_revision",
+              "access_role_rule",
+              "access_scope_revision",
+              "access_scope_selector",
+              "approval_command_binding",
+              "approval_instance",
+              "approval_route_node",
+              "approval_step",
+              "business_partner",
+              "business_rule_binding",
+              "business_rule_definition",
+              "business_rule_revision",
+              "business_subject",
+              "command_receipt",
+              "command_receipt_fact",
+              "command_receipt_snapshot",
+              "contract_command_revision",
+              "contract_query_revision",
+              "contract_schema_revision",
+              "cost_calculation",
+              "cost_calculation_context",
+              "cost_publication_event",
+              "cost_publication_scope",
+              "cost_source_allocation",
+              "customer_engineering_authority_control",
+              "customer_engineering_authority_revision",
+              "customer_engineering_condition_evaluation",
+              "customer_engineering_confirmation_application",
+              "customer_engineering_confirmation_case",
+              "customer_engineering_confirmation_condition",
+              "customer_engineering_confirmation_fact",
+              "customer_engineering_hold",
+              "customer_engineering_package_document",
+              "customer_engineering_resolution",
+              "customer_engineering_response_observation",
+              "customer_engineering_review_package",
+              "customer_engineering_verification",
+              "document_access",
+              "document_business_link",
+              "document_read_receipt",
+              "document_revision",
+              "domain_draft",
+              "domain_draft_line",
+              "domain_draft_reference",
+              "domain_draft_revision",
+              "draft_conversion",
+              "draft_dependency_snapshot",
+              "draft_dependency_snapshot_item",
+              "draft_line_mapping",
+              "draft_materialization_claim",
+              "draft_reference_kind_mode",
+              "draft_resolution",
+              "draft_validation_checker_revision",
+              "draft_validation_dependency_member",
+              "draft_validation_dependency_set",
+              "draft_validation_issue",
+              "draft_validation_report",
+              "employee",
+              "employee_identifier",
+              "employee_private",
+              "inspection_result",
+              "instrument_calibration_revision",
+              "instrument_calibration_unit",
+              "inventory_balance",
+              "inventory_dimension_availability_resolution",
+              "inventory_dimension_availability_state",
+              "inventory_dimension_balance",
+              "inventory_dimension_classification",
+              "inventory_dimension_classified_flow",
+              "inventory_dimension_hold_transfer",
+              "inventory_dimension_native_resolution",
+              "inventory_dimension_reservation",
+              "inventory_dimension_reservation_resolution",
+              "inventory_dimension_scope_evidence",
+              "inventory_dimension_txn_allocation",
+              "inventory_reservation",
+              "inventory_txn",
+              "inventory_txn_line",
+              "inventory_txn_line_data",
+              "inventory_valuation_entry",
+              "item",
+              "item_uom_conversion",
+              "legal_entity",
+              "lot_genealogy",
+              "material_classified_use_event",
+              "material_consumption",
+              "material_consumption_data",
+              "material_conversion_attribution",
+              "material_conversion_batch",
+              "material_conversion_input",
+              "material_conversion_loss",
+              "material_conversion_order",
+              "material_conversion_output",
+              "material_conversion_resolution",
+              "material_custody_event",
+              "material_dimension_group",
+              "material_lot",
+              "material_native_use_event",
+              "material_requirement",
+              "material_return_source",
+              "material_use_cost_reallocation",
+              "measurement_instrument",
+              "order_allocation",
+              "order_change_application",
+              "order_change_application_line",
+              "order_change_evidence",
+              "order_change_line",
+              "order_change_request",
+              "order_commercial_terms_revision",
+              "order_commitment",
+              "order_commitment_closure_movement",
+              "order_commitment_fulfillment_allocation",
+              "order_commitment_series",
+              "order_delivery_constraint",
+              "partner_address_revision",
+              "partner_contact",
+              "partner_item_reference",
+              "partner_relation",
+              "permission",
+              "physical_application",
+              "physical_observation",
+              "physical_occurrence_case",
+              "physical_resolution",
+              "physical_restriction",
+              "physical_verification",
+              "production_order",
+              "production_report",
+              "production_report_exception",
+              "production_report_line",
+              "production_report_line_data",
+              "production_resource",
+              "production_source_origin",
+              "quality_case",
+              "quality_case_measure",
+              "quality_case_response_fact",
+              "quality_characteristic",
+              "quality_characteristic_revision",
+              "quality_criterion_resolution",
+              "quality_criterion_sampling_method_binding",
+              "quality_criterion_selection",
+              "quality_disposition_decision",
+              "quality_disposition_evidence",
+              "quality_disposition_scope",
+              "quality_effectiveness_check",
+              "quality_evidence_policy_revision",
+              "quality_exemption_basis_control",
+              "quality_exemption_basis_member",
+              "quality_exemption_basis_resolution",
+              "quality_exemption_basis_revision",
+              "quality_exemption_basis_use",
+              "quality_exemption_basis_use_reversal",
+              "quality_input_evidence_revision",
+              "quality_measurement_attempt",
+              "quality_measurement_attempt_control",
+              "quality_measurement_attempt_coverage",
+              "quality_measurement_attempt_piece",
+              "quality_measurement_attempt_piece_outcome",
+              "quality_measurement_attempt_resolution",
+              "quality_missing_observation",
+              "quality_normal_withdrawal_part",
+              "quality_not_applicable_observation",
+              "quality_observation",
+              "quality_observation_evidence",
+              "quality_plan_item",
+              "quality_plan_item_criterion_source",
+              "quality_plan_revision",
+              "quality_plan_set_member",
+              "quality_plan_set_revision",
+              "quality_release",
+              "quality_release_dimension_allocation",
+              "quality_release_gate",
+              "quality_release_gate_event",
+              "quality_release_restriction",
+              "quality_release_reversal",
+              "quality_release_reversal_component",
+              "quality_result_decision",
+              "quality_result_set_revision",
+              "quality_sample_group",
+              "quality_sample_handling_policy_revision",
+              "quality_sample_observation_link",
+              "quality_sample_piece",
+              "quality_sample_piece_control",
+              "quality_sample_piece_event",
+              "quality_sample_result_choice",
+              "quality_sample_storage_location",
+              "quality_sample_use",
+              "quality_sampling_collection",
+              "quality_sampling_collection_amendment",
+              "quality_sampling_collection_control",
+              "quality_sampling_collection_resolution",
+              "quality_sampling_method_control",
+              "quality_sampling_method_instrument",
+              "quality_sampling_method_resolution",
+              "quality_sampling_method_revision",
+              "quality_sampling_requirement",
+              "quality_scope_account",
+              "quality_scope_account_event",
+              "quality_scope_consumer_link",
+              "quality_scope_movement",
+              "quality_scope_origin",
+              "quality_set_decision",
+              "quality_set_decision_item",
+              "quality_unmeasured_observation_origin",
+              "report_birth_capture",
+              "report_completion_component",
+              "report_completion_reversal",
+              "report_control_state",
+              "report_data_snapshot",
+              "report_dataset_revision",
+              "report_definition_revision",
+              "report_execution_binding",
+              "report_execution_context",
+              "report_labor_correction",
+              "report_labor_state",
+              "report_output_allocation",
+              "report_output_artifact",
+              "report_output_attempt",
+              "report_output_job",
+              "report_output_job_event",
+              "report_output_profile",
+              "report_physical_correction_event",
+              "report_snapshot_part",
+              "report_source_event_link",
+              "role",
+              "role_permission",
+              "rule_approval_binding",
+              "rule_capability_profile_control",
+              "rule_capability_profile_revision",
+              "rule_change_review",
+              "rule_definition_profile_adoption",
+              "rule_definition_simulation_adoption",
+              "rule_evaluation_case",
+              "rule_evaluation_run",
+              "rule_profile_required_case",
+              "rule_profile_status_resolution",
+              "rule_publisher_key_control",
+              "rule_publisher_key_revision",
+              "rule_resolution",
+              "rule_resolution_binding_transition",
+              "rule_resolution_evidence",
+              "rule_revision_control",
+              "rule_scenario_case",
+              "rule_scenario_suite_revision",
+              "rule_simulation_governance_execution",
+              "rule_simulation_profile_control",
+              "rule_simulation_profile_resolution",
+              "rule_simulation_profile_revision",
+              "rule_submission",
+              "rule_trust_governance_execution",
+              "sales_order",
+              "sales_order_action",
+              "sales_order_action_line",
+              "sales_order_line",
+              "site",
+              "subcontract_aux_material",
+              "subcontract_dispatch",
+              "subcontract_dispatch_line",
+              "subcontract_order",
+              "subcontract_receipt",
+              "subcontract_source_allocation",
+              "tenant",
+              "tenant_migration",
+              "tenant_route",
+              "tenant_write_fence",
+              "uom",
+              "user_account",
+              "user_role"
+            ],
+            "fixedPredicateCodes": [
+              "quality_plan.selected_roots.1",
+              "quality_plan.original_immutable_basis.1",
+              "quality_plan.current_heads.1",
+              "quality_plan.complete_children.1",
+              "quality_plan.original_and_reverse_competitors.1",
+              "quality_plan.actual_successors.1",
+              "quality_plan.authority_period_absence.1"
+            ],
+            "roles": [
+              {
+                "role": "request",
+                "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.request",
+                "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.request.schema.json",
+                "sha256": "9acdd5b5a59f31480790b1664c9797e2a97d869e763215c828acdeeb0af3d00f"
+              },
+              {
+                "role": "response",
+                "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.response",
+                "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.response.schema.json",
+                "sha256": "6cd3a4b28290d91cb9fded48ac25dc44c64b5d51748719fd8aa0206c2cd6de26"
+              },
+              {
+                "role": "event",
+                "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.event",
+                "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.event.schema.json",
+                "sha256": "768226619b3c60b2b276ba235289c59b6e39d438d3a05b7b33f2d0872ce18894"
+              }
+            ],
+            "nativeRoles": [
+              {
+                "role": "request",
+                "uri": "urn:mrpmes:operations437:native:63830328b44dcd803d59",
+                "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/native-63830328b44d-quality.plan.createDraft.request.schema.json",
+                "sha256": "1f8b9f43e8e1b701c3b8ecf585f978d5ca9d1cc04575824fcb5b8da809d6c3cb"
+              },
+              {
+                "role": "response",
+                "uri": "urn:mrpmes:operations437:native:d81937f228a7a81b5648",
+                "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/native-d81937f228a7-quality.plan.createDraft.response.schema.json",
+                "sha256": "2a88d67a64e510a76df03c20024a0783929afd178592e566b26159e48593c5cb"
+              },
+              {
+                "role": "event",
+                "uri": "urn:mrpmes:operations437:native:0d1e1e4ec410de693a63",
+                "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/native-0d1e1e4ec410-quality.plan.createDraft.event.schema.json",
+                "sha256": "efda3654f063e1815e71ba66eab09863d96b647e1f6899fc1e8d95f66bfcb103"
+              }
+            ],
+            "business": {
+              "uri": "urn:mrpmes:operations437:business.quality.plan.createDraft--c165bb84",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/business.quality.plan.createDraft--c165bb84.schema.json",
+              "sha256": "b0acb60252bc6a6a8de65c15384ba962fb55f82a80bb15e4161fb388c5ed32b5"
+            },
+            "source": {
+              "uri": "urn:mrpmes:operations437:source.context",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/source.context.schema.json",
+              "sha256": "c2052937397c6f7b32b6f63cca87b701f74bc55d1d60dfab2037a7bd2634fa35"
+            },
+            "sourcePlan": {
+              "uri": "urn:mrpmes:operations437:source.plan",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/source.plan.schema.json",
+              "sha256": "d7822dc3a49731f9f7f5835d754fe55aa528bcf849e84a9541c7243a7aba7cfb"
+            },
+            "raw": {
+              "uri": "urn:mrpmes:operations437:source.raw",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/source.raw.schema.json",
+              "sha256": "3d6563bb4593c31e49518404ab34c68e6c257ff0d2b601d4d9f86c8888f3e923"
+            },
+            "guard": {
+              "uri": "urn:mrpmes:operations437:guard",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/guard.schema.json",
+              "sha256": "d495d62456529bf2f827c5545a72a6f7012c8df3ef175826b8a0f66c586b23b2"
+            },
+            "nativeProjection": {
+              "uri": "urn:mrpmes:operations437:native.projection",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/native.projection.schema.json",
+              "sha256": "5878a21a0d9c26ff27c4a910092f042e01df9f89061ba186c6e8efa637c73a37"
+            },
+            "sourceUsed": {
+              "uri": "urn:mrpmes:operations437:source.used",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/source.used.schema.json",
+              "sha256": "f8c6c666cb4029d4e6c93aa6e56bed67365b4caebcd262a8f154a31a62aecb54"
+            }
+          },
+          "originalRoles": [
+            {
+              "role": "request",
+              "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.request",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.request.schema.json",
+              "sha256": "9acdd5b5a59f31480790b1664c9797e2a97d869e763215c828acdeeb0af3d00f"
+            },
+            {
+              "role": "response",
+              "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.response",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.response.schema.json",
+              "sha256": "6cd3a4b28290d91cb9fded48ac25dc44c64b5d51748719fd8aa0206c2cd6de26"
+            },
+            {
+              "role": "event",
+              "uri": "urn:mrpmes:operations437:quality.plan.createDraft--c165bb84.event",
+              "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/quality.plan.createDraft--c165bb84.event.schema.json",
+              "sha256": "768226619b3c60b2b276ba235289c59b6e39d438d3a05b7b33f2d0872ce18894"
+            }
+          ],
+          "businessPath": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/operations437/contracts/business.quality.plan.createDraft--c165bb84.schema.json",
+          "businessUri": "urn:mrpmes:operations437:business.quality.plan.createDraft--c165bb84",
+          "businessRoot": "/business",
+          "businessInventoryRecordCount": 176,
+          "businessKeywordCounts": {
+            "object": 38,
+            "scalar": 72,
+            "oneOf": 19,
+            "not": 11,
+            "anyOf": 33,
+            "allOf": 1,
+            "if": 1,
+            "then": 1
+          },
+          "originalGuardUri": "urn:mrpmes:operations437:guard",
+          "originalNativeRuleCodes": [
+            "same_original_group_standard_and_draft_schema",
+            "complete_spec_route_criteria_and_quantity_units",
+            "published_plan_fixed_methods_current_availability",
+            "source_and_five_checkers_original_proofs",
+            "draft_or_publish_independent_approval_stage"
+          ],
+          "originalNativeRulesNotReplaced": true,
+          "actorBindings": [],
+          "identityDuty": "真实采样/测量/保管/状态操作者与created_by账号、预定质检员分开；按实际事件时刻和原政策解释任职/资格，未知操作人允许的事实分支不补造",
+          "domainDuty": "质量结果/实测缺测NA/样件物理消耗/普通许可/免检/客户批准独立；失败观察可记录，准备诊断不自动正式放行或再测",
+          "temporalDuty": "历史实际事实、未来草稿/预定岗位、当前IAM/安全和正式执行资格分别核；新增任职from/to/法人不从employee.department或site默认补值。",
+          "explicitFinancialSuccessorCondition": false,
+          "financialDuty": "普通分支不额外强索银行或任职；如原生实际下游含金融影响，仍完整展开",
+          "equivalenceDuty": "仅原生用途明确选择真实spec_equivalence_rule时扩两张scope表/固定正文/政策/成员，按447精确时窗/用途/方向/全图程序核；原物料/客户/规格身份不合并。未使用有据NA；历史scope未知不当全局。",
+          "directAllowedTablesChangedIn137": [
+            "approval_command_binding",
+            "contract_command_revision"
+          ],
+          "newTableFamiliesNotAutomaticallyRequired": [
+            "bill_lifecycle",
+            "employment_lifecycle_and_frames",
+            "equivalence_scope"
+          ],
+          "originalNativeResponseAndEventBytesKept": true,
+          "current137SourceAdopted": false,
+          "runtimeAdmission": false
+        }
+      },
+      "currentWrapperBinding": {
+        "sourceUri": "urn:mrpmes:adapters451:current.source",
+        "guardUri": "urn:mrpmes:adapters451:current.guard",
+        "sourceUsedUri": "urn:mrpmes:adapters451:source.used",
+        "bindingPlanPath": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/ports452/267版本明确外层角色逐路径绑定计划.json"
+      },
+      "directFixedMetadataDeclarations": [
+        {
+          "role": "request",
+          "schemaPointer": "/properties/schemaVersion/const",
+          "value": "mes.cohort137.design.451.1"
+        },
+        {
+          "role": "response",
+          "schemaPointer": "/properties/schemaVersion/const",
+          "value": "mes.cohort137.design.451.1"
+        },
+        {
+          "role": "event",
+          "schemaPointer": "/properties/schemaVersion/const",
+          "value": "mes.cohort137.design.451.1"
+        }
+      ],
+      "targetModelSha256": "2ac58e75228295dec2e365b73e407ffe5d7f9933b1c50b421d1755ad5a42d04e",
+      "normalizationFamily": "quality",
+      "designState": "EXACT_PARENT_RESOLVED_137_NATIVE_CONTENT_ALIGNMENT_STILL_REQUIRED",
+      "issuerExecutionEvidenceRequiredForDesign": false,
+      "runtimeAdmission": false
+    },
+    "source139BusinessPurpose": {
+      "$id": "urn:mrpmes:source487:business.preflight.raw",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "allOf": [
+        {
+          "$ref": "urn:mrpmes:layout475:source.raw"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "capturePurpose": {
+              "const": "business_preflight"
+            }
+          },
+          "required": [
+            "capturePurpose"
+          ]
+        }
+      ]
+    }
+  },
+  "methodSemanticSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "schemaVersion": {
+        "const": "quality.sampling-method.content.1"
+      },
+      "method": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "method_code": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "revision_no": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "method_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "destructive": {
+            "type": "boolean"
+          },
+          "sharing_allowed": {
+            "type": "boolean"
+          },
+          "sample_piece_uom_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicable_value_kinds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "numeric",
+                "text",
+                "boolean",
+                "evidence"
+              ]
+            },
+            "description": "按ASCII排序的明确固定允许类型，原jsonb严格解析，不是serializedJson字串"
+          },
+          "window_policy_code": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "requires_instrument": {
+            "type": "boolean"
+          },
+          "sop_document_revision_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_schema_revision_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previous_revision_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "method_code",
+          "revision_no",
+          "method_name",
+          "destructive",
+          "sharing_allowed",
+          "sample_piece_uom_id",
+          "applicable_value_kinds",
+          "window_policy_code",
+          "requires_instrument",
+          "sop_document_revision_id",
+          "source_schema_revision_id",
+          "previous_revision_id"
+        ]
+      },
+      "sopRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "documentRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "documentRevisionId",
+          "sha256"
+        ]
+      },
+      "instruments": {
+        "type": "array",
+        "minItems": 0,
+        "maxItems": 1000,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tenant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "method_revision_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "instrument_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "sort_no": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "id",
+            "tenant_id",
+            "method_revision_id",
+            "instrument_id",
+            "sort_no"
+          ]
+        }
+      }
+    },
+    "required": [
+      "schemaVersion",
+      "method",
+      "sopRef",
+      "instruments"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "method": {
+              "properties": {
+                "destructive": {
+                  "const": true
+                }
+              },
+              "required": [
+                "destructive"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "method": {
+              "properties": {
+                "sharing_allowed": {
+                  "const": false
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "method": {
+              "properties": {
+                "requires_instrument": {
+                  "const": true
+                }
+              },
+              "required": [
+                "requires_instrument"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "instruments": {
+              "minItems": 1
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "method": {
+              "properties": {
+                "applicable_value_kinds": {
+                  "contains": {
+                    "const": "numeric"
+                  }
+                }
+              },
+              "required": [
+                "applicable_value_kinds"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "instruments": {
+              "minItems": 1
+            },
+            "method": {
+              "properties": {
+                "requires_instrument": {
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:mrpmes:u21:sampling-content:method:1",
+    "description": "251固定内容候选规范；完整集合/同父/原时间/Schema角色和digest由服务核，不由客户端编辑"
+  },
+  "semanticCatalogue": {
+    "modelVersion": "U21-working.80",
+    "modelSha256": "ee2fda582f8226aaa31720b8c4460dad3ee38dba53458e20314d8a170d1bdd8d",
+    "artifacts": [
+      {
+        "role": "method",
+        "path": "engineering-policy-capabilities/sampling-source-design/content-codecs/method.content.schema.json",
+        "fileSha256": "09c04434ee0d283f78c29cb0a935f9a2c93d741f58f16540f426b1a818f84c1a",
+        "canonicalSchemaDigest": "c3a6f7fbae1517614ff753951962fecbd1fb45ab32bc00d8bbbc886f9c059bf6"
+      },
+      {
+        "role": "group",
+        "path": "engineering-policy-capabilities/sampling-source-design/content-codecs/group.content.schema.json",
+        "fileSha256": "783aa838337de837fd2c65f6ff07c833ed1f8865c19dcfdc54bc5c50e1b90109",
+        "canonicalSchemaDigest": "0967bbb3d08b167f46e71b362abba7737cc6438f148b865cf921bdd4cb9c3edc"
+      },
+      {
+        "role": "collection",
+        "path": "engineering-policy-capabilities/sampling-source-design/content-codecs/collection.content.schema.json",
+        "fileSha256": "fc137482f2cbd78cfc25bb4eb88b06f56d3dfbeede8dacd47b1b058ce73ee612",
+        "canonicalSchemaDigest": "f7bdc015dd8827b7a5d1ab2ae8afe57f52393cce203e38098eb91ea618955d1c"
+      },
+      {
+        "role": "measurement_link",
+        "path": "engineering-policy-capabilities/sampling-source-design/content-codecs/measurement_link.content.schema.json",
+        "fileSha256": "a66c239eb48a49ee8af77969783b980b2470608c15b1d8fa28963b94f87f7075",
+        "canonicalSchemaDigest": "7d63f4fd4b5773fd47e93d8ce1e8bf64a023233bba3176971137cbdd55633f84"
+      },
+      {
+        "role": "method_resolution",
+        "path": "engineering-policy-capabilities/sampling-source-design/content-codecs/method_resolution.content.schema.json",
+        "fileSha256": "39cfe18d46d49fafad55f6186d680dd51de67016d20aa0d75e3a05bc55c027a4",
+        "canonicalSchemaDigest": "002928dd7b3a85009070bb6219d068186615ccdad1bec718b35728a80bcca8cf"
+      },
+      {
+        "role": "observation_origin",
+        "path": "engineering-policy-capabilities/sampling-source-design/content-codecs/observation_origin.content.schema.json",
+        "fileSha256": "31fd1efaed3bd5c78f8e65fcafdfa49b2a6773edf7a575da62e41e21cf1fa2fe",
+        "canonicalSchemaDigest": "a5620907bb4a2a7bafb65e3c6cb2124edbc19fceb6189496ef2772d777283b5b"
+      }
+    ],
+    "canonicalCodec": "JSON-v1与231同基本规则；本6角色时间统一UTC六位微秒，数组按下表固定排序",
+    "arraySorts": {
+      "method.applicable_value_kinds": "ASCII值序",
+      "method.instruments": "instrument_id字节序",
+      "group.requirementIds": "UUID字节序",
+      "group.pieceIds": "UUID字节序",
+      "collection.requirements": "id字节序",
+      "collection.groups": "group_no整数再id",
+      "collection.pieces": "group_id字节序/piece_no整数/id",
+      "collection.uses": "requirement_id字节序/requirement_sample_no整数/id"
+    },
+    "digestOrder": [
+      "固定method语义与实际SOP sha/instruments→method content_digest",
+      "完整兼容键→compatibility_digest",
+      "实际group+完整requirement/piece IDs→group.content_digest",
+      "实际collection/requirements/group语义/pieces/uses(排group own hash)→collection.content_digest",
+      "实际observation原piece关系→origin body；每测量覆盖桥各自内容"
+    ],
+    "runtimeRegistered": false,
+    "limits": [
+      "source_scope/完整生存批准与当前可用性不从内容摘要推断",
+      "11原source镜像是raw SQL形态，本6content是不可变规范，不互换",
+      "当前旧checker缺method桥、quality producer缺新origin分支仍需同版"
+    ]
+  },
+  "methodIncludeExcludeMatrix": [
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "id",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "tenant_id",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "created_at",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "created_by",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "method_code",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "revision_no",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "method_name",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "destructive",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "sharing_allowed",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "sample_piece_uom_id",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "applicable_value_kinds",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "window_policy_code",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "requires_instrument",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "sop_document_revision_id",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "source_schema_revision_id",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "previous_revision_id",
+      "纳入": "True",
+      "责任": "原固定业务事实；actual时间/原观察不是今天控制值"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "source_draft_id",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "source_draft_revision_id",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "approval_id",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "approval_binding_id",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "conversion_id",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "formal_subject_id",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "receipt_id",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    },
+    {
+      "﻿对象": "quality_sampling_method_revision",
+      "字段": "content_digest",
+      "纳入": "False",
+      "责任": "源/审计/自身摘要排除，原关系保存"
+    }
+  ],
+  "sources": [
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "pointer": "/tables/279",
+      "scope": "full"
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "pointer": "/tables/287",
+      "scope": "full"
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "pointer": "/tables/574",
+      "scope": "full"
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "pointer": "/tables/582",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/engineering-nested-design/U21固定引用模式符号准入种子.json",
+      "sha256": "bb347e9aeb1c6da654745000a4fc7a62750f31f261dab8b4bad0cae93b1bceee",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/228-U21固定引用模式真实目标桥与准入登记整合.md",
+      "sha256": "506a36894bb9e5f15c46b5a48856a8ad5f58b585be58c5ff045dd4ecd62c1b03",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/251-U21采样方法实物集合观察固定内容与摘要规范.md",
+      "sha256": "24e6cf3fa8a0b0d7e9e5320dbba468d906f1a9e3a4ab5d4ea1b814ae3634f153",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/253-U21采样方法编制发布与可用性处置原子职责方案.md",
+      "sha256": "41f5112b22c896eb683a40315ef33d5f3ea0663d25e724d7d641a1ea3b1f87a0",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/487-八来源基线到139当前来源正文统一层设计.md",
+      "sha256": "c523be0f6ea3ae12ab55fb1cd2cef50f3186c3ca8c9374f9be1a13d384932e91",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/source487/contracts/business.preflight.raw.schema.json",
+      "sha256": "b69079e099bf5fb03ef75b455566d5774eb4794192faabb18764233b25302f85",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/coverage459/395动作404精确原父三角色及137对齐职责.json",
+      "sha256": "59d17048bf40e2d1d35906b1b75a68a94e294060e8230dd09ea8f96045b47bc6",
+      "pointer": "/variants/75",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/native489/contracts/future139.entry.bundle.schema.json",
+      "sha256": "aa431decc89abee23b765bf43c376747dc5678e321169757c3a8aec96532179c",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/engineering-policy-capabilities/sampling-source-design/content-codecs/method.content.schema.json",
+      "sha256": "09c04434ee0d283f78c29cb0a935f9a2c93d741f58f16540f426b1a818f84c1a",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/engineering-policy-capabilities/sampling-source-design/content-codecs/固定内容签发候选目录.json",
+      "sha256": "97e41c274ed1ac41a5cc6f86b9df5b38c406ee6e2507983b418d390fe83c2240",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/采样固定内容字段包含排除矩阵.csv",
+      "sha256": "29109841182a3797b0623506f88fa18923dd8fec72e01866391637d12e213cef",
+      "pointer": "",
+      "scope": "full"
+    },
+    {
+      "path": "docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/localEngineeringMethodPublication.js",
+      "sha256": "290cf8d9be1abd6f8890da7042d3afbf9666c04eaf64399e501722f6399ba799",
+      "pointer": "",
+      "scope": "formal schema registration13-17; semantic preimage/publication25-29"
+    }
+  ],
+  "findings": {
+    "287Mode": "228 section3 explicitly initial immutable_identity product symbolic seed, present also in later working77 six-family symbol seed; NOT actual current tenant574 mirror row or purpose grant",
+    "582Mode": "no matching positive582 mode registration found in selected role/seed sources; no numeric CAS on fixed root; do not infer immutable_identity or content from schemas/fixedness",
+    "source139Limits": "selected source ports carry DocRef triples; actual trusted document load must yield scoped raw+registry rows; business_preflight purpose is not279 purpose. allowed table/row schema does not assign target_kind/mode or issue574",
+    "582FieldSemantics": "161 /tables/582/columns/14 is nonnull UUID method content mirror, FK/4 points contract_schema_revision. It does not pin semantic URI or uniquely rule out raw schema. 251 distinguishes raw source and semantic schema",
+    "localStatus": "existing source_schema ID is actual LOCAL full raw schema registration only. Its validity as a LOCAL raw mirror is evidenced; no established original semantic registration/codec bridge",
+    "futureIssuance": "if downstream uses content-mode semantic ref, actual issuer must register exact semantic schema/preimage/codec as separate role and new profile/manifests; do not retag or rewrite old R. Which role582 column must point to needs explicit contract binding, not field-name guess",
+    "requiredMissing": [
+      "actual signed same-tenant574 product rows for287/582 mode plus publisher manifest and purpose/target policy",
+      "actual source139 scoped raw document/current guard/native field-role program resolving those rows, not only DocRef/schema",
+      "exact source_schema_revision_id issuer mapping binding raw vs semantic role for future profile"
+    ]
+  },
+  "newLocalSemanticViewProposal": {
+    "classification": "permitted design proposal for separately issued named LOCAL consumer contract; not existing public139 admission",
+    "oldBytesUnchanged": [
+      "existing fixedContent.profile engineering.method.fixed-content.local.1",
+      "all method semantic fields including old raw source_schema_revision_id",
+      "all member IDs/order/SOP ref",
+      "existing582 content_digest and all B/R/E"
+    ],
+    "actualNewArtifacts": [
+      "same actual issuer-issued semantic view Schema matching exact old local semantic preimage",
+      "trusted deterministic root-kind/repository→semantic projection+codec manifest",
+      "actual574 product mirror content mode version_column NULL bound to publisher_manifest_digest",
+      "purpose and read/grant/source-fence policy for new consumer"
+    ],
+    "mappingFields": [
+      "tenant/rootKind/rootId/formalSubjectId",
+      "actual rawSchemaId and raw original origin/receipt",
+      "new semanticViewSchemaId",
+      "projection/codec fixed code+digest",
+      "existing semanticContentDigest",
+      "new issuer manifest/source scope"
+    ],
+    "reference279": {
+      "target_kind": "actual registered quality_sampling_method_revision repository kind",
+      "subject_id": "actual existing method formal subject",
+      "reference_mode": "content only after actual product mirror issuance",
+      "expected_version": null,
+      "content_schema_revision_id": "new actual semantic view Schema ID",
+      "content_digest": "existing method.content_digest after exact projection equality verified"
+    },
+    "mustNot": [
+      "change old semantic profile string",
+      "replace old582.source_schema_revision_id with new viewSchemaID while claiming same preimage/digest",
+      "write new old receipt/claim or fabricate public source qualification",
+      "treat business_preflight as domain reference purpose"
+    ],
+    "evidenceBasis": [
+      "228 sections2-4: actual product issuer Schema/codec/mode/source validation and runtime permission separate",
+      "161 tables279/574 separate Schema/FK/mode fields; no SchemaID equality to table582",
+      "251 sections1/2 and content catalogue distinguish raw source and semantic preimages"
+    ],
+    "stillRequiredForPublic": [
+      "exact current public sourceRole loading/registered native program must explicitly accept this issuer/root-kind/view mapping and purpose",
+      "actual signed574 same-tenant rows and manifest bytes plus scoped source139 raw document/guard",
+      "complete native/public codec/role compatibility proof; no automatic consequence from shape success"
+    ]
+  },
+  "sourcesEnd": [
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
+      "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/engineering-nested-design/U21固定引用模式符号准入种子.json",
+      "sha256": "bb347e9aeb1c6da654745000a4fc7a62750f31f261dab8b4bad0cae93b1bceee",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/228-U21固定引用模式真实目标桥与准入登记整合.md",
+      "sha256": "506a36894bb9e5f15c46b5a48856a8ad5f58b585be58c5ff045dd4ecd62c1b03",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/251-U21采样方法实物集合观察固定内容与摘要规范.md",
+      "sha256": "24e6cf3fa8a0b0d7e9e5320dbba468d906f1a9e3a4ab5d4ea1b814ae3634f153",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/253-U21采样方法编制发布与可用性处置原子职责方案.md",
+      "sha256": "41f5112b22c896eb683a40315ef33d5f3ea0663d25e724d7d641a1ea3b1f87a0",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/487-八来源基线到139当前来源正文统一层设计.md",
+      "sha256": "c523be0f6ea3ae12ab55fb1cd2cef50f3186c3ca8c9374f9be1a13d384932e91",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/source487/contracts/business.preflight.raw.schema.json",
+      "sha256": "b69079e099bf5fb03ef75b455566d5774eb4794192faabb18764233b25302f85",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/coverage459/395动作404精确原父三角色及137对齐职责.json",
+      "sha256": "59d17048bf40e2d1d35906b1b75a68a94e294060e8230dd09ea8f96045b47bc6",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/native489/contracts/future139.entry.bundle.schema.json",
+      "sha256": "aa431decc89abee23b765bf43c376747dc5678e321169757c3a8aec96532179c",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/engineering-policy-capabilities/sampling-source-design/content-codecs/method.content.schema.json",
+      "sha256": "09c04434ee0d283f78c29cb0a935f9a2c93d741f58f16540f426b1a818f84c1a",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/engineering-policy-capabilities/sampling-source-design/content-codecs/固定内容签发候选目录.json",
+      "sha256": "97e41c274ed1ac41a5cc6f86b9df5b38c406ee6e2507983b418d390fe83c2240",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/采样固定内容字段包含排除矩阵.csv",
+      "sha256": "29109841182a3797b0623506f88fa18923dd8fec72e01866391637d12e213cef",
+      "sameAsRead": true
+    },
+    {
+      "path": "docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/localEngineeringMethodPublication.js",
+      "sha256": "290cf8d9be1abd6f8890da7042d3afbf9666c04eaf64399e501722f6399ba799",
+      "sameAsRead": true
+    }
+  ],
+  "allReadSourcesEndSame": true
+}

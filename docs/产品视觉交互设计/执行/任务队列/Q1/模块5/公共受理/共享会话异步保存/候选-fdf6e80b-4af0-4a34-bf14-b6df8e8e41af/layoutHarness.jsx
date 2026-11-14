@@ -1,0 +1,6 @@
+import React,{useState,useLayoutEffect} from 'react';import {createRoot} from 'react-dom/client';import * as before from './WorkspaceSession.before.jsx';import * as candidate from './WorkspaceSession.candidate.jsx';import './style.css';
+function IncrementChild({set}){useLayoutEffect(()=>{set(n=>n+1)},[]);return <p>子组件在父组件首次 layout 保存前执行函数式 +1。</p>;}
+function DispatchChild({dispatch,multiplier}){useLayoutEffect(()=>{dispatch(1)},[multiplier]);return <p>子组件按本次 multiplier 提交 +1。</p>;}
+function Body({api}){const[count,set]=api.useWorkspaceState('first-layout.1',0);const[multiplier,change]=useState(1);const[sum,dispatch]=api.useWorkspaceReducer('reducer-layout.1',(s,a)=>s+a*multiplier,()=>0);return <><IncrementChild set={set}/><p>首次函数式值：{String(count)}；期望：1</p><DispatchChild dispatch={dispatch} multiplier={multiplier}/><p>当前乘数：{multiplier}；reducer结果：{String(sum)}；期望：{multiplier===1?1:3}</p><button onClick={()=>change(2)}>切为乘数 2，由子 layout 派发</button></>;}
+function Probe({api,label}){const Provider=api.WorkspaceSessionProvider;return <section><h2>{label}</h2><Provider><Body api={api}/></Provider></section>;}
+createRoot(document.getElementById('root')).render(<main><h1>首次提交与最新 reducer</h1><Probe api={before} label="原实现布局顺序对照"/><Probe api={candidate} label="候选布局顺序"/></main>);

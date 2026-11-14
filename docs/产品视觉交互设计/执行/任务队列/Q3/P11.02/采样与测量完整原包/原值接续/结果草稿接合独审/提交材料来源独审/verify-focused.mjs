@@ -1,0 +1,30 @@
+import fs from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';
+import * as M from './synthetic-source-under-audit.mjs';import {tuple}from './source-syntheticBrands.mjs';
+const VAL=path.resolve('docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续');
+const real=await import(pathToFileURL(path.join(VAL,'结果集接续读核/具名LOCAL提交来源/submitMaterialSource.mjs')));
+const E=await import(pathToFileURL(path.join(VAL,'../离线候选/本地出生内容/physicalBirthCodec.mjs')));
+const V=await import(pathToFileURL(path.join(VAL,'originalValueSchema.mjs')));
+const schemas=JSON.parse(fs.readFileSync(new URL('./source-submitMaterialSchemas.json',import.meta.url)));
+const checks=[];const check=(name,ok)=>{checks.push({name,ok:!!ok});if(!ok)throw Error(name)};const rejects=(name,f)=>{let err;try{f()}catch(e){err=e.message}check(name,!!err)};
+for(const [role,schema]of Object.entries(schemas)){const r=V.validateSchema(schema,{});check('complete schema vocabulary admitted '+role,!r.errors.some(e=>e.keyword==='schema-or-value-admission'));check('schema closed all fields '+role,schema.additionalProperties===false&&schema.required.length===Object.keys(schema.properties).length)}
+const T=tuple();rejects('actual hard import refuses synthetic tuple',()=>real.createSubmitMaterialSource(T.request));
+let getter=0;const arg={...T.request};Object.defineProperty(arg,'inspectionMaterial',{enumerable:true,get(){getter++;return T.request.inspectionMaterial}});rejects('own accessor rejected before use',()=>real.createSubmitMaterialSource(arg));check('getter not executed',getter===0);
+for(const field of Object.keys(T.request.inspectionMaterial)){const r=structuredClone(T.request.inspectionMaterial);delete r[field];check('inspection exact fifteen missing '+field+' rejected',!V.validateSchema(schemas.inspection_row,r).valid)}
+const s=M.createSubmitMaterialSource(T.request);rejects('same module namespace cannot create second empty history',()=>M.createSubmitMaterialSource(T.request));
+M.reviewSubmitMaterialPolicy(s.control,{key:'review',reviewerIdentityOriginalId:T.people[1].id,reason:'synthetic observed reviewer only'});
+const author=M.issueSubmitMaterialSchemaActor(s.control,{identityOriginalId:T.people[0].id,purpose:'submit_material.schema_author',validUntil:T.s.end});
+const reviewer=M.issueSubmitMaterialSchemaActor(s.control,{identityOriginalId:T.people[1].id,purpose:'submit_material.schema_review',validUntil:T.s.end});
+for(const [action,a,ver]of [['declare',author,'0'],['check',reviewer,'1'],['activate',reviewer,'2']])M.transitionSubmitMaterialSchemas(s.source,a.actor,{key:action,action,expectedVersion:ver});
+let current=M.issueSubmitMaterialPurpose(s.control,{identityOriginalId:T.people[2].id,purpose:'current_initial_submission_material',validUntil:T.s.end}).token;
+let hist=M.issueSubmitMaterialPurpose(s.control,{identityOriginalId:T.people[2].id,purpose:'read_submission_material',validUntil:T.s.end}).token;
+const q={preparedFrame:T.prepared(),businessDate:'2026-10-29',inspectedAt:T.s.now};const f=M.readInitialSubmitMaterial(s.source,current,q),h=M.readSubmitMaterialHistory(s.source,hist);
+check('current is only local material and fifteen columns',f.boundary.sourceCurrentQualityCAS===false&&f.boundary.submitReady===false&&f.boundary.allTenantResultHistoryComplete===false&&Object.keys(f.inspectionMaterial.body).length===15);
+check('nine actual synthetic schema records full bytes digests',Object.keys(f.schemaRecords).length===9&&Object.values(f.schemaRecords).every(x=>{const e=E.encodeBirthJSON(x.schema);return x.schemaBytes===e.canonicalText&&x.schemaDigest===e.digest&&x.byteLength===e.byteLength}));
+check('bootstrap headers preserved with explicit supporting bindings',f.policy.contentSchemaRevisionId===null&&f.supportingDocumentSchemaBindings.some(x=>x.documentId===f.policy.id&&x.bootstrapHeaderNotRewritten===true));
+rejects('cloned current frame refused',()=>M.verifyInitialSubmitMaterial(s.source,current,structuredClone(f)));
+T.s.worldChanged=true;rejects('old current head invalidated',()=>M.verifyInitialSubmitMaterial(s.source,current,f));check('history does not need current head',M.readSubmitMaterialHistory(s.source,hist).inspectionMaterial.id===h.inspectionMaterial.id);T.s.worldChanged=false;
+M.setSubmitMaterialAccess(s.control,{readAllowed:true,issueAllowed:false});rejects('issue epoch invalidates old current token',()=>M.readInitialSubmitMaterial(s.source,current,q));hist=M.issueSubmitMaterialPurpose(s.control,{identityOriginalId:T.people[2].id,purpose:'read_submission_material',validUntil:T.s.end}).token;check('issue false new read purpose retains history',M.readSubmitMaterialHistory(s.source,hist).policy.id===h.policy.id);
+M.setSubmitMaterialAccess(s.control,{readAllowed:false,issueAllowed:false});rejects('read withdrawal hides history',()=>M.readSubmitMaterialHistory(s.source,hist));M.setSubmitMaterialAccess(s.control,{readAllowed:true,issueAllowed:true});rejects('restore cannot revive old purpose',()=>M.readSubmitMaterialHistory(s.source,hist));
+hist=M.issueSubmitMaterialPurpose(s.control,{identityOriginalId:T.people[2].id,purpose:'read_submission_material',validUntil:T.s.end}).token;check('fresh read purpose allows same originals',M.readSubmitMaterialHistory(s.source,hist).inspectionMaterial.id===h.inspectionMaterial.id);
+M.advanceSubmitMaterialTime(s.control,T.s.end);rejects('half open local expiry rejects exact end',()=>M.readSubmitMaterialHistory(s.source,hist));
+const result={scope:'Independent focused complete Schema vocabulary/closed15 column mutations, actual unbranded refusal, and explicitly synthetic four-brand lifecycle/access/history controls only. No real Root/producer/owner/prefix executed.',checks,passed:checks.every(x=>x.ok),actualSourceQualified:false};fs.writeFileSync(new URL('./checks.json',import.meta.url),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify({checks:checks.length,passed:result.passed}));

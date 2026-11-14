@@ -1,0 +1,78 @@
+{
+  "scope": "新物理reader独立只读审查；未重跑84172 actual prefix，不创建真实owner/不浏览器。",
+  "pins": [
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/measurementPhysicalReader.mjs",
+      "sha256": "c93098f40a5cbf1ca9a921a5c55483c70f5c0fbe20e1adbe4619f004a8b20219"
+    },
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/verify-physical-reader.mjs",
+      "sha256": "86911707bd0d0590d9f7a4469fcab443cfb69147c5cecb32ca4c2bba2378a38a"
+    },
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "sha256": "e90e9e153643490e846adf336bf7d164e7f7dfcb50f0cfcd0147b70770002431"
+    },
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/physicalCodec.mjs",
+      "sha256": "1921b63d7bbb8a24d011cc0a83a833a7980c3b1136db7792469a4bea028d1e76"
+    }
+  ],
+  "startSourceSHA": "c93098f40a5cbf1ca9a921a5c55483c70f5c0fbe20e1adbe4619f004a8b20219",
+  "endSourceSHA": "c93098f40a5cbf1ca9a921a5c55483c70f5c0fbe20e1adbe4619f004a8b20219",
+  "sourceStable": true,
+  "findings": [
+    {
+      "id": "PHYSICAL-READER-ROOT-BINDING-01",
+      "severity": "API私有绑定缺口",
+      "evidence": [
+        "measurementPhysicalReader.mjs:15-19只验证传入state后，将原state对象引用保存在私有readers。",
+        "22-26每次从这个可变引用重新取Root；83-86也用同引用验证。",
+        "Root physicalMeasurementUnit.mjs:139/145只按s.owner定位实际私仓，故修改外部state.owner会换真实Root身份，而没有比对最初root。"
+      ],
+      "minimumCounterexample": "已持有两个有权Root、同birthKey时：reader=create(stateA,key); stateA.owner=ownerB; read(reader)。reader改读B而非固定A。纯hook结果tenant-A→tenant-B已保存；未创建两个真实Root。",
+      "qualification": "不声称无owner可越权；调用方需本已持有ownerB。问题是同reader最初root绑定可漂移，影响下游将reader视作固定来源的契约。",
+      "minimumFix": "构造时核own data owner并捕获最初opaque owner，私仓只存冻结的{owner}访问包装与原birthKey；持续Root.read/verify仍逐次调用，不缓存读权。不要保留可由调用方改owner的state引用。"
+    },
+    {
+      "id": "PHYSICAL-READER-PARENT-CHECK-02",
+      "severity": "完整父链断言不足；未证实际Root有错父行",
+      "evidence": [
+        "38-42核coverage成员/piece/use/requirement/criterion/method，但不核coverage.collectionId/inspectionId/groupId等显式字段；use.collectionId/inspectionId未核。",
+        "45-50核member与outcome部分父链，但piece的collection/inspection/group父、group的collection/inspection父未显式核。"
+      ],
+      "pureCounterexample": "synthetic head中coverage.collectionId=foreign-collection、use.inspectionId=foreign-inspection仍可read；纯桩明确替换Root producer，不是接受真实Root伪造帧的证明。",
+      "minimumFix": "按准确聚合实际存在字段逐层核同tenant/collection/inspection/group/attempt；若这些字段由Root受信不变量保证，应明确该前置契约并引用writer已有证明，不把reader局部核称为全部FK核。"
+    }
+  ],
+  "positiveStaticReview": [
+    "reader/frames均WeakMap，空对象/克隆reader不能定位私仓；frame克隆/跨reader被85行拒。",
+    "每次read从真实Root重读head，再verify；发行frame前79行再次verify。verify帧86行重核真实Root的world/generation/permissionEpoch/sourceFrame及全部commandReadGates，旧帧撤读恢复后仍应失效。",
+    "成员与group pieceIds动态全集、sampleUse/coverage数量+唯一sampleUse及各用途父链、当前outcomes一成员一行/无额外成员均有显式核。",
+    "未知物理效果、非confirmed实际人/空人、缺执行区间均标blocked；none/consumed/damaged只是物理事实可定位，不授可用性/原值/校准或提交。",
+    "context deep-freeze，五个value/calibration/measurer/submission/global边界均明确false；未写领域world。"
+  ],
+  "runtimeEvidence": {
+    "mode": "pure synthetic Root hooks only",
+    "file": {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/独立物理reader审查/pure-results.json",
+      "sha256": "842d4597819003fdbec284a87dd9807e166df4ac4a32dbab0e2884ecfca60760"
+    },
+    "cases": [
+      "unknown blocked",
+      "clone frame rejected",
+      "withdraw/restore stale frame rejected",
+      "mutable input state swaps reader root",
+      "unchecked coverage/use foreign fields accepted"
+    ],
+    "testSourceTransform": "reader副本仅将Root import指向syntheticRoot，codec路径适配；原reader未改。",
+    "actualRootAcceptanceProven": false,
+    "author84172ResultAdopted": false
+  },
+  "limits": [
+    "仅静态审查当前Root e90读门；未获取或恢复主线owner。",
+    "未重跑actual prefix，未知实际作者运行终态不计本独审绿。",
+    "本reader无物理源以外原值/计量人员/校准/正式result-set职责，相关准入由后续真实原件提供。"
+  ],
+  "wholePackageComplete": false
+}

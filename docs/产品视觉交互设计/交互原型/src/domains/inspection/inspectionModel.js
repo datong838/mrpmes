@@ -62,20 +62,20 @@ function ok(c, patch, notice) {
 export function blocked(c, action) {
   const physicalOpen = ["reserved", "started", "unknown"].includes(c.attempt?.status);
   if (action === "query") return c.attempt?.status === "unknown" ? "" : "当前不是原未知尝试。";
-  if (action === "reconcile") return c.attempt?.status !== "unknown" ? "仅对原未知尝试追加取证。" : c.role !== "reviewer" ? "由获权核对演示视图办理。" : c.evidence !== "complete" ? "需要同一原执行 key 的实际效果证据及已有核对批准。" : "";
+  if (action === "reconcile") return c.attempt?.status !== "unknown" ? "仅对原未知尝试追加取证。" : c.role !== "reviewer" ? "由获权核对责任岗办理。" : c.evidence !== "complete" ? "需要同一原执行 key 的实际效果证据及已有核对批准。" : "";
   if (action === "collect") return c.collection ? "已有原采样，不重复登记。" : c.role !== "collector" ? "由采样视图登记。" : !c.sourceRead ? "先查看固定标准和原任务来源。" : "";
   if (!c.collection) return "先登记真实采样与样件。";
-  if (action === "reserve") return c.id === "changed" ? "当前采用来源变化，回完整准备。" : c.attempt ? "本包只示范一次初始尝试；已有尝试不换 key 重做。" : c.role !== "measurer" ? "由实际测量演示视图准备。" : c.collectionStatus !== "active" ? "采样集合当前不可用于新尝试。" : c.piece.physical !== "available" || c.piece.custody !== "in_storage" ? "样件物理与保管状态不满足本次准备。" : "";
-  if (action === "start") return c.attempt?.status !== "reserved" ? "只记录原reserved尝试的实际开始。" : c.role !== "measurer" ? "由测量演示视图核实际开始。" : "";
+  if (action === "reserve") return c.id === "changed" ? "当前采用来源变化，回完整准备。" : c.attempt ? "本包只示范一次初始尝试；已有尝试不换 key 重做。" : c.role !== "measurer" ? "由实际测量责任岗准备。" : c.collectionStatus !== "active" ? "采样集合当前不可用于新尝试。" : c.piece.physical !== "available" || c.piece.custody !== "in_storage" ? "样件物理与保管状态不满足本次准备。" : "";
+  if (action === "start") return c.attempt?.status !== "reserved" ? "只记录原reserved尝试的实际开始。" : c.role !== "measurer" ? "由测量责任岗核实际开始。" : "";
   if (action === "cancel") return c.attempt?.status !== "reserved" ? "开始、失败或未知都不能取消成未开始。" : !c.cancelProof ? "须具备确证未开始与封锁后续派发的两份原证据。" : c.role !== "measurer" ? "由获权状态报告视图办理。" : "";
   if (action === "outcome") return c.attempt?.status !== "started" ? "先核实际开始；未知尝试另走原尝试取证。" : c.role !== "measurer" ? "由实际测量/报告视图记录。" : "";
-  if (action === "observe") return c.observations.length ? "本包不覆盖已有原值；复测候选来自独立合成案例。" : c.attempt?.status !== "completed" || c.attempt.effect === "unknown" || !c.attempt.operator ? "物理效果或实际操作者未齐，不能冒实测原值。" : !/^\d{1,3}(\.\d{1,6})?$/.test(c.draftValue) ? "请输入本案例非负十进制原值，最多六位小数。" : c.role !== "measurer" ? "由真实记录责任演示视图录入。" : "";
+  if (action === "observe") return c.observations.length ? "本包不覆盖已有原值；复测候选来自本地案例。" : c.attempt?.status !== "completed" || c.attempt.effect === "unknown" || !c.attempt.operator ? "物理效果或实际操作者未齐，不能冒实测原值。" : !/^\d{1,3}(\.\d{1,6})?$/.test(c.draftValue) ? "请输入本案例非负十进制原值，最多六位小数。" : c.role !== "measurer" ? "由真实记录责任岗录入。" : "";
   if (action === "submit") return c.id === "changed" ? "当前来源变化，保历史并回完整准备。" : !c.sourceRead ? "先看固定来源与全部候选。" : !c.observations.length ? "本包该分支尚无可提交原观察，不能制造结果。" : !c.selectionReason.trim() ? "填写本次选择理由。" : c.choice === "DEMO-OBS-02" && (!c.choiceApproval || c.role !== "reviewer") ? "采用复测值须另有结果选择批准，由获权视图核；复测执行批准不替代。" : c.role === "collector" ? "采样视图不提交检验结果。" : c.collectionStatus !== "active" || c.piece.custody === "disposed" ? "当前样件/采样采用条件变化，不能沿旧准备提交。" : c.versions.at(-1)?.chosen === c.choice && c.versions.length ? "当前选择已记录，本包不重复出生同一结果集。" : "";
-  if (["transfer", "retention", "dispose", "availability", "amend"].includes(action)) return c.role !== "collector" ? "由采样保管演示视图核原责任。" : physicalOpen ? "原尝试尚未终结，先核原逐件效果。" : c.managementProof !== action ? "先查看对应原证据、影响快照与已有批准。" : c.piece.custody === "disposed" ? "本样件已处置，不伪恢复。" : "";
+  if (["transfer", "retention", "dispose", "availability", "amend"].includes(action)) return c.role !== "collector" ? "由采样保管责任岗核原责任。" : physicalOpen ? "原尝试尚未终结，先核原逐件效果。" : c.managementProof !== action ? "先查看对应原证据、影响快照与已有批准。" : c.piece.custody === "disposed" ? "本样件已处置，不伪恢复。" : "";
   return "";
 }
 function reduceCase(c, a) {
-  if (a.type === "role") return roles.some((r) => r.id === a.id) ? ok(c, { role: a.id }, "仅切演示视图，不签发权限。") : c;
+  if (a.type === "role") return roles.some((r) => r.id === a.id) ? ok(c, { role: a.id }, "当前责任岗已切换。") : c;
   if (a.type === "read") return ok(c, { sourceRead: true }, "已查看固定来源；不等来源批准、测量或放行。");
   if (a.type === "draft") {
     const allowed = ["draftValue", "draftEffect", "draftOperator", "draftFailed", "cancelProof", "evidence", "choice", "choiceApproval", "selectionReason", "managementProof", "amendment"];
@@ -103,7 +103,7 @@ function reduceCase(c, a) {
     return ok(c, { versions: [...c.versions, revision] }, "本地模拟新结果集与选择映射已登记；消费判定解释另层，未放行库存。");
   }
   if (a.type === "transfer") return ok(c, { piece: { ...c.piece, custody: "in_storage", keeper: "王工", location: "中心留样柜 B-01" }, history: [...c.history, { kind: "confirmed_storage", receipt: "DEMO-HANDOVER-08" }] }, "按已确认收据移交保管；物理状态保持。");
-  if (a.type === "retention") return c.retentionExtended ? fail(c, "本演示延期已登记，不重复追加。") : ok(c, { piece: { ...c.piece, retention: "2026-11-09T18:00:00+08:00" }, retentionExtended: true, history: [...c.history, { kind: "extend_retention", approval: "DEMO-RETENTION-APPROVAL-08" }] }, "延期已登记；消耗/不可用状态不变，未再生样件。");
+  if (a.type === "retention") return c.retentionExtended ? fail(c, "本次延期已登记，不重复追加。") : ok(c, { piece: { ...c.piece, retention: "2026-11-09T18:00:00+08:00" }, retentionExtended: true, history: [...c.history, { kind: "extend_retention", approval: "DEMO-RETENTION-APPROVAL-08" }] }, "延期已登记；消耗/不可用状态不变，未再生样件。");
   if (a.type === "dispose") return ok(c, { piece: { ...c.piece, physical: c.piece.physical === "consumed" ? "consumed" : "unusable", custody: "disposed" }, history: [...c.history, { kind: "destroyed", approval: "DEMO-DISPOSAL-APPROVAL-08", impact: "DEMO-IMPACT-08" }] }, "按合成已批准范围记录实际销毁；原测量及留样历史不删除。");
   if (a.type === "availability") {
     if (c.collectionStatus === "invalidated") return fail(c, "已失效集合不借解除隔离恢复。");

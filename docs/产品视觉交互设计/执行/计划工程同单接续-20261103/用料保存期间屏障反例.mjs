@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as route from '../../交互原型/src/domains/engineeringBundle/routeSessionModel.js';
+import * as bom from '../../交互原型/src/domains/engineeringBundle/bomSessionModel.js';
+globalThis.crypto ||= webcrypto;
+const ready=s=>({...s,read:true,ack:true});let r=route.initialRouteSession();r=await route.submitRoute(ready(r));assert.ok(r.draft,r.error);let s=await bom.initialBomSession(r);s=await bom.submitBom(ready(s),r);assert.ok(s.draft,s.error);
+const first=bom.readBomMaterial(s),fence=bom.captureLocalBomMaterialFence(s);assert.equal(first.state,'current_received');assert.equal(fence(),true);
+const saving=bom.submitBom(ready({...s,delivery:'unknown'}),r);const during=bom.readBomMaterial(s,{revisionId:first.current.head.revision});assert.equal(during.state,'inflight');assert.equal(during.inflight,true);assert.equal(during.current,null);assert.equal(during.fixed.head.version,'1');assert.equal(bom.captureLocalBomMaterialFence(s),null);assert.equal(fence(),false);
+s=await saving;assert.ok(s.unknown,s.error);assert.equal(bom.readBomMaterial(s).state,'pending_original');assert.equal(fence(),false);s=bom.readBomOriginal(s);assert.equal(bom.readBomMaterial(s).current.head.version,'2');assert.equal(fence(),false);
+const beforeRoute=bom.captureLocalBomMaterialFence(s);assert.equal(beforeRoute(),true);const routeSaving=route.submitRoute(ready({...r,delivery:'unknown'}));const whileRoute=bom.readBomMaterial(s);assert.equal(whileRoute.routeAccess,'inflight');assert.ok(whileRoute.current,'BOM head remains visible separately; consumers must not treat it as qualified');assert.equal(bom.captureLocalBomMaterialFence(s),null);assert.equal(beforeRoute(),false);r=await routeSaving;assert.ok(r.unknown,r.error);
+console.log('PASS: actual synthetic BOM save barrier preserves fixed original and invalidates prior fence');

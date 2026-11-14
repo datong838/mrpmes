@@ -1,0 +1,23 @@
+--- adopted-Root3-e90
++++ reconcile-publication-helper-extension
+@@ -158,3 +158,20 @@
+  const hooks=Object.freeze({view:()=>project(v),deny:message=>done(v,message),confirm:record=>{confirm(v,record);return project(v);},rawReadable:()=>rawRead(v),failureMessage});
+  return executeMeasurementInRoot(kind,v,s,event,sourceOwner,sourceFrame,options,hooks);
+ }
++
++// Reconciliation-only publication preparation. Existing Root3 actions above
++// remain byte-for-byte unchanged. All cloning, history construction, source
++// read gates and public projection happen against staging before publication.
++export function prepareLocalReconciliationPublication(s,privateRoot,next,record,mode){
++ const v=owners.get(s?.owner);must(v&&v===privateRoot&&next!==v.world&&next.revision===v.world.revision+1,'actual private root and one next world required');
++ must(record.kind==='reconcile'&&next.commands.get(record.key)===record&&same(next.aggregate,record.aggregate)&&mode===v.mode,'exact installed candidate reconciliation record required');
++ const stage={...v,world:next,at:record.at,history:[...v.history],actionConfirmations:new Map(),reserveConfirmation:null,startConfirmation:null,outcomeConfirmation:null,cancelConfirmation:null,reconcileConfirmation:null,inFlight:null,error:''};
++ if(mode==='lost'){
++  stage.pending={kind:'reconcile',key:record.key,requestDigest:record.requestDigest};stage.generation++;stage.confirmationEpoch++;stage.confirmedDigest=null;
++  stage.notice='归约原结果待核；保留已确认旧头，只查本次原键。';
++ }else confirm(stage,record);
++ const publicView=project(stage);must(publicView.owner===v.owner&&publicView.rawReadable===true&&publicView.generation===stage.generation,'complete current public result must be prepared before publication');
++ const names=['world','at','history','actionConfirmations','reserveConfirmation','startConfirmation','outcomeConfirmation','cancelConfirmation','reconcileConfirmation','inFlight','error','pending','generation','confirmationEpoch','confirmedDigest','confirmedAggregate','notice'];
++ must(names.every(name=>{const d=Object.getOwnPropertyDescriptor(v,name);return !d||Object.hasOwn(d,'value')&&d.writable===true;}),'publication targets must be ordinary writable private data fields');
++ return Object.freeze({fields:Object.fromEntries(names.map(name=>[name,stage[name]])),publicView});
++}

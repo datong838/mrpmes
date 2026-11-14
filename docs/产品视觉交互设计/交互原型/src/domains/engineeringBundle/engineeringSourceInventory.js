@@ -54,7 +54,7 @@ export function observeEngineeringSources({specSession,routeSession,bomSession}=
  if(spec&&route){
   const expected=route.head.body.specDraft,head=spec.head;
   add('spec_route_parent',expected?.id===head.id&&expected.expectedVersion===head.version?'matched':'mismatch','只比较实际规格草稿id/version与路线specDraft；正式specRevision另需对应正式原件，不能借技术草稿充当。');
-  add('spec_route_tenant',spec.input.pureBusiness.tenantId===route.input.pureBusiness.tenantId?'matched':'mismatch','独立合成租户不能因名称相同合并。');
+  add('spec_route_tenant',spec.input.pureBusiness.tenantId===route.input.pureBusiness.tenantId?'matched':'mismatch','本地租户不能因名称相同合并。');
  }else add('spec_route_parent','incomplete','缺可读已存规格或路线，不能核同父。');
  if(route&&bom){
   const p=bom.head.body.routeDraft,h=route.head;

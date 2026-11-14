@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as spec from '../../交互原型/src/domains/productSpecification/specDraftSessionModel.js';
+import * as route from '../../交互原型/src/domains/engineeringBundle/routeSessionModel.js';
+globalThis.crypto ||= webcrypto;const ready=s=>({...s,read:true,ack:true});let s=await spec.initialSpecDraftSession();s=await spec.submitSpecDraft(spec.confirmSpecDraftInput(spec.markSpecDraftSourcesRead(s),true));assert.ok(s.draft,s.error);const sr=spec.createSpecEngineeringReader(s),created=route.createLocalRouteAuthorFromSpec(sr);assert.ok(created);let r=await route.submitRoute(ready(created.session));assert.ok(r.draft,r.error);const reader=route.issueLocalRouteReader(created.issuer,'engineering_basis');assert.ok(reader);let events=0;const stop=route.subscribeLocalRouteInvalidation(reader,()=>events++);assert.equal(typeof stop,'function');
+s=spec.setSpecDraftSource(s,'stale');assert.equal(route.readLocalRouteReader(reader).state,'source_changed');assert.equal(route.readLocalRouteReader(reader).current,null);assert.equal(events,0,'spec source notifications are not yet forwarded');
+s=spec.setSpecDraftAuthority(s,{reader:false});assert.equal(route.readLocalRouteReader(reader),null);assert.equal(events,0);stop();console.log('PASS: actual spec upstream causes re-read denial; route observer does not yet notify upstream changes');

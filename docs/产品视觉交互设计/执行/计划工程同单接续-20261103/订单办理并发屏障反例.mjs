@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as draft from '../../交互原型/src/domains/salesOrders/orderDraftSessionModel.js';
+import * as life from '../../交互原型/src/domains/salesOrders/localOrderLifecycle.js';
+globalThis.crypto ||= webcrypto;
+const c=await draft.createOrderSourceContext(),s=await draft.startOrderDraft(c,{kind:'mixed'}),h=life.createLocalOrderLifecycle(s);let called=0;
+const stopBad=life.subscribeLocalOrderReaderInvalidation(h,()=>{throw Error('consumer failure');});const stopGood=life.subscribeLocalOrderReaderInvalidation(h,()=>called++);
+const a=life.prepareLocalOrderLifecycle(h),b=life.prepareLocalOrderLifecycle(h);assert.equal(life.inspectLocalOrderLifecycle(h).inflight,true);assert.equal(life.subscribeLocalOrderReaderInvalidation(h,()=>{}),null);life.setLocalOrderReader(h,false);
+const results=await Promise.all([a,b]);assert.equal(results.length,2);assert.equal(life.inspectLocalOrderLifecycle(h).state,'denied');assert.equal(life.inspectLocalOrderLifecycle(h).inflight===true,false);assert.ok(called>=3);assert.equal(life.subscribeLocalOrderReaderInvalidation(h,()=>{}),null);
+life.setLocalOrderReader(h,true);const after=life.subscribeLocalOrderReaderInvalidation(h,()=>{});assert.equal(typeof after,'function');after();stopGood();stopBad();
+console.log('PASS: overlapping local order attempts, revocation and throwing subscriber preserve fence and release barrier');

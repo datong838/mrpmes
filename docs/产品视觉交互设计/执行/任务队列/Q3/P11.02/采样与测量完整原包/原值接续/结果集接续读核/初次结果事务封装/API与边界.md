@@ -1,0 +1,23 @@
+# 原生回包与事件候选封装
+
+initialNativePacketCandidate.mjs只构造未来writer候选，不分配ID，不核当前inspection CAS、来源、批准或执行资格，不发布回执/事件。调用参数必须是纯自有JSON：idempotencyKey、completedAt、receiptId、eventId、sequence及完整九字段result；ID/时点/sequence由未来真实事务提供。
+
+成功返回ok=true/candidate（nativeResponse、nativeEvent、两份LOCAL规范编码、boundary）；失败candidate=null，不给半份可用原生回包。nativeResponse中的completed/recorded只是候选协议正文，只有后继writer真实单指针commit后才成为事实；本模块boundary.committed/actualReceiptIssued/domainRowsPublished始终false。
+
+## 准确Schema与映射关系
+
+直接采用父目录完整五角色与B-R-native.json中的两个准确原生节点，均无ref。原根title不为既有finite validator支持，原根type/object/additionalProperties=false/required/properties全集先精确检查，然后逐完整原字段Schema校验，不删除源title或放宽原约束。finite验证不是标准JSON Schema引擎。
+
+schemaVersion准确为u22-operations437-native.design.1；原生eventType准确为quality.inspection.recorded，不由命令名推导。receipt commandCode为inspection.submitResult/resultKind recorded；affectedObjects只列本次实际候选inspection CAS，未使用批准binding时不虚增。event sequence作为独立正BIGINT十进制字符串传入，不从inspectionVersion派生。
+
+resultIds必须覆盖全部统一observation ID（包括missing）；所有client key和observation唯一。nonnull sampleUse在原生origins中只能一次、choice须恰好指同key/observation/use且全集覆盖；no_physical_sample的NULL use不造choice。原生unmeasured映射kind与607表的unmeasured_link枚举职责不同。new input/set/observation/bridge/choice/receipt/event身份互不混用，也不复用已知inspection/use父。
+
+## 范围与核验
+
+原sourceDeclarationState complete、measurementEligibility complete/incomplete/none的原Schema保留，但本封装不能计算它们的来源真伪，未来writer须沿完整源核与真实物化证明。它也不证明这些UUID对应的实际行存在。
+
+verify-native-packet-candidate.mjs实际28项纯synthetic数据检查覆盖遗漏missing ID、错父choice、少use、多use、重复client key、新旧身份冲突、native kind/607 enum混用、BIGINT溢出/Number替换、完整Schema分支、原文未改和LOCAL字节摘要重算。测试UUID明确synthetic，未创建主线input/result/receipt或owner。完整B/T/private/外层R/event、sourceUsed/137RoleBindings及Doc/Schema真实登记仍属后继writer，不把本原生两角色当五角色全闭合。
+
+## 当前修后点
+
+后继使用initialNativePacketCandidate.v2.mjs（8c160fc0...d7fcc8），旧4c88与28自核留作历史。独立首反例指出receipt可复用criterionSourceId；v2将全部可见inspection/use/criterion父集合与每类新ID逐项防碰，33自核通过，独审70父×新ID组合等73纯核通过。只是纯候选一致性修复，不关闭投影层另外的typed/raw/CAS绑定缺陷，不授实际R或提交。

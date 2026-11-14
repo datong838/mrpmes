@@ -1,0 +1,31 @@
+// Explicit initial bank+cash+FX content composition. This does not establish a
+// live database/source watermark or authorize a private writer.
+import {canonical,digest,freeze} from '../payrollCalculation/payrollExact.mjs';
+import {verifyLocalReconciliationSourceContent} from './reconciliationSources.mjs';
+import {verifyLocalCashSupplementContent} from './reconciliationCashSource.mjs';
+import {verifyLocalFxSupplementContent} from './reconciliationFxSource.mjs';
+import {assertCashSourceRow} from './reconciliationCashTables.mjs';
+import {collectReconciliationBudgetContent} from './reconciliationBudget.mjs';
+const copy=x=>structuredClone(x),same=(a,b)=>canonical(a)===canonical(b);
+const typed={payments:'payment',valuations:'payment_valuation_snapshot',bankEvents:'payment_bank_event',lines:'payment_counterparty_line',revisions:'payment_counterparty_line_revision',initialReceipts:'command_receipt',initialApprovals:'approval_instance',subjects:'business_subject',cashVaults:'cash_vault',cashCustodies:'cash_vault_custody_event',cashMovements:'cash_account_movement',fxRates:'fx_rate_revision'};
+export async function composeLocalPayrollInitialContent(input){
+ const x=freeze(copy(input));if(!same(Object.keys(x).sort(),['origin','base','baseDocuments','cash','cashDocuments','fx','fxDocuments'].sort()))throw Error('联合初始来源必须显式原父及三套完整来源/原件');
+ await verifyLocalReconciliationSourceContent(x.base,x.origin,x.baseDocuments);
+ await verifyLocalCashSupplementContent(x.cash,x.origin,x.base,x.baseDocuments,x.cashDocuments);
+ await verifyLocalFxSupplementContent(x.fx,x.origin,x.base,x.baseDocuments,x.fxDocuments);
+ const data=copy(x.base);
+ for(const k of ['payments','valuations','lines','revisions','initialReceipts','subjects','initialReceiptEvidence'])data[k].push(...copy(x.cash[k]));
+ for(const k of ['cashVaults','cashCustodies','cashMovements','cashReceipts'])data[k]=copy(x.cash[k]);
+ for(const k of ['payments','valuations','bankEvents','lines','revisions','initialReceipts','initialApprovals','subjects','initialReceiptEvidence','initialApprovalBindings'])data[k].push(...copy(x.fx[k]));
+ data.fxRates=copy(x.fx.fxRates);data.fxBankAccountProjections=copy(x.fx.bankAccountProjections);data.cashInitialSourceScope=copy(x.cash.scope);data.cashInitialPolicy=copy(x.cash.policy);data.cashSourceProfile=x.cash.profileCode;data.fxInitialSourceScope=copy(x.fx.scope);data.fxInitialPolicy=copy(x.fx.policy);data.fxSourceProfile=x.fx.profileCode;data.legalEntityProjection=copy(x.fx.legalEntityProjection);
+ const maps={};for(const[k,table]of Object.entries(typed)){if(!Array.isArray(data[k]))throw Error('联合来源缺具名实体集合 '+k);const ids=new Set();for(const row of data[k]){assertCashSourceRow(table,row);if(ids.has(row.id))throw Error('联合来源同表PK碰撞 '+k);ids.add(row.id);}maps[k]=ids;}
+ const unique=(rows,keys,label)=>{const seen=new Set();for(const r of rows){const key=canonical(keys.map(k=>r[k]));if(seen.has(key))throw Error('联合来源自然键碰撞 '+label);seen.add(key);}};
+ for(const [k,keys]of [['payments',['tenant_id','source_namespace','source_event_key']],['payments',['tenant_id','direction','payment_no']],['valuations',['tenant_id','payment_id','revision_no']],['bankEvents',['tenant_id','event_namespace','event_key']],['lines',['tenant_id','source_namespace','source_event_key','source_line_key']],['revisions',['tenant_id','line_id','revision_no']],['cashMovements',['tenant_id','cash_vault_id','source_event_key']],['fxRates',['tenant_id','source_digest']],['fxRates',['tenant_id','source_kind','source_key']]])unique(data[k],keys,k);
+ const accounts=[{id:x.base.bankAccountProjection.id,tenantId:x.base.bankAccountProjection.tenant_id,legalEntityId:x.base.bankAccountProjection.legal_entity_id,currencyCode:x.base.bankAccountProjection.currency_code},...copy(x.fx.bankAccountProjections)];
+ unique(accounts,['id'],'bank account identity projection');for(const p of data.payments.filter(p=>p.method==='bank')){const a=accounts.find(a=>a.id===p.bank_account_id);if(!a||a.tenantId!==p.tenant_id||a.legalEntityId!==p.legal_entity_id||a.currencyCode!==p.currency_code)throw Error('联合来源银行款未核同账户法人币投影');}
+ const documents=[...copy(x.baseDocuments),...copy(x.cashDocuments),...copy(x.fxDocuments)],documentIds=new Set();for(const d of documents){if(!same(Object.keys(d).sort(),['reference','codec','localSchemaRole','formalIssuerIssued','body'].sort())||documentIds.has(d.reference.documentRevisionId))throw Error('联合来源文档封套/跨源身份碰撞');documentIds.add(d.reference.documentRevisionId);}
+ for(const row of [...data.initialReceipts,...data.initialApprovals])if(documentIds.has(row.id))throw Error('文档ID不能冒联合初始回执/批准实体');
+ const initialBudgets=data.payments.map(p=>collectReconciliationBudgetContent(data,p.id));
+ const composition={profileCode:'PAYROLL-INITIAL-COMPOSITION-LOCAL161.1',parentPublishedReader:copy(x.origin.reader),baseScope:copy(x.base.scope),cashScope:copy(x.cash.scope),fxScope:copy(x.fx.scope),collectionIds:Object.fromEntries(Object.keys(typed).map(k=>[k,data[k].map(r=>r.id)])),documentIds:[...documentIds],declaredInitialCompositionVerified:true,liveSourceCompletenessEstablished:false,sourceAuthorityEstablished:false,currentWriterAuthorized:false,fullPhysicalFKClosureEstablished:false};
+ return freeze({composition,compositionDigest:await digest(composition),data,documents,initialBudgets,contentOnly:true,doesNotGrantExecution:true});
+}

@@ -1,0 +1,173 @@
+{
+  "reviewType": "READ_ONLY_INTERFACE_REVIEW_OF_IN_PROGRESS_DOMAIN_NOT_RUNTIME_TEST",
+  "reviewerIdentity": "I authored ExecutionSource087e/ResultProtocol. This is a cross-author static review of new Domain/Main private port requirements, NOT independent acceptance of my R/executor source.",
+  "status": "Static interface checklist only. SourceEvidence captured f428 repaired Domain; no runtime execution in that prior checklist. Current independent probes are a separate task.",
+  "pinsAtRead": {
+    "subcontractAuxReturnDomain.js": "f4288dc48af86f665353cc85c3ccf2b7bd679d0e3bd87ed4aa35276b10dc1b5d",
+    "subcontractAuxSupplyModel.js": "d855a78092cd8e97a1fc27d0983cab781cec4dd1410f78ba4eddf866be3c3ff8",
+    "subcontractAuxReturnExecutionSource.js": "087e84aa09d35b0875bf45780f7d8423d89a5cd96821b33396601aa72ecd2505",
+    "subcontractAuxReturnResultProtocol.js": "e6c81dfa100128d0195b58c0db5f777748dcbd57e08eb6360295672dbdf2a3ac",
+    "subcontractAuxReturnSnapshotSource.js": "50b6f442cc49394490ff09d8352f83401339f64676bef431a71a4bdf7dc770e5",
+    "subcontractAuxReturnCoreScope.js": "89ebe8ebe33003fdd9ff8913a9f406ebf6473322d97fbcc026c8b4a8d76f5c78",
+    "subcontractAuxReturnQueries.js": "00db57cac26b65b2f05dffb349e1c78c69cb330dfed56a2d05dc9c5e89b93101",
+    "subcontractAuxReturnOriginals.js": "22e35f54411459f096522f172d3369d1ac414bbe9721942cba0b01c5b69e913a"
+  },
+  "sourceEvidence": {
+    "domain": [
+      {
+        "line": 20,
+        "text": "export function createAuxReturnDomain({ownerId,tenantId,ownerState,allocate,readEnvironment,readCurrentStamp,readRole,currentOwnerGuard,readCurrent,readAgreement,readExternalOriginal,readReturnObservation,captureParentCheckpoint,restoreParentCheckpoint,otherPending=()=>false,now=()=>new Date().toISOString()}){"
+      },
+      {
+        "line": 25,
+        "text": " function current(){const r=copy(readCurrent(state.selectedSupplyId));if(r?.state==='readable'&&state.current?.supplierQuery)r.source.supplierScope.supplierQuery=copy(state.current.supplierQuery);return r}"
+      },
+      {
+        "line": 36,
+        "text": " function capture(includeExecution=true){const token=Object.freeze({});snapshots.set(token,{state:copy(state),metadata:copy(metadata),parent:captureParentCheckpoint(),book:book.snapshot(),source:source.snapshot(),raw:raw.snapshot(),plan:plan.snapshot(),checker:checker.snapshot(),approval:approval.snapshot(),execution:includeExecution&&execution?execution.snapshot():null});return token}"
+      },
+      {
+        "line": 37,
+        "text": " function restore(token){const saved=snapshots.get(token);need(saved,'非本任务opaque checkpoint');restoreParentCheckpoint(saved.parent);source.restore(saved.source);raw.restore(saved.raw);plan.restore(saved.plan);checker.restore(saved.checker);approval.restore(saved.approval);book.restore(saved.book);if(saved.execution)execution.restore(saved.execution);state=copy(saved.state);metadata.clear();for(const[k,v]of saved.metadata)metadata.set(k,copy(v))}"
+      },
+      {
+        "line": 40,
+        "text": " function allowedAction(role){const e=environment(),s=copy(readCurrentStamp());need(readRole()===role,'请交当前步骤责任岗位办理');need(!ownerState.mutationInProgress&&!otherPending()&&!pending(),'当前操作待核，只能查询原操作');return{e,s}}"
+      },
+      {
+        "line": 42,
+        "text": " function prepare(value){if(busy)return{status:'unavailable'};busy=true;let checkpoint=null,ownsLock=false,recovery=false;try{const{e,s}=allowedAction('coordinator'),v=copy(value);need(v&&Object.keys(v).sort().join(',')==='businessDate,reason,sourceSupplyId'&&typeof v.sourceSupplyId==='string','仅本份真实供应引用、经营日与原因');checkpoint=capture();ownerState.mutationInProgress=true;ownsLock=true;state.selectedSupplyId=v.sourceSupplyId;const read=current();need(read?.state==='readable'&&read.source?.sourceSupply?.id===v.sourceSupplyId,'本份真实供应及完整核心原件尚不可读');const observed=copy(readReturnObservation(v.sourceSupplyId));need(observed?.state==='complete'&&observed.physical&&observed.pendingEvidence&&observed.bucketIdentity&&observed.policy,'缺实际实返物证、待核依据或政策原件');need(observed.physical.registeredSchemaUri===P+'physical.observation.1'&&observed.pendingEvidence.registeredSchemaUri===P+'pending.evidence.1'&&observed.policy.registeredSchemaUri===P+'policy.1','实际观察Schema不符');const c={bucket:copy(observed.bucketIdentity),physical:observed.physical,pendingEvidence:observed.pendingEvidence,policy:observed.policy.reference,dependency:null,request:{readViewId:observed.pendingEvidence.body.readViewId,operationId:allocate(),draftRef:null,logicalRef:null},business:null,snapshot:null,report:null,approval:null};state.current=c;"
+      },
+      {
+        "line": 48,
+        "text": " function approve(){if(busy)return{status:'unavailable'};busy=true;let checkpoint=null,ownsLock=false,recovery=false;try{const{e,s}=allowedAction('reviewer');checkpoint=capture();ownerState.mutationInProgress=true;ownsLock=true;const c=state.current;need(c?.snapshot&&c.report,'先保存本份完整稿并核完整来源');const result=approval.approve({snapshotRef:c.snapshot,checkerRef:c.report});need(result.state==='approved_local',result.errors?.join('；')??'本地独立批准未形成');c.approval=result.reference;const output={status:'approved',reference:copy(result.reference)};pure(e,s,'reviewer');return output}catch(error){if(checkpoint){try{restore(checkpoint)}catch{recovery=true;return{status:'recovery_required',message:'批准事务恢复未确认，保留原操作并交负责人核查'}}}return{status:'blocked',message:error.message}}finally{if(ownsLock&&!recovery)ownerState.mutationInProgress=false;busy=false}}"
+      },
+      {
+        "line": 52,
+        "text": " function view(){try{const e=environment(),s=copy(readCurrentStamp());need(!ownerState.mutationInProgress&&!busy&&!otherPending(),'当前操作不可读');const c=state.current;if(pending()){const output={state:'unknown',role:readRole(),source:null,current:null,history:[],pending:c?{namespace:copy(c.namespace),operationId:c.request.operationId}:null,nativeAdmission:false};pure(e,s);return output;}const read=current(),result={state:'readable',role:readRole(),source:read?.state==='readable'?copy(read.source):null,current:c?{business:copy(c.business),draft:copy(c.request.draftRef),snapshot:copy(c.snapshot),checker:copy(c.report),approval:copy(c.approval),namespace:copy(c.namespace),operationId:c.request.operationId}:null,history:copy(state.history),pending:null,nativeAdmission:false,resolveSupported:false,completePurposeSupported:false};pure(e,s);return result}catch{return{state:'unavailable',role:readRole(),source:null,current:null,history:[],pending:null,nativeAdmission:false}}}"
+      }
+    ],
+    "main": [
+      {
+        "line": 20,
+        "text": "function document(o,reference,role){if(role==='selection'&&o.reservationOwner)return o.reservationOwner.readSelection(reference);const row=reference&&o.documents.get(reference.id);if(!row||row.role!==role||digest(row.reference)!==digest(reference)||sha256(row.bytes)!==reference.contentDigest||o.registry.get(role)?.id!==reference.contentSchemaRevisionId)return null;try{return{reference:copy(reference),bytes:row.bytes,body:role==='core'?decodeAuxSupplyCore(row.bytes):role==='consumption_core'?decodeAuxConsumptionCore(row.bytes):JSON.parse(row.bytes)};}catch{return null;}}"
+      },
+      {
+        "line": 22,
+        "text": "function checkpoint(o){const business=copy({ledger:o.ledger,documents:o.documents,postedInventoryMovements:o.postedInventoryMovements,drafts:o.drafts,results:o.results,executions:o.executions,frame:o.frame,prepared:o.prepared,currentApprovalId:o.currentApprovalId,approvalRequests:o.approvalRequests,selectedId:o.selectedId});return{...business,readEpoch:o.readEpoch,approvalHandle:o.approval,pendingHandle:o.pending,nativeSourceCheckpoint:o.reservationOwner?.snapshot()??null};}"
+      },
+      {
+        "line": 23,
+        "text": "function rollback(o,s){const{nativeSourceCheckpoint,readEpoch,approvalHandle,pendingHandle,selectedId,...business}=s,externalChanged=o.readEpoch!==readEpoch,currentFrame=o.frame,currentSelected=o.selectedId;Object.assign(o,business);o.pending=pendingHandle;if(externalChanged){o.frame=Math.max(currentFrame,s.frame)+1;o.selectedId=currentSelected;o.prepared=null;o.currentApprovalId=null;o.approval=null;}else{o.selectedId=selectedId;o.approval=approvalHandle;}if(nativeSourceCheckpoint)o.reservationOwner.restore(nativeSourceCheckpoint);}"
+      },
+      {
+        "line": 47,
+        "text": "export function setAuxSupplyRole(token,role){const o=owners.get(token);if(!o||![...roles,'consumer','commercial'].includes(role))return false;if(o.role!==role){o.role=role;o.readEpoch++;if(allowed(o)&&!o.mutationInProgress)o.reservationOwner?.refreshForReader();}return true;}"
+      },
+      {
+        "line": 48,
+        "text": "export function setAuxSupplyReadState(token,state){const o=owners.get(token);if(!o||!['ready','denied','offline'].includes(state))return false;if(o.condition!==state){o.condition=state;o.frame++;o.readEpoch++;o.purposeEpoch++;}return true;}"
+      },
+      {
+        "line": 99,
+        "text": "export function readAuxReturnSource(token,supplyId){"
+      },
+      {
+        "line": 114,
+        "text": "export function readAuxReservationSource(token){const o=owners.get(token);if(!allowed(o)||o.mutationInProgress||o.pending||o.consumption?.pending()||o.returnsTask?.pending())return{state:'unavailable',source:null};const r=o.reservationOwner.read();return{state:'readable',source:copy(r),registry:o.reservationOwner.registry()};}"
+      },
+      {
+        "line": 115,
+        "text": "export function readAuxNativeSourceDocument(token,reference,schemaUri){const o=owners.get(token);if(!allowed(o)||o.mutationInProgress||o.pending||o.consumption?.pending()||o.returnsTask?.pending())return null;return o.reservationOwner.readOriginal(reference,schemaUri);}"
+      }
+    ]
+  },
+  "observedCurrentScope": {
+    "DomainImportsAndCapabilities": "New private Domain constructs OriginalStore/Queries/Raw2/Plan/S2/C0/A/Execution087e itself, dispatches actual physical/pending/policy through readExternalOriginal, and exposes task methods/read-core/posted readers plus opaque snapshot/restore.",
+    "commandInputs": "prepare accepts only sourceSupplyId/businessDate/reason. Domain takes return quantity/event/bucket from actual readReturnObservation, creates original draft/Plan/logical then S2/C0/A/087e.",
+    "purposeLimit": "readQualification()=>[], readNativeBudget()=>null, readLineage()=>null. Current Domain only post.pending; no complete/resolve/Native qualification claim despite lower-layer mechanical complete fixture.",
+    "MainNotIntegrated": "Current Main text has optional o.returnsTask readers/pending checks in raw return source, but no import/creation of new ReturnDomain or actual readReturnObservation producer. This is a wiring checklist, not Main success.",
+    "knownInProgressLock": "Initial shell reading was the older in-progress body without shared lock. The captured sourceEvidence/pin f428 in this JSON already includes repaired prepare/approve checkpoint-before-owner-lock and final Domain pure guard. The initial narrative is corrected here; no final lock defect asserted and no independent red counted."
+  },
+  "requiredMainPrivatePorts": [
+    {
+      "port": "ownerId/tenantId/ownerState",
+      "must": "Same actual private owner token, not UI/caller IDs; ownerState.ledger must be a live getter/setter bridge to o.ledger.087e replaces the ledger object at pure install, so {ledger:o.ledger} once is insufficient. Its stamp setter/getter must advance the same real o.frame/purpose/native/physical generations used by source readers. postedReturns/mutationInProgress/pendingReturnOperation must also be the actual owner fields.",
+      "actualMismatchToBridge": "Main currently ledger contains parents/orders/supplies/facts/returns/events/identities, while 087e additionally expects ledger.reservations Map and postedReturns/stamp backing. Main currently exposes raw o.reservations separately; bridge must preserve one complete actual universe, not a fake cloned reservation backend. No deletion of canonical20."
+    },
+    {
+      "port": "allocate",
+      "must": "Use actual global owner identity allocator; one Set must cover existing rows, all main/domain/raw/native/hold/selection schemas/programs/docs/Plan entities/technical receipts/new kernel IDs. Collision must throw, not replace an original. Rollback joins same ID Set; no duplicate allocator with isolated IDs."
+    },
+    {
+      "port": "readEnvironment/readRole",
+      "must": "Return exact ownerId,tenantId,actual actorId,epoch,readAllowed; role is actual private coordinator/reviewer/warehouse (commercial/consumer/denied excluded). Main actor mapping must select real role actor; changing only UI role must not invent actor metadata. Role handoff changes readEpoch but not business sourceStamp by itself; in-flight ABA still fails."
+    },
+    {
+      "port": "readCurrentStamp/currentOwnerGuard",
+      "must": "Exact safe nonnegative integer sourceFrame/purposeEpoch/nativeEpoch/physicalEpoch from actual owner/backends; no constant placeholders for changed material. Pure stricttrue guard directly compares actual permission/role/actor/epoch/four generations and expected responsibility after every callback/clone; no external sampling inside the final pure guard. Revocation/withdrawal/qualification changes advance relevant actual generation and cannot be rolled back."
+    },
+    {
+      "port": "readCurrent(supplyId)",
+      "must": "A fixed private own-transaction reader enumerates OLD COMMITTED actual owner Maps while own lock held; publicly exported readAuxReturnSource continues to refuse all mutationInProgress/pending/denied. Do not add a caller allowDuringMutation flag or bypass owner scope. Only fixed private Domain capability knows owning transaction. Read Source must match the same live backing that087e installs, whole supplier supplies/orders/facts/returns/actual cores, full stock parents/raw reservation coverage and sourceFrame."
+    },
+    {
+      "port": "readAgreement(reference|null)",
+      "must": "Return actual saved reference/originalSchemaUri/bytes/body with original URI urn:mrpmes:local:aux-supply:agreement.1. When called with Ref authenticate exact source supply agreement FK, same order/supplier/UOM/includedPrice; initial null form may select only uniquely fixed actual original for selected supply, never latest agreement. No schema relabel/re-sign/copy into Domain book. Current Source cross-checks exact registered reference and original bytes."
+    },
+    {
+      "port": "readReturnObservation(supplyId)",
+      "must": "Actual upstream private LOCAL return-observation producer, returning {state:complete,physical,pendingEvidence,bucketIdentity,policy}, all genuine original records. complete describes material availability only, not quality/native admission. physical URI physical.observation.1, pending URI pending.evidence.1, policy URI policy.1. These must ALREADY exist and resolve through actual producer registry before draft; Domain must not copy/re-sign them. Parent checkpoint must include any producer book emission if observation read can mutate."
+    },
+    {
+      "port": "readExternalOriginal(reference,expectedUri)",
+      "must": "Closed registry mux over actual Main/consumption/observation/native/hold original stores: exact Ref id+actual SchemaRevision+URI+SHA/decoded body; query/observer/checker programs checked against actual registered callable and programRole. Supply/fact/return core aliases use original entity IDs/canonical typed core bytes. Do not accept caller provided URI→generic JSON.parse/UUID/pass or mint a new schema id for old bytes."
+    },
+    {
+      "port": "captureParentCheckpoint/restoreParentCheckpoint",
+      "must": "Opaque own-instance handle. Join actual shared ledger/IDs/Main docs/posted movements/sourceFrame/drafts/approval&pending keys/results and reservation-owner/native/physical/selection/hold/observation books as participating scope requires. Outer root may include ReturnDomain opaque token once, but Domain captureParent must EXCLUDE ReturnDomain to avoid parent→child→parent recursion. Keep opaque handles outside structuredClone. Do not rewind external ACL/role/readEpoch/purpose/withdrawal/approval revocation. Source/Raw/C0/A/Plan/R/metadata are joined by Domain, Execution capture(false) avoids its own recursion."
+    },
+    {
+      "port": "otherPending()",
+      "must": "Actual same-owner peer pending only (supply and consumption/other tasks), no own returnPending to deadlock original query. May expose Boolean/task enum only, no peer key/op. Own ReturnDomain.pending() and ownerState.pendingReturnOperation provide return guard to all Main sibling mutators. Never infer false from missing owner or unreadable scope."
+    },
+    {
+      "port": "now",
+      "must": "Private timestamp sampled before pure commit; no public callback after installation. Native full-time line data key preserved, no local string truncation."
+    }
+  ],
+  "observationOriginalBodyAndRegistry": {
+    "physical": "Actual physical.observation.1 record: body must bind same owner/tenant/supplier/sourceSupply/order/agreement/lot/UOM/whole observed quantity/event/occurredAt/ownership/includedPrice/destination natural bucket and actual physicalObserverRevision. Supply delivery physical URI is a different original; do not reinterpret an existing supply-delivery body as a return observation or set quantity from current unused aggregate/caller input alone.",
+    "pending": "Actual pending.evidence.1 record binds same owner/tenant/readView/sourceFrame/supply/order/physicalRef/whole quantity; actual missing-purpose diagnostics + holdRequired and actual observerProgramRevision. Do not turn missing formal sources into passed/empty reasons. Its readView/frame must be current at new preparation.",
+    "policy": "Current actual policy.1 original with purpose/date/supplier/native-only hold policy/independent_local approval, real program/registry where required; no fallback from supply policy shape.",
+    "agreement": "Strict original six body fields kind/status/orderId/supplierId/uomId/includedInPrice under exact actual saved Schema. Main document helper currently returns ref/bytes/body without registeredSchemaUri, so closed port wrapper must add the ACTUAL stored schema role/URI, not a caller assertion.",
+    "programs": "Actual observation program.revision.1 role observer/body sourceRevisionDigest must resolve to original producer callable binding. Bare generated DocRef to a new program body is insufficient."
+  },
+  "crossTaskMutexAndPendingRequired": [
+    "All Main supply select/prepare/save/approve/execute, receipt withdrawal, consumption prepare/approve/consume/reverse, reservation-source mutations and return prepare/approve/execute share same actual owner mutation lock and all-task pending gate. Existing Main methods currently often check only supply+consumption; optional return guards must be added consistently before adoption.",
+    "Public source/stock/core/document/task views refuse partial staged state while own transaction locked; only fixed internal own transaction readers can see committed old rows. Internal validation read must not grant a public API bypass or allow concurrent peer writes.",
+    "prepare/approve mutators must checkpoint before their own state/docs/Plan/A installation and keep shared lock through all allocations/clones/pure gate; rollback last allocation/last clone failures. Ordering of lock vs snapshot matters: public Execution.snapshot() refuses owner mutation; use a checkpoint taken before lock or a fixed private checkpoint mechanism, not disabling lockedRead.",
+    "Own unknown return: no source/current/head/core/R body except exact original-operation recovery. readReturnCoreForOwner/readPostedReturnForOwner used internally must respect genuine pending policy; do not let public Main core collector expose unknown new return.",
+    "P1 historical lookup never clears pending P2; only exact full namespace+operation owning pending can clear it. Peer task may be signalled by task enum, never peer key/op. Owner lost/denied cannot rebuild authority from UI state.",
+    "Post-effect version/frame advance invalidates old S/C0/A for new actions but historical bytes remain readable with current read ACL. No latest-B/source fallback in R history and no automatic new key after unknown."
+  ],
+  "sourceAndRReadbackRegistry": {
+    "preflightFullSupplier": "Main must provide every scope supply/fact/return actual core from original result stores; collectAuxReturnCoreScope rejects missing/extra/mismatched original. Same supplier all orders/rows, pending/unknown/NULL return barriers, raw native four NULLs and genuine0/absent distinct.",
+    "source2": "True SnapshotSource capability owns immutable source.snapshot.2/program2; external registry supplies actual agreement/physical/pending/policy/parameters/dependency/query/core records. Domain dependency is actual private .1 member-set original emitted from Source preflight recipe, not a caller pass.",
+    "checkerAndApproval": "Actual checker.report.1 18 bound report, pending Plan+draf metadata and independent reviewer A. C0 allowing stable pending→approved is not a quality/IAM approval bootstrap; source/parent/remaining/purpose drift still invalidates.",
+    "resultChain": "Execution087e owns true authority2/E2/core13/credit1/projection1/Used1/R1. Main must route by actual book/revision URI, never clone these bytes into its generic result role. R→Used→S2→original draft and actual core/credit relation must follow original immutable Ref/SHA. E2 relation remains in actual technical receipt/index, not a new invented R field.",
+    "reader2": "Completed original operation response uses reader.response.2 with hard S2 typed record. Old reader.response1 embeds S1 and must reject S2. Query requires exact namespace+operation; known commit missing originals stays unknown/unavailable, never not_found or second credit.",
+    "boundaries": "LOCAL material/typed writes and real immutable originals remain nativeAdmission=false/formalIAM=false/enterpriseSQL=false; Domain presently completePurposeSupported=false/resolveSupported=false. Existing canonical20 M1 qualification NULL remains unchanged."
+  },
+  "mustHaveBeforeMainAdoption": [
+    "Freeze repaired Domain SHA and independently probe actual private-lock/public-read split, last prepare and approve alloc/clone rollback, actor/role ABA, pending sibling mutation refusal and exact unknown query.",
+    "Actual Main observation producer+strict original registry must exist; absence must block before new draft, not be filled by a fixture pass/quantity.",
+    "Actual live ownerState setter/getter and checkpoint recursion/opaque joins must be tested across real supply→consume→return state; no disconnected copied ledger.",
+    "R historical read through original Source/draft/core registry and source-byte missing recovery must be checked on Main, no claim from my author087e tests."
+  ],
+  "notDone": [
+    "No new Domain actual probe or author-suite rerun.",
+    "No modifications to Domain/Main/Source/Execution/Schema.",
+    "No browser/Main/UI/resolve/formal native or independent R acceptance."
+  ]
+}

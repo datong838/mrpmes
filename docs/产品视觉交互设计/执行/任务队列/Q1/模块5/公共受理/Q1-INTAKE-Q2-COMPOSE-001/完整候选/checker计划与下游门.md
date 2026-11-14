@@ -1,0 +1,11 @@
+# planned整组与后继门
+
+本候选计划组固定customer.8/mixed-formula7-customer8。identity/route_graph/bom_graph/quality_standard各7-formula；spec_requirements为8-customer。`准确checker整组计划.json`保存20份parameter/capture/comparison/result原Schema pin，以及309整组目录原pin；全ref从实际文件闭合，不能把五个名字当完整组。
+
+新R/E的checkerPlan.evidenceMode仅planned；外层checkerEvidenceMode也planned；不得填report_created或report UUID。`roleRegistryDigest`在本候选中仅指SHA256(同包准确checker整组计划.json的实际UTF-8文件bytes)，是本地静态计划来源摘要，**不是**当前已发行checker roleManifestDigest、签名或运行采纳证明。若下游实际producer需要其已发行roleManifest，必须按其准确原Schema/原登记获取完整原件，不能拿本候选文件hash冒替。reportInstances为空只说明本设计没有实例化报告，不是checker被执行而空结果。
+
+后继validate必须自己按同新bundle/control与实际四头执行完整五checker，独立取得参数/算法/政策/客户资格/来源/时间/当前IAM及同父全源；failed/incomplete也保真实历史。没有报告不能写latest_validation_report_id。validate实际成功事务才更新真实control CAS和真实report导航，不由planned计划先占ID。
+
+submit/review/publish保各自实际原输入、当前control与领域头等双CAS/批准/目标command binding/实际四成员当前性。不得在compose包里为它们预设结果、approval binding或客户资格；不得因为读新bundle成功自动授后继执行资格。后继原B封闭字段不因本候选新增client proof。根须再审本候选与这些原consumer的codec/角色桥，未证时仍显示不相容/前置不足。
+
+`后继四操作准确原选择.json`只保存准确P1原节点与chain436原business Schema及pin，帮助后续定位，不切换现行选择或声称writer已整合。路线revise旧/新contentDigest语义单列，不在此裁定。

@@ -1,0 +1,15 @@
+import fs from 'node:fs';import crypto from 'node:crypto';import {pathToFileURL} from 'node:url';
+const root="/Users/ddt/work/projects/aiagent/mrpmes",source=root+'/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/',out="/Users/ddt/work/projects/aiagent/mrpmes/docs/\u4ea7\u54c1\u89c6\u89c9\u4ea4\u4e92\u8bbe\u8ba1/\u6267\u884c/\u4efb\u52a1\u961f\u5217/Q1/\u6a21\u57575/P21.05-\u91c7\u8d2dcore\u6cbb\u7406/\u56db\u8bc1\u636e\u4e0e\u672c\u5730\u6765\u6e90\u95ed\u73af-\u4fee\u8ba21/\u672c\u5730\u5f53\u524d\u56fe\u6e90\u63a5\u7eed/generic\u6ce8\u518c\u72ec\u7acb\u6838/format-first-b54e1862-3ed9-418c-bd2d-e2d62b277f87.json";
+const files=['coreGenericDraftRoleRegistry.js','coreGenericDraftRoleCatalog.json','buildCoreGenericDraftRoleCatalog.py','../../shared/calendarTime.js','corePurchaseCodec.js'];
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex'),pins=()=>Object.fromEntries(files.map(n=>[n,sha(fs.readFileSync(source+n))]));const before=pins();
+const {createGenericDraftRoleRegistry}=await import(pathToFileURL(source+'coreGenericDraftRoleRegistry.js'));const r=createGenericDraftRoleRegistry();
+const id='00000000-0000-4000-8000-000000000001';const B={schemaVersion:'u21-core.1.native464',idempotencyKey:'independent',businessDate:'2026-10-28',reason:'独立有限结构反例',payload:{draft:{id,expectedVersion:'1'},draftRevisionId:id,targetCommandRevisionId:id,validationPolicyRevisionId:id}};
+const R={status:'completed',receipt:{receiptId:id,commandCode:'draft.validateCurrent',idempotencyKey:'independent',resultKind:'validated',completedAt:'2026-10-28T12:34:56Z',replayed:false,affectedObjects:[{objectType:'tenant',objectKey:{id},versionKind:'physical_column',version:'1',versionColumn:'row_version'}]},result:{validationReportId:id,draftRevisionId:id,dependencySnapshotId:id,contentDigest:'a'.repeat(64),outcome:'incomplete',completedAt:'2026-10-28T12:34:56Z',expiresAt:'2026-10-28T12:35:56Z'}};
+const cases=[];function run(name,kind,input,expected){const actual=r.inspectSelectedNative('draft.validateCurrent',kind,input);cases.push({name,kind,input,expected,actual});}
+run('normal_B','request',B,'shape_valid');run('normal_R','response',R,'shape_valid');
+run('date_trailing_LF','request',{...B,businessDate:'2026-10-28\n'},'rejected');
+run('datetime_missing_seconds','response',{...R,receipt:{...R.receipt,completedAt:'2026-10-28T12:34Z'}},'rejected');
+run('datetime_lowercase_tz','response',{...R,receipt:{...R.receipt,completedAt:'2026-10-28t12:34:56z'}},'shape_valid');
+run('datetime_ten_fraction_digits','response',{...R,receipt:{...R.receipt,completedAt:'2026-10-28T12:34:56.1234567890Z'}},'shape_valid');
+const after=pins();if(JSON.stringify(before)!==JSON.stringify(after))throw Error('pin_drift');
+fs.writeFileSync(out,JSON.stringify({scope:'independent fixed input shape format cases, no checker/report issuance',before,after,cases,sourceSnapshots:Object.fromEntries(files.map(n=>[n,fs.readFileSync(source+n,'utf8')]))},null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({out,cases:cases.map(c=>({name:c.name,expected:c.expected,actual:c.actual.status})),pins:before}));

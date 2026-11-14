@@ -1,0 +1,1 @@
+首轮51例47通过、4条拒绝信息断言失败：测试构造用patch.numericValue===undefined，误将所有不含numericValue补丁的合法原值删去，先触发value/domain配对拒绝。原输入脚本与verification-first.json保留；仅将删除条件改为Object.hasOwn(patch, numericValue)且值undefined，按同期待另档复跑，未改来源代码。

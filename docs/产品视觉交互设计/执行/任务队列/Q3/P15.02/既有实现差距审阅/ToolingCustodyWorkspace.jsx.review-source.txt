@@ -1,0 +1,138 @@
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, ArrowLeft, Info, Warning, X, ArrowsLeftRight, ShieldCheck, Check, MagnifyingGlass, ListChecks } from "@phosphor-icons/react";
+import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
+import { tasks, roles, directions, workflow, initialCustodyState, custodyReducer, currentCase, queueStatus, positionText, issue } from "./custodyModel";
+import "./custody.css";
+let closeCustodyTip = null;
+function Hint({ text, children, className = "" }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const ref = useRef(null);
+  const show = () => {
+    closeCustodyTip?.();
+    setOpen(true);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    closeCustodyTip = close;
+    const key = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("keydown", key, true);
+      if (closeCustodyTip === close) closeCustodyTip = null;
+    };
+  }, [open]);
+  return <span ref={ref} className={`custody-hint ${className}`} tabIndex={children.props.disabled ? 0 : void 0} aria-describedby={open ? id : void 0} onMouseEnter={show} onFocus={show} onMouseLeave={() => {
+    if (!ref.current?.contains(document.activeElement)) setOpen(false);
+  }} onBlur={(e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+  }}>{React.cloneElement(children, { "aria-describedby": open ? id : void 0 })}{open && <span id={id} role="tooltip" className="custody-tooltip">{text}</span>}</span>;
+}
+function Detail({ title, close, children }) {
+  const ref = useRef(null), id = useId();
+  useEffect(() => {
+    const previous = document.activeElement, overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const key = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+      if (e.key !== "Tab") return;
+      const items = [...ref.current.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]')];
+      if (!items.length) return;
+      if (e.shiftKey && document.activeElement === items[0]) {
+        e.preventDefault();
+        items.at(-1).focus();
+      } else if (!e.shiftKey && document.activeElement === items.at(-1)) {
+        e.preventDefault();
+        items[0].focus();
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", key);
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [close]);
+  useEffect(() => {
+    ref.current?.querySelector("button:not(:disabled)")?.focus();
+  }, [title]);
+  return <div className="custody-detail-layer"><div className="custody-scrim" aria-hidden="true" onClick={close} /><section className="custody-detail" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}><header><div><small>模具真实保管交接 · 合成资料</small><h2 id={id}>{title}</h2></div><Hint text="保留当前任务与记录，关闭详情返回原位置。"><button type="button" className="custody-close" aria-label="关闭保管详情" onClick={close}><X size={22} /></button></Hint></header><div className="custody-detail-body">{children}</div></section></div>;
+}
+function Fact({ label, children }) {
+  return <div className="custody-fact"><small>{label}</small><strong>{children}</strong></div>;
+}
+const tabs = [["transfer", "交接任务与实际两腿"], ["records", "原记录纠正与位置核对"], ["history", "原结果与后继责任"]];
+const labels = { prepare: "筹备交接", dispatch: "登记实际发出", receive: "本人实际受领", cancel: "取消未发出任务", correct: "追加原保管记录更正", reconcile: "核对既有保管位置" };
+const titles = { source: "原位置、版本与责任来源", journey: "办理前先看完整路线", step: "步骤责任与完成证据", evidence: "本动作原资料核对", execute: "确认本步独立效力", unknown: "只查同一原接收回执", boundary: "准确范围与终端本人边界" };
+export default function ToolingCustodyWorkspace() {
+  const [state, dispatch] = useWorkspaceReducer("mold.custody.workspace.v1", custodyReducer, initialCustodyState);
+  const [tab, setTab] = useWorkspaceState("mold.custody.tab.v1", "transfer");
+  const [panel, setPanel] = useState(null), [action, setAction] = useState("prepare"), [step, setStep] = useState(0);
+  const close = useCallback(() => setPanel(null), []);
+  useLayoutEffect(() => {
+    dispatch({ type: "begin_review_session" });
+  }, [dispatch]);
+  const c = currentCase(state), task = tasks.find((x) => x.id === c.id), t = c.transfer, edit = (patch) => dispatch({ type: "edit", patch }), intentLocked = Boolean(c.unknown || t && ["prepared", "dispatched"].includes(t.state));
+  const open = (name, label, text) => <Hint text={text}><button type="button" className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={15} /></button></Hint>;
+  const show = (which, name) => {
+    setAction(which);
+    setPanel(name);
+  };
+  const next = !t || ["received", "cancelled"].includes(t.state) ? "prepare" : t.state === "prepared" ? "dispatch" : "receive";
+  const showStep = (i) => {
+    setStep(i);
+    setPanel("step");
+  };
+  const evidence = action === "prepare" ? "原expectedReceiverEvidenceRevisionId=DEMO-EXPECTED-RECEIVER-08；sourceNamespace=DEMO-CUSTODY、sourceKey随本次任务固定；maintenanceRequestId/maintenanceId在本非维修分支均为NULL。" : action === "dispatch" ? "原dispatch occurredAt、actualPerson、factEvidenceRevisionId=DEMO-DISPATCH-FACT-08；同transfer/version和control/head/mold版本。" : action === "receive" ? "原transfer+originalDispatchEventId、receive实际人/时点/事实证据；独立确认DEMO-INDEPENDENT-08；responsibilityExceptionRevisionId=NULL；预置王工本人绑定/实际受领材料，不能角色切换代替。" : action === "cancel" ? "原cancellationEvidenceRevisionId=DEMO-CANCEL-08；服务重核仍prepared未发出。取消无custody事件。" : action === "correct" ? "originalEventId为本次原head、originalErrorEvidenceRevisionId=DEMO-ERROR-08、correctionEvidenceRevisionId=DEMO-CORRECTION-08；追加，不重演运输。" : "resolution.mode=existing；原expected control/head、observedPosition、现场confirmation及独立确认DEMO-INDEPENDENT-09；本例originalUnknownKey=NULL、unresolvedTransferId=NULL。bootstrap不在本次实现。";
+  return <div className="custody-workspace"><div className="custody-main" inert={Boolean(panel)}>
+ <header className="custody-heading"><div><small>模具工作区 / MOLD-02</small><h1>真实保管、借还与返修交接</h1><p>筹备不是发出；发出不是收到。每条实际腿保留原任务、人员、时点与位置。</p></div><span className="custody-demo">交互原型 · 合成资料</span></header>
+ <div className="custody-toolbar"><label>演示责任视图<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map((r) => <option value={r.id} key={r.id}>{r.name}</option>)}</select></label><span><Info size={16} />接收须由有权本人办理；正式协议限定专业桌面端，本页用于交互评审。</span></div>
+ <section className="surface custody-route"><Hint text="先看原位置与责任、筹备、真实发出、本人实际接收以及归还/使用后继；不是默认一路成功。"><button type="button" className="custody-route-heading" onClick={() => setPanel("journey")}><ListChecks size={22} /><span><strong>这次交接怎么办</strong><small>全程路线与每步完成证据</small></span></button></Hint><div className="custody-route-steps">{workflow.map((w, i) => <Hint key={w.title} text={`${w.before} 责任：${w.who}。`}><button type="button" className="custody-route-step" onClick={() => showStep(i)}><span>{i + 1}</span><strong>{w.title}</strong></button></Hint>)}</div></section>
+ <div className="custody-layout"><aside className="surface custody-queue"><header><h2>保管任务</h2><small>5 个独立合成案例</small></header>{tasks.map((x) => <Hint key={x.id} className="custody-queue-hint" text={`${x.note} 打开此独立对象，其它本地事实保留。`}><button type="button" className={`custody-task ${x.id === c.id ? "custody-selected" : ""}`} aria-pressed={x.id === c.id} onClick={() => {
+    dispatch({ type: "select", id: x.id });
+    setTab(["correction", "absence"].includes(x.id) ? "records" : "transfer");
+  }}><small>{x.code}</small><strong>{x.title}</strong><span>{queueStatus(state.cases[x.id])}</span></button></Hint>)}</aside>
+ <div className="custody-center"><section className="surface custody-object"><header><Hint text="查看原control/head/版本、最后可证位置、未决任务与独立技术/资源状态。"><button type="button" className="custody-object-link" onClick={() => setPanel("source")}><ArrowsLeftRight size={23} /><span>{task.code}<small>{c.control ? `${c.control.id} / v${c.control.version}` : "legacy_unknown · 不补control版本"}</small></span><ArrowRight size={18} /></button></Hint><span className="custody-tag">{queueStatus(c)}</span></header><p>{task.note}</p><div className="custody-object-facts"><Fact label={c.unknown ? "原最后可证位置 / 本次效力待核" : "真实保管位置"}>{positionText(c.control?.position)}</Fact><Fact label="技术资格（不由保管改）">已具原技术资格；新用途另核（ready）</Fact><Fact label="占用 / 寿命 / 维修">占用待核；寿命缺期初不补0；维护另核</Fact></div></section>
+ <div className="custody-tabs" role="tablist" aria-label="模具保管工作面">{tabs.map(([id, label]) => <button type="button" key={id} role="tab" id={`custody-tab-${id}`} aria-controls={`custody-panel-${id}`} aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}</div>
+ <section className="surface custody-work-panel" role="tabpanel" id={`custody-panel-${tab}`} aria-labelledby={`custody-tab-${tab}`}>
+ {tab === "transfer" && <><header className="custody-section-heading"><div><h2>本次任务与目标先说清</h2><p>from/to/partner的NULL按真实方向，不把空白当默认仓库。</p></div>{open("source", "看原位置与来源", "核原head与责任来源，不能按最新时间戳猜head。")}</header><div className="custody-form"><label className="custody-field">交接方向<select value={c.form.direction} disabled={intentLocked} onChange={(e) => edit({ direction: e.target.value })}>{directions.map((d) => <option value={d.id} key={d.id}>{d.name}</option>)}</select></label><label className="custody-field">{c.form.direction === "loan" ? "目标内部库位（原B必须NULL）" : "目标内部库位"}<input value={c.form.direction === "loan" ? "NULL" : c.form.target} disabled={intentLocked || c.form.direction === "loan"} onChange={(e) => edit({ target: e.target.value })} /></label><label className="custody-field">外部伙伴（internal_move为NULL）<input value={c.form.direction === "internal_move" ? "NULL" : c.form.partner} disabled={intentLocked || c.form.direction === "internal_move"} onChange={(e) => edit({ partner: e.target.value })} /></label><div className="custody-form-note">当前起点：{positionText(c.control?.position)}。维修方向须真实maintenanceRequestId，本首包不造维护申请。</div><label className="custody-field custody-wide">本次原因<textarea rows={2} value={c.form.reason} disabled={Boolean(c.unknown)} onChange={(e) => edit({ reason: e.target.value })} /></label></div>
+ <div className="custody-transfer-flow">{[["prepare", "筹备", "仅待发出任务，位置未动，无实物事件"], ["dispatch", "实际发出", "已登记发出，仍在途中"], ["receive", "本人实际接收", "沿原发出登记实际收到"]].map(([id, label, note], i) => <Hint key={id} className="custody-flow-hint" text={`${note}，点击查看本步准确证据与限制。`}><button type="button" className={`custody-flow-node ${next === id ? "custody-current" : ""}`} onClick={() => show(id, "evidence")}><span>{i + 1}</span><div><strong>{label}</strong><small>{note}</small></div><ArrowRight size={17} /></button></Hint>)}</div>
+ <div className="custody-scope-strip"><Fact label="原交接任务 / 状态">{t ? `${t.id} / ${t.state} / v${t.version}` : "尚未筹备"}</Fact><Fact label="发出事件">{t?.dispatch || "NULL · 尚未实际发出"}</Fact><Fact label="接收事件">{t?.receive || "NULL · 尚未确认接收"}</Fact></div>
+ <div className="custody-form"><label className="custody-field">实际发出时点（带时区）<input value={c.form.dispatchAt} disabled={Boolean(c.unknown) || t?.state === "dispatched"} onChange={(e) => edit({ dispatchAt: e.target.value })} /></label><label className="custody-field">实际发出经手人<input value={c.form.dispatcher} disabled={Boolean(c.unknown) || t?.state === "dispatched"} onChange={(e) => edit({ dispatcher: e.target.value })} /></label><label className="custody-field">实际受领时点（带时区）<input value={c.form.receiveAt} disabled={Boolean(c.unknown)} onChange={(e) => edit({ receiveAt: e.target.value })} /></label><label className="custody-field">实际受领人（本人另核）<select value={c.form.receiver} disabled={Boolean(c.unknown)} onChange={(e) => edit({ receiver: e.target.value })}><option value="王工">王工 · 本例预置本人材料</option><option value="赵工">赵工 · 本包无同人例外</option><option value="其他人">其他人 · 无本人绑定材料</option></select></label></div><div className="custody-alternative"><span>尚未发出？只有prepared可取消。已发出必须沿原接收/核对，不抹实物腿。</span><Hint text="核原取消证据，prepare/cancel都无实物event，不恢复技术资格。"><button type="button" className="link" onClick={() => show("cancel", "evidence")}>核未发出取消<ArrowRight size={15} /></button></Hint></div>{c.unknown && <div className="inline-note custody-warn"><Warning size={19} /><span>原receive效力待核，不能再次签收。</span>{open("unknown", "查原接收", "固定同一原transfer/dispatch/key，只核回执。")}</div>}</>}
+ {tab === "records" && <><header className="custody-section-heading"><div><h2>纠正原记录，不重演实物运输</h2><p>currentHead依真实指针；existing与bootstrap严格分支。</p></div></header><dl className="facts custody-record-facts"><dt>实际control</dt><dd>{c.control ? `${c.control.id} / v${c.control.version}` : "尚不可证；不填版本0/1"}</dd><dt>原head</dt><dd>{c.control?.head || "无可证head"}</dd><dt>当前实际模式</dt><dd>{c.control ? "existing：按原control/head与观察核对" : "legacy_unknown：不是服务已证absence，bootstrap完整来源未实现"}</dd><dt>未决交接</dt><dd>{t && ["prepared", "dispatched"].includes(t.state) ? `${t.id} / ${t.state}` : "本例当前无已知未决（实际服务须完整重查）"}</dd></dl><label className="custody-field custody-record-input">有据更正/观察位置<input value={c.form.correctedLocation} disabled={Boolean(c.unknown)} onChange={(e) => edit({ correctedLocation: e.target.value })} /></label><div className="custody-draft-actions">{[["correct", "原事件错误更正"], ["reconcile", "既有control位置核对"]].map(([id, label]) => <Hint text={id === "correct" ? "需原事件/原错误及更正证据，追加记录不再运输。" : "existing需要真实expected/现场确认/独立原件；不借核对自动初始化缺失control。"} key={id}><button type="button" className="button" onClick={() => show(id, "evidence")}>{label}</button></Hint>)}</div>{!c.control && <div className="inline-note custody-warn"><Warning size={20} />必须由服务证实真零control/全部未决/现场与当前mold父后才能bootstrap。本首包不做初始化，保缺口。</div>}</>}
+ {tab === "history" && <><header className="custody-section-heading"><div><h2>原两腿、回执与后继</h2><p>实物事件与业务回执分开；筹备和取消都不代表发生过实物移动。</p></div></header>{c.history.length ? <ol className="custody-history-list">{c.history.map((h, i) => <li key={i}><strong>{h.command}</strong><small>{h.eventKind || "eventKind=NULL"} / {h.eventId || "eventId=NULL"}{h.originalDispatch ? ` / 原dispatch ${h.originalDispatch}` : ""}{h.originalEvent ? ` / 原event ${h.originalEvent}` : ""}</small></li>)}</ol> : <p className="custody-no-events">尚无本包新增记录；原control/transfer/unknown key仍保留。</p>}<div className="custody-reference"><strong>归还也重走真实两条腿</strong><p>借出收到外部后，新建loan_return筹备→实际发出→厂内本人接收；原借出两腿保留。已经内部移库不凭改方向当外借归还。后续实际使用/寿命由MOLD03 recordUse，仍不授开机。</p><p>技术资格 unchanged、financialEffect=false；收到不授ready/清占用或支付。寿命NULL期初保未知，不能靠当前页运输次数当实际使用次数。</p></div><div className="custody-table-scroll"><table className="custody-table"><thead><tr><th>历次任务</th><th>方向 / 状态</th><th>实际两腿</th></tr></thead><tbody>{c.transfers.map((x) => <tr key={x.id}><td>{x.id}</td><td>{x.direction}<small>{x.state}</small></td><td>{x.dispatch || "NULL"}<small>{x.receive || "NULL"}</small></td></tr>)}</tbody></table></div></>}
+ </section>{(c.error || c.notice) && <div className={`custody-feedback ${c.error ? "custody-feedback-error" : ""}`} role={c.error ? "alert" : "status"}>{c.error ? <Warning size={18} /> : <Check size={18} />}<span>{c.error || c.notice}</span></div>}
+ </div><aside className="surface custody-context"><header><ShieldCheck size={23} /><h2>本步只产生本步效力</h2></header><p>六身份各保原责任；本人接收和独立确认不是角色选择器能授予的。</p><div className="custody-context-facts"><Fact label="当前责任视图">{roles.find((r) => r.id === c.role).name}</Fact><Fact label="真实位置 / 资格">{positionText(c.control?.position)} / 技术资格不变</Fact><Fact label="占用 / 寿命 / 费用">当前占用待核；寿命缺源不0；无付款效力</Fact></div><Hint className="custody-full-hint" text="核真实head/control/版本、预期接收责任、未决transfer与当前位置，不从ready推已收到。"><button type="button" className="button custody-full" onClick={() => setPanel("source")}>查看办理前原来源</button></Hint><Hint className="custody-full-hint" text="核下一步同原输入/版本的真实资料，切角色后仍须重新核。"><button type="button" className="button custody-full" onClick={() => show(tab === "records" ? "reconcile" : next, "evidence")}>{tab === "records" ? "核既有control原资料" : `核${labels[next]}资料`}</button></Hint><p className="custody-block-reason">{c.unknown ? "原接收未知，下一步只有原key查询。" : !c.control ? "control/absence未证，不初始化假版本。" : "选择具体动作后先核资料，再独立确认本步。"}</p>{c.unknown && open("unknown", "只查原接收回执", "不重发receive、不改原key/输入/dispatch。")}<div className="custody-boundary"><h3>本人受领的办理条件</h3><ul><li>正式协议限专业桌面端。</li><li>本人绑定/实际受领证据。</li><li>同原transfer与dispatch。</li><li>独立确认/例外原件另核。</li><li>不允许AI、管理员代签。</li></ul></div>{open("boundary", "依据与未覆盖", "6准确身份；使用和寿命归MOLD03，bootstrap/外部本人完整分支不冒已完成。")}</aside></div>
+ <footer className="custody-footer">全部资料合成，无网络/实物/设备/真实签收。应用会话保原事实，重挂清本轮查阅/本人证据确认。</footer>
+ </div>{panel && <Detail title={panel === "step" ? `${step + 1}. ${workflow[step].title}` : panel === "evidence" ? `${labels[action]} · 原资料` : panel === "execute" ? `确认${labels[action]}` : titles[panel]} close={close}>
+ {panel === "source" && <><dl className="facts"><dt>原模具 / 版本</dt><dd>{task.code} / mold v{c.moldVersion}</dd><dt>原control / head</dt><dd>{c.control ? `${c.control.id} / v${c.control.version} / ${c.control.head}` : "无可证control；legacy_unknown不当真零行"}</dd><dt>最后可证位置</dt><dd>{positionText(c.control?.position)}{c.unknown ? "；原receive效力仍待核，不能冒当前已收到" : ""}</dd><dt>预期责任原件</dt><dd>{c.id === "missing" ? "expectedReceiverEvidenceRevisionId来源未齐，不能凭备注代替" : "DEMO-EXPECTED-RECEIVER-08（预置合成已有材料）"}</dd><dt>独立状态</dt><dd>技术ready是原事实，不授任意新用途；现场占用、维护、寿命/质量均另核。</dd></dl><div className="inline-note"><Info size={19} />所有正式服务还须当前IAM/准入、真实外层意图/依赖/批准与锁内版本重核；本浏览器不冒协议桌面渠道。</div><button type="button" className="button primary wide" onClick={() => {
+    dispatch({ type: "read" });
+    close();
+  }}>已看本轮原来源，返回</button></>}
+ {panel === "journey" && <>{workflow.map((w, i) => <Hint key={w.title} className="custody-route-detail-hint" text={`${w.before} 完成证据：${w.done}`}><button type="button" className="custody-route-detail" onClick={() => showStep(i)}><span>{i + 1}</span><div><strong>{w.title}</strong><small>{w.who} · {w.before}</small></div><ArrowRight size={18} /></button></Hint>)}<div className="inline-note">UNKNOWN先核原key；bootstrap与existing不同；取消只prepared，不是一般“撤销运输”。</div></>}
+ {panel === "step" && <><h3>谁负责</h3><p>{workflow[step].who}</p><h3>先有什么、怎样办理</h3><p>{workflow[step].before}</p><h3>完成证据</h3><p>{workflow[step].done}</p><div className="inline-note"><Info size={19} />{workflow[step].boundary}</div><button type="button" className="button primary wide" onClick={() => {
+    setTab(step === 4 ? "history" : "transfer");
+    close();
+  }}>返回对应工作面</button><button type="button" className="button wide" onClick={() => setPanel("journey")}><ArrowLeft size={16} />回完整路线</button></>}
+ {["evidence", "execute"].includes(panel) && <><p>{evidence}</p><dl className="facts"><dt>原control / head</dt><dd>{c.control ? `${c.control.id} / v${c.control.version} / ${c.control.head}` : "未知，不造版本"}</dd><dt>同原任务</dt><dd>{t ? `${t.id} / v${t.version} / ${t.state}` : "prepare前无原transfer"}<br />原dispatch={t?.dispatch || "NULL"}</dd><dt>方向 / 实际人</dt><dd>{t?.direction || c.form.direction}；发出{c.form.dispatcher} / 接收{c.form.receiver}</dd><dt>本步不授</dt><dd>technicalEligibilityEffect=unchanged、financialEffect=false；不改使用寿命或现场hold。</dd></dl>{action === "receive" && <div className="custody-self-proof"><strong>本人受领，不因角色视图获得</strong><p>本地示例只预置王工账号/员工本人对应材料DEMO-SELF-BINDING-08及实际受领凭据；当前浏览器展示不意味着真实身份或权限已验。其它人/同发出人无本包例外材料。</p><label className="custody-checkbox"><input type="checkbox" checked={c.selfProof} onChange={(e) => dispatch({ type: "selfProof", value: e.target.checked })} />已核上列预置本人绑定与实际受领材料（不生成授权）</label></div>}{panel === "evidence" ? <button type="button" className="button primary wide" onClick={() => {
+    dispatch({ type: "confirm", action });
+    setPanel("execute");
+  }}>已看同原对象资料，核本步效力</button> : <><p className="custody-block-reason">{issue(c, action) || "仅改变本地合成状态，不发真实命令。"}</p><button type="button" className="button primary wide" disabled={Boolean(issue(c, action))} onClick={() => {
+    dispatch({ type: action });
+    close();
+  }}>模拟{labels[action]}</button><button type="button" className="button wide" onClick={() => setPanel("evidence")}>返回本步原资料</button></>}</>}
+ {panel === "unknown" && <><div className="inline-note custody-warn"><Warning size={19} />同原接收输入/key保留，不重复签收。not_found不授权再次办理。</div><dl className="facts"><dt>原key / 输入</dt><dd>{c.unknown?.key}<br />{c.unknown?.input}</dd><dt>原transfer / dispatch</dt><dd>{t?.id}<br />{c.unknown?.originalDispatch}</dd><dt>当前效力</dt><dd>待原回执核对，不能补收到、失败或零。</dd></dl><button type="button" className="button primary wide" onClick={() => dispatch({ type: "query" })}><MagnifyingGlass size={17} />模拟查同一原接收回执</button>{c.queried && <p role="status">本次仍未确认，原key/transfer/dispatch保留，无新接收腿。</p>}</>}
+ {panel === "boundary" && <><p>现行MOLD02 page.actualActions∩516为6身份：prepare/dispatch/receive/cancelPrepared/correctCustodyRecord/reconcileCustody。保管使用页面不等包含mold.recordUse，实际使用/寿命归MOLD03。</p><p>receive原logical仅interactive_desktop，其它五动作另有authorized_assistant候选，但不是任意代理授权。本人/独立责任、实际证据和例外仍另核；界面不授Web/移动/触摸接收权限。</p><p>本包有限internal_move/loan/loan_return、prepared取消、既有control错误/现场核对、缺证和UNKNOWN。send/return repair、bootstrap真absence、真实外部本人/完整责任例外、全部当前/历史来源与并发服务未实现。无网络或真实移动。</p></>}
+ {panel !== "step" && <button type="button" className="button wide" onClick={close}><ArrowLeft size={16} />保留原记录，返回任务</button>}
+ </Detail>}</div>;
+}

@@ -1,0 +1,81 @@
+--- actual-Session2-787189-original
++++ isolated-Session3-full-head-reuse
+@@ -1,15 +1,29 @@
+-import * as U from '../本地测量工作单元3/physicalMeasurementUnit.mjs';
+-import {createActualReconciliationRegistry} from '../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v2.mjs';
+-import {createReconciliationApprovalIssuer} from '../本地归约审批/reconciliationApprovalIssuer.v2.mjs';
+-import {clone,freeze,same,uuid,utc6} from '../physicalCodec.mjs';
+-import {encodeBirthJSON as enc,parseBirthJSON} from '../本地出生内容/physicalBirthCodec.mjs';
++import * as U from '../../../本地测量工作单元3/physicalMeasurementUnit.mjs';
++import {createActualReconciliationRegistry} from '../../../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v4.mjs';
++import {createReconciliationApprovalIssuer} from '../../../本地归约审批/reconciliationApprovalIssuer.v2.mjs';
++import {clone,freeze,same,uuid,utc6} from '../../../physicalCodec.mjs';
++import {encodeBirthJSON as enc,parseBirthJSON} from '../../../本地出生内容/physicalBirthCodec.mjs';
+ 
+ const sessions=new WeakMap(),authorities=new WeakMap(),confirmations=new WeakMap(),prepared=new WeakMap();
+ const must=(v,m)=>{if(!v)throw Error(m);};
+ const data=x=>parseBirthJSON(enc(x).canonicalText);
+ function state(owner){const s=sessions.get(owner);must(s,'unknown/cloned/foreign reconciliation session');return s;}
+ function rootFor(s,root){const d=Object.getOwnPropertyDescriptor(root??{},'owner');must(d&&Object.hasOwn(d,'value')&&d.value===s.root.owner,'same actual data-owning measurement Root required');return s.root;}
+-function head(s,root=s.root){rootFor(s,root);const h=U.readLocalBornHead(s.root,s.birthKey);U.verifyLocalBornHead(s.root,h);return h;}
++function acquireHead(s,target=null){
++ const h=U.readLocalBornHead(s.root,s.birthKey);U.verifyLocalBornHead(s.root,h);
++ must(h.sourceCommandKey===s.birthKey&&Object.isFrozen(h)&&Object.isFrozen(h.currentRawRows)&&Object.isFrozen(h.aggregate)&&Object.isFrozen(h.currentSchemaRecords),'genuine complete immutable Root head required');
++ if(target){
++  s.source.verifyCurrentTarget(target);
++  must(target.birthKey===s.birthKey&&target.outcomeKey===s.outcomeKey&&target.scope.tenantId===h.aggregate.tenantId&&target.attempt.id===h.aggregate.attempt.id&&target.attempt.controlId===h.aggregate.attempt.control.id&&target.attempt.version===h.aggregate.attempt.control.version&&target.attempt.executionKey===h.aggregate.attempt.executionKey,'explicit target and actual newly issued Root head differ');
++  U.verifyLocalBornHead(s.root,h);
++ }
++ return h;
++}
++function head(s,root=s.root){
++ rootFor(s,root);const h=s.currentHead;must(h,'explicit genuine current head has not been acquired');
++ // Reuse only immutable data, never its old permission. Both genuine Root gates remain.
++ U.verifyLocalBornHead(s.root,h);U.verifyLocalBornHead(s.root,h);return h;
++}
+ function approved(s){must(s.target&&s.approval,'actual independent approval session not created');s.source.verifyCurrentTarget(s.target);return s.approval;}
+ function committedUse(s,request){
+  must(request.target===s.target,'binding use must read same genuine target');
+@@ -26,20 +40,21 @@
+ export function createActualReconciliationSession(root,birthKey,outcomeKey,{outcomeOwner,reportKey}){
+  const descriptor=Object.getOwnPropertyDescriptor(root??{},'owner');must(descriptor&&Object.hasOwn(descriptor,'value'),'own actual measurement Root owner required');
+  const actualRoot=Object.freeze({owner:descriptor.value}),owner=Object.freeze(Object.create(null)),authority=Object.freeze(Object.create(null));
+- const s={root:actualRoot,birthKey,outcomeKey,source:null,sourceRuntime:null,target:null,approval:null,pastCycles:[],epoch:0};
++ const s={root:actualRoot,birthKey,outcomeKey,source:null,sourceRuntime:null,target:null,approval:null,pastCycles:[],currentHead:null,epoch:0};
+  s.source=createActualReconciliationRegistry({verifyApprovalUse:(plan,target)=>{const a=approved(s);must(target===s.target,'same branded independently approved target');return a.api.verifyUse(a.owner,plan,target);}});
+  s.sourceRuntime=s.source.create(actualRoot,birthKey,outcomeKey,{outcomeOwner,reportKey});
+- sessions.set(owner,s);authorities.set(authority,s);head(s);
++ s.currentHead=acquireHead(s);sessions.set(owner,s);authorities.set(authority,s);
+  return freeze({owner,authority,boundary:{actualSameRootSession:true,clientVerifierAccepted:false,domainCommitted:false,sql:false}});
+ }
+ export function transitionReconciliationSchemas(owner,command){const s=state(owner),result=s.source.transitionSchemas(s.sourceRuntime.owner,command);s.epoch++;return result;}
+ export function registerReconciliationEvidence(owner,command){const s=state(owner);must(!s.target,'this bounded target is already frozen; retain it and use a distinct subsequent task for new evidence');const r=s.source.registerOriginal(s.sourceRuntime.owner,command);s.epoch++;return r;}
+-export function projectReconciliationApprovalTarget(owner,reportKey,options){const s=state(owner);must(!s.target,'one fixed target per bounded session; do not discard independent approval history');const target=s.source.projectTarget(s.sourceRuntime.owner,reportKey,options);s.target=target;s.epoch++;return target;}
++export function projectReconciliationApprovalTarget(owner,reportKey,options){const s=state(owner);must(!s.target,'one fixed target per bounded session; do not discard independent approval history');const target=s.source.projectTarget(s.sourceRuntime.owner,reportKey,options),currentHead=acquireHead(s,target);s.target=target;s.currentHead=currentHead;s.epoch++;return target;}
+ export function reopenReconciliationApprovalCycle(owner,reportKey,rawOptions){
+  const s=state(owner),opts=data(rawOptions);must(s.target&&opts&&Object.keys(opts).every(k=>['expiresAt','reason'].includes(k))&&typeof opts.reason==='string'&&opts.reason.length>0&&opts.reason.length<=2000,'explicit fresh review cycle and reason required');
+  const target=s.source.projectTarget(s.sourceRuntime.owner,reportKey,{expiresAt:opts.expiresAt});
+  must(target.targetId!==s.target.targetId,'cannot silently replace an identical current target');
+- s.pastCycles.push({target:s.target,approval:s.approval,reason:opts.reason});s.target=target;s.approval=null;s.epoch++;return target;
++ const currentHead=acquireHead(s,target);
++ s.pastCycles.push({target:s.target,approval:s.approval,reason:opts.reason});s.target=target;s.currentHead=currentHead;s.approval=null;s.epoch++;return target;
+ }
+ export function beginIndependentReconciliationApproval(owner){
+  const s=state(owner);must(s.target&&!s.approval,'actual frozen target required; do not create duplicate approval owners');s.source.verifyCurrentTarget(s.target);
+@@ -57,7 +72,7 @@
+ }
+ export function readReconciliationSession(owner){
+  const s=state(owner),source=s.source.inspect(s.sourceRuntime.owner);
+- return freeze({version:'LOCAL.QLT02.reconciliation-session.2',source,target:s.target?clone(s.target):null,approval:s.approval?clone(s.approval.api.readOriginal(s.approval.owner)):null,pastCycles:s.pastCycles.map((p,index)=>({index,targetId:p.target.targetId,reason:p.reason,independentApprovalExists:!!p.approval})),domainCommitted:false});
++ return freeze({version:'LOCAL.QLT02.reconciliation-session.3',source,target:s.target?clone(s.target):null,approval:s.approval?clone(s.approval.api.readOriginal(s.approval.owner)):null,pastCycles:s.pastCycles.map((p,index)=>({index,targetId:p.target.targetId,reason:p.reason,independentApprovalExists:!!p.approval})),domainCommitted:false});
+ }
+ export function readReconciliationPastCycle(owner,index){const s=state(owner);must(Number.isInteger(index)&&index>=0&&index<s.pastCycles.length,'actual retained review cycle index required');const p=s.pastCycles[index];s.source.verifyHistoricalTarget(p.target);return freeze({target:clone(p.target),reason:p.reason,approval:p.approval?clone(p.approval.api.readOriginal(p.approval.owner)):null,historicalOnly:true});}
+ export function readReconciliationEvidence(owner,key){const s=state(owner);return s.source.readOriginal(s.sourceRuntime.owner,key);}
+@@ -99,4 +114,6 @@
+ export function verifyReconciliationApprovalUseForRoot(owner,token,plan,frame,context,root){
+  const p=readReconciliationPlanForRoot(owner,token,root);must(p.frame===frame&&p.approvalUsePlan===plan&&context.key===p.context.key&&context.receiptId===p.context.receiptId&&context.at===p.context.at,'same actual frame/use and exact allocated operation context required');return plan;
+ }
+-export const reconciliationSessionBoundary=freeze({version:'LOCAL.QLT02.reconciliation-session.2',sourceAndApprovalActuallyImported:true,genuineUnknownOnly:true,planDoesNotConsume:true,domainActionImplemented:false,domainCommitted:false,sql:false});
++export const reconciliationSessionBoundary=freeze({version:'LOCAL.QLT02.reconciliation-session.3',sourceAndApprovalActuallyImported:true,genuineUnknownOnly:true,planDoesNotConsume:true,domainActionImplemented:false,domainCommitted:false,sql:false});
++
++export const reconciliationSessionHeadReuseBoundary=freeze({version:'LOCAL.QLT02.reconciliation-session-head-reuse.3',actualRootImported:true,sourceVersionSelected:'actualReconciliationOriginalRegistry.v4.mjs',cachePermission:false,fullIssuedHeadRetained:true,readReplacedByTwoGenuineVerifications:true,automaticHeadRefresh:false,explicitProjectOrReopenAcquires:true,historicalReaderUsesCurrentHead:false,domainCommitted:false});

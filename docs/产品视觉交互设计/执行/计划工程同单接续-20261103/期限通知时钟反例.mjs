@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {watchDeadline} from './deadlineInvalidation.candidate.mjs';
+let time=100,seq=0,fired=0;const timers=new Map(),events=new Set();
+const env={now:()=>time,setTimer:(fn,delay)=>{const id=++seq;timers.set(id,{fn,delay});return id;},clearTimer:id=>timers.delete(id),visibility:{addEventListener:(_,fn)=>events.add(fn),removeEventListener:(_,fn)=>events.delete(fn)}};
+const stop=watchDeadline(200,()=>fired++,env);assert.equal(timers.size,1);assert.equal([...timers.values()][0].delay,100);
+time=150;[...events][0]();assert.equal(fired,0);assert.equal([...timers.values()][0].delay,50);
+time=200;[...events][0]();assert.equal(fired,1);assert.equal(timers.size,0);[...events][0]();assert.equal(fired,1);stop();stop();assert.equal(events.size,0);
+time=300;const stop2=watchDeadline(400,()=>fired++,env);stop2();assert.equal(timers.size,0);assert.equal(events.size,0);assert.equal(fired,1);
+time=500;const stop3=watchDeadline(600,()=>fired++,env);const first=[...timers.values()][0].fn;time=450;first();assert.equal(fired,1);assert.equal([...timers.values()][0].delay,150);time=600;[...timers.values()][0].fn();assert.equal(fired,2);stop3();
+time=700;const stop4=watchDeadline(800,()=>fired++,env);const stale=[...timers.values()][0].fn;stop4();time=800;stale();assert.equal(fired,2);
+assert.equal(watchDeadline(NaN,()=>{},env),null);
+console.log('PASS: simulated clock, visibility resume, deadline, cancellation and invalid deadline');

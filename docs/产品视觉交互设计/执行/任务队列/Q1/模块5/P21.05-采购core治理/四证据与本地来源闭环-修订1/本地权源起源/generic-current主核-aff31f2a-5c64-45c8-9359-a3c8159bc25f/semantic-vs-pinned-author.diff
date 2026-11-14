@@ -1,0 +1,195 @@
+--- docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreLocalAuthoritySemanticSource.js
++++ docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreGenericDraftAuthoritySemanticSource.js
+@@ -1,21 +1,24 @@
++// Independent fixed generic current-source implementation; author source1ba0 remains unchanged.
+ import { coreCanonical, coreCopy } from './corePurchaseCodec.js';
+ import { sha256 } from './localDigest.js';
+ import { isCalendarDate } from '../../shared/calendarTime.js';
++import { GENERIC_DRAFT_AUTHORITY_PROFILE, GENERIC_DRAFT_AUTHORITY_PROFILE_DIGEST, captureGenericDraftAuthorityRegistry, assertGenericDraftAuthorityRegistry } from './coreGenericDraftAuthorityProfile.js';
++import { inspectActualGenericDraftAuthorityTargets, readActualGenericDraftAuthorityTargets, GENERIC_DRAFT_TARGET_MATERIAL_SCHEMAS } from './coreGenericDraftAuthorityTargetMaterials.js';
+ import { readLocalAuthorityIdentityWitness } from './coreLocalAuthorityIdentitySource.js';
+ 
+-const NS = 'LOCAL-CURRENT-AUTHORITY-SOURCE.1';
+-const PROFILE = 'LOCAL-AUTHORITY-INCEPTION-PROCUREMENT.1';
++const NS = 'LOCAL-GENERIC-DRAFT-CURRENT-AUTHORITY-SOURCE.1';
++const PROFILE = GENERIC_DRAFT_AUTHORITY_PROFILE.profile;
+ const SETS = Object.freeze(['memberships', 'policies', 'denies', 'delegations', 'emergency_grants', 'object_acls', 'organization']);
+ const AUXILIARY = Object.freeze(['denies', 'delegations', 'emergency_grants', 'object_acls']);
+ // Process-local origin ownership survives withdrawal/close of an individual
+ // service. Replaying the signed adoption cannot create a new empty universe.
+ const origins = new Map();
+ const services = new WeakMap();
+-export function inspectActualLocalAuthoritySemanticSource(service) {
++export function inspectActualGenericDraftAuthoritySemanticSource(service) {
+   const state = services.get(service); if (!state) throw Error('actual_registered_semantic_service_required');
+   return state.configuration();
+ }
+-export function qualifyActualLocalAuthoritySemanticFrame(service, frame) {
++export function qualifyActualGenericDraftAuthoritySemanticFrame(service, frame) {
+   const state = services.get(service); if (!state) throw Error('actual_registered_semantic_service_required');
+   return state.qualify(frame);
+ }
+@@ -30,21 +33,23 @@
+ const flags = Object.freeze({ localSimulationOnly: true, enterpriseOwnershipVerified: false, productionExecutionAuthorized: false, nativeBindingSatisfied: false });
+ const object = properties => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties) });
+ const rowSchema = object({ sourceName: { type: 'string' }, sourceKey: { type: 'string' }, rowBytes: { type: 'string' }, rowDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' } });
+-export const LOCAL_AUTHORITY_SEMANTIC_SETS = SETS;
+-export const LOCAL_AUTHORITY_SEMANTIC_SCHEMAS = freeze(Object.fromEntries(SETS.map(setCode => [setCode, {
+-  $id: 'urn:mrpmes:local:current-authority-source:' + setCode + ':1', $schema: 'https://json-schema.org/draft/2020-12/schema',
++const providerUris = ['urn:mrpmes:auth416:scope.body', 'urn:mrpmes:auth416:document.ref', 'urn:mrpmes:auth416:policy.body', 'urn:mrpmes:auth416:entry', 'urn:mrpmes:auth416:role.body', 'urn:mrpmes:auth416:observed'];
++export const GENERIC_DRAFT_SEMANTIC_PROVIDER_SCHEMAS = freeze(Object.fromEntries(providerUris.map(uri => [uri, copy(GENERIC_DRAFT_TARGET_MATERIAL_SCHEMAS[uri])])));
++export const GENERIC_DRAFT_AUTHORITY_SEMANTIC_SETS = SETS;
++export const GENERIC_DRAFT_AUTHORITY_SEMANTIC_SCHEMAS = freeze(Object.fromEntries(SETS.map(setCode => [setCode, {
++  $id: 'urn:mrpmes:local:generic-draft-current-authority-source:' + setCode + ':1', $schema: 'https://json-schema.org/draft/2020-12/schema',
+   ...object({ namespace: { const: NS }, setCode: { const: setCode }, rows: { type: 'array', items: rowSchema } }),
+ }])));
+ const definitions = freeze(Object.fromEntries(SETS.map(setCode => [setCode, {
+   revision: NS + ':query:' + setCode + ':1', setCode, sortKey: ['sourceName', 'sourceKey'],
+-  coverage: 'complete_owned_LOCAL_origin_namespace_only', predicate: 'tenant_equals_context_and_entire_registered_set',
++  coverage: 'complete_owned_LOCAL_origin_namespace_only', predicate: 'tenant_equals_context_and_entire_registered_target_namespace_plus_exact_bound_input_originals',
+   sources: setCode === 'memberships' ? ['target.assignment', 'target.assignment_revision', 'target.control', 'target.event', 'target.approval', 'target.binding', 'target.step', 'target.scope_binding']
+-    : setCode === 'policies' ? ['target.role_revision', 'target.role_rule', 'target.policy_support', 'target.document', 'target.schema_registration', 'target.control', 'target.event', 'external.document', 'role_registry', 'target.scope_binding']
++    : setCode === 'policies' ? ['target.role_revision', 'target.role_rule', 'target.policy_support', 'target.document', 'target.schema_registration', 'target.control', 'target.event', 'external.document', 'role_registry', 'target.scope_binding', 'target.bound_permission_original']
+       : setCode === 'organization' ? ['identity.platform_tenant', 'identity.tenant', 'identity.user_account', 'identity.employee', 'identity.department', 'identity.site', 'identity.position', 'identity.legal_entity']
+         : ['owned_origin_collection.' + setCode],
+   unsupportedInference: setCode === 'organization' ? ['current_employment', 'employee_position_assignment', 'legal_entity_employment'] : [],
+ }])));
+-export const LOCAL_AUTHORITY_SEMANTIC_QUERIES = definitions;
++export const GENERIC_DRAFT_AUTHORITY_SEMANTIC_QUERIES = definitions;
+ function base64(value) {
+   must(typeof value === 'string' && value.length > 0 && /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.exec(value)?.[0] === value, 'canonical_base64_required');
+   const bytes = atob(value); must(btoa(bytes) === value, 'canonical_base64_required'); return Uint8Array.from(bytes, c => c.charCodeAt(0));
+@@ -55,21 +60,34 @@
+ // A protected host opens this service with a signed, explicitly bounded source
+ // adoption. It owns real collections, including empty origin collections. The
+ // result describes source completeness, never an allow decision or native IAM.
+-export async function openLocalAuthoritySemanticSource({ signedConfiguration, trustedRootPublicKeySpkiBase64,
+-  expectedImplementationSHA256, identityWitness, sourceCapability, gate, readCommittedTargets, readDocument,
++export async function openGenericDraftAuthoritySemanticSource({ signedConfiguration, trustedRootPublicKeySpkiBase64,
++  expectedImplementationSHA256, expectedSupportImplementationPins, identityWitness, sourceCapability, gate, targetMaterials, readDocument,
+   roleRegistry, now, allocateId = () => crypto.randomUUID() }) {
++  const targetRegistration = inspectActualGenericDraftAuthorityTargets(targetMaterials);
++  const registryRegistration = captureGenericDraftAuthorityRegistry(roleRegistry), registryBinding = registryRegistration.binding;
++  const descriptors = new Map(registryRegistration.commands.map(c => [c.command, c]));
++  const readCommittedTargets = handle => readActualGenericDraftAuthorityTargets(targetMaterials, handle);
+   const envelope = freeze(copy(signedConfiguration));
+   must(closed(envelope, ['configuration', 'signatureBase64']), 'signed_semantic_source_configuration_required');
+   const c = envelope.configuration;
+   must(closed(c, ['configurationVersion', 'profile', 'implementationSHA256', 'modelSHA256', 'tenantId', 'namespaceId',
+     'targetReceiptId', 'targetSnapshotDigest', 'identityReadViewId', 'identityRowsDigest', 'registryDigest', 'validFrom', 'validUntil',
+-    'schemaDigests', 'queryDigests', 'auxiliaryOrigins', 'localSimulationOnly', 'enterpriseOwnershipVerified', 'productionExecutionAuthorized']),
++    'schemaDigests', 'queryDigests', 'supportImplementationPins', 'providerDigests', 'profileDigest', 'auxiliaryOrigins', 'localSimulationOnly', 'enterpriseOwnershipVerified', 'productionExecutionAuthorized']),
+   'closed_semantic_source_configuration_required');
++  must(targetRegistration.installed && targetRegistration.snapshotDigest === c.targetSnapshotDigest
++    && targetRegistration.registryBinding.registryDigest === registryBinding.registryDigest
++    && c.profileDigest === GENERIC_DRAFT_AUTHORITY_PROFILE_DIGEST, 'same_actual_installed_generic_target_and_profile_required');
++  must(closed(expectedSupportImplementationPins, ['target', 'profile', 'registry', 'ordinaryRequestProjector', 'materialSchemaProvider', 'genesisRoute'])
++    && Object.values(expectedSupportImplementationPins).every(digest) && hash(c.supportImplementationPins) === hash(expectedSupportImplementationPins)
++    && c.supportImplementationPins.registry === '936d2214c13ed6a410a96611ace9799715558aaf5a98f97e546315a22cb4ee39'
++    && c.supportImplementationPins.ordinaryRequestProjector === GENERIC_DRAFT_AUTHORITY_PROFILE.ordinaryRequestProjector.implementationSHA256
++    && hash(c.providerDigests) === hash(Object.fromEntries(Object.entries(GENERIC_DRAFT_SEMANTIC_PROVIDER_SCHEMAS).map(([uri, schema]) => [uri, hash(schema)]))),
++  'signed_actual_generic_support_and_schema_provider_required');
+   must(c.configurationVersion === NS && c.profile === PROFILE && digest(expectedImplementationSHA256) && c.implementationSHA256 === expectedImplementationSHA256
+     && digest(c.modelSHA256) && uuid(c.tenantId) && uuid(c.namespaceId) && uuid(c.targetReceiptId) && digest(c.targetSnapshotDigest)
+     && uuid(c.identityReadViewId) && digest(c.identityRowsDigest) && digest(c.registryDigest) && utc6(c.validFrom) && utc6(c.validUntil) && c.validFrom < c.validUntil
+     && c.localSimulationOnly === true && c.enterpriseOwnershipVerified === false && c.productionExecutionAuthorized === false
+-    && hash(c.schemaDigests) === hash(Object.fromEntries(SETS.map(s => [s, hash(LOCAL_AUTHORITY_SEMANTIC_SCHEMAS[s])])))
++    && hash(c.schemaDigests) === hash(Object.fromEntries(SETS.map(s => [s, hash(GENERIC_DRAFT_AUTHORITY_SEMANTIC_SCHEMAS[s])])))
+     && hash(c.queryDigests) === hash(Object.fromEntries(SETS.map(s => [s, hash(definitions[s])])))
+     && closed(c.auxiliaryOrigins, AUXILIARY) && AUXILIARY.every(s => closed(c.auxiliaryOrigins[s], ['mode', 'initialRows'])
+       && c.auxiliaryOrigins[s].mode === 'new_immutable_owned_origin_collection' && Array.isArray(c.auxiliaryOrigins[s].initialRows) && c.auxiliaryOrigins[s].initialRows.length === 0),
+@@ -83,7 +101,7 @@
+   must(!origins.has(originKey), 'semantic_origin_already_initialized');
+   const origin = { state: 'initializing', configurationDigest: hash(c) }; origins.set(originKey, origin);
+   const used = new Set();
+-  const allocate = () => { const id = allocateId(); must(uuid(id) && !used.has(id.toLowerCase()), 'unique_semantic_source_uuid_required'); used.add(id.toLowerCase()); return id; };
++  const allocate = () => { const id = allocateId(); must(uuid(id) && !used.has(id.toLowerCase()), 'unique_semantic_source_uuid_required'); used.add(id.toLowerCase()); return id.toLowerCase(); };
+   function clock() { const at = now(); must(utc6(at) && (lastTime === null || at >= lastTime), 'semantic_source_clock_invalid'); lastTime = at; return at; }
+   // These are actual registered stores, NOT filters over the 61 target rows.
+   // This profile has no ordinary deny/delegation/grant/ACL write API. Future
+@@ -91,7 +109,7 @@
+   const stores = new Map(AUXILIARY.map(s => [s, new Map()]));
+   const registrations = new Map(SETS.map(setCode => [setCode, {
+     id: allocate(), queryId: allocate(), setCode, lifecycle: 'active', version: '1',
+-    schemaBytes: coreCanonical(LOCAL_AUTHORITY_SEMANTIC_SCHEMAS[setCode]), schemaDigest: hash(LOCAL_AUTHORITY_SEMANTIC_SCHEMAS[setCode]),
++    schemaBytes: coreCanonical(GENERIC_DRAFT_AUTHORITY_SEMANTIC_SCHEMAS[setCode]), schemaDigest: hash(GENERIC_DRAFT_AUTHORITY_SEMANTIC_SCHEMAS[setCode]),
+     queryBytes: coreCanonical(definitions[setCode]), queryDigest: hash(definitions[setCode]),
+     originStoreId: AUXILIARY.includes(setCode) ? allocate() : null,
+   }]));
+@@ -110,7 +128,7 @@
+     const lookup = { tenantId: c.tenantId, nonce: base.snapshot?.original?.schemaVersion ? base.snapshot.records.find(x => x.carrierKind === 'receipt')?.body.nonce : null,
+       intentDigest: base.snapshot?.records.find(x => x.carrierKind === 'receipt')?.body.intentDigest };
+     const original = copy(gate.readGenesisOriginal(sourceCapability, lookup));
+-    must(base.namespace === 'LOCAL-AUTHORITY-TARGET-MATERIALS.1' && base.tenantId === c.tenantId && base.snapshotDigest === c.targetSnapshotDigest
++    must(base.namespace === 'LOCAL-GENERIC-DRAFT-AUTHORITY-TARGET-MATERIALS.1' && base.tenantId === c.tenantId && base.snapshotDigest === c.targetSnapshotDigest
+       && hash(base.snapshot) === c.targetSnapshotDigest && base.snapshot.original.receiptId === c.targetReceiptId
+       && original.status === 'completed' && hash(original.original) === c.targetSnapshotDigest, 'actual_original_target_source_required');
+     const registry = copy(roleRegistry.inspectLocalRegistry()); must(hash(registry) === c.registryDigest && base.snapshot.registryPin === c.registryDigest, 'actual_fixed_role_registry_changed');
+@@ -132,8 +150,11 @@
+     // the actual private root directly AFTER every such port has returned.
+     const fence = coreCopy(gate.requireCurrentReadFence(sourceCapability, { notBefore: at, scopeRequests }));
+     const observedAt = fence.observedAt;
++    assertGenericDraftAuthorityRegistry(roleRegistry, registryBinding);
++    const finalTarget = inspectActualGenericDraftAuthorityTargets(targetMaterials);
++    must(finalTarget.installed && finalTarget.snapshotDigest === c.targetSnapshotDigest, 'same_actual_generic_target_after_final_root_required');
+     must(active && finalIdentity.status === 'available' && finalIdentity.rowsDigest === identity.rowsDigest
+-      && fence.namespace === 'LOCAL-TARGET-CURRENT-READ-FENCE.1' && fence.fullPlanScopeValidated === true
++      && fence.namespace === 'LOCAL-GENERIC-DRAFT-TARGET-CURRENT-READ-FENCE.1' && fence.fullPlanScopeValidated === true
+       && fence.tenantId === c.tenantId && fence.targetSnapshotDigest === c.targetSnapshotDigest
+       && fence.identityReadViewId === c.identityReadViewId && fence.identityRowsDigest === c.identityRowsDigest
+       && fence.scopeSetDigest === hash(bindings.map(b => b.assessment))
+@@ -158,7 +179,7 @@
+     let earliestExpiry = c.validUntil;
+     const constrain = until => { must(utc6(until) && live.at < until, 'current_source_dependency_expired'); if (until < earliestExpiry) earliestExpiry = until; };
+     const bindings = live.base.snapshot.scopeBindings;
+-    must(bindings?.namespace === 'LOCAL-AUTHORITY-TARGET-SCOPE-BINDINGS.1' && bindings.consumerMustEnforceAllApplicableBindings === true
++    must(bindings?.namespace === 'LOCAL-GENERIC-DRAFT-AUTHORITY-TARGET-SCOPE-BINDINGS.1' && bindings.consumerMustEnforceAllApplicableBindings === true
+       && bindings.tenantId === c.tenantId && Array.isArray(bindings.bindings) && bindings.bindings.length > 0, 'complete_scope_bound_source_required');
+     for (const binding of bindings.bindings) {
+       must(hash(binding.assessment) === binding.scopeAssessmentDigest && binding.assessment.identityRowsDigest === c.identityRowsDigest,
+@@ -183,6 +204,23 @@
+       }
+       for (const child of Object.values(value)) externalRefs(child);
+     }
++    const permissions = new Map();
++    must(Array.isArray(live.base.snapshot.permissionOriginals), 'actual_bound_permission_originals_required');
++    for (const original of live.base.snapshot.permissionOriginals) {
++      const key = original.id.toLowerCase();
++      must(!permissions.has(key) || hash(permissions.get(key)) === hash(original), 'conflicting_bound_permission_original');
++      permissions.set(key, original);
++    }
++    for (const record of records.filter(r => r.carrierKind === 'role_rule')) {
++      const permission = permissions.get(record.body.permissionRef.id.toLowerCase());
++      const descriptor = descriptors.get(record.body.requestRole.command);
++      must(permission && descriptor && hash(permission) === record.body.permissionRef.digest
++        && hash(record.body.requestRole) === hash(descriptor)
++        && permission.entryCode === descriptor.command && permission.entryVersion === GENERIC_DRAFT_AUTHORITY_PROFILE.entryVersion
++        && permission.purposeCode === GENERIC_DRAFT_AUTHORITY_PROFILE.purposeCode
++        && hash(permission.capabilities) === hash(GENERIC_DRAFT_AUTHORITY_PROFILE.capabilities), 'exact_current_generic_permission_rule_and_descriptor_required');
++    }
++    for (const permission of permissions.values()) result.get('policies').push(sourceRow('target.bound_permission_original', permission.id, permission));
+     for (const record of records) {
+       must(record.tenantId === c.tenantId && uuid(record.id), 'target_row_tenant_or_key_mismatch');
+       for (const setCode of ['memberships', 'policies']) if (kinds[setCode].has(record.carrierKind)) result.get(setCode).push(sourceRow('target.' + record.carrierKind, record.id, record));
+@@ -192,7 +230,7 @@
+         must(doc?.carrierKind === 'document' && hash(doc) === record.body.bodyRef.digest && sha256(doc.body.bytes) === record.body.bodyDigest,
+           'actual_modern_policy_support_body_required');
+         const policy = JSON.parse(doc.body.bytes); must(policy.schemaVersion === 'access-policy-body.2' && policy.resourceKind === 'purchase_request'
+-          && policy.purposeCode === 'purchase.draft.author', 'modern_policy_support_role_required');
++          && policy.purposeCode === GENERIC_DRAFT_AUTHORITY_PROFILE.purposeCode, 'modern_policy_support_role_required');
+       }
+     }
+     for (const document of external.values()) result.get('policies').push(sourceRow('external.document', document.revisionId, document));
+@@ -214,10 +252,10 @@
+     try {
+       const p = freeze(copy(parameters));
+       must(closed(p, ['tenantId', 'actorId', 'entry', 'purposeCode', 'scope']) && p.tenantId === c.tenantId && uuid(p.actorId)
+-        && closed(p.entry, ['command', 'unit', 'av']) && p.purposeCode === 'purchase.draft.author', 'exact_source_context_required');
++        && closed(p.entry, ['command', 'unit', 'av']) && p.purposeCode === GENERIC_DRAFT_AUTHORITY_PROFILE.purposeCode, 'exact_source_context_required');
+       const live = current();
+       must(live.identity.rows.some(x => x.table === 'user_account' && x.row.id === p.actorId && x.row.status === 'active'), 'actual_current_actor_required');
+-      must(live.registry.commands.some(x => hash(x.identity) === hash(p.entry)), 'exact_registered_R2_entry_required');
++      must(live.registry.commands.some(x => hash(x.identity) === hash(p.entry)), 'exact_registered_generic_entry_required');
+       must(SETS.every(s => registrations.get(s).lifecycle === 'active'), 'all_seven_registered_sources_required');
+       const before = dependencies(live), assembled = assemble(live);
+       const token = Object.freeze({}), readViewId = allocate();

@@ -7,7 +7,7 @@ export function initialObservation() {
   return {
     resource: 'DEMO-E01', resourceVersion: '4', stateVersion: '7', epoch: 3,
     state: 'occupied', observedAt: '2026-10-26T09:00:00+08:00',
-    holds: [{ id: 'DEMO-HOLD-01', version: '2', state: 'active', startedAt: '2026-10-26T08:00:00+08:00', purpose: 'production', attribution: '原执行 DEMO-EXEC-01' }],
+    holds: [{ id: 'DEMO-HOLD-01', version: '2', state: 'active', startedAt: '2026-10-26T08:00:00+08:00', purpose: 'production', attribution: '原执行 EXEC-2026-01' }],
     observations: [], resolutions: [], receipts: [],
     bookingState: 'active', qualification: 'pending', inventory: '500',
   };
@@ -52,6 +52,6 @@ export function clearHold(state, input) {
   const holds = state.holds.map(h => h.id === hold.id ? { ...h, state: 'released', version: String(BigInt(h.version) + 1n), clearedAt: input.clearedAt } : h);
   const last = !holds.some(h => h.state === 'active');
   const version = String(BigInt(state.stateVersion) + 1n);
-  const result = { holdId: hold.id, resolutionId: `DEMO-CLEAR-${state.resolutions.length + 1}`, holdVersion: holds.find(h => h.id === hold.id).version, actualStateId: 'DEMO-ACTUAL-01', actualStateVersion: version, constraintsEpoch: state.epoch + 1 };
+  const result = { holdId: hold.id, resolutionId: `CLEAR-2026-${state.resolutions.length + 1}`, holdVersion: holds.find(h => h.id === hold.id).version, actualStateId: 'DEMO-ACTUAL-01', actualStateVersion: version, constraintsEpoch: state.epoch + 1 };
   return { result, state: { ...state, holds, state: last ? 'unknown' : state.state, stateVersion: version, observedAt: last ? input.clearedAt : state.observedAt, epoch: state.epoch + 1, resolutions: [...state.resolutions, { ...result, clearedAt: input.clearedAt, evidence: input.evidence }], observations: last ? [...state.observations, { observationId: `DEMO-CLEAR-OBS-${state.resolutions.length + 1}`, observedState: 'unknown', observedAt: input.clearedAt, adoptedToCurrent: true, reason: '仅原占用已清，整体尚未确认' }] : state.observations, receipts: [...state.receipts, { key: input.key, result }] } };
 }

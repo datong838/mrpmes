@@ -1,0 +1,283 @@
+{
+  "scope": "Exact original payroll378 conversion/DocRef and physical rate14 JSON Schema shape/format; selected161 table366 read only, no actual SQL/FK/issuer validation",
+  "checks": [
+    {
+      "original": "转换文档-异币独立正例原文.json",
+      "role": "conversion",
+      "passed": true,
+      "errors": []
+    },
+    {
+      "original": "转换文档-异币独立正例原文.json",
+      "role": "fx14",
+      "passed": true,
+      "errors": []
+    },
+    {
+      "original": "转换文档-同币独立正例原文.json",
+      "role": "conversion",
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "modelSHA256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
+  "physical161Table366": {
+    "name": "fx_rate_revision",
+    "domain": "资金核销与原始估值",
+    "title": "受控本地汇率版",
+    "grain": "一真实from-to及效期不可变来源",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "全时间稳定身份",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "可信本地租户",
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "服务器初次登记时间，不是业务日",
+        "ref": ""
+      },
+      {
+        "name": "created_by",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "可信执行者或具名服务身份",
+        "ref": "user_account"
+      },
+      {
+        "name": "from_currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "1单位原币",
+        "ref": ""
+      },
+      {
+        "name": "to_currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "兑换目标币",
+        "ref": ""
+      },
+      {
+        "name": "rate",
+        "type": "numeric(20,6)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "1from对应目标币量",
+        "ref": ""
+      },
+      {
+        "name": "effective_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实开始",
+        "ref": ""
+      },
+      {
+        "name": "valid_until",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": null,
+        "description": "有界有效截止",
+        "ref": ""
+      },
+      {
+        "name": "source_kind",
+        "type": "varchar(24)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "market/bank/contract/manual_approved",
+        "ref": ""
+      },
+      {
+        "name": "source_key",
+        "type": "varchar(2000)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实不可改来源键",
+        "ref": ""
+      },
+      {
+        "name": "source_digest",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "来源原文规范摘要",
+        "ref": ""
+      },
+      {
+        "name": "policy_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "允许来源政策",
+        "ref": "business_rule_revision"
+      },
+      {
+        "name": "approval_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "实际批准",
+        "ref": "approval_instance"
+      }
+    ],
+    "origin": "U21整合工作稿.10",
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "source_digest"
+      ]
+    ],
+    "check_constraints": [
+      {
+        "columns": [
+          "rate"
+        ],
+        "expression": "rate>0 AND rate<>'NaN'::numeric",
+        "meaning": "真实正量或汇率"
+      },
+      {
+        "columns": [
+          "effective_at",
+          "valid_until"
+        ],
+        "expression": "valid_until>effective_at",
+        "meaning": "有限率效期"
+      },
+      {
+        "columns": [
+          "from_currency_code",
+          "to_currency_code"
+        ],
+        "expression": "from_currency_code ~ '^[A-Z]{3}$' AND to_currency_code ~ '^[A-Z]{3}$' AND from_currency_code<>to_currency_code",
+        "meaning": "跨币真实方向"
+      },
+      {
+        "columns": [
+          "source_kind"
+        ],
+        "expression": "source_kind IN ('market','bank','contract','manual_approved')",
+        "meaning": "受控率来源"
+      },
+      {
+        "columns": [
+          "source_digest"
+        ],
+        "expression": "source_digest ~ '^[0-9a-f]{64}$'",
+        "meaning": "规范来源摘要"
+      }
+    ],
+    "indexes": [
+      [
+        "tenant_id"
+      ],
+      [
+        "tenant_id",
+        "created_by"
+      ],
+      [
+        "tenant_id",
+        "policy_revision_id"
+      ],
+      [
+        "tenant_id",
+        "approval_id"
+      ]
+    ],
+    "partial_unique_indexes": [],
+    "nulls_not_distinct_uniques": [],
+    "legacy_tables": [],
+    "record_kind": "追加版本/受控关系",
+    "rules": "信任本地镜像/真实批准，不能客户端造ID；每币启用/业务日/目的另核。",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null,
+    "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
+    "deletion_policy": "业务有效版/引用/防重身份保留；仅有界投影字节可清，正式与受限签收不随缓存清理",
+    "mutation_policy": "135正式登记后本行正文、关系身份/原值固定；修改追加新修订/原反向/新事实，由所属父源和实际额度事务保护，不物理覆写历史。",
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "created_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "policy_revision_id"
+        ],
+        "target": "business_rule_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "approval_id"
+        ],
+        "target": "approval_instance",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ]
+  },
+  "foreignKeyLimitation": "Current LOCAL policy/approval document IDs are not proof of real business_rule_revision or approval_instance rows; formalApprovalIssued/sourceAuthorityEstablished remain false."
+}

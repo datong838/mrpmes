@@ -1,0 +1,223 @@
+{
+  "pins": {
+    "root": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "sha256": "e90e9e153643490e846adf336bf7d164e7f7dfcb50f0cfcd0147b70770002431"
+    },
+    "session": {
+      "path": "../../../本地归约工作单元/reconciliationSession.mjs",
+      "sha256": "7871890e034255dea99c4b8acfd785cc99603893558fbdd9721479d84f1dd8fa"
+    },
+    "source": {
+      "path": "../../../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v4.mjs",
+      "sha256": "b54443e8f1739a0ad7af9c590c85f8682e4b2c2f9571666eafca0e33fc66519c"
+    },
+    "outcome": {
+      "path": "../../../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs",
+      "sha256": "e37c5f6c2954408eea07ec4f263cd7524a8bc41996af52ab94c1e4521328690f"
+    },
+    "action": {
+      "path": "../../../本地归约工作单元/reconciliationAction.mjs",
+      "sha256": "549ce7ed02e8e1ec502a49e949e31f2a581fff35a8cb10324cf9cd5caec1b49d"
+    },
+    "publication": {
+      "path": "../../../本地归约工作单元/reconciliationPublication.mjs",
+      "sha256": "971167e1b9e4c8686835aaff1ba307fc5c1753059bc08f10fa6e1655a1a77e36"
+    }
+  },
+  "extracted": {
+    "root/requireCurrentReadGates": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 29,
+      "endLine": 29,
+      "sha256": "d508234c28b7884b2f40ec698bd40d875f6938e1dc5de458c0bbec3aca48f83c",
+      "text": "function requireCurrentReadGates(v){for(const gate of v.world.commandReadGates.values())gate();}"
+    },
+    "root/project": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 30,
+      "endLine": 36,
+      "sha256": "af55384c1d2070bfb265bbf657bb930bd2f9374c83f32a65c2b680f2da57cec2",
+      "text": "function project(v){\n if(!authenticate(v))return {owner:v.owner,generation:v.generation,readable:false,pending:v.pending?{key:v.pending.key}:null,error:'当前读权或原件读取资格不足；原键仍保私有定位。',localProfile:localBirthTransport.version};\n const raw=rawRead(v);if(raw){try{requireCurrentReadGates(v);}catch{return {owner:v.owner,generation:v.generation,mode:v.mode,end:v.end,readable:true,rawReadable:false,currentReadable:false,pending:v.pending?{key:v.pending.key}:null,error:'当前后继来源读取资格不足；当前头与关联原件已遮蔽。',runtimeVersion:v.runtimeVersion,summary:{collectionStatus:'unavailable',currentState:'unavailable',pending:!!v.pending,originalCount:null}};}}const s={owner:v.owner,...clone(fields(v)),readable:true,rawReadable:raw,confirmation:!!v.confirmedDigest&&v.confirmedDigest===frameDigest(v),pending:v.pending?clone(v.pending):null,error:v.error,notice:v.notice,localProfile:localBirthTransport.version,runtimeVersion:v.runtimeVersion,boundary:clone(localBirthTransport)};\n if(raw){try{s.reserveConfirmation=v.reserveConfirmation?.publicView?.()||null;}catch{s.reserveConfirmation=null;}s.measurementConfirmations={};for(const [kind,confirmation]of v.actionConfirmations||[]){try{s.measurementConfirmations[kind]=confirmation.publicView();}catch{s.measurementConfirmations[kind]=null;}}s.source=clone(v.sourceFrame);s.aggregate=clone(v.confirmedAggregate);s.history=clone(v.history);}\n else{delete s.payload;s.summary={collectionStatus:v.confirmedAggregate?.collection.control.status||'none',pending:!!v.pending,originalCount:v.history.length};}\n return s;\n}"
+    },
+    "root/readLocalPhysicalBirthOriginal": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 131,
+      "endLine": 131,
+      "sha256": "9ba0f0337d1531b9ac46f77a8dbb2d164a0e696dd96ecd9bc06c56dbdb2c4b33",
+      "text": "export function readLocalPhysicalBirthOriginal(s,key){const v=owners.get(s?.owner);if(!v)return {status:'owner_unavailable'};if(!authenticate(v))return {status:'forbidden'};if(!rawRead(v))return {status:'restricted'};if(!v.history.some(h=>h.key===key))return {status:v.pending?.key===key?'unknown':'not_found'};try{v.world.commandReadGates.get(key)?.();}catch{return {status:'forbidden_source_fields'};}return {status:'completed',currentReadGeneration:v.generation,record:clone(v.world.commands.get(key))};}"
+    },
+    "root/readLocalBornHead": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 138,
+      "endLine": 143,
+      "sha256": "a8e9491c843cd73d16f6da9d58545fc5ac18e7f58cc31505a9d0dfb955baa771",
+      "text": "export function readLocalBornHead(s,key){\n const v=owners.get(s?.owner);must(v&&rawRead(v),'当前出生owner/字段用途不能提供完整原头。');must(!v.pending&&v.history.some(h=>h.key===key),'仅已确认原键可出站，unknown和别键不能出站。');\n O.verifyRecordOriginFrame(v.origin.owner,v.sourceFrame);requireCurrentReadGates(v);const r=v.world.commands.get(key);must(r?.B.commandCode==='quality.samplingCollection.record'&&r.aggregate.collection.id===v.world.aggregate.collection.id&&r.aggregate.tenantId===v.world.aggregate.tenantId,'仅同一实际collection的初生record原键可读当前根；后继当前头与初生历史分开。');\n const head=freeze({version:'LOCAL.QLT02.confirmed-born-head.1',sourceCommandKey:key,worldRevision:v.world.revision,currentInspection:clone(v.inspection),aggregate:clone(v.world.aggregate),currentRawRows:Object.fromEntries([...v.world.tables].map(([t,rows])=>[t,[...rows.values()].map(clone)])),currentSchemaRecords:[...v.world.schemas.values()].map(clone),birthOriginal:{B:clone(r.B),R:clone(r.packet.R),rows:clone(r.rows),contentSchemaRevisionId:r.rows.quality_sampling_collection[0].schema_revision_id,sourceFrameId:r.inputFrameId,transactionId:r.packet.localCommit.transactionId},boundary:{actualConfirmedLocalBirth:true,typedHistoricalFixtureUsed:false,globalIssued:false,writePermissionIssued:false}});\n bornHeads.set(head,{v,world:v.world,generation:v.generation,permissionEpoch:v.permissionEpoch,frame:v.sourceFrame});return head;\n}"
+    },
+    "root/verifyLocalBornHead": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 144,
+      "endLine": 147,
+      "sha256": "a6cb6cb27bf358456b78dbd3940c64beb1ed33513f212c071d2747a463e107e1",
+      "text": "export function verifyLocalBornHead(s,head){\n const v=owners.get(s?.owner),proof=bornHeads.get(head);must(v&&proof?.v===v&&rawRead(v)&&!v.pending&&proof.world===v.world&&proof.generation===v.generation&&proof.permissionEpoch===v.permissionEpoch&&proof.frame===v.sourceFrame,'出生原头克隆/跨owner/旧帧或当前读权不成立。');\n requireCurrentReadGates(v);O.verifyRecordOriginFrame(v.origin.owner,proof.frame);must(same(head.currentInspection,v.inspection)&&same(head.aggregate,v.world.aggregate)&&v.history.some(h=>h.key===head.sourceCommandKey),'出站原头不等私有已确认集合。');return head;\n}"
+    },
+    "root/localPhysicalBirthView": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 56,
+      "endLine": 56,
+      "sha256": "1a24f5ef114a289e5a00a9ea2bf53eb4069979e60a93fb19b6e927a2a3023577",
+      "text": "export function localPhysicalBirthView(s){const v=owners.get(s?.owner);return v?project(v):{owner:null,readable:false,pending:null,error:'原私有出生会话不可达；归档和新owner不能重签恢复。'};}"
+    },
+    "root/localPhysicalBirthReducer": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 59,
+      "endLine": 93,
+      "sha256": "97c9ddff1a9840388e0583044c341a9a114d4f99803a48f0a29c8ffc4d5e5294",
+      "text": "export function localPhysicalBirthReducer(s,e){\n const v=owners.get(s?.owner);if(!v)return localPhysicalBirthView(s);let signature;\n try{signature=digest({generation:s.generation,pending:s.pending??null,event:safeCopy(e)});}catch{return done(v,'观察事件必须是完整JSON数据。');}\n const prior=v.observations.get(e);if(prior?.signature===signature&&prior.generation===v.generation)return project(v);\n const finish=()=>{v.observations.set(e,{signature,generation:v.generation});return project(v);};\n if(!e||typeof e!=='object'||Array.isArray(e))return done(v,'观察事件格式不正确。');\n if(e.type==='restoreRead'){O.setRecordOriginCurrent(v.origin.authority,{readAllowed:true});v.readAllowed=true;v.mode='normal';v.permissionEpoch++;change(v);try{refresh(v);}catch(x){v.error=failureMessage(x);}return finish();}\n if(!authenticate(v))return done(v,'当前读取权不足。');\n if(e.type==='query'){\n  if(!v.pending)return finish();if(!same(s.pending,v.pending))return done(v,'公开描述符不等私有当前原键，保真实原键。');\n  if(['offline','notfound'].includes(v.mode)){v.notice='原键仍未知；不因未查到换键再提交。';return finish();}\n  if(!rawRead(v))return done(v,'当前端只读摘要，不能读取完整原结果。');const record=v.world.commands.get(v.pending.key);must(record,'本地原键实际记录不可达，不能补造成功。');try{v.world.commandReadGates.get(record.key)?.();}catch(x){return done(v,failureMessage(x));}confirm(v,record);return finish();\n }\n if(s.generation!==v.generation)return done(v,'旧观察不能覆盖本地实际当前帧。');\n if(e.type==='set'){\n  if(!['mode','end','reason','executeAllowed'].includes(e.key))return done(v,'未知观察字段。');\n  if(e.key==='mode'&&!['normal','lost','notfound','offline','revoked','noWrite','stale','expired'].includes(e.value))return done(v,'未知本地条件。');\n  if(e.key==='end'&&![...rawEnds,'management','deviceSync'].includes(e.value))return done(v,'未知端能力。');\n  if(e.key==='reason'&&(typeof e.value!=='string'||[...e.value].length<1||[...e.value].length>2000))return done(v,'原因保完整原字符串。');\n  if(e.key==='executeAllowed'&&typeof e.value!=='boolean')return done(v,'当前执行资格观察须真布尔值。');\n  if(v.pending&&['reason'].includes(e.key))return done(v,'先查原键，不改原尝试输入。');\n  v[e.key]=e.value;if(e.key==='mode'&&e.value==='revoked'){O.setRecordOriginCurrent(v.origin.authority,{readAllowed:false});v.readAllowed=false;}\n  if(e.key!=='reason')v.permissionEpoch++;change(v);return finish();\n }\n if(e.type==='editPayload'){\n  if(v.pending||!rawRead(v))return done(v,'当前原键待核或字段用途受限。');try{const p=safeCopy(e.payload);assertPhysical('record','payload',p);v.payload=p;change(v);}catch(x){v.error=failureMessage(x);}return finish();\n }\n if(e.type==='refresh'){\n  if(v.pending)return done(v,'原键待核，不能换源覆盖。');change(v);try{refresh(v);}catch(x){v.error=failureMessage(x);}return finish();\n }\n if(e.type==='ack'){\n  if(typeof e.value!=='boolean')return done(v,'确认须真布尔值。');if(!e.value){v.confirmationEpoch++;v.confirmedDigest=null;return finish();}const problems=issues(v);if(problems.length)return done(v,problems.join(' '));if(!v.confirmedDigest){v.confirmationEpoch++;v.confirmedDigest=frameDigest(v);}return finish();\n }\n return done(v,'未知的本地观察事件。');\n}"
+    },
+    "root/confirm": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 58,
+      "endLine": 58,
+      "sha256": "c2905a2b47b807acc189e175cd48c9fcbe60c74bb641d3231b58dce1b4c9a61f",
+      "text": "function confirm(v,record){if(!v.history.some(h=>h.key===record.key))v.history.push({kind:record.kind||'record',key:record.key,receiptId:record.packet.R.receipt.receiptId,at:record.at,localProfile:record.packet.metadata?.version||localBirthTransport.version});v.confirmedAggregate=clone(v.world.aggregate);v.pending=null;change(v);v.notice='同一原包已确认；完整L/T/E/R按原字节保留。';}"
+    },
+    "root/change": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 28,
+      "endLine": 28,
+      "sha256": "fc6008b049ccdf93d30b0c20cdf15a0dad4f732379e2d1b66815fd2093fdde40",
+      "text": "function change(v){v.generation++;v.confirmationEpoch++;v.confirmedDigest=null;v.error='';v.notice='';}"
+    },
+    "root/isOwnedMeasurementRoot": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 154,
+      "endLine": 154,
+      "sha256": "731378de9de740581cf9367e4b37979bed780e89ff160b076d60062b59a5259b",
+      "text": "export function isOwnedMeasurementRoot(s,privateRoot){return !!privateRoot&&owners.get(s?.owner)===privateRoot;}"
+    },
+    "root/const fields=": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 19,
+      "endLine": 19,
+      "sha256": "b2cd2c1ea15ee6cf098621e253ff3b4379b8b3e17f3de0e1a0809a21405f536f",
+      "text": "const fields=v=>({generation:v.generation,mode:v.mode,end:v.end,reason:v.reason,payload:v.payload,at:v.at,readAllowed:v.readAllowed,executeAllowed:v.executeAllowed});"
+    },
+    "root/const frameDigest=": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 20,
+      "endLine": 20,
+      "sha256": "c04de9efb1074fcb2d84d132ae16148dfe154933ca874be90a85cb3f7e9eee05",
+      "text": "const frameDigest=v=>digest({input:fields(v),sourceFrame:v.sourceFrame,permissionEpoch:v.permissionEpoch,confirmationEpoch:v.confirmationEpoch,inspection:v.inspection,worldRevision:v.world.revision});"
+    },
+    "root/const authenticate=": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 21,
+      "endLine": 21,
+      "sha256": "09dd9250ea6d4f91c1a2b0784007dbd9abf12d24e40f02c800b879ed373c3840",
+      "text": "const authenticate=v=>{if(!v.readAllowed||v.mode==='revoked')return false;try{O.inspectRecordOriginRegistry(v.origin.owner);return true;}catch{return false;}};"
+    },
+    "root/const rawRead=": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 22,
+      "endLine": 22,
+      "sha256": "767aa2b1689180fbd6776e1d68aa696fc0f8c68858ad4a1ce3f23adfd3eac2c9",
+      "text": "const rawRead=v=>authenticate(v)&&rawEnds.includes(v.end);"
+    },
+    "root/const done=": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 23,
+      "endLine": 23,
+      "sha256": "5b0fac859b7fe87a7176eb80e223d6a879b738af8451d0176524c6414ee247ff",
+      "text": "const done=(v,message)=>{v.error=message;return project(v);};"
+    },
+    "root/const failureMessage=": {
+      "path": "../../../本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "startLine": 17,
+      "endLine": 17,
+      "sha256": "acc303f79c56ad9d5783e82fefe055694b041a37250c6cd1af1bd48971ce9313",
+      "text": "const failureMessage=x=>{try{if(typeof x==='string'&&x)return x;if(x instanceof Error&&typeof x.message==='string'&&x.message)return x.message;}catch{}return '本地工作单元失败；输入保留，未确认成功。';};"
+    },
+    "session/readReconciliationSession": {
+      "path": "../../../本地归约工作单元/reconciliationSession.mjs",
+      "startLine": 58,
+      "endLine": 61,
+      "sha256": "f57debbf02d5f42ad9bbee40bb56201fb6301f7805864b3d7aa0de1a177d5551",
+      "text": "export function readReconciliationSession(owner){\n const s=state(owner),source=s.source.inspect(s.sourceRuntime.owner);\n return freeze({version:'LOCAL.QLT02.reconciliation-session.2',source,target:s.target?clone(s.target):null,approval:s.approval?clone(s.approval.api.readOriginal(s.approval.owner)):null,pastCycles:s.pastCycles.map((p,index)=>({index,targetId:p.target.targetId,reason:p.reason,independentApprovalExists:!!p.approval})),domainCommitted:false});\n}"
+    },
+    "source/historical": {
+      "path": "../../../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v4.mjs",
+      "startLine": 54,
+      "endLine": 54,
+      "sha256": "d668d1370ee46f4fa334c7985912111ea65e839c482e6eb8a0198a1ada12caa5",
+      "text": "function historical(s){current(s);sourceUnchanged();const r=U.readLocalPhysicalBirthOriginal(s.root,s.outcomeKey);must(r.status==='completed'&&sig(r.record)===s.outcomeSignature,'actual original first outcome unreadable/changed');const read=O.readActualOutcomeOriginalByKey(s.outcomeOwner,s.reportKey);O.verifyActualOutcomeOriginalRead(s.outcomeOwner,read);must(hash(read.original)===s.reportSignature&&hash(read.parents)===s.parentsSignature,'actual O4 historical originals changed');return read;}"
+    },
+    "source/inspect": {
+      "path": "../../../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v4.mjs",
+      "startLine": 85,
+      "endLine": 85,
+      "sha256": "b82c5c2760548ab6688b22d79ca180e2eaab3002de713448d6aadb53ddfc1b34",
+      "text": "function inspect(owner){const s=state(owner);historical(s);return freeze({version:V,current:clone(s.current),epoch:s.epoch,policy:clone(s.policy),schema:clone(s.schema),supporting:clone(s.supporting),originals:[...s.records.values()].map(clone),boundary:actualReconciliationBoundary});}"
+    },
+    "source/fresh": {
+      "path": "../../../本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v4.mjs",
+      "startLine": 55,
+      "endLine": 55,
+      "sha256": "725e77d55400ea30ee20a69b4015585480f13af1f76b296c302e007252d6e96f",
+      "text": "function fresh(s){historical(s);const h=U.readLocalBornHead(s.root,s.birthKey);U.verifyLocalBornHead(s.root,h);const a=h.aggregate;must(a.attempt?.id===s.attemptId&&a.attempt.status==='unknown'&&a.attempt.control.status==='unknown'&&a.attempt.executionKey===s.executionKey&&a.attempt.kind==='initial'&&a.attemptPieces.length===5&&a.coverages.length===7,'only actual unknown original shared5/7 execution accepted');return h;}"
+    },
+    "outcome/historicalRoot": {
+      "path": "../../../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs",
+      "startLine": 19,
+      "endLine": 19,
+      "sha256": "c68f4fa71170abe35fca68e7452702e950d3769af0483911ec70dabb4ec200bd",
+      "text": "function historicalRoot(s){const r=U.readLocalPhysicalBirthOriginal(s.root,s.startKey);must(r.status==='completed'&&sig(r.record)===s.startSignature,'actual original start command unreadable or changed');return r.currentReadGeneration;}"
+    },
+    "outcome/parents": {
+      "path": "../../../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs",
+      "startLine": 33,
+      "endLine": 33,
+      "sha256": "ce34603dbe3bbb70a8aca434d78fba627c9442f61f27b12b4a80b119c995a456",
+      "text": "function parents(s,row){if(row.role!=='report')return null;return{pieces:row.body.pieceObservationIds.map(id=>clone(getRow(s,id,'piece'))),measurements:row.body.measurementInputRevisionIds.map(id=>clone(getRow(s,id,'measurement')))};}"
+    },
+    "outcome/readActualOutcomeOriginalByKey": {
+      "path": "../../../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs",
+      "startLine": 34,
+      "endLine": 34,
+      "sha256": "849cbcab152e8024f0125776621b32f32025d2f34b7e5647d441f3d5b1c2e97a",
+      "text": "export function readActualOutcomeOriginalByKey(owner,key){const s=state(owner);current(s);const generation=historicalRoot(s),row=s.records.get(s.commands.get(key)?.result?.originalId);must(row,'actual registered outcome original key absent');const out=freeze({version:V,original:clone(row),parents:parents(s,row),currentRead:stamp(s),rootReadGeneration:generation,qualification:{actualRegisteredOriginal:true,outcomeDomainWriteGranted:false}});reads.set(out,{owner,epoch:s.epoch,generation,id:row.id});return out;}"
+    },
+    "outcome/verifyActualOutcomeOriginalRead": {
+      "path": "../../../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs",
+      "startLine": 35,
+      "endLine": 35,
+      "sha256": "f9d1b08a74e9f07c8de8020b896e39452dabb50911d82f97b82686f4f9b70d72",
+      "text": "export function verifyActualOutcomeOriginalRead(owner,read){const s=state(owner);current(s);const proof=reads.get(read),g=historicalRoot(s);must(proof&&proof.owner===owner&&proof.epoch===s.epoch&&proof.generation===g&&same(read.original,s.records.get(proof.id))&&same(read.parents,parents(s,s.records.get(proof.id))),'old/cloned/foreign outcome original read');return read;}"
+    },
+    "outcome/verifyActualOutcomeOriginalReadForRoot": {
+      "path": "../../../本地测量工作单元3/actualOutcomeOriginalRegistry.mjs",
+      "startLine": 46,
+      "endLine": 53,
+      "sha256": "14e9b6a8e207884a5070aa25debb2d5806d020d2e78141812c988fd4ea589e00",
+      "text": "export function verifyActualOutcomeOriginalReadForRoot(owner,read,actualRootState){\n const s=state(owner);verifyActualOutcomeOriginalRead(owner,read);\n const descriptor=Object.getOwnPropertyDescriptor(actualRootState||{},'owner');\n must(descriptor&&Object.hasOwn(descriptor,'value'),'actual data root owner required for historical original');\n const freshHead=U.readLocalBornHead(s.root,s.birthKey);\n U.verifyLocalBornHead(Object.freeze({owner:descriptor.value}),freshHead);\n return read;\n}"
+    },
+    "publication/prepareReconciliationPublication": {
+      "path": "../../../本地归约工作单元/reconciliationPublication.mjs",
+      "startLine": 10,
+      "endLine": 22,
+      "sha256": "481072ef17b2670eeab6c462dd26ca282d4e18b6c65d6c2e8e4cc8a51ea60d23",
+      "text": "export function prepareReconciliationPublication(s,v,next,record,mode){\n must(isOwnedMeasurementRoot(s,v)&&next!==v.world&&next.revision===v.world.revision+1,'actual private Root and one next world required');\n must(record.kind==='reconcile'&&next.commands.get(record.key)===record&&same(next.aggregate,record.aggregate)&&mode===v.mode,'exact installed reconciliation proposal required');\n const before=localPhysicalBirthView(s);must(before.owner===v.owner&&before.rawReadable===true&&before.generation===v.generation,'genuine current Root3 read authority required');\n for(const gate of next.commandReadGates.values())gate();\n const history=[...v.history],lost=mode==='lost',pending=lost?{kind:'reconcile',key:record.key,requestDigest:record.requestDigest}:null;\n if(!lost&&!history.some(h=>h.key===record.key))history.push({kind:record.kind,key:record.key,receiptId:record.packet.R.receipt.receiptId,at:record.at,localProfile:record.packet.metadata.version});\n const generation=v.generation+1,confirmationEpoch=v.confirmationEpoch+1,confirmedAggregate=clone(lost?v.confirmedAggregate:next.aggregate),notice=lost?'归约原结果待核；保留已确认旧头，只查本次原键。':'同一原包已确认；完整L/T/E/R按原字节保留。';\n const fields={world:next,at:record.at,history,actionConfirmations:new Map(),reserveConfirmation:null,startConfirmation:null,outcomeConfirmation:null,cancelConfirmation:null,reconcileConfirmation:null,inFlight:null,error:'',pending,generation,confirmationEpoch,confirmedDigest:null,confirmedAggregate,notice};\n must(Object.keys(fields).every(name=>{const d=Object.getOwnPropertyDescriptor(v,name);return !d||Object.hasOwn(d,'value')&&d.writable===true;}),'publication targets must be ordinary writable private data fields');\n const publicView={...before,at:record.at,generation,confirmation:false,pending:pending?clone(pending):null,error:'',notice,aggregate:clone(confirmedAggregate),history:clone(history),reserveConfirmation:null,measurementConfirmations:{}};\n return Object.freeze({fields,publicView});\n}"
+    },
+    "action/installGate": {
+      "path": "../../../本地归约工作单元/reconciliationAction.mjs",
+      "startLine": 70,
+      "sha256": "8c1efa53bafa1621406ddfc562f0b0678b7c3e1967c1f27f3bd1fdc4c26825e6",
+      "text": "   next.commandReadGates.set(key,()=>Session.readReconciliationSession(sessionOwner));"
+    },
+    "action/publishAssignments": {
+      "path": "../../../本地归约工作单元/reconciliationAction.mjs",
+      "text": "Object.assign(v,publication.fields);",
+      "sha256": "d0f2d5575b908e93209082bb921d7683ca9ff139be5d89a8f41770251db90205"
+    }
+  }
+}

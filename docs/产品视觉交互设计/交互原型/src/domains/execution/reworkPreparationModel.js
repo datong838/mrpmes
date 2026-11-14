@@ -20,7 +20,7 @@ function validateBody(b,current){
   if(f.resourceMode==='none')need(f.resources.length===0,'无资源政策不得夹带资源行');
   else{
     need(f.resources.length>0,'逐项填写完整设备、模具、人员或能力池范围');const seen=new Set();
-    for(const row of f.resources){need(Object.hasOwn(preparationKinds,row.kind),'选择实际资源类型');text(row.code,'资源编号',100);const key=row.kind+'|'+row.code.trim();need(!seen.has(key),'相同资源不能重复占用编入本次范围');seen.add(key);need(['exclusive','shared'].includes(row.mode),'明确独占或共享');if(row.mode==='shared'){need(positive(row.quantity),'共享占用量须为严格正数，保留原精度');text(row.unit,'共享占用原单位',30);}else need(!row.quantity&&!row.unit,'独占资源不夹带虚构共享量或单位');text(row.evidence,'本资源当前能力、完整占用与计划适用依据');}
+    for(const row of f.resources){need(Object.hasOwn(preparationKinds,row.kind),'选择实际资源类型');text(row.code,'资源编号',100);const key=row.kind+'|'+row.code.trim();need(!seen.has(key),'相同资源不能重复占用编入本次范围');seen.add(key);need(['exclusive','shared'].includes(row.mode),'明确独占或共享');if(row.mode==='shared'){need(positive(row.quantity),'共享占用量须为严格正数，保留原精度');text(row.unit,'共享占用原单位',30);}else need(!row.quantity&&!row.unit,'独占资源不夹带参考共享量或单位');text(row.evidence,'本资源当前能力、完整占用与计划适用依据');}
     need(f.resources.some(row=>row.kind==='person'&&employee(row.code)===employee(f.plannedEmployee)),'资源范围须包含本次计划实际作业员工，不能只列主机或换成他人');
   }
   need(['required','none'].includes(f.materialMode),'明确是否另需投入材料，空白不等无耗用');

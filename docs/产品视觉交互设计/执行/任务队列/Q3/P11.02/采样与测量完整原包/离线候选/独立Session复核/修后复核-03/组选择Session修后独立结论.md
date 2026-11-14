@@ -1,0 +1,11 @@
+# 03私有Session独立复核：53/53
+
+受审OFF Session c029dd3c9353870e8daec67151a3a5326ebc073074e9ac7f84fee230083360d8、coref8742a59db5d0364b840e4aa1a3dcb62128da93a79912ebea71d08299a6c21d6、source906e45697c6aaf0c801470bde177ee6777cacba4cbb59cefe112018bf85d8f1b。9依赖运行前后相同，结果session-independent-2026-10-27T18-07-57-865Z.json。原48组完整回归，加5组selectGroup/cancel共53/53，无业务/harness红。原39首红/02通过档未覆盖。
+
+新增完整独立两组私有流程：A reserve→selectGroup B清top→B reserve→selectGroup A恢复原A→A start/outcome→selectGroup B恢复原B→B start/outcome。6个封存B/R全部符合原有限Schema；7件各只完成1真实attempt并释放本件占用，各组原记录与archive完整保留。
+
+pending unknown期间selectGroup拒绝，私有原key/原目标及前确认头不改变，随后只查该原key确认。组选择会清旧确认；旧state不能提交新组。await期间切组保留新选择，旧captured frame失败且不产生事实，不能借inFlight或旧confirmation写到别组。
+
+cancel完整record实际包含5个not_started outcomes，event→outcome指针、NULL人/时间、主attempt.cancelled和完整6控制affected逐项核；之后新initial原cancel R重复读取逐字不变。原48仍含P1/P2/P3未知原键、真正复测新执行/晚发生/次数2、取消后新input/key、当前读取/字段门、完整input/cache/options、epoch、sync/async异常与重入、owner丢失不bootstrap等。
+
+所有成功路径仍经实际sourceGuard与原B/result/全R有限结构校验，未改时钟/来源跳guard。当前字段variant仅复制本版Session并注入独立本地readGrant观察，原源未修改；不能替真实IAM、正式issuer或企业完整collector。fullRawNativeCommit/sourceGuardAndBodyAdoptionComplete=false，record出生差额拒绝，whole-group限定、raw/native/旧reader与UI浏览器未验边界不变。

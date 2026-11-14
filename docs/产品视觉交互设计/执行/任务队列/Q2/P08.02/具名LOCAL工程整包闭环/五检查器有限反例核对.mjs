@@ -1,0 +1,22 @@
+import fs from 'node:fs';import {gunzipSync} from 'node:zlib';import {createHash} from 'node:crypto';import assert from 'node:assert/strict';
+const E=new URL('./',import.meta.url),S=new URL('../../../../../交互原型/src/domains/engineeringBundle/',import.meta.url);
+const {decodeEngineeringSourceArchive:decode}=await import(new URL('localEngineeringSourceArchive.js',S)),{runLocalEngineeringBundleChecks:run}=await import(new URL('localEngineeringBundleChecks.js',S));
+let wire=JSON.parse(fs.readFileSync(new URL('实际校验发布目标修后.json',E),'utf8'));if(wire.transport){const raw=gunzipSync(fs.readFileSync(new URL(wire.file,E)));assert.equal(createHash('sha256').update(raw).digest('hex'),wire.uncompressedSha256);wire=JSON.parse(raw.toString('utf8'));}const p=decode(wire);assert(p.ok);const record=p.value.validationRecord,a=decode(record.sourceArchive);assert(a.ok);const source={current:true,record:a.value.source,currentSourceFrame:a.value.currentSourceFrame},bundle=a.value.bundle;
+const tests=[],body=(b,role)=>b.content.members.find(x=>x.member.role===role).bodyPayload;
+function check(name,mutate,code,outcome){const b=structuredClone(bundle),s=structuredClone(source);mutate(b,s);const d=run(b,s);assert.equal(d.checks.length,5);assert.equal(d.checks.find(x=>x.code===code).outcome,outcome,name);tests.push({name,code,outcome});}
+check('complete_actual_bundle',()=>{},'identity','passed');
+check('route_self_cycle',b=>{const r=body(b,'route');r.steps[0].predecessorKeys=[r.steps[0].clientLineKey];},'route_graph','failed');
+check('route_negative_minutes',b=>body(b,'route').steps[0].standardMinutes='-1','route_graph','failed');
+check('route_yield_above_one',b=>body(b,'route').steps[0].yieldRatio='1.000001','route_graph','failed');
+check('unknown_native_profile_is_missing',b=>body(b,'route').steps[0].parameterProfileRevisionId=crypto.randomUUID(),'route_graph','incomplete');
+check('zero_bom_fixed_quantity',b=>body(b,'bom').lines[0].fixedQuantity='0','bom_graph','failed');
+check('missing_terminal_policy_is_not_failed',b=>body(b,'bom').lines[0].componentResolution.terminalPolicyRevisionId=crypto.randomUUID(),'bom_graph','incomplete');
+check('duplicate_quality_group',b=>{const q=body(b,'quality');q.groups.push(structuredClone(q.groups[0]));},'quality_standard','failed');
+check('duplicate_fixed_method',b=>{const methods=body(b,'quality').groups[0].standards[0].samplingMethods.methods;methods.push(structuredClone(methods[0]));},'quality_standard','failed');
+check('reversed_quality_range',b=>{const s=body(b,'quality').groups[0].standards[0];s.lowerLimit='100';s.upperLimit='1';s.criterionMode='range';},'quality_standard','failed');
+check('unknown_native_spec_policy',b=>body(b,'spec').engineeringSpecPolicyRevisionId=crypto.randomUUID(),'spec_requirements','incomplete');
+check('known_dictionary_violation',b=>body(b,'spec').alloyGrade='not-in-controlled-dictionary','spec_requirements','failed');
+check('compose_is_not_publish_target',b=>b.bundleRow.command_revision_id=b.commandRows.compose.id,'identity','failed');
+check('source_not_current',(_,s)=>s.current=false,'identity','incomplete');
+const malformed=run(null,null);assert.equal(malformed.checks.length,5);assert(malformed.checks.every(x=>x.outcome==='incomplete'));tests.push({name:'malformed_input_all_five_incomplete',outcome:'incomplete'});
+fs.writeFileSync(new URL('五检查器有限反例核对.json',E),JSON.stringify({scope:'author pure diagnostic finite counterexamples against actual archived source; archives grant no live authority or committed report',count:tests.length,tests},null,2));console.log(JSON.stringify({pureCounterexamples:tests.length,allPassed:true}));

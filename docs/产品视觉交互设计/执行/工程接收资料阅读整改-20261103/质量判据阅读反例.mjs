@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {qualityOriginLabel as origin,qualityCriterionLabel as criterion,qualityParticipationLabel as participation,qualityResolutionLabel as resolution} from '../../交互原型/src/domains/engineeringBundle/engineeringCriterionPresentation.js';
+assert.equal(origin('national'),'国家标准');assert.equal(origin('regulation'),'法规标准');assert.equal(origin('unknown'),'标准来源待核');
+assert.equal(criterion({criterion_mode:'range',lower_limit:'0',upper_limit:'11'}),'范围：0～11');
+assert.equal(criterion({criterion_mode:'record_only'}),'只记录原值，不判合格');
+assert.equal(criterion({criterion_mode:'exact',value_kind:'boolean',expected_boolean:false}),'预期：否');
+assert.equal(criterion({criterion_mode:'exact',value_kind:'text',expected_text:''}),'预期：（空文本）');
+assert.equal(criterion({criterion_mode:'approved_set',accepted_text_values:['A','B']}),'允许值：A、B');
+assert.equal(criterion({criterion_mode:'evidence_policy',evidence_policy_revision_id:null}),'证据政策待核');
+assert.equal(participation({selections:[{source_id:'a',decision:'record_only'}]},{id:'a'}),'只记录');
+assert.equal(participation({selections:[{source_id:'b',decision:'include'}]},{id:'a'}),'适用决定待核');
+assert.equal(participation({selections:[{source_id:'a',decision:'include'},{source_id:'a',decision:'record_only'}]},{id:'a'}),'适用决定待核');
+assert.match(resolution({resolution:{decision_mode:'conjunction'}}),/共同满足/);assert.equal(resolution({resolution:null}),'来源间判定关系待核。');
+console.log('14项来源、值种、只记录、适用与共同判定显示反例通过；纯显示模型');

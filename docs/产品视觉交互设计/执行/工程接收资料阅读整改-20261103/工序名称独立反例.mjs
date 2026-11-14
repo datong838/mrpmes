@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {publishedOperationNames as names} from '../../交互原型/src/domains/engineeringBundle/engineeringOperationNames.js';
+const step=(id,version)=>({operationType:{id,expectedVersion:version}}),doc=(id,version,label)=>({kind:'native_operation_observation',body:{nativeOperationType:{id,expectedVersion:version},label}});
+assert.deepEqual(names([step('a','5')],[doc('a','5','挤压')]),{a:'挤压'});
+assert.deepEqual(names([step('a','5')],[doc('a','4','挤压')]),{});
+assert.deepEqual(names([step('a','5')],[doc('b','5','挤压')]),{});
+assert.deepEqual(names([step('a','5')],[doc('a','5','挤压'),doc('a','5','时效')]),{});
+assert.deepEqual(names([step('a','5'),step('a','6')],[doc('a','5','挤压')]),{});
+assert.deepEqual(names([step('a','5')],[doc('a','5','本地工序类型解释 S1')]),{});
+assert.deepEqual(names([step('a','5')],[doc('a','5','   ')]),{});
+assert.deepEqual(names([step('a','5'),step('a',undefined)],[doc('a','5','挤压')]),{});
+assert.deepEqual(names([step('a',null)],[doc('a',null,'挤压')]),{});
+assert.deepEqual(names([step('a','5'),step('a','5')],[doc('a','5','独立编制工序')]),{a:'独立编制工序'});
+console.log('工序同ID同版、错版、错ID、冲突、版本歧义、内部占位、空名及合法重复步骤共10项通过；纯显示模型');

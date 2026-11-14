@@ -1,0 +1,29 @@
+import{readFileSync,writeFileSync}from'node:fs';
+import{resolve}from'node:path';
+import{createHash}from'node:crypto';
+// Reuse only this reviewer's independent fixture factory. Strip the original
+// seventeen probe invocations/output, so none of that full suite executes here.
+const original=readFileSync(new URL('./首红17项原脚本.mjs',import.meta.url),'utf8'),marker='const cases=[];function probe';
+if(!original.includes(marker))throw Error('Independent fixture boundary changed');
+const isolated=original.slice(0,original.indexOf(marker))+'\nexport {fixture};\n';
+const{fixture}=await import('data:text/javascript;base64,'+Buffer.from(isolated).toString('base64'));
+const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+function decimal(x){if(typeof x!=='string'||!/^(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(x))throw Error('not finite native numeric20,6');const[w,p='']=x.split('.');return BigInt(w)*1000000n+BigInt(p.padEnd(6,'0'));}
+// Independently translated from the extracted original /tables/47 CHECKs 0..9,
+// not the parent's new inspectAuxReservationRaw implementation. FK truth is not
+// proven by these scalar CHECKs or this isolated synthetic registry.
+function rawChecks(r){const pass=[];try{pass[0]=/^[1-9][0-9]*$/.test(r.row_version)&&BigInt(r.row_version)>0n;const reserved=decimal(r.reserved_qty),fulfilled=decimal(r.fulfilled_qty);pass[1]=true;pass[2]=true;pass[3]=['active','fulfilled','released'].includes(r.status);pass[4]=fulfilled>=0n&&fulfilled<=reserved&&(((r.reservation_basis===null||r.reservation_basis==='native')&&reserved>0n)||(r.reservation_basis==='piece'&&reserved>=0n&&r.initial_piece_count!==null&&BigInt(r.initial_piece_count)>0n));pass[5]=(r.sales_order_line_id===null)!==(r.work_operation_id===null);const tuple=[r.initial_piece_count,r.fulfilled_piece_count,r.released_piece_count,r.released_qty],count=tuple.filter(x=>x!==null).length;pass[6]=count===0||count===4;pass[7]=r.initial_piece_count===null;if(!pass[7]){const initial=BigInt(r.initial_piece_count),fp=BigInt(r.fulfilled_piece_count),rp=BigInt(r.released_piece_count),released=decimal(r.released_qty);pass[7]=r.uom_id!==null&&initial>0n&&fp>=0n&&rp>=0n&&fp+rp<=initial&&released>=0n&&fulfilled+released<=reserved&&((r.status==='active'&&(fp+rp<initial||fulfilled+released<reserved))||(r.status==='fulfilled'&&fp===initial&&fulfilled===reserved&&rp===0n&&released===0n)||(r.status==='released'&&fp+rp===initial&&fulfilled+released===reserved&&(rp>0n||released>0n)));}pass[8]=r.released_qty===null||decimal(r.released_qty)>=0n;pass[9]=r.reservation_basis===null||['native','piece'].includes(r.reservation_basis);return{allPassed:pass.every(Boolean)&&pass.length===10,failedCheckIndexes:pass.flatMap((v,i)=>v?[]:[i])};}catch(error){return{allPassed:false,failedCheckIndexes:pass.flatMap((v,i)=>v?[]:[i]),error:error.message};}}
+const cases=[];
+function run(name,fn,expected,errorPattern=null){try{const{f,raw}=fn(),actual=f.run(),pass=actual.state===expected&&(!errorPattern||actual.errors.some(x=>errorPattern.test(x)));cases.push({name,expected,pass,actual,rawChecks:raw?rawChecks(raw):null});}catch(error){cases.push({name,expected,pass:false,error:error.stack});}}
+run('无预约opening7+return5原正控保持traceable',()=>({f:fixture()}),'traceable');
+for(const key of['constructor','__proto__','toString'])for(const nested of[false,true])run((nested?'嵌套currentParent':'根lineage')+'自有'+key+'必须拒',()=>{const f=fixture(),target=nested?f.body.currentParent:f.body;Object.defineProperty(target,key,{value:'independent-own-extra',enumerable:true,configurable:true,writable:true});if(!Object.hasOwn(target,key))throw Error('Probe failed to create own member');return{f};},'incomplete',/unknown/);
+function reservationCase(change){const f=fixture();f.reservation('native');const r=f.body.reservations[0].reservation;r.sales_order_line_id=id(901);r.work_operation_id=null;r.initial_piece_count=null;r.fulfilled_piece_count=null;r.released_piece_count=null;r.released_qty=null;change(r);f.refresh();return{f,raw:r};}
+run('quantity仍违反准确enum并被拒',()=>reservationCase(r=>r.reservation_basis='quantity'),'incomplete',/native actual parent/);
+run('piece全NULL但released0违反成组NULL并被拒',()=>reservationCase(r=>r.released_qty='0'),'incomplete',/jointly NULL/);
+run('来源两NULL违反XOR并被拒',()=>reservationCase(r=>r.sales_order_line_id=null),'incomplete',/exactly one actual source/);
+run('来源两非NULL违反XOR并被拒',()=>reservationCase(r=>r.work_operation_id=id(902)),'incomplete',/exactly one actual source/);
+run('全10个原CHECK符合的native全NULL预算仍incomplete，不能补released0',()=>reservationCase(()=>{}),'incomplete',/release budget source missing; NULL is not zero/);
+const last=cases.at(-1);if(!last.rawChecks?.allPassed)last.pass=false;
+const source=resolve('docs/产品视觉交互设计/交互原型/src/domains/subcontracting/subcontractAuxNativeLineage.js'),sourceSha=createHash('sha256').update(readFileSync(source)).digest('hex');
+const report={scope:'independent targeted two-cause recheck only; no author suite or original17 suite run; reviewer authored original protocol/Posting, not NativeLineage runtime',source,sourceSha256:sourceSha,originalModelSha256:'46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63',rawCheckNode:'/tables/47/check_constraints/0..9',passed:cases.filter(x=>x.pass).length,failed:cases.filter(x=>!x.pass).length,cases,limits:['No positive reserved-native provenance branch is claimed; full-NULL CHECK-conforming raw lacks actual released-native budget proof and remains blocked.','Scalar CHECK conformance does not prove real FK parents, SQL execution, actual app owner authority, or enterprise source completeness.','No Supply/Posting/Core/Schema code modified; original first-red17 records retained.']};
+writeFileSync(new URL('./定向复核1560结果.json',import.meta.url),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));if(report.failed)process.exitCode=1;

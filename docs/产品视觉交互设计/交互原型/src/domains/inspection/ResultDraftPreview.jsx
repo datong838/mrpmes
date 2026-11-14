@@ -233,7 +233,7 @@ export default function ResultDraftPreview(){
         <button disabled={!canCompile} onClick={()=>{const x=compileIntent();setLocalIssues(x.problems);setCompileInput(x.intent);}}>只看本次编装输入 · 不发送命令</button>
         {!!localIssues.length&&<div className="qvalue-error" role="alert"><strong>待补资料</strong><ul>{localIssues.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
         {compileInput&&<JsonPages value={compileInput} title="本地保留的完整编装输入 · 不是提交请求或批准"/>}
-        {compiled&&<>{(compiled.stale===true||compiled.sourceCurrent===false)&&<p className="qvalue-error" role="status">来源已变化，该稿仅供回看；请按当前来源重新编装。</p>}<h3>{compiled.draftComplete===true?'上次实际编装：草稿字段与有界关系已齐':'上次实际编装：草稿仍有缺项'}</h3><p>以下是上次实际发送输入的编装结果；编辑字段或重新读取不会自动重编装，也不代表可提交。规范输入版本映射、当前来源资格、完整候选和责任仍需后续核验，实际提交另办。</p>{Array.isArray(compiled.issues)&&compiled.issues.length>0&&<ul>{compiled.issues.map((x,i)=><li key={i}>{draftIssueText(x)}</li>)}</ul>}<JsonPages value={compiled} title="完整编装结果、全部条目与边界 · 分页不省字段"/></>}
+        {compiled&&<>{(compiled.stale===true||compiled.sourceCurrent===false)&&<p className="qvalue-error" role="status">来源已变化，该稿用于回看；请按当前来源重新编装。</p>}<h3>{compiled.draftComplete===true?'上次实际编装：草稿字段与有界关系已齐':'上次实际编装：草稿仍有缺项'}</h3><p>以下是上次实际发送输入的编装结果；编辑字段或重新读取不会自动重编装，也不代表可提交。规范输入版本映射、当前来源资格、完整候选和责任仍需后续核验，实际提交另办。</p>{Array.isArray(compiled.issues)&&compiled.issues.length>0&&<ul>{compiled.issues.map((x,i)=><li key={i}>{draftIssueText(x)}</li>)}</ul>}<JsonPages value={compiled} title="完整编装结果、全部条目与边界 · 分页不省字段"/></>}
         <p className="qvalue-boundary">本页没有提交、批准、不适用或放行按钮，不提前创建规范输入、结果集或观察等身份；未知或缺测不补零、不自动完成。</p>
       </section>
       <section className="qvalue-card"><small>05 · 后继准备</small><h2>准备规范输入 · 尚未提交</h2>
@@ -241,8 +241,8 @@ export default function ResultDraftPreview(){
         {!normalizedReadable?<p className="qvalue-error" role="status">当前规范准备来源不可读；全文与原键观察已遮蔽。保留已发送原稿，恢复来源后再重读，不另发新稿。</p>:<>
           <p>真实Schema状态：{normalized.schemaState??'未取得'}；版本：{normalized.schemaVersion??'未取得'}。</p>
           <p>本步使用独立新LOCAL政策，不沿用缺测声明来源的原职责：{normalized.policyStatement??'政策原文未取得，暂不办理。'}</p>
-          {(!view.compiled?.draftComplete||view.compiled?.sourceCurrent!==true||view.compiled?.stale===true)&&<p className="qvalue-error">须先按当前来源完整编装；历史稿仅供回看。</p>}
-          {normalizedAttempt&&normalizedAttempt.basis!==normalized.compiledBasisDigest&&<p className="qvalue-error">来源或编装依据已变化，原键仍绑定原稿，仅供历史核对；不得用原键换稿。</p>}
+          {(!view.compiled?.draftComplete||view.compiled?.sourceCurrent!==true||view.compiled?.stale===true)&&<p className="qvalue-error">须先按当前来源完整编装；历史稿用于回看。</p>}
+          {normalizedAttempt&&normalizedAttempt.basis!==normalized.compiledBasisDigest&&<p className="qvalue-error">来源或编装依据已变化，原键仍绑定原稿，用于历史核对；不得用原键换稿。</p>}
           <label>本次稳定原请求键<input style={control} value={normalizedKey} disabled={busy||!!normalizedAttempt} onChange={e=>{setNormalizedKey(e.target.value);setNormalizedAck(false);}}/></label>
           <button disabled={busy||!!normalizedAttempt} onClick={()=>{setNormalizedKey(`LOCAL-NORMALIZED-PREPARE-${crypto.randomUUID()}`);setNormalizedAck(false);}}>主动生成未发送原请求键</button>
           <label className="qvalue-ack"><input type="checkbox" checked={normalizedAck} disabled={busy||view.role!=='inspector'} onChange={e=>setNormalizedAck(e.target.checked)}/>我确认本次针对上次实际编装稿准备，尚未提交；原键绑定该完整稿。</label>
@@ -250,7 +250,7 @@ export default function ResultDraftPreview(){
           {normalizedAttempt&&!normalizedAttempt.observed&&<p role="status">本次原键与稿已锁定，准备回执尚未核回；保留同原键同稿，不换键或修改后重发。</p>}
           <button disabled={busy||!normalizedAttempt?.observed} onClick={newNormalizedDraft}>另立未发送准备草稿 · 保留原准备历史</button>
           {normalizedIssue&&<p className="qvalue-error" role="alert">{normalizedIssue}</p>}
-          {prepared&&<><h3>实际准备资料 · 不是提交成功</h3><p>原请求键：{prepared.key}。没有规范输入、提交回执或结果身份；下列政策与Schema支持原件的回执不属于结果提交回执。</p>{(prepared.sourceCurrent!==true||prepared.compiledBasisMatches!==true)&&<p className="qvalue-error">此准备稿仅供历史回看；当前来源或编装依据不符，须重新核当前稿，不可据此提交。</p>}<JsonPages value={prepared.frame} title="完整准备原件：规范正文、原生请求、字节、Schema与政策 · 分页"/></>}
+          {prepared&&<><h3>实际准备资料 · 不是提交成功</h3><p>原请求键：{prepared.key}。没有规范输入、提交回执或结果身份；下列政策与Schema支持原件的回执不属于结果提交回执。</p>{(prepared.sourceCurrent!==true||prepared.compiledBasisMatches!==true)&&<p className="qvalue-error">此准备稿用于历史回看；当前来源或编装依据不符，须重新核当前稿，不可据此提交。</p>}<JsonPages value={prepared.frame} title="完整准备原件：规范正文、原生请求、字节、Schema与政策 · 分页"/></>}
           <details><summary>开发依据与准确边界</summary><p>Schema URI：{normalized.schemaURI??'未取得'}；准备可读或当前有效均不等于可提交。</p><JsonPages value={{compiledBasisDigest:normalized.compiledBasisDigest??null,sourceCurrent:prepared?.sourceCurrent??null,compiledBasisMatches:prepared?.compiledBasisMatches??null,submitReady:false,boundary:normalized.boundary??null}} title="准备依据摘要与明确边界"/></details>
         </>}
       </section>

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as draft from '../../交互原型/src/domains/salesOrders/orderDraftSessionModel.js';
+import * as life from '../../交互原型/src/domains/salesOrders/localOrderLifecycle.js';
+globalThis.crypto ||= webcrypto;
+const c=await draft.createOrderSourceContext(),s=await draft.startOrderDraft(c,{kind:'mixed'}),h=life.createLocalOrderLifecycle(s),events=[];
+const stop=life.subscribeLocalOrderReaderInvalidation(h,()=>{const extra=life.subscribeLocalOrderReaderInvalidation(h,()=>{});events.push({busy:life.inspectLocalOrderLifecycle(h).inflight===true,subscribable:typeof extra==='function'});if(extra)extra();});assert.equal(typeof stop,'function');
+assert.equal(life.setLocalOrderActor(h,'commercial'),true);assert.deepEqual(events.map(x=>x.busy),[true,false]);assert.equal(events[0].subscribable,false);
+events.length=0;const pending=life.prepareLocalOrderLifecycle(h);assert.equal(life.inspectLocalOrderLifecycle(h).inflight,true);assert.equal(life.subscribeLocalOrderReaderInvalidation(h,()=>{}),null);const result=await pending;assert.equal(result.ok,false);assert.equal(life.inspectLocalOrderLifecycle(h).inflight,false);assert.deepEqual(events.map(x=>x.busy),[true,false]);stop();
+console.log('PASS: actual synthetic order owner blocks observation during wrapped sync and async changes; pre/post invalidation observed');

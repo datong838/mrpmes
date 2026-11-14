@@ -1,0 +1,82 @@
+import React, {useEffect,useRef,useState} from 'react';
+import './mesAssistantChat.css';
+
+const groups = {
+  finance:{name:'财务协作群',members:'我、结算会计、出纳、销售跟单、MES 助理',context:'结算与收付款资料',initial:[{id:1,sender:'结算会计',text:'退款情况需要核对原收款和退款记录。',kind:'person'}]},
+  engineering:{name:'工程协作群',members:'我、产品工程师、张工、工艺负责人、MES 助理',context:'图纸、规格与工艺资料',initial:[{id:2,sender:'张工',text:'产品图纸和规格版本需要一起核对。',kind:'person'}]},
+  sales:{name:'销售协作群',members:'我、销售跟单、销售主管、客服、MES 助理',context:'客户需求、报价与订单资料',initial:[{id:3,sender:'销售跟单',text:'客户订单的交期需要继续核对。',kind:'person'}]},
+  production:{name:'生产协作群',members:'我、计划员、班组长、操作员、MES 助理',context:'生产任务、工序与现场记录',initial:[{id:4,sender:'班组长',text:'开工前请核对设备和材料准备。',kind:'person'}]},
+  quality:{name:'质量协作群',members:'我、检验员、质量负责人、仓管、MES 助理',context:'检验批次、隔离与处置资料',initial:[{id:5,sender:'检验员',text:'来料批次的检验记录请质量岗位查看。',kind:'person'}]},
+  purchasing:{name:'采购协作群',members:'我、采购员、采购主管、仓管、MES 助理',context:'采购申请、供应商报价与到货资料',initial:[{id:6,sender:'采购员',text:'后续批次的到货时间需要向供应商确认。',kind:'person'}]},
+  warehouse:{name:'仓储协作群',members:'我、仓管、收货员、发货员、MES 助理',context:'收货、库存与发货资料',initial:[{id:7,sender:'仓管',text:'到货后请核对收货单和实际数量。',kind:'person'}]},
+  tooling:{name:'模具协作群',members:'我、模具管理员、试模员、维修员、MES 助理',context:'模具交接、试模与维护资料',initial:[{id:8,sender:'模具管理员',text:'模具交接前请核对编号和当前位置。',kind:'person'}]},
+  equipment:{name:'设备能源协作群',members:'我、设备管理员、维修员、能源管理员、MES 助理',context:'设备状态、维修与能源计量资料',initial:[{id:9,sender:'设备管理员',text:'设备维修后请核对复验与现场状态。',kind:'person'}]},
+  people:{name:'人事薪资协作群',members:'我、人事专员、薪资专员、班组负责人、MES 助理',context:'人员任职、考勤与薪资资料',initial:[{id:10,sender:'人事专员',text:'岗位变更资料请相关人员核对。',kind:'person'}]},
+  document:{name:'文件协作群',members:'我、文控员、文件编制人、审阅人、MES 助理',context:'受控文件、岗位知识与输出资料',initial:[{id:11,sender:'文控员',text:'作业文件请核对版本及适用岗位。',kind:'person'}]},
+  management:{name:'经营协作群',members:'我、经营负责人、计划负责人、财务负责人、MES 助理',context:'经营指标、风险与改进资料',initial:[{id:12,sender:'经营负责人',text:'交付指标与改善措施请分别核对。',kind:'person'}]},
+};
+
+export default function MesAssistantChat({route=''}) {
+  const [open,setOpen]=useState(false);
+  const messagesArea=useRef(null);
+  const [group,setGroup]=useState('finance');
+  const [drafts,setDrafts]=useState({});
+  const text=drafts[group]||'';
+  const setText=value=>setDrafts(previous=>({...previous,[group]:typeof value==='function'?value(previous[group]||''):value}));
+  const [domain,setDomain]=useState('all');
+  const [mentionOpen,setMentionOpen]=useState(false);
+  const mentionQuery=text.match(/@([^\s@]*)$/)?.[1]||'';
+  const mentionMembers=groups[group].members.split('、').filter(member=>member!=='我'&&member.replace(/\s/g,'').toLowerCase().includes(mentionQuery.toLowerCase()));
+  const insertMention=member=>{setText(previous=>/@[^\s@]*$/.test(previous)?`${previous.replace(/@[^\s@]*$/,'')}@${member.replace(/\s/g,'')} `:`${previous}${previous&&!/\s$/.test(previous)?' ':''}@${member.replace(/\s/g,'')} `);setMentionOpen(false);document.getElementById('mes-chat-input')?.focus();};
+  const [messages,setMessages]=useState(()=>Object.fromEntries(Object.entries(groups).map(([id,item])=>[id,item.initial])));
+  useEffect(()=>{
+    const openChat=event=>{if(event.detail&&groups[event.detail]){setGroup(event.detail);setDomain("all");setMentionOpen(false);}setOpen(true);};
+    window.addEventListener('mes-chat-open',openChat);
+    return ()=>window.removeEventListener('mes-chat-open',openChat);
+  },[]);
+  useEffect(()=>{
+    const current=String(route).replace(/^#/,'');
+    setDomain('all');
+    if(/^(finance|settlement|sales-settlement|payment|invoice|invoicing|tax-comparison|costing|cost-|expense|mobile-expense|cash-|mobile-cash|bill-tracking|bank-account|foreign-currency|period-)/.test(current)) setGroup('finance');
+    else if(/^(engineering|product-specification|spec-entry|customer-engineering|drawing-spec|process-route|material-substitution)/.test(current)) setGroup('engineering');
+    else if(/^(tooling|mold|mobile-mold)/.test(current)) setGroup('tooling');
+    else if(/^(equipment|energy|meter|maintenance|mobile-repair|device-sync|terminal-version|terminal-sync)/.test(current)) setGroup('equipment');
+    else if(/^(people|payroll|personnel|payslip|employee-qualification|mobile-payroll)/.test(current)) setGroup('people');
+    else if(/^(document|mobile-document|knowledge|wiki|controlled-output|output-history|report-preview|report-output)/.test(current)) setGroup('document');
+    else if(/^(management|operations|improvement|mobile-improvement|delivery-risk|exposure-review|aluminium-exposure|fund-plan|aluminium-risk)/.test(current)) setGroup('management');
+    else if(/^(sales|order|quotation|quote|demand-conversion|customer-demand|customer-confirm)/.test(current)) setGroup('sales');
+    else if(/^(production|recovery-execution|recovery-scheduling|actual-observation|shop|reporting|work-report|report-amend|shift|labor-entry|dispatch|planning|schedule|scheduling|resource-load|mobile-tasks|mobile-task-handoff)/.test(current)) setGroup('production');
+    else if(/^(quality|inspection|complaint|mobile-inspection)/.test(current)) setGroup('quality');
+    else if(/^(purchase|procurement|supplier|subcontract|aluminium-exchange|mobile-approval-view-demo)/.test(current)) setGroup('purchasing');
+    else if(/^(warehouse|inventory|stocktake|blind-stocktake|shipping|transport|freight-handoff|delivery-return|cross-device-handoff|mobile-receiving|mobile-pick)/.test(current)) setGroup('warehouse');
+    setMentionOpen(false);
+  },[route]);
+  useEffect(()=>{if(open&&messagesArea.current) messagesArea.current.scrollTop=messagesArea.current.scrollHeight;},[open,group,messages]);
+  const send=()=>{
+    const value=text.trim();
+    if(!value)return;
+    const stamp=Date.now();
+    const isAssistant=value.includes('@MES助理');
+    const isColleague=groups[group].members.split('、').some(member=>member!=='我'&&member!=='MES 助理'&&value.includes(`@${member.replace(/\s/g,'')}`));
+    const own={id:`${stamp}-own`,sender:'我',text:value,kind:isAssistant?'request':isColleague?'mention':'person'};
+    const refund=group==='finance'&&/^@MES助理\s*退款了吗[？?。！!]*$/.test(value);
+    const orderDelivery=group==='sales'&&/订单.*(交付|发货)/.test(value)&&String(route).replace(/^#/,'')==='order-journey';
+    const qualityStatus=group==='quality'&&/(来料|批次|检验).*(情况|结果|进度|怎样|如何)/.test(value)&&String(route).replace(/^#/,'')==='quality-journey';
+    const purchaseDelivery=group==='purchasing'&&/(采购|到货).*(情况|进度|怎样|如何)/.test(value)&&String(route).replace(/^#/,'')==='purchase-journey';
+    const warehouseDelivery=group==='warehouse'&&/(发货|交付|运输).*(情况|进度|怎样|如何)/.test(value)&&String(route).replace(/^#/,'')==='warehouse-journey';
+    const response=isAssistant ? {id:`${stamp}-reply`,sender:'MES助理',kind:'assistant',refund,orderDelivery,qualityStatus,purchaseDelivery,warehouseDelivery,text:refund?'退款状态待核：当前资料不足以确认是否退款。':orderDelivery?'订单 XS-2026-018 共 20 吨：第一批 12 吨已发出，第二批 8 吨待安排。':qualityStatus?'合成收货批次 SH-2026-FOLLOW-01 的检验结果显示不合格，隔离和质量处置仍待核对。':purchaseDelivery?'采购单 CG-2026-027 共 500 千克，首批 300 千克已到货，后续 200 千克待到货。':warehouseDelivery?'成品批次 FG-2026-031 页面显示发货记录 60 支，运输与签收情况待查看。':`当前${groups[group].context}不足，暂无法分析这个问题。请核对对应业务资料。`} : null;
+    setMessages(previous=>({...previous,[group]:response?[...previous[group],own,response]:[...previous[group],own]}));
+    setText('');
+  };
+  return <div className="mes-chat-root">
+    {!open&&<button className="mes-chat-launch" type="button" onClick={()=>setOpen(true)} aria-label="打开 MES 协同对话">协同对话 <span>消息</span></button>}
+    {open&&<aside className="mes-chat-panel" aria-label="MES 协同对话">
+      <header className="mes-chat-head"><div><strong>{groups[group].name}（5）</strong><small>{groups[group].members}</small></div><button type="button" aria-label="收起对话" onClick={()=>setOpen(false)}>−</button></header>
+      <div className="mes-chat-group-tools"><label>业务领域 <select value={domain} onChange={event=>setDomain(event.target.value)}><option value="all">全部已加入群</option>{Object.entries(groups).map(([id,item])=><option key={id} value={id}>{item.name}</option>)}</select></label><details><summary>查看群成员（5）</summary><ul>{groups[group].members.split('、').map(member=><li key={member}>{member}</li>)}</ul></details></div>
+      <nav className="mes-chat-groups" aria-label="我加入的群"><span>我加入的群</span>{Object.entries(groups).filter(([id])=>domain==='all'||id===domain).map(([id,item])=><button type="button" key={id} aria-pressed={group===id} onClick={()=>{setGroup(id);setMentionOpen(false);}}>{item.name}</button>)}</nav>
+      <div className="mes-chat-context"><span>所属领域</span><strong>{groups[group].context}</strong><small>本地合成资料 · 各工作区资料请分别核对</small></div>
+      <div ref={messagesArea} className="mes-chat-messages" role="log" aria-label="群聊消息" aria-live="polite">{messages[group].map(message=><article className={`mes-chat-message ${message.sender==='我'?'is-own':''}`} key={message.id}><span className="mes-chat-avatar" aria-hidden="true">{message.sender==='MES助理'?'MES':message.sender.slice(0,1)}</span><div><small>{message.sender}{message.kind==='mention'?' · 提及同事，未实际发送':message.kind==='request'?' · 助理分析':''}</small><div className="mes-chat-bubble"><p>{message.text}</p>{message.refund&&<div className="mes-chat-task"><strong>退款核对任务 · 本地查看</strong><ol><li>已接收：核对订单退款情况</li><li>分析：当前对话缺少退款单和实际收款记录</li><li>结果待核：无法判断是否退款</li></ol><p>下一步：请财务在收付款工作区选择退款单和原收款记录核对。</p></div>}{message.orderDelivery&&<div className="mes-chat-task"><strong>订单交付跟进</strong><p>下一步：仓储核对第二批发货安排，销售跟进客户交期；实际签收情况待核对。</p><a href="#order-batch-review-demo">查看分批交付资料 →</a></div>}{message.qualityStatus&&<div className="mes-chat-task"><strong>来料质量跟进</strong><p>下一步：仓储核对隔离情况，质量负责人查看处置；处置和库存状态仍待确认。</p><a href="#quality-journey">查看来料质量跟进 →</a></div>}{message.purchaseDelivery&&<div className="mes-chat-task"><strong>分批到货跟进</strong><p>下一步：采购向供应商确认后续到货时间，仓储核对已到货数量。</p><a href="#purchase-delivery-demo">查看分批催交 →</a></div>}{message.warehouseDelivery&&<div className="mes-chat-task"><strong>发货与运输跟进</strong><p>下一步：发货员核对发货单，物流调度查看运输和签收资料。</p><a href="#transport-handoff-demo">查看运输交接 →</a></div>}{message.kind==='assistant'&&<details className="mes-chat-evidence"><summary>查看来源与待核</summary><p>{message.refund?'当前会话未提供退款单和原收款记录；来源及版本待核。':message.orderDelivery?'依据：订单 XS-2026-018 的分批交付页面；资料版本及实际签收时间待核对。':message.qualityStatus?'依据：来料质量跟进页的合成检验批次 JY-2026-FOLLOW-01；资料版本与处置结果待核对。':message.purchaseDelivery?'依据：采购到货跟进页中采购单 CG-2026-027；资料版本和后续到货时间待核对。':message.warehouseDelivery?'依据：成品库存与交付跟进页的页面记录；资料版本及签收状态待核对。':`当前${groups[group].context}未提供可核实记录；来源及版本待核。`}</p><p>请在对应工作区选择单据并核对。</p></details>}</div></div></article>)}</div>
+      <div className="mes-chat-compose"><div className="mes-chat-shortcuts"><button type="button" aria-expanded={mentionOpen} onClick={()=>setMentionOpen(!mentionOpen)}>@ 选择成员</button><button type="button" onClick={()=>setText(group==='finance'?'@MES助理 退款了吗？':group==='engineering'?'@MES助理 图纸版本是什么？':'@MES助理 ')}>@MES助理</button>{group==='engineering'&&<button type="button" onClick={()=>setText('@张工 机械制图完成了吗')}>@张工</button>}</div>{mentionOpen&&<div className="mes-chat-mention" role="group" aria-label="选择当前群成员">{mentionMembers.map(member=><button key={member} type="button" onClick={()=>insertMention(member)}>{member}</button>)}{mentionMembers.length===0&&<p role="status">当前群没有匹配的成员</p>}</div>}<label htmlFor="mes-chat-input">输入消息</label><textarea id="mes-chat-input" rows="3" value={text} onChange={event=>{const value=event.target.value;setText(value);setMentionOpen(/@[^\s@]*$/.test(value));}} onKeyDown={event=>{if(event.key==='Escape'&&mentionOpen){event.stopPropagation();setMentionOpen(false);}else if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();if(mentionOpen){if(mentionMembers.length)insertMention(mentionMembers[0]);}else send();}}} placeholder="输入消息，或 @MES助理 提问"/><div className="mes-chat-actions"><small>Enter 发送 · Shift + Enter 换行 · 本地查看</small><button type="button" disabled={!text.trim()} onClick={send}>发送</button></div></div>
+    </aside>}
+  </div>;
+}

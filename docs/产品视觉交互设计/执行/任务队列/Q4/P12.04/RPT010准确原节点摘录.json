@@ -1,0 +1,284 @@
+{
+  "source": {
+    "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/reports462/22输出154列现行粒度公式类型与完整性统一合同.json",
+    "sha256": "94980c61166962bfd534f3a9c9ce814c2be241a59ff9dbf1580a275584fab243"
+  },
+  "pointer": "/reports/9",
+  "originalNode": {
+    "reportId": "RPT-010",
+    "name": "采购在途及缺价",
+    "rootTable": "purchase_order_line",
+    "grainVariants": [
+      "purchase_line"
+    ],
+    "sourceStages": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+    "sourceTables": [
+      "goods_receipt_line",
+      "purchase_commercial_revision",
+      "purchase_order_line",
+      "purchase_order_line_quantity_revision",
+      "purchase_order_line_resolution",
+      "purchase_return_line",
+      "receipt_commercial_revision",
+      "receipt_confirmation",
+      "receipt_confirmation_return_allocation",
+      "receipt_pricing_scope",
+      "receipt_source_binding"
+    ],
+    "columns": [
+      {
+        "column": "purchaseLineId",
+        "expression": "REF(purchase_order_line,purchase_order_line.id)",
+        "valueType": "typed_entity_reference",
+        "aggregation": "not_aggregatable",
+        "physicalReferences": [
+          {
+            "table": "purchase_order_line",
+            "column": "id",
+            "type": "uuid"
+          }
+        ],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "purchaseLineId",
+            "映射类别": "direct",
+            "实际字段引用": "purchase_order_line.id",
+            "计算与过滤": "租户/采购主体授权内实际行",
+            "尚缺条件": "",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      },
+      {
+        "column": "orderedQty",
+        "expression": "purchase_order_line_quantity_revision.quantity from exact current_quantity_revision_id/cut",
+        "valueType": "decimal_text_38_12",
+        "aggregation": "non_additive_across_time_or_source_overlaps",
+        "physicalReferences": [
+          {
+            "table": "purchase_order_line_quantity_revision",
+            "column": "quantity",
+            "type": "numeric(20,6)"
+          }
+        ],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "orderedQty",
+            "映射类别": "direct",
+            "实际字段引用": "purchase_order_line.quantity",
+            "计算与过滤": "所选观察版订购量",
+            "尚缺条件": "G331-08",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      },
+      {
+        "column": "netReceivedQty",
+        "expression": "SUM(receipt_confirmation.confirmed_quantity) - NET confirmed receipt_confirmation_return_allocation.quantity in same PO source/UOM",
+        "valueType": "decimal_text_38_12",
+        "aggregation": "sum_only_disjoint_complete_fact_scope",
+        "physicalReferences": [
+          {
+            "table": "receipt_confirmation",
+            "column": "confirmed_quantity",
+            "type": "numeric(20,6)"
+          },
+          {
+            "table": "receipt_confirmation_return_allocation",
+            "column": "quantity",
+            "type": "numeric(20,6)"
+          }
+        ],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "netReceivedQty",
+            "映射类别": "conditional",
+            "实际字段引用": "goods_receipt_line.received_qty;goods_receipt_line.purchase_order_line_id;goods_receipt_line.confirmation_state;goods_receipt.status;purchase_return_line.receipt_line_id;purchase_return_line.quantity;purchase_return.status",
+            "计算与过滤": "物理暂收与其商业确认只算同一收货行一次；实际返货回原收货行后聚合；报表显式选择物理接收或商业确认履行口径",
+            "尚缺条件": "G331-04；冲回/晚到需完整过账链，未发出的退货批准不扣",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      },
+      {
+        "column": "closedQty",
+        "expression": "SUM(purchase_order_line_resolution.quantity WHERE kind='close')-SUM(quantity WHERE kind='reopen')",
+        "valueType": "decimal_text_38_12",
+        "aggregation": "sum_only_disjoint_complete_fact_scope",
+        "physicalReferences": [
+          {
+            "table": "purchase_order_line_resolution",
+            "column": "quantity",
+            "type": "numeric(20,6)"
+          }
+        ],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "closedQty",
+            "映射类别": "gap",
+            "实际字段引用": "purchase_order.status",
+            "计算与过滤": "订单头closed不能推行关闭量；没有独立量证据不填订购量或0",
+            "尚缺条件": "G331-05",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      },
+      {
+        "column": "outstandingQty",
+        "expression": "orderedQty-netReceivedQty-closedQty; negative conflict anomaly, not silent0",
+        "valueType": "decimal_text_38_12",
+        "aggregation": "sum_only_disjoint_complete_fact_scope",
+        "physicalReferences": [],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "outstandingQty",
+            "映射类别": "derived",
+            "实际字段引用": "purchase_order_line.quantity",
+            "计算与过滤": "同口径订单量-净履行-已准关闭；退货是否重开按冻结政策；物理在途和商业待确认分列",
+            "尚缺条件": "G331-04/05/08，缺一则NULL",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      },
+      {
+        "column": "priceStatus",
+        "expression": "fixed complete pricing-scope coverage map: pending/partially_priced/confirmed; absent or mixed price basis UNKNOWN",
+        "valueType": "dataset_vocabulary_code",
+        "aggregation": "not_aggregatable",
+        "physicalReferences": [],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "priceStatus",
+            "映射类别": "conditional",
+            "实际字段引用": "purchase_commercial_revision.price_state;purchase_order_line.current_commercial_revision_id",
+            "计算与过滤": "当前导航须以同行复合FK取商业版；历史按冻结revision，不信旧浮动unit_price",
+            "尚缺条件": "G331-08",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      },
+      {
+        "column": "knownAmount",
+        "expression": "SUM(unique net confirmed pricing scopes valued under their exact receipt_commercial_revision price/tax/UOM/rounding); partial known subtotal diagnostic only",
+        "valueType": "decimal_text_38_12",
+        "aggregation": "sum_only_disjoint_complete_fact_scope",
+        "physicalReferences": [],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "knownAmount",
+            "映射类别": "conditional",
+            "实际字段引用": "purchase_commercial_revision.unit_price;purchase_commercial_revision.price_uom_id;purchase_commercial_revision.price_basis;purchase_commercial_revision.tax_basis;purchase_commercial_revision.rounding_policy_revision_id",
+            "计算与过滤": "只对confirmed、明确计价基数与单位换算的分量按固定舍入计算；pending为NULL；部分已知小计另标覆盖量",
+            "尚缺条件": "G331-04 分量口径与实际计价基数；不可直接主数量×计价单位价",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      },
+      {
+        "column": "currency",
+        "expression": "purchase_commercial_revision.currency_code or exact receipt price branch; mixed currencies split, not choose first",
+        "valueType": "currency_code",
+        "aggregation": "not_aggregatable",
+        "physicalReferences": [
+          {
+            "table": "purchase_commercial_revision",
+            "column": "currency_code",
+            "type": "varchar(3)"
+          }
+        ],
+        "sourceStageDefinition": "current approved quantity revision; confirmation quantities BY original PO source; confirmed returns BY source_binding/confirmation/pricing_scope; close/reopen and price coverage independently reduced; no double subtract parent scope and confirmed child, no order price for unknown receipt price",
+        "originalMapping": {
+          "path": "docs/system/新MES系统设计/全波次设计附件/U24逐栏输出/source331/五输出族三十四逻辑列实际字段映射.csv",
+          "sha256": "b4b8086c1913129799371aecb1a842a47bef5563d7c64eb6a7b624e59dc5692d",
+          "mapping": {
+            "报表ID": "RPT-010",
+            "逻辑列": "currency",
+            "映射类别": "direct",
+            "实际字段引用": "purchase_commercial_revision.currency_code",
+            "计算与过滤": "随已选商业版；不同币种分组，不按订单头回填历史价版",
+            "尚缺条件": "",
+            "效力": "候选读取设计；不新增业务事实"
+          },
+          "historicalOnly": true
+        },
+        "unknownRule": "missing source/whole parent/reversal/original codec/unit/permission/overlap => unknown/incomplete, never0; documented different grain => NA",
+        "selectedColumnPermission": "selectedColumns exactly cells keys; required currency/UOM/rounding and source completeness cannot be hidden away while retaining a formal numeric total"
+      }
+    ],
+    "mainSchema": "urn:mrpmes:reports462:RPT-010.main",
+    "formalPredicate": "complete exact authorized source/parent/ledger/native codec at frozen cut, selected dataset/version/parameters/renderer/template all pinned; required unknown => no formal total",
+    "runtimeExecuted": false,
+    "sourceBodyUri": "urn:mrpmes:reports462:source#/$defs/RPT-010",
+    "parametersUri": "urn:mrpmes:reports462:parameters#/$defs/RPT-010",
+    "dataPartUri": "urn:mrpmes:reports462:data.part#/$defs/RPT-010",
+    "joinProgramIds": [
+      "R462-7cd21a500084b1167591",
+      "R462-f43ba63235deaec8413b",
+      "R462-ae16ef2c9e9d36dcfdfc",
+      "R462-c17f155881f1825d800f",
+      "R462-7dff7d214d87f53e55a3",
+      "R462-67e0a27e2be5b62c915d",
+      "R462-182e0c81bc005cc0d821"
+    ],
+    "companionSections": [
+      "purchase_return",
+      "receipt",
+      "receipt_price"
+    ],
+    "privateRowIdentityRule": "opaque snapshot-local rowKey derived by fixed contract over full actual grain; mapping stored privately; neither hidden UUID nor sourceGraph grants download",
+    "datasetAdoption": "new immutable Dataset revision; actual parameter query/schema revision and parent350 digest binding; no synthetic UUID/signature/bootstrap authority",
+    "allJoinProgramsCompiled": true,
+    "companionParentBindings": [],
+    "allCompanionPhysicalColumnsChecked": true,
+    "groupIndexRule": "reportCode/parentKind/tableCode tuple must match explicit parent binding; private index is sealed with snapshot and forbidden to ordinary download; it conveys no permission"
+  }
+}

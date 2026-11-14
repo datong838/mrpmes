@@ -1,0 +1,138 @@
+{
+  "status": "proposal_only_not_issued_not_implemented",
+  "edition": "aux-return-native-budget-link.local.1",
+  "noChanges": [
+    "原467/161不改",
+    "原lineage.1/common.1/历史首红/冻包不改",
+    "正式sourceUsed仍NULL、native/SQL/IAM/normal/治理皆false"
+  ],
+  "minimalDesign": [
+    "新增lineage.2候选，保留原物理/credit/core/journal归约；显式新增reservationBasis，reservations换为新nativeReservationObservation wrapper；旧lineage.1仍按原reader执行并保持四NULL欠源，不偷偷fallback。",
+    "原native-reservation-budget.candidate只是早期未发行提案：无实际read/replay/current-balance完整绑定，不能当已存在producer复用。优先直接消费已登记的9个live native Schema与current inspect结果，不再自创一份budget汇总通行证。",
+    "新增且实际登记return-reservation-basis.1与native-portion-origin.1（下列精确字段）；二者是链接原件，不提供pass/qualified自报，不代替live native current inspector。由同owner真实observer产生，不能让B caller提交。",
+    "物理归约和预约校核拆两阶段：先用真实core/credit/完整typed流水形成physical-only份额头；Native readPhysicalOrigins可消费这个真实hold物理头；再以真实native预算结果完成Lineage预约归属。避免Lineage→Native→Lineage循环签发。"
+  ],
+  "proposedUris": {
+    "lineage": "urn:mrpmes:local:aux-return-native-candidate:lineage.2",
+    "basis": "urn:mrpmes:local:aux-return-native-budget-link:reservation-basis.1",
+    "origin": "urn:mrpmes:local:aux-return-native-budget-link:portion-origin.1"
+  },
+  "newFieldContracts": {
+    "reservationBasis": {
+      "type": "typed registered record(reference,registeredSchemaUri,bytes,body), exact basis URI; not generic JSON",
+      "bodyRequired": {
+        "schemaVersion": "aux-return-native-budget-link.local.1",
+        "documentKind": "return_native_reservation_basis",
+        "ownerId": "UUID",
+        "tenantId": "UUID",
+        "readViewId": "UUID",
+        "bucketIdentity": "原hold完整自然桶",
+        "currentParent": "完整161 inventory_balance原行",
+        "sourceFrame": "当前实际owner frame integer",
+        "purposeEpoch": "当前用途代次integer",
+        "readerEnvironment": "ownerId/tenantId/actorId/readEpoch/readAllowed=true；两个样本与末闸一致",
+        "nativeBusinessEpoch": "actual native balanceQuery.payload.epoch，不等同reader epoch",
+        "balanceQuery": "实际native balanceQuery.1 typed registered record",
+        "physicalHead": "真实hold物理归约头typed registered record；不是现available physical.head.2冒牌",
+        "physicalSourceDigest": "actual native balanceQuery所绑定的完整同帧hold物量返回digest",
+        "reservationUniverseDigest": "实际完整仓储当前预约全集digest，与query及current inspect一致",
+        "reservationUniverseCoverage": "必须complete",
+        "nativeSemanticDigest": "只能取当前私有inspectBalance结果的semanticDigest并实际比对",
+        "originMappings": "完整portion-origin.1 typed原件数组",
+        "boundaries": "全部false"
+      }
+    },
+    "nativeReservationObservation": {
+      "reservation": "原完整17列raw，native四NULL保原",
+      "nativeObservation": "实际native observation.1 typed registered record",
+      "nativeRaw": "实际native raw.1 typed registered record",
+      "genesis": "实际native genesis.1 typed registered record",
+      "eventQuery": "实际native query.1 typed registered record；page/event全链reader可取",
+      "heldIntervals": "精确origin/start/end，必须逐字等current inspect及replay结果，不相信wrapper",
+      "portionIntersections": "每项portionId+originDocument+nativeOriginRef+start/end+remainingReservedNative，必须从真实映射与held交集独立重算；不作为权源"
+    },
+    "portionOrigin": {
+      "schemaVersion": "aux-return-native-budget-link.local.1",
+      "documentKind": "native_return_portion_origin",
+      "ownerId": "UUID",
+      "tenantId": "UUID",
+      "bucketIdentity": "完整hold自然桶",
+      "portionId": "与Lineage物理归约同一稳定键",
+      "originKind": "opening | aux_return_credit | other_actual_credit",
+      "originDocument": "必须等物理归约实际opening/credit/evidence引用",
+      "actualReturnId": "真实return实体ID或NULL",
+      "nativeOriginReference": "真实hold物量producer输出的区间origin引用",
+      "originalInterval": "start/end精确Decimal6，正宽度",
+      "originalNative": "宽度等真实原份额；return必须等core.quantity",
+      "originPhysicalLine": "原credit实际txnId+lineId+createdAt（opening可NULL，须另有真实baseline原件）",
+      "originPhysicalRecord": "实际typed physical record原件引用",
+      "originParentBefore": "真实NULL或CAS",
+      "originParentAfter": "真实CAS",
+      "observerProgramRevision": "真实callable登记原件",
+      "boundaries": "全部false"
+    }
+  },
+  "readerDispatch": [
+    "增加独立封闭URI映射，ReturnOriginalStore仅读其原registered records；native9 URI必须转同owner native.readOriginal，physical hold URI必须转未来真实hold producer.readOriginal，link2 URI读实际新registry。不得按reference携带任意schemaUri任意派发。",
+    "扩Lineage registered时必须按准确native/hold schema解码并各自验证边界，不能继续uri.slice(URI.length,-2)假设所有源都在旧9候选SCHEMAS。固定manifest/pins与schemaRevisionId，错误namespace拒。",
+    "新增私有options.readNativeBalanceCurrent(balanceQueryRef)、readNativeObservationCurrent(observationRef)、readHoldPhysicalCurrent(balanceId)、readCurrentReservationUniverse(bucket)和readCurrentEnvironment/readPurposeEpoch，由真实owner安装；report本身不注入caller pass。",
+    "先读完整两样本：hold物理头+当前parent+实际仓储预约全集+native epoch/heads+当前inspectBalance；逐条replayAuxNativeReservation({observation,readOriginal})，再同current native.inspect比raw/held/head/epoch/环境依赖；末尾第三次纯读闸核完整同帧，期间actor/readEpoch ABA一律本次incomplete。",
+    "未来合法换reader可显式重采样新的native观察；同语义/purpose及实际物理头不变可作新当前核，历史creatorEnv不改；禁止把旧ready字符串或旧query用于本次许可。"
+  ],
+  "proofRules": [
+    "全集合必须等完整current warehouse reservation universe（包括本book外原行）；rowCount/唯一id/rawRows/observations/setDigest/内部epoch/完整页offset-next-count均精确；missing不是[]，unknown不是0。",
+    "Native raw必须通过161全部CHECK桥验证，sales_order_line/work_operation XOR保留；四NULL时released/held仅从完整genesis+events/current inspect来，不从raw减出0。外父未知或qualifiedHeldNative NULL不得授traceable/resolve。",
+    "held intervals必须按完整DocRef身份(origin id/schemaRevision/digest全等)与同parent/lot/uom/物权/hold桶的真实originMapping求交。每个held片段必须被且仅被一个当前物理原份额覆盖；重叠、重复、跨父、映射欠页、部分无归属都incomplete。",
+    "按BigInt Decimal6归约；每条reservation intersection和==current heldNative，所有预约交集不能重用同一份额，逐portion reserved<=physical remaining，全体reserved==inspectBalance真实held，不能只看selected return。",
+    "原return份额只按其真实creditAttribution/core/line原件身份收集，不按parent.quantity减其它总量猜。wholeOriginal5完整remaining5且其reserved0才可traceable；总12或其它origin补足不改变规则。",
+    "无预约只能由实际完整仓储全集+实际native balanceQuery(current)证明真空；非空但完整qualified budget0也须完整原证重放和source归属。禁止空caller数组、无页、未接hold物量reader充0。"
+  ],
+  "criticalMissingProducer": [
+    "现live Physical parentShape.stock_status=available，data txn_kind issue/quantity_delta负，只有initial opening与debit；不能读hold返还桶，也不能发return正credit origin；不可改status字段或借厂内available原件充桥。",
+    "需要真实hold physical-only producer：实际return posted typed credit/原core/creditAttribution/当前parent与全后继流水+独立opening物证。可从Lineage现75-133物理归约提取受当前private reader约束的阶段，但它目前不是已交live Native physical port。",
+    "旧Lineage sourceAllocations/nativePortionWitnesses只有每portion签名数量，未记录debit精确区间坐标。一般后继不能凭remaining总量虚构[0,remaining)；若要保留有预约间隙后的精确native区间，须在实际后继登记时记录真实区间选择/归属原证，旧缺页链保持incomplete。",
+    "首个可实施具名正控：未经移动的独立opening7与真实return5分别拥有独立真实origin，原5映射自真实credit，完整预约真空/实际qualified0。若只机械合成，可明示非canonical真实owner，不冒主任务可执行。"
+  ],
+  "acceptanceCases": [
+    {
+      "name": "opening7 + originalReturn5, full actual empty universe",
+      "expect": "current物理完整+hold producer/native query均真实时traceable，whole/remaining5 reserved0；目前producer未交则incomplete"
+    },
+    {
+      "name": "opening7 reserved2, originalReturn5 untouched",
+      "expect": "仅真实qualified native held映射到opening后return reserved0；无真实外父/映射则incomplete"
+    },
+    {
+      "name": "original5 moved2 but total remains>=5 with opening",
+      "expect": "incomplete，原remaining3不能用opening补"
+    },
+    {
+      "name": "reservation intersects original5 by1",
+      "expect": "incomplete，原reserved1"
+    },
+    {
+      "name": "true nonempty complete zero-held budget",
+      "expect": "只有完整qualified current/replay0可过，raw releasedNULL不自行补0"
+    },
+    {
+      "name": "missing universe/query/page/native observation/hold origin",
+      "expect": "incomplete，不填[]"
+    },
+    {
+      "name": "equal totals wrong origin, crossparent, duplicate mapping/held",
+      "expect": "incomplete"
+    },
+    {
+      "name": "reader ABA during collect or last original read",
+      "expect": "incomplete，历史原件不改，不回退ACL"
+    },
+    {
+      "name": "current parent/journal/raw/native head changed after report",
+      "expect": "旧report仅历史；不得直接resolve"
+    },
+    {
+      "name": "old Lineage.1 native all4NULL",
+      "expect": "保原incomplete，不改冻结包"
+    }
+  ]
+}

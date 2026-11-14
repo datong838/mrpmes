@@ -19,7 +19,7 @@ export const route = [
   { title: "准备并开立检验", who: "检验准备交获权开立岗", before: "真实site/lot、用途与明确正式planRevision；草稿不冒正式任务。", done: "openInspection物化inspection及行映射，固定采用版本。", boundary: "开立不自动采样/测量/判定/放行；unknown保原key核结果。" },
   { title: "带固定版交采样", who: "待检任务交QLT-02", before: "原任务/固定标准/来源义务/方法状态/当前缺项及回执。", done: "后续按固定版与当时事实采样测量，原历史不覆盖。", boundary: "新发布不回写旧检验；方法今天停用不抹过去事实，新动作另核当前准入。" }
 ];
-const forms = { plan: { lower: "0.90", sampleSize: "1", method: "baseline", reason: "保留客户与内部两个来源，按已准解析政策核适用；不取最宽松值。" }, inspection: { plan: "new", purpose: "final", inspector: "陈工", scheduledAt: "2026-10-26T14:00:00+08:00" }, method: { name: "无损尺寸采样法（演示）", destructive: false, sharingAllowed: false, sop: "DEMO-SOP-v4" }, availability: { action: "suspend", reason: "仪器关联校准资料待核，暂停新用途；历史按原发生证据读取。" }, characteristic: { name: "壁厚（演示）", code: "DEMO-WALL", testMethod: "受控尺寸测量 SOP-v4" } };
+const forms = { plan: { lower: "0.90", sampleSize: "1", method: "baseline", reason: "保留客户与内部两个来源，按已准解析政策核适用；不取最宽松值。" }, inspection: { plan: "new", purpose: "final", inspector: "陈工", scheduledAt: "2026-10-26T14:00:00+08:00" }, method: { name: "无损尺寸采样法", destructive: false, sharingAllowed: false, sop: "SOP-2026-v4" }, availability: { action: "suspend", reason: "仪器关联校准资料待核，暂停新用途；历史按原发生证据读取。" }, characteristic: { name: "壁厚", code: "WALL-2026", testMethod: "受控尺寸测量 SOP-v4" } };
 function makeCase(id) {
   const resources = Object.fromEntries(resourceDefinitions.map((r) => [r.id, { form: { ...forms[r.id] }, draft: null, publications: [] }]));
   if (id === "unknown") {
@@ -71,7 +71,7 @@ export function issue(c, key, kind) {
   if (kind === "query") return c.unknown ? "" : "当前无原开立未知。";
   if (key === "inspection" && c.unknown) return "保留同一原开立输入/key，只查原结果，不能改草稿另发。";
   const requiredRole = key === "characteristic" ? "dictionary" : kind === "publish" ? "reviewer" : "compiler";
-  if (c.role !== requiredRole) return `请由${roles.find((r2) => r2.id === requiredRole).name}演示视图办理；视图不授真实权限。`;
+  if (c.role !== requiredRole) return `请由${roles.find((r2) => r2.id === requiredRole).name}核对视图办理；视图不授真实权限。`;
   if (r.draft?.converted) return "本草稿已正式采用，不能覆盖；本包不另造新草稿周期。";
   if (kind === "create" && r.draft) return "已有本草稿，使用修订并保原版本。";
   if (kind === "revise" && !r.draft) return "先登记本草稿。";

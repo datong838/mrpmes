@@ -1,0 +1,6 @@
+import React,{useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {ParameterProfilesView} from '../../交互原型/src/domains/parameterProfiles/ParameterProfilesWorkspace.jsx';
+import {initialProfileState,profileReducer} from '../../交互原型/src/domains/parameterProfiles/profileModel.js';
+function App(){const [state,setState]=useState(initialProfileState);const dispatch=a=>setState(s=>profileReducer(s,a));return <><nav aria-label="核查状态"><button onClick={()=>dispatch({type:'select',id:'create'})}>核查草稿</button><button onClick={()=>dispatch({type:'select',id:'partial'})}>核查待审核</button><button onClick={()=>dispatch({type:'select',id:'unknown'})}>核查原结果未知</button><button onClick={()=>dispatch({type:'select',id:'expired'})}>核查已到期</button><button onClick={()=>dispatch({type:'select',id:'revoked'})}>核查发布撤权</button><button onClick={()=>setState(()=>{let s=initialProfileState();for(const a of [{type:'read'},{type:'open'},{type:'ack',value:true},{type:'submit'},{type:'read'},{type:'submitReview'},{type:'role',role:'processReviewer'},{type:'read'},{type:'reviewStep',decision:'return',comment:'请修正清单'}])s=profileReducer(s,a);return s;})}>核查审核退回</button></nav><ParameterProfilesView state={state} dispatch={dispatch}/></>};
+createRoot(document.getElementById('root')).render(<App/>);

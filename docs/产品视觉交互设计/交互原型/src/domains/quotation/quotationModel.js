@@ -80,7 +80,7 @@ export function lineContent(f) {
 export function businessError(c, key) {
   if (!actions[key]) return "未知动作。";
   if (c.unknown) return "原发布回执UNKNOWN，只查原key，不换价或换key重发。";
-  if (c.role !== actions[key][2]) return "当前演示责任不办此动作；实际岗位、对象、字段用途仍由服务准入。";
+  if (c.role !== actions[key][2]) return "当前页面责任不办此动作；实际岗位、对象、字段用途仍由服务准入。";
   if (!c.sourceComplete) return "完整scope/capacity/全部接受反向与计费释放来源未齐，未知不补0。";
   if (!c.read || c.confirmation !== key) return "先核本轮完整来源并理解本步实际效力，查阅不生成批准。";
   const f = c.form, t = tasks.find((t2) => t2.id === c.id);

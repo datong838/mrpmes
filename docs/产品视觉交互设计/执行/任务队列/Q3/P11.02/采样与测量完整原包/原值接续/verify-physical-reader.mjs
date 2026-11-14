@@ -1,0 +1,34 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import * as Reader from './measurementPhysicalReader.mjs';
+import * as Root from '../离线候选/本地测量工作单元3/physicalMeasurementUnit.mjs';
+import {actualUnknownOutcomePrefix} from '../离线候选/独立测量事务角色复核/actual-reconcile历史原件接合/actualUnknownOutcomePrefix.mjs';
+const root=new URL('./实际物理reader-01/',import.meta.url);fs.mkdirSync(root,{recursive:true});
+const pins=()=>['./measurementPhysicalReader.mjs','../离线候选/本地测量工作单元3/physicalMeasurementUnit.mjs'].map(p=>({path:p,sha256:createHash('sha256').update(fs.readFileSync(new URL(p,import.meta.url))).digest('hex')}));
+const result={scope:'fresh actual Root birth/reserve/start/unknown outcome to read-only original-value physical context; not raw-value/result submission',startPins:pins(),checks:[],passed:false};
+const save=()=>fs.writeFileSync(new URL('result.json',root),JSON.stringify(result,null,2)+'\n');
+const check=(name,run)=>{run();result.checks.push(name);save();};
+try{
+ const p=await actualUnknownOutcomePrefix({onProgress:progress=>{result.phase=progress.stage;save();console.log(JSON.stringify(progress));}});
+ const before=Root.inspectLocalPhysicalBirthUnit(p.controller);
+ const reader=Reader.createMeasurementPhysicalReader(p.state,p.birthKey);
+ const frame=Reader.readMeasurementPhysicalContext(reader);
+ check('same genuine current root, five members and all seven uses',()=>{assert.equal(frame.attemptId,p.state.aggregate.attempt.id);assert.equal(frame.facts.length,5);assert.equal(frame.facts.flatMap(f=>f.coverage).length,7);});
+ check('three known members eligible, two identity/effect unknown stay blocked',()=>{assert.equal(frame.facts.filter(f=>f.physicalSourceEligible).length,3);assert.equal(frame.allPhysicalSourcesEligible,false);});
+ check('no values, calibration/measurer qualification or result admission fabricated',()=>{assert.equal(frame.valueReceptionProven,false);assert.equal(frame.methodAndCalibrationAdmissionProven,false);assert.equal(frame.actualMeasurerQualificationProven,false);assert.equal(frame.resultSetSubmitted,false);});
+ check('actual frame verifies; JSON archive cannot become a current frame',()=>{assert.equal(Reader.verifyMeasurementPhysicalContext(reader,frame),frame);assert.throws(()=>Reader.verifyMeasurementPhysicalContext(reader,JSON.parse(JSON.stringify(frame))));});
+ const other=Reader.createMeasurementPhysicalReader(p.state,p.birthKey);
+ check('same root different reader does not adopt another frame',()=>assert.throws(()=>Reader.verifyMeasurementPhysicalContext(other,frame)));
+ check('forged owner cannot create reader',()=>assert.throws(()=>Reader.createMeasurementPhysicalReader({owner:{}},p.birthKey)));
+ let state=Root.localPhysicalBirthReducer(Root.localPhysicalBirthView(p.state),{type:'set',key:'mode',value:'revoked'});
+ check('read withdrawal denies old frame and new reading',()=>{assert.throws(()=>Reader.verifyMeasurementPhysicalContext(reader,frame));assert.throws(()=>Reader.readMeasurementPhysicalContext(reader));});
+ state=Root.localPhysicalBirthReducer(state,{type:'restoreRead'});
+ check('read restoration does not revive old frame',()=>assert.throws(()=>Reader.verifyMeasurementPhysicalContext(reader,frame)));
+ const restored=Reader.readMeasurementPhysicalContext(reader);
+ check('explicit fresh reading restores physical context only',()=>{Reader.verifyMeasurementPhysicalContext(reader,restored);assert.equal(restored.worldRevision,4);assert.equal(restored.valueReceptionProven,false);});
+ check('reader and qualification changes do not write business world',()=>assert.deepEqual(Root.inspectLocalPhysicalBirthUnit(p.controller),before));
+ fs.writeFileSync(new URL('physical-context.json',root),JSON.stringify(restored,null,2)+'\n');
+ result.passed=true;result.phase='finished';
+}catch(error){result.error={message:String(error),stack:error.stack};process.exitCode=1;}
+result.endPins=pins();result.sourceStable=JSON.stringify(result.startPins)===JSON.stringify(result.endPins);save();console.log(JSON.stringify({passed:result.passed,checks:result.checks.length,sourceStable:result.sourceStable,error:result.error?.message}));

@@ -1,0 +1,14 @@
+from pathlib import Path
+import json,hashlib,uuid,sys
+from jsonschema import Draft202012Validator
+here=Path(__file__).resolve().parent;repo=next(p for p in here.parents if (p/'AGENTS.md').is_file() and (p/'docs').is_dir());source=Path(sys.argv[1]) if len(sys.argv)>1 else here/'governance-policy-source-a8acf238-8eea-4d10-970a-448da694454e.json';w=json.loads(source.read_text());assert w['failure'] is None
+observation=w['artifacts']['two actual independent policy original/schema/control/revision parents and bare canonical SHA256 agree'];policies=observation['policies'];checks=[]
+for p in policies:
+ code={'validation_policy':'validation-policy','approval_workflow':'approval-workflow'}[p['role']];original=repo/'docs/产品视觉交互设计/执行/任务队列/Q1/模块5/P21.05-采购core治理/政策与checker候选';body=json.loads(p['bodyBytes']);schema=json.loads(p['schemaRegistration']['schemaDocumentBytes']);Draft202012Validator.check_schema(schema);errors=list(Draft202012Validator(schema).iter_errors(body));assert not errors,[e.message for e in errors]
+ assert body==json.loads((original/(code+'.body.json')).read_text());assert schema==json.loads((original/(code+'.schema.json')).read_text());checks.append({'name':p['role']+' actual registered schema and original body independently pass2020-12 and equal original source','passed':True})
+ assert hashlib.sha256(p['bodyBytes'].encode()).hexdigest()==p['original']['contentDigest']==p['revision']['bodyDigest'];assert hashlib.sha256(p['schemaRegistration']['schemaDocumentBytes'].encode()).hexdigest()==p['schemaRegistration']['schemaDigest'];checks.append({'name':p['role']+' independent SHA256 of exact actual original/schema bytes','passed':True})
+ assert p['original']['contentSchemaRevisionId']==p['schemaRegistration']['id']==p['revision']['schemaRevisionId'];assert p['control']['currentRevisionId']==p['revision']['id'];assert p['revision']['controlId']==p['control']['id'];assert p['revision']['documentRevisionId']==p['original']['id'];checks.append({'name':p['role']+' actual registration/control/revision/original parents match','passed':True})
+assert len(policies)==2 and policies[0]['original']['id']!=policies[1]['original']['id'];assert observation['checkerExecutionAuthoritySatisfied'] is False and observation['reportAuthorized'] is False and observation['approvalAuthorized'] is False
+out=here/('governance-policy-standard-'+str(uuid.uuid4())+'.json')
+with out.open('x') as f:json.dump({'engine':'jsonschema Draft202012Validator','sourceEvidence':str(source),'sourceSHA256':hashlib.sha256(source.read_bytes()).hexdigest(),'sourcePins':w['sourcePins'],'checks':checks,'scope':'two actual LOCAL policy/schema originals and exact parents; not native publication/checker permission/report qualification'},f,ensure_ascii=False,indent=2)
+print(json.dumps({'checks':len(checks),'output':str(out)},ensure_ascii=False))

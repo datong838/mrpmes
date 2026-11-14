@@ -1,0 +1,2294 @@
+{
+  "payroll_run": {
+    "name": "payroll_run",
+    "domain": "财务人事",
+    "title": "工资批次",
+    "grain": "一个期间一次工资版本",
+    "legacy_tables": [
+      "salaryData",
+      "salaryCatalog"
+    ],
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "稳定技术主键",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "所属企业/租户",
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "创建时间",
+        "ref": ""
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": "CURRENT_TIMESTAMP",
+        "description": "最近更新时间；不可变记录不更新",
+        "ref": ""
+      },
+      {
+        "name": "row_version",
+        "type": "bigint",
+        "nullable": false,
+        "default_sql": "1",
+        "description": "并发版本，修改时加一",
+        "ref": ""
+      },
+      {
+        "name": "period_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "期间",
+        "ref": "accounting_period"
+      },
+      {
+        "name": "run_no",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "批次号",
+        "ref": ""
+      },
+      {
+        "name": "revision_no",
+        "type": "integer",
+        "nullable": false,
+        "default_sql": "1",
+        "description": "版本号",
+        "ref": ""
+      },
+      {
+        "name": "currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "币种；币种由批准企业政策/业务输入给出，无写死默认",
+        "ref": ""
+      },
+      {
+        "name": "status",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": "'draft'",
+        "description": "draft/calculated/reviewed/approved/posted",
+        "ref": ""
+      },
+      {
+        "name": "approved_by",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "批准人",
+        "ref": "user_account"
+      },
+      {
+        "name": "journal_entry_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "工资凭证",
+        "ref": "journal_entry"
+      },
+      {
+        "name": "legal_entity_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "",
+        "default_sql": null,
+        "ref": "legal_entity"
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "period_id",
+        "run_no",
+        "revision_no"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "legal_entity_id",
+        "currency_code"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "legal_entity_id"
+      ]
+    ],
+    "rules": "批准后冻结；重新算薪新版本，不能覆写已发工资。",
+    "indexes": [
+      [
+        "tenant_id",
+        "approved_by"
+      ],
+      [
+        "tenant_id",
+        "journal_entry_id"
+      ]
+    ],
+    "nulls_not_distinct_uniques": [],
+    "check_constraints": [
+      {
+        "columns": [
+          "row_version"
+        ],
+        "expression": "row_version >= 1",
+        "meaning": "并发版本正数"
+      },
+      {
+        "columns": [
+          "revision_no"
+        ],
+        "expression": "revision_no > 0",
+        "meaning": "序号正数"
+      },
+      {
+        "columns": [
+          "status"
+        ],
+        "expression": "status IN ('draft', 'calculated', 'reviewed', 'approved', 'posted')",
+        "meaning": "受限状态或类别值"
+      }
+    ],
+    "partial_unique_indexes": [],
+    "origin": "v0.3",
+    "record_kind": "业务单据或关系",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "period_id"
+        ],
+        "target": "accounting_period",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "approved_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "journal_entry_id"
+        ],
+        "target": "journal_entry",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "legal_entity_id"
+        ],
+        "target": "legal_entity",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ],
+    "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+    "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null
+  },
+  "payroll_employee_statement": {
+    "name": "payroll_employee_statement",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "服务分配的真实全时间身份",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "可信业务租户",
+        "default_sql": null,
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "description": "登记时刻，不代业务发生时刻",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "created_by",
+        "type": "uuid",
+        "nullable": false,
+        "description": "实际具名登记主体",
+        "default_sql": null,
+        "ref": "user_account"
+      },
+      {
+        "name": "effective_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "description": "本事实实际效力时刻，非随意回填创建时刻",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "command_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "实际执行命令固定修订",
+        "default_sql": null,
+        "ref": "contract_command_revision"
+      },
+      {
+        "name": "receipt_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "本次原完成回执",
+        "default_sql": null,
+        "ref": "command_receipt"
+      },
+      {
+        "name": "policy_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "有企业可变政策时必需；确证产品固定合同分支才可无",
+        "default_sql": null,
+        "ref": "business_rule_revision"
+      },
+      {
+        "name": "approval_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "原目的/范围要求批准时必需，批准不代应用",
+        "default_sql": null,
+        "ref": "approval_instance"
+      },
+      {
+        "name": "evidence_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "原实际固定证据文件",
+        "default_sql": null,
+        "ref": "document_revision"
+      },
+      {
+        "name": "run_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_run"
+      },
+      {
+        "name": "employee_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "employee"
+      },
+      {
+        "name": "legal_entity_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "legal_entity"
+      },
+      {
+        "name": "currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "liability_period_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "accounting_period"
+      },
+      {
+        "name": "statement_mode",
+        "type": "varchar(16)",
+        "nullable": false,
+        "description": "original/replacement/adjustment",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "liability_root_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_employee_statement"
+      },
+      {
+        "name": "previous_statement_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_employee_statement"
+      },
+      {
+        "name": "baseline_statement_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_employee_statement"
+      },
+      {
+        "name": "additions_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "deductions_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "not_net_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "net_payable_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "source_schema_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "contract_schema_revision"
+      },
+      {
+        "name": "source_document_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "document_revision"
+      },
+      {
+        "name": "source_digest",
+        "type": "varchar(64)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "statement_protocol",
+        "type": "varchar(32)",
+        "nullable": true,
+        "default_sql": null,
+        "description": "NULL旧解释；payroll_native.2须完整真实basis及来源",
+        "ref": ""
+      },
+      {
+        "name": "native_basis_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "现代本次trigger实际basis，非文档UUID",
+        "ref": ""
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "run_id",
+        "employee_id"
+      ],
+      [
+        "tenant_id",
+        "employee_id",
+        "legal_entity_id",
+        "currency_code",
+        "liability_period_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "employee_id",
+        "legal_entity_id",
+        "currency_code",
+        "liability_period_id",
+        "liability_root_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "run_id",
+        "employee_id"
+      ],
+      [
+        "tenant_id",
+        "employee_id",
+        "legal_entity_id",
+        "currency_code",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "native_basis_id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "run_id",
+        "employee_id",
+        "liability_root_id"
+      ]
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "created_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "command_revision_id"
+        ],
+        "target": "contract_command_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id"
+        ],
+        "target": "command_receipt",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "policy_revision_id"
+        ],
+        "target": "business_rule_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "approval_id"
+        ],
+        "target": "approval_instance",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "evidence_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "target": "command_receipt_snapshot",
+        "target_columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "run_id"
+        ],
+        "target": "payroll_run",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id"
+        ],
+        "target": "employee",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "legal_entity_id"
+        ],
+        "target": "legal_entity",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "liability_period_id"
+        ],
+        "target": "accounting_period",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "source_schema_revision_id"
+        ],
+        "target": "contract_schema_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "source_document_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "run_id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        "target": "payroll_run",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "legal_entity_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code",
+          "liability_period_id",
+          "liability_root_id"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code",
+          "liability_period_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code",
+          "liability_period_id",
+          "liability_root_id",
+          "previous_statement_id"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code",
+          "liability_period_id",
+          "liability_root_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code",
+          "liability_period_id",
+          "liability_root_id",
+          "baseline_statement_id"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "employee_id",
+          "legal_entity_id",
+          "currency_code",
+          "liability_period_id",
+          "liability_root_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "id",
+          "native_basis_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "target": "payroll_liability_basis",
+        "target_columns": [
+          "tenant_id",
+          "trigger_statement_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "expression": "net_payable_amount=additions_amount-deductions_amount",
+        "meaning": "非净项不进入员工净应付；金额符号按固定项目定义"
+      },
+      {
+        "expression": "(statement_mode='original' AND liability_root_id=id AND previous_statement_id IS NULL AND baseline_statement_id IS NULL) OR (statement_mode='replacement' AND liability_root_id<>id AND previous_statement_id IS NOT NULL AND baseline_statement_id IS NULL) OR (statement_mode='adjustment' AND liability_root_id<>id AND previous_statement_id IS NULL AND baseline_statement_id IS NOT NULL)",
+        "meaning": "原责任根自引用真实本行；替代不叠旧本金，调整只自身delta"
+      },
+      {
+        "expression": "currency_code ~ '^[A-Z]{3}$'",
+        "meaning": "形式校验不等企业启用币种许可"
+      },
+      {
+        "expression": "source_digest IS NULL OR source_digest ~ '^[0-9a-f]{64}$'",
+        "meaning": "固定规范摘要"
+      },
+      {
+        "expression": "previous_statement_id IS NULL OR previous_statement_id<>id",
+        "meaning": "原前版/反向不可自指；多步环另守卫"
+      },
+      {
+        "expression": "baseline_statement_id IS NULL OR baseline_statement_id<>id",
+        "meaning": "原前版/反向不可自指；多步环另守卫"
+      },
+      {
+        "expression": "(statement_protocol IS NULL AND native_basis_id IS NULL) OR (statement_protocol IS NOT NULL AND statement_protocol='payroll_native.2' AND native_basis_id IS NOT NULL AND policy_revision_id IS NOT NULL AND approval_id IS NOT NULL)",
+        "meaning": "现代原生statement与真实basis/政策/批准齐，旧原字节不补假基准"
+      },
+      {
+        "expression": "statement_protocol IS NULL OR (additions_amount<>'NaN'::numeric AND deductions_amount<>'NaN'::numeric AND not_net_amount<>'NaN'::numeric AND net_payable_amount<>'NaN'::numeric)",
+        "meaning": "现代工资分项与净量有限，signed规则按固定组件定义"
+      }
+    ],
+    "partition": null,
+    "mutation_policy": "不可变已提交事实；仅通过真实反向/新修订解释历史",
+    "domain": "财务经营计量",
+    "title": "员工工资责任单",
+    "grain": "一员工一责任范围的原始、替代或调整单",
+    "origin": "U21-working.100 / MEM-0230",
+    "indexes": [],
+    "partial_unique_indexes": [
+      {
+        "columns": [
+          "tenant_id",
+          "previous_statement_id"
+        ],
+        "predicate": "statement_mode='replacement'"
+      }
+    ],
+    "nulls_not_distinct_uniques": [],
+    "legacy_tables": [],
+    "record_kind": "独立新MES来源实体",
+    "rules": "遵循337/342/343及原精确版本；不因注册而授予执行权 payroll_native.2不可变statement与真实basis触发同父；责任本金/有效调整集合由basis固定，不对历史金额覆写。",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "physical_scope": "租户业务分片",
+    "routing_unit": "tenant_id",
+    "partition_status": "普通表；created_at为登记时间，不代表业务生效时间",
+    "deletion_policy": "历史引用保留，禁止级联删除真实事实"
+  },
+  "payroll_statement_line": {
+    "name": "payroll_statement_line",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "服务分配的真实全时间身份",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "可信业务租户",
+        "default_sql": null,
+        "ref": "tenant"
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "description": "登记时刻，不代业务发生时刻",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "created_by",
+        "type": "uuid",
+        "nullable": false,
+        "description": "实际具名登记主体",
+        "default_sql": null,
+        "ref": "user_account"
+      },
+      {
+        "name": "effective_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "description": "本事实实际效力时刻，非随意回填创建时刻",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "command_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "实际执行命令固定修订",
+        "default_sql": null,
+        "ref": "contract_command_revision"
+      },
+      {
+        "name": "receipt_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "本次原完成回执",
+        "default_sql": null,
+        "ref": "command_receipt"
+      },
+      {
+        "name": "policy_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "有企业可变政策时必需；确证产品固定合同分支才可无",
+        "default_sql": null,
+        "ref": "business_rule_revision"
+      },
+      {
+        "name": "approval_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "原目的/范围要求批准时必需，批准不代应用",
+        "default_sql": null,
+        "ref": "approval_instance"
+      },
+      {
+        "name": "evidence_revision_id",
+        "type": "uuid",
+        "nullable": true,
+        "description": "原实际固定证据文件",
+        "default_sql": null,
+        "ref": "document_revision"
+      },
+      {
+        "name": "statement_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_employee_statement"
+      },
+      {
+        "name": "run_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_run"
+      },
+      {
+        "name": "employee_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "employee"
+      },
+      {
+        "name": "payroll_line_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_line"
+      },
+      {
+        "name": "component_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": "payroll_component_revision"
+      },
+      {
+        "name": "source_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "net_effect",
+        "type": "varchar(16)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      },
+      {
+        "name": "signed_net_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "description": "",
+        "default_sql": null,
+        "ref": ""
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "payroll_line_id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "statement_id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "statement_id",
+        "payroll_line_id",
+        "employee_id"
+      ]
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "created_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "command_revision_id"
+        ],
+        "target": "contract_command_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id"
+        ],
+        "target": "command_receipt",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "policy_revision_id"
+        ],
+        "target": "business_rule_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "approval_id"
+        ],
+        "target": "approval_instance",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "evidence_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "target": "command_receipt_snapshot",
+        "target_columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "run_id"
+        ],
+        "target": "payroll_run",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id"
+        ],
+        "target": "employee",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payroll_line_id"
+        ],
+        "target": "payroll_line",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "component_revision_id"
+        ],
+        "target": "payroll_component_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "statement_id",
+          "run_id",
+          "employee_id"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "run_id",
+          "employee_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "payroll_line_id",
+          "run_id",
+          "employee_id",
+          "component_revision_id",
+          "source_amount"
+        ],
+        "target": "payroll_line",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "run_id",
+          "employee_id",
+          "component_revision_id",
+          "amount"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "component_revision_id",
+          "net_effect"
+        ],
+        "target": "payroll_component_revision",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "net_effect"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ],
+    "check_constraints": [
+      {
+        "expression": "(net_effect='add' AND signed_net_amount=source_amount) OR (net_effect='subtract' AND signed_net_amount=-source_amount) OR (net_effect='not_net' AND signed_net_amount=0)",
+        "meaning": "原有符号工资分项按版本化净效力归约"
+      }
+    ],
+    "partition": null,
+    "mutation_policy": "不可变已提交事实；仅通过真实反向/新修订解释历史",
+    "domain": "财务经营计量",
+    "title": "员工工资责任源行",
+    "grain": "责任单的一条实际工资原行",
+    "origin": "U21-working.100 / MEM-0230",
+    "indexes": [],
+    "partial_unique_indexes": [],
+    "nulls_not_distinct_uniques": [],
+    "legacy_tables": [],
+    "record_kind": "独立新MES来源实体",
+    "rules": "遵循337/342/343及原精确版本；不因注册而授予执行权",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "physical_scope": "租户业务分片",
+    "routing_unit": "tenant_id",
+    "partition_status": "普通表；created_at为登记时间，不代表业务生效时间",
+    "deletion_policy": "历史引用保留，禁止级联删除真实事实"
+  },
+  "payroll_liability_control": {
+    "name": "payroll_liability_control",
+    "title": "工资原责任当前版与清偿CAS控制",
+    "domain": "工资资金清偿",
+    "grain": "一原工资责任根当前控制",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实责任控制身份",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "可信租户",
+        "ref": ""
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": null,
+        "description": "登记时刻",
+        "ref": ""
+      },
+      {
+        "name": "created_by",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实具名主体",
+        "ref": ""
+      },
+      {
+        "name": "liability_root_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实original statement根",
+        "ref": ""
+      },
+      {
+        "name": "employee_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "同根员工",
+        "ref": ""
+      },
+      {
+        "name": "legal_entity_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "同根法人",
+        "ref": ""
+      },
+      {
+        "name": "liability_period_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "固定原责任期",
+        "ref": ""
+      },
+      {
+        "name": "currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "固定原责任币",
+        "ref": ""
+      },
+      {
+        "name": "row_version",
+        "type": "bigint",
+        "nullable": false,
+        "default_sql": null,
+        "description": "责任发布/调整/清偿按原实际变化推进CAS",
+        "ref": ""
+      },
+      {
+        "name": "current_basis_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "当前已批准责任basis，不拿statement.created_at猜最新",
+        "ref": ""
+      },
+      {
+        "name": "last_receipt_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "最近该控制真实变化原回执",
+        "ref": ""
+      },
+      {
+        "name": "liability_namespace",
+        "type": "varchar(128)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "受准薪酬义务流稳定命名空间，跨run/版本稳定，不能调用者任意换名",
+        "ref": ""
+      },
+      {
+        "name": "liability_key",
+        "type": "varchar(200)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "固定Scope compiler按真实合同/薪酬流/原期等派生，不含新run或随机UUID",
+        "ref": ""
+      },
+      {
+        "name": "identity_schema_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "实际责任业务身份定义Schema",
+        "ref": ""
+      },
+      {
+        "name": "identity_document_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "固定canonical身份原档及真实依据，不用名字猜",
+        "ref": ""
+      },
+      {
+        "name": "identity_digest",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "实际身份定义原档摘要",
+        "ref": ""
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "liability_root_id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "liability_root_id",
+        "employee_id",
+        "legal_entity_id",
+        "liability_period_id",
+        "currency_code"
+      ],
+      [
+        "tenant_id",
+        "employee_id",
+        "legal_entity_id",
+        "liability_period_id",
+        "currency_code",
+        "liability_namespace",
+        "liability_key"
+      ]
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "created_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "legal_entity_id"
+        ],
+        "target": "legal_entity",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id"
+        ],
+        "target": "employee",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "liability_period_id",
+          "legal_entity_id"
+        ],
+        "target": "accounting_period",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "legal_entity_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "last_receipt_id"
+        ],
+        "target": "command_receipt",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "id",
+          "current_basis_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "target": "payroll_liability_basis",
+        "target_columns": [
+          "tenant_id",
+          "control_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "identity_schema_revision_id"
+        ],
+        "target": "contract_schema_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "identity_document_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "identity_document_revision_id",
+          "identity_digest"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "sha256"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ],
+    "check_constraints": [
+      {
+        "expression": "row_version>0",
+        "meaning": "真实当前控制正CAS，不对不可变basis假造版本"
+      },
+      {
+        "expression": "currency_code ~ '^[A-Z]{3}$'",
+        "meaning": "原币形式，真实企业启用及scope不由形式证明"
+      },
+      {
+        "expression": "length(liability_namespace)>0 AND length(liability_key)>0 AND identity_digest ~ '^[0-9a-f]{64}$'",
+        "meaning": "真实稳定业务身份非空，规范派生及跨policy版本稳定由受准compiler核，不给旧unknown填随机key"
+      }
+    ],
+    "indexes": [],
+    "partial_unique_indexes": [],
+    "nulls_not_distinct_uniques": [],
+    "legacy_tables": [],
+    "origin": "U21-working.114 / MEM-0261",
+    "rules": "原责任/原资金事实不覆盖；完整真实来源、scope、跨行额度与原批准由正式领域协议核",
+    "mutation_policy": "仅真实责任或清偿命令锁内推进CAS/current basis/原回执",
+    "record_kind": "独立新MES工资资金关系",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null,
+    "partition_status": "普通全时间身份；created_at登记时点不代liability period/业务发生期，未来分区须联合键/引用提案",
+    "deletion_policy": "RESTRICT保历史，禁止级联删除原责任或原银行事件"
+  },
+  "payroll_liability_basis": {
+    "name": "payroll_liability_basis",
+    "title": "工资责任不可变本金与调整基准",
+    "domain": "工资资金清偿",
+    "grain": "一责任原根不可变已批准组成基准",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "不可变责任版身份",
+        "ref": ""
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "可信租户",
+        "ref": ""
+      },
+      {
+        "name": "created_at",
+        "type": "timestamptz",
+        "nullable": false,
+        "default_sql": null,
+        "description": "登记时刻",
+        "ref": ""
+      },
+      {
+        "name": "created_by",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实具名主体",
+        "ref": ""
+      },
+      {
+        "name": "control_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实控制根",
+        "ref": ""
+      },
+      {
+        "name": "liability_root_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实original statement根",
+        "ref": ""
+      },
+      {
+        "name": "employee_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "同根员工",
+        "ref": ""
+      },
+      {
+        "name": "legal_entity_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "同根法人",
+        "ref": ""
+      },
+      {
+        "name": "liability_period_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "原责任期",
+        "ref": ""
+      },
+      {
+        "name": "currency_code",
+        "type": "varchar(3)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "原责任币",
+        "ref": ""
+      },
+      {
+        "name": "trigger_statement_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "本次发布或更正真正出生statement",
+        "ref": ""
+      },
+      {
+        "name": "primary_statement_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "当前principal的真实original/replacement，不能选delta当本金",
+        "ref": ""
+      },
+      {
+        "name": "previous_basis_id",
+        "type": "uuid",
+        "nullable": true,
+        "default_sql": null,
+        "description": "实际已观察前版，新版只追加",
+        "ref": ""
+      },
+      {
+        "name": "liability_amount",
+        "type": "numeric(20,4)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "固定principal加确切独立adjustments的已知signed责任，不是已付余额",
+        "ref": ""
+      },
+      {
+        "name": "source_schema_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "固定源布局实际版本",
+        "ref": ""
+      },
+      {
+        "name": "source_document_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "完整本金/调整选择及原量/归属原档",
+        "ref": ""
+      },
+      {
+        "name": "source_digest",
+        "type": "varchar(64)",
+        "nullable": false,
+        "default_sql": null,
+        "description": "完整原档摘要",
+        "ref": ""
+      },
+      {
+        "name": "policy_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "受准工资责任编制政策",
+        "ref": ""
+      },
+      {
+        "name": "command_revision_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "真实发布/调整命令版",
+        "ref": ""
+      },
+      {
+        "name": "approval_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "同内容/范围原批准",
+        "ref": ""
+      },
+      {
+        "name": "receipt_id",
+        "type": "uuid",
+        "nullable": false,
+        "default_sql": null,
+        "description": "原完成回执",
+        "ref": ""
+      }
+    ],
+    "primary_key": [
+      "id"
+    ],
+    "unique": [
+      [
+        "tenant_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "control_id",
+        "id"
+      ],
+      [
+        "tenant_id",
+        "control_id",
+        "id",
+        "liability_root_id",
+        "employee_id",
+        "legal_entity_id",
+        "liability_period_id",
+        "currency_code"
+      ],
+      [
+        "tenant_id",
+        "trigger_statement_id",
+        "id",
+        "liability_root_id",
+        "employee_id",
+        "legal_entity_id",
+        "liability_period_id",
+        "currency_code"
+      ],
+      [
+        "tenant_id",
+        "trigger_statement_id"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "liability_root_id",
+        "employee_id",
+        "legal_entity_id",
+        "liability_period_id",
+        "currency_code"
+      ],
+      [
+        "tenant_id",
+        "id",
+        "trigger_statement_id",
+        "control_id",
+        "liability_root_id",
+        "employee_id",
+        "legal_entity_id",
+        "liability_period_id",
+        "currency_code",
+        "receipt_id"
+      ]
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "tenant_id"
+        ],
+        "target": "tenant",
+        "target_columns": [
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "created_by"
+        ],
+        "target": "user_account",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "legal_entity_id"
+        ],
+        "target": "legal_entity",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "employee_id"
+        ],
+        "target": "employee",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "liability_period_id",
+          "legal_entity_id"
+        ],
+        "target": "accounting_period",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "legal_entity_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "control_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "target": "payroll_liability_control",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "trigger_statement_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "primary_statement_id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "liability_root_id",
+          "employee_id",
+          "legal_entity_id",
+          "liability_period_id",
+          "currency_code"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "control_id",
+          "previous_basis_id"
+        ],
+        "target": "payroll_liability_basis",
+        "target_columns": [
+          "tenant_id",
+          "control_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "trigger_statement_id",
+          "id"
+        ],
+        "target": "payroll_employee_statement",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "native_basis_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": true,
+        "initially_deferred": true
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "policy_revision_id"
+        ],
+        "target": "business_rule_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "command_revision_id"
+        ],
+        "target": "contract_command_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "approval_id"
+        ],
+        "target": "approval_instance",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id"
+        ],
+        "target": "command_receipt",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "target": "command_receipt_snapshot",
+        "target_columns": [
+          "tenant_id",
+          "receipt_id",
+          "command_revision_id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "source_schema_revision_id"
+        ],
+        "target": "contract_schema_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "source_document_revision_id"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      },
+      {
+        "columns": [
+          "tenant_id",
+          "source_document_revision_id",
+          "source_digest"
+        ],
+        "target": "document_revision",
+        "target_columns": [
+          "tenant_id",
+          "id",
+          "sha256"
+        ],
+        "on_delete": "RESTRICT",
+        "on_update": "RESTRICT",
+        "deferrable": false
+      }
+    ],
+    "check_constraints": [
+      {
+        "expression": "previous_basis_id IS NULL OR previous_basis_id<>id",
+        "meaning": "同control前序不自指，正式已观察head/只追加守卫保证时序，无叉不等单靠FK无环"
+      },
+      {
+        "expression": "liability_amount<>'NaN'::numeric",
+        "meaning": "允许真实signed责任及超付说明；未知不填0，base不是已清偿余额"
+      },
+      {
+        "expression": "currency_code ~ '^[A-Z]{3}$'",
+        "meaning": "原币形式，真实企业启用及scope不由形式证明"
+      },
+      {
+        "expression": "source_digest IS NULL OR source_digest ~ '^[0-9a-f]{64}$'",
+        "meaning": "真实规范原档摘要形式，实际原字节及Schema解码另核"
+      }
+    ],
+    "indexes": [],
+    "partial_unique_indexes": [],
+    "nulls_not_distinct_uniques": [
+      [
+        "tenant_id",
+        "control_id",
+        "previous_basis_id"
+      ]
+    ],
+    "legacy_tables": [],
+    "origin": "U21-working.114 / MEM-0261",
+    "rules": "原责任/原资金事实不覆盖；完整真实来源、scope、跨行额度与原批准由正式领域协议核",
+    "mutation_policy": "不可变事实，错误以有界反向或新基准解释，不更改原身份",
+    "record_kind": "独立新MES工资资金关系",
+    "storage_owner": "租户业务分片PostgreSQL",
+    "physical_scope": "tenant_shard",
+    "routing_unit": "tenant_id；租户全域同一业务分片",
+    "partition": null,
+    "partition_status": "普通全时间身份；created_at登记时点不代liability period/业务发生期，未来分区须联合键/引用提案",
+    "deletion_policy": "RESTRICT保历史，禁止级联删除原责任或原银行事件"
+  }
+}

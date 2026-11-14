@@ -1,0 +1,24 @@
+--- prior-audit
++++ fixed-static-point
+@@ -1,4 +1,5 @@
+ import {isOwnedMeasurementRoot} from '../本地测量工作单元3/physicalMeasurementUnit.mjs';
++import {prepareReconciliationPublication} from './reconciliationPublication.mjs';
+ import * as Session from './reconciliationSession.mjs';
+ import {createReconciliationPacketAssembler} from '../本地归约完整回执/reconciliationPacket.mjs';
+ import {createReconciliationDomainAssembler} from '../本地归约执行/reconciliationDomainStorage.v2.mjs';
+@@ -68,11 +69,11 @@
+    fail('local_snapshot');next.snapshots.set(assembly.localSnapshotRow.id,freeze({version:assembly.localMirrorDelta.version,row:clone(assembly.localSnapshotRow),formal641Row:false,transactionId:ctx.transactionId}));next.receipts.set(ctx.receiptId,freeze({...clone(packet.localReceipt),rawLocalRow:clone(assembly.localRows.command_receipt[0]),formal161CommandReceipt:false}));next.archives.set(packet.archive.id,freeze(clone(packet.archive)));next.events.push(freeze({state:'pending_local_outbox',event:clone(packet.event),bytes:packet.eventBytes.canonicalText,digest:packet.eventBytes.digest}));next.measurementSourceEffects.set(sourceKey,key);next.externalSourceBindings.set(key,freeze(clone(assembly.sourceBinding)));
+    next.commandReadGates.set(key,()=>Session.readReconciliationSession(sessionOwner));
+    const {documents:_d,schemaRecords:_s,...base}=packet,record=freeze({kind:'reconcile',key,at:ctx.at,B:clone(B),packet:{...clone(base),phase:'committed_local_unit',schemaRecords:clone(activated),documents:assembly.documents.map(d=>clone(next.documents.get(d.id))),commandDefinition:clone(definition),localStorage:{version:assembly.version,localRows:clone(assembly.localRows),localSnapshotRow:clone(assembly.localSnapshotRow),sourceBinding:clone(assembly.sourceBinding),localMirrorDelta:clone(assembly.localMirrorDelta),approvalSourceMirrorNamespace:assembly.approvalInstallation.issuedRowsNamespace,formalApprovalForeignKeysVerified:false},localCommit:{transactionId:ctx.transactionId,at:ctx.at,worldRevision:next.revision,nativeHandlerInvokedOnce:true,domainAndBindingUseInstalledTogether:true,formal161ApprovalForeignKeysVerified:false,sql:false},boundary:{...clone(packet.boundary),domainCommitted:true,allSchemaAndDefinitionActivationPending:false,formalSQLAndGlobalAdoption:false}},aggregate:clone(next.aggregate),rows:clone(assembly.domainRows),localRows:clone(assembly.localRows),inputFrameId:f.frameId,requestDigest:packet.Bbytes.digest});next.commands.set(key,record);
++   const publication=prepareReconciliationPublication(s,v,next,record,mode);
+    fail('before_world_replace');packets.read(capsule);must(v.world===world&&v.generation===generation&&v.permissionEpoch===permissionEpoch&&v.inspection.version===f.aggregate.inspection.version&&v.reconcileConfirmation===confirmation&&confirmation.publicView()?.confirmed,'final atomic Root/source/approval/confirmation changed');
+-   // No callback, await, source mutation or other failure point after this line.
+-   v.world=next;v.at=ctx.at;v.reconcileConfirmation=null;clear();v.error='';
+-   if(mode==='lost'){v.pending={kind:'reconcile',key,requestDigest:record.requestDigest};v.generation++;v.confirmationEpoch++;v.notice='归约原结果待核；保留已确认旧头，只查本次原键。';return hooks.view();}
+-   return hooks.confirm(record);
++   // Prepared plain assignments only. No projection, confirmation callback,
++   // source mutation or await can fail after authoritative world publication.
++   Object.assign(v,publication.fields);return publication.publicView;
+   }catch(error){clear();v.reconcileConfirmation=null;return hooks.deny(hooks.failureMessage(error));}})();v.events.set(event.id,{signature,beforeCommit:opt.beforeCommit,promise});return promise;
+  }catch(error){return hooks.deny(hooks.failureMessage(error));}
+ }

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as spec from '../../交互原型/src/domains/productSpecification/specDraftSessionModel.js';
+import * as master from './sharedLocalMasterInvalidation.candidate.mjs';
+import {subscribeAllInvalidations} from './subscribeAllInvalidations.candidate.mjs';
+globalThis.crypto ||= webcrypto;
+const m=master.createSharedLocalMaster({tenantId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',itemCode:'I',itemName:'合成型材',customerCode:'C',customerName:'合成客户',uomCode:'P',uomName:'支',currencyCode:'CNY',paymentTermsDays:30}),mr=master.createSharedLocalMasterReader(m.owner);
+let s=await spec.initialSpecDraftSessionForSharedMaster(mr,'metal');const sr=spec.createSpecEngineeringReader(s);let count=0;
+const watch=()=>subscribeAllInvalidations([fn=>master.subscribeSharedLocalMasterInvalidation(mr,fn),fn=>spec.subscribeSpecEngineeringInvalidation(sr,fn)],()=>count++);
+const stop=watch();assert.equal(typeof stop,'function');master.setSharedLocalMasterRead(m.owner,false);assert.equal(count,1);assert.equal(spec.readSpecEngineeringSource(sr).state,'source_changed');assert.equal(watch(),null);
+master.setSharedLocalMasterRead(m.owner,true);const stop2=watch();assert.equal(typeof stop2,'function');s=spec.setSpecDraftSource(s,'stale');assert.equal(count,2);assert.equal(spec.readSpecEngineeringSource(sr).state,'source_changed');assert.equal(watch(),null);stop();stop2();
+console.log('PASS: actual synthetic spec author and same shared master produce one-shot invalidations; no submitted revision');

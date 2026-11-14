@@ -1,0 +1,36 @@
+--- old
++++ v2
+@@ -104,10 +104,18 @@
+   for(const k of ['transportSchemaRevisionId','executionSchemaRevisionId','nativeRequestSchemaRevisionId'])must(uuid(ctx[k]),'registered exact role Schema id required '+k);
+   const execution={...constants(registry[roots.execution]),tenantId:ctx.tenantId,actorId:ctx.actorId,selectedCommandRevisionId:ctx.commandRevisionId,transportSchemaRevisionId:ctx.transportSchemaRevisionId,logicalRequestSchemaRevisionId:ctx.logicalSchemaRevisionId,executionSchemaRevisionId:ctx.executionSchemaRevisionId,nativeRequestSchemaRevisionId:ctx.nativeRequestSchemaRevisionId,frozenIntentRef:intentRef,payloadDigest:enc(B).digest,transportDigest:enc(transport).digest,projectionManifestDigest:docs.projectionManifest.bodyDigest,actualNativeRequest:nativeRequest};
+   check(roots.execution,execution);source(frame,approvalPlan,ctx);
+-  const token=Object.freeze(Object.create(null)),value=freeze({version:'LOCAL.QLT02.reconciliation-native-projection.1',B,transport,privateExecution:execution,changedAttemptPieceIds:changed,approvalBindingAfter:clone(approvalPlan.bindingAfter),approvalUse:clone(approvalPlan.use),boundary:{projectionOnly:true,sourceRegistrationNotImplementedHere:true,domainCommitted:false,formalSQL:false,global139:false}});
+-  capsules.set(token,{frame,approvalPlan,ctx,B,value,frameDigest:enc(frame).digest,state:'projected'});return token;
++  const rolePins=Object.fromEntries(roles.map(role=>[role,{bodyBytes:docs[role].bodyBytes,schemaBytes:docs[role].schemaBytes}]));
++  const token=Object.freeze(Object.create(null)),value=freeze({version:'LOCAL.QLT02.reconciliation-native-projection.2',B,transport,privateExecution:execution,changedAttemptPieceIds:changed,approvalBindingAfter:clone(approvalPlan.bindingAfter),approvalUse:clone(approvalPlan.use),boundary:{projectionOnly:true,sourceRegistrationNotImplementedHere:true,domainCommitted:false,formalSQL:false,global139:false}});
++  capsules.set(token,{frame,approvalPlan,ctx,B,value,rolePins,frameDigest:enc(frame).digest,state:'projected'});return token;
+  }
+- function current(token){const x=capsules.get(token);must(x,'unknown/cloned/foreign projection capsule');source(x.frame,x.approvalPlan,x.ctx);must(enc(x.frame).digest===x.frameDigest,'source frame changed after projection');return x;}
++ function current(token){
++  const x=capsules.get(token);must(x,'unknown/cloned/foreign projection capsule');source(x.frame,x.approvalPlan,x.ctx);must(enc(x.frame).digest===x.frameDigest,'source frame changed after projection');
++  for(const [role,pin] of Object.entries(x.rolePins)){
++   const d=document(x.ctx.docRefs[role],role,x.frame);
++   must(d.bodyBytes===pin.bodyBytes&&d.schemaBytes===pin.schemaBytes,'original role body/Schema changed after projection '+role);
++  }
++  source(x.frame,x.approvalPlan,x.ctx);return x;
++ }
+  function read(token){return clone(current(token).value);}
+  function invoke(token,handler){
+   const x=current(token);must(x.state==='projected'&&typeof handler==='function','one synchronous handler invocation per private capsule');x.state='executing';
+@@ -121,7 +129,10 @@
+    const a=x.frame.aggregate,r=output.result,changed=x.value.changedAttemptPieceIds;
+    must(r.attempt.attemptId===a.attempt.id&&r.attempt.controlId===a.attempt.control.id&&BigInt(r.attempt.version)===BigInt(a.attempt.control.version)+1n,'reconciliation preserves attempt and advances its actual CAS once');
+    must(r.outcomes.length===a.attemptPieces.length&&new Set(r.outcomes.map(o=>o.attemptPieceId)).size===a.attemptPieces.length,'result covers exact complete members');
+-   for(const e of x.B.business.business.payload.pieceEffects){const old=a.outcomes.find(o=>o.attemptPieceId===e.attemptPieceId),o=r.outcomes.find(o=>o.attemptPieceId===e.attemptPieceId);must(o&&o.pieceId===e.pieceId&&o.physicalEffect===e.physicalEffect&&o.actualReporterId===e.actors.actualReporterId&&o.actualOperatorId===e.actors.actualOperatorId&&o.operatorIdentityState===e.actors.operatorIdentityState,'result must preserve exact member effects/identity');must(changed.includes(e.attemptPieceId)?o.pieceOutcomeId!==old.id&&o.revisionNo===old.revisionNo+1:o.pieceOutcomeId===old.id&&o.revisionNo===old.revisionNo,'only changed subset gets new outcome revision');}
++   must(new Set(r.outcomes.map(o=>o.pieceOutcomeId)).size===r.outcomes.length,'complete outcome identifiers must be unique across all members');
++   const historicalOutcomeIds=new Set([...a.outcomes,...(a.history?.outcomes??[])].map(o=>o.id));
++   for(const row of x.frame.bornHead?.currentRawRows?.quality_measurement_attempt_piece_outcome??[])historicalOutcomeIds.add(row.id);
++   for(const e of x.B.business.business.payload.pieceEffects){const old=a.outcomes.find(o=>o.attemptPieceId===e.attemptPieceId),o=r.outcomes.find(o=>o.attemptPieceId===e.attemptPieceId);must(o&&o.pieceId===e.pieceId&&o.physicalEffect===e.physicalEffect&&o.actualReporterId===e.actors.actualReporterId&&o.actualOperatorId===e.actors.actualOperatorId&&o.operatorIdentityState===e.actors.operatorIdentityState,'result must preserve exact member effects/identity');must(changed.includes(e.attemptPieceId)?!historicalOutcomeIds.has(o.pieceOutcomeId)&&o.revisionNo===old.revisionNo+1:o.pieceOutcomeId===old.id&&o.revisionNo===old.revisionNo,'only changed subset gets genuinely new outcome identifiers/revisions, never any historical identifier');}
+    const effects=x.B.business.business.payload.pieceEffects,unknown=effects.some(e=>e.physicalEffect==='unknown'||e.actors.operatorIdentityState==='unknown'||(e.physicalEffect!=='not_started'&&(e.startedAt===null||e.finishedAt===null))),allNotStarted=effects.every(e=>e.physicalEffect==='not_started');
+    must(r.attempt.status===(unknown?'unknown':allNotStarted?'cancelled':x.frame.source.resolved.measurementFailed?'failed':'completed')&&r.measurementConsumability===(unknown||effects.some(e=>e.physicalEffect==='not_started')?'incomplete_identity_or_effect':'eligible_for_source_checks'),'partial/identity unknown and consumption eligibility must derive from complete current facts');
+    must(r.pieceStates.length===a.attemptPieces.length&&new Set(r.pieceStates.map(p=>p.pieceId)).size===a.attemptPieces.length,'result observes all current pieces');

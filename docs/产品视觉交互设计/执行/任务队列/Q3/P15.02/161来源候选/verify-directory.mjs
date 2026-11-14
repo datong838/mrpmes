@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {checkMoldDirectoryReference as check} from './moldDirectoryReference.mjs';
+const checks=[],uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),clone=structuredClone;
+const subject={id:uuid(1),tenant_id:uuid(2),created_at:'2026-10-28T04:00:00.000001Z',row_version:'1',subject_kind:'mold',object_id:uuid(3)},ctx={tenantId:uuid(2),moldId:uuid(3)};
+const row={id:uuid(3),tenant_id:uuid(2),created_at:'2026-10-28T04:00:00.000001Z',updated_at:'2026-10-28T04:00:00.000002Z',row_version:'7',site_id:uuid(4),code:'SYNTHETIC-MOLD-ONLY',item_id:null,owner_partner_id:null,cavity_count:1,received_on:null,status:'pending_qualification'};
+const observation={selector:{code:'LOCAL.P15.02.mold-by-tenant-object.1',repo:'mold',tenantId:uuid(2),objectId:uuid(3)},retrievalState:'complete',fieldAccess:'complete',hasMore:false,terminal:true,rows:[row]};
+function test(name,fn){fn();checks.push({name,passed:true});}
+function rejects(name,edit,code){test(name,()=>{const s=clone(subject),c=clone(ctx),o=clone(observation);edit(s,c,o);assert.throws(()=>check(s,c,o),e=>e.code===code);});}
+test('no protected provider means structure only',()=>{const r=check(subject,ctx);assert.equal(r.status,'structure_only');assert.equal(r.targetExistenceChecked,false);assert.equal(r.currentQualificationGranted,false);});
+test('valid synthetic full row proves only relational structure',()=>{const r=check(subject,ctx,observation);assert.equal(r.targetExistenceChecked,false);assert.equal(r.suppliedObservationJoinChecked,true);assert.equal(r.protectedProviderVerified,false);assert.equal(r.currentQualificationGranted,false);assert.equal(r.directoryVersionIsBusinessCAS,false);assert.equal(r.observedTarget.moldBusinessVersion,'7');});
+for(const value of ['0','-1','01','9223372036854775808',1,null])rejects('directory version rejects '+String(value),s=>s.row_version=value,'DIRECTORY_VERSION_INVALID');
+rejects('exact int64 max accepted as directory only',(s,c,o)=>{s.row_version='9223372036854775807';o.rows[0].row_version='0';},'TARGET_VERSION_TIME_INVALID');
+test('directory int64 max itself accepted',()=>assert.equal(check({...subject,row_version:'9223372036854775807'},ctx).status,'structure_only'));
+rejects('old nullable slot projection rejected',s=>s.mold_id=s.object_id,'EXACT_COLUMNS_REQUIRED');
+rejects('missing created_at rejected',s=>delete s.created_at,'EXACT_COLUMNS_REQUIRED');
+rejects('NULL locator rejected',s=>s.object_id=null,'DIRECTORY_ID_INVALID');
+rejects('foreign tenant rejected',s=>s.tenant_id=uuid(9),'DIRECTORY_LOCATOR_MISMATCH');
+rejects('foreign object rejected',s=>s.object_id=uuid(9),'DIRECTORY_LOCATOR_MISMATCH');
+rejects('kind cannot select arbitrary repository',s=>s.subject_kind='mold_custody_control','UNSUPPORTED_KIND');
+rejects('arbitrary repo rejected',(s,c,o)=>o.selector.repo='employee','SELECTOR_MISMATCH');
+rejects('foreign query scope rejected',(s,c,o)=>o.selector.tenantId=uuid(9),'SELECTOR_MISMATCH');
+for(const value of ['unqueried','partial','unavailable','forbidden',null])rejects('incomplete query '+value,(s,c,o)=>o.retrievalState=value,'INCOMPLETE_OBSERVATION');
+rejects('missing page not empty',(s,c,o)=>o.hasMore=true,'INCOMPLETE_OBSERVATION');
+rejects('unconfirmed terminal not empty',(s,c,o)=>o.terminal=false,'INCOMPLETE_OBSERVATION');
+rejects('field withdrawal not empty',(s,c,o)=>o.fieldAccess='forbidden','INCOMPLETE_OBSERVATION');
+rejects('complete zero actual target is orphan, not valid join',(s,c,o)=>o.rows=[],'REGISTERED_TARGET_ABSENT');
+rejects('duplicate actual rows rejected',(s,c,o)=>o.rows.push(clone(row)),'TARGET_NOT_UNIQUE');
+rejects('NULL rows rejected',(s,c,o)=>o.rows=null,'ROWS_REQUIRED');
+rejects('target mismatched actual ID',(s,c,o)=>o.rows[0].id=uuid(9),'TARGET_PARENT_MISMATCH');
+rejects('invalid calendar not normalized',(s,c,o)=>o.rows[0].received_on='2026-02-30','TARGET_TYPED_FIELDS_INVALID');
+rejects('unknown cavity not defaulted',(s,c,o)=>o.rows[0].cavity_count=null,'TARGET_TYPED_FIELDS_INVALID');
+test('NULL observation not a provider absence',()=>assert.throws(()=>check(subject,ctx,null),e=>e.code==='DATA_OBJECT_REQUIRED'));
+test('accessor never executes as data',()=>{let calls=0;const s={...subject};Object.defineProperty(s,'object_id',{enumerable:true,get(){calls++;return uuid(3);}});assert.throws(()=>check(s,ctx),e=>e.code==='ACCESSOR_REJECTED');assert.equal(calls,0);});
+test('input data unchanged',()=>{const before=JSON.stringify({subject,ctx,observation});check(subject,ctx,observation);assert.equal(JSON.stringify({subject,ctx,observation}),before);});
+fs.writeFileSync(new URL('directory-verification-result.json',import.meta.url),JSON.stringify({scope:'SYNTHETIC plain data only, no protected provider/actual owner/approval/domain effect',passed:true,checks,protectedProviderVerified:false,currentQualificationGranted:false},null,2)+'\n');console.log(JSON.stringify({passed:true,checks:checks.length}));

@@ -24,7 +24,7 @@ function Json({title,value}){
  useEffect(()=>{setPage(0);},[value]);
  const index=Math.min(page,spans.length-1),span=spans[index];
  return <details className="qphysical-original" onToggle={e=>{if(e.target===e.currentTarget)setOpen(e.currentTarget.open);}}><summary>{title}</summary>{open&&<>
- <p role="status">完整正文共 {text.length.toLocaleString()} 个 UTF-16 字符单位；第 {index+1} / {spans.length} 页。本页范围 {span.start+1}–{span.end}，分页仅供阅读。</p>
+ <p role="status">完整正文共 {text.length.toLocaleString()} 个 UTF-16 字符单位；第 {index+1} / {spans.length} 页。本页范围 {span.start+1}–{span.end}，分页用于阅读。</p>
  {spans.length>1&&<nav className="qreconciliation-json-pages" aria-label={title+'分页'}><button type="button" disabled={index===0} onClick={()=>setPage(0)}>首页</button><button type="button" disabled={index===0} onClick={()=>setPage(index-1)}>上一页</button><button type="button" disabled={index===spans.length-1} onClick={()=>setPage(index+1)}>下一页</button><button type="button" disabled={index===spans.length-1} onClick={()=>setPage(spans.length-1)}>末页</button></nav>}
  <pre>{text.slice(span.start,span.end)}</pre></>}</details>;
 }

@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { writeFileSync,readFileSync } from 'node:fs';
+import { randomUUID,createHash } from 'node:crypto';
+import { dirname,resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { bootstrapWorkbench,htmlPath } from './serve_purchase_workbench.mjs';
+import { startPurchaseWorkbenchHost } from '../../../../../../../交互原型/src/domains/configurationGovernance/corePurchaseWorkbenchHost.mjs';
+const here=dirname(fileURLToPath(import.meta.url)), checks=[], artifacts={};
+const pass=name=>checks.push({name,passed:true}), copy=structuredClone;
+const host=await startPurchaseWorkbenchHost({bootstrap:bootstrapWorkbench,htmlPath,port:0});
+try {
+ const r=await fetch(host.url+'/api/status'),cookie=r.headers.get('set-cookie').split(';')[0], env=await r.json();
+ assert.equal(env.permissions.canWrite,true); assert.equal(host.audit().writer.stateEpoch,'0'); pass('actual protected services available, status probe writes no business rows');
+ async function post(path,body,headers={}) { const r=await fetch(host.url+path,{method:'POST',headers:{Cookie:cookie,Origin:host.url,'Content-Type':'application/json','X-M5-Csrf':env.csrf,...headers},body:JSON.stringify({instanceId:env.instanceId,...body})});return {status:r.status,data:await r.json()}; }
+ const input={action:'create',key:'HTTP-'+randomUUID(),business:copy(env.template),delivery:'normal'};
+ const saved=await post('/api/operate',input); artifacts.saved=saved;
+ assert.equal(saved.status,200); assert.equal(saved.data.outcome,'available'); assert.equal(saved.data.R.result.draftVersion,'1');
+ assert.equal(createHash('sha256').update(saved.data.originalRBytes).digest('hex'),saved.data.originalRDigest); assert.equal(host.audit().writer.stateEpoch,'1'); pass('real HTTP create installs actual16-table state once and returns hash-verifiable original R');
+ const again=await post('/api/operate',input);assert.equal(again.data.originalRBytes,saved.data.originalRBytes);assert.equal(host.audit().writer.stateEpoch,'1'); pass('same owner/key/L returns identical original receipt without second effect');
+ const conflict=copy(input); conflict.business.reason='another body';assert.equal((await post('/api/operate',conflict)).data.code,'ORIGINAL_KEY_PAYLOAD_CONFLICT');assert.equal(host.audit().writer.stateEpoch,'1');pass('same key different L rejected');
+ const revise=copy(input); revise.action='revise';revise.key='HTTP-REV-'+randomUUID();revise.business.payload.draft={id:saved.data.R.result.draftId,expectedVersion:saved.data.R.result.draftVersion};revise.business.payload.contentDigest=saved.data.R.result.contentDigest;revise.business.payload.lines[0].quantity.value='3';
+ const updated=await post('/api/operate',revise);assert.equal(updated.data.R.result.draftVersion,'2');assert.equal(host.audit().writer.stateEpoch,'2');artifacts.updated=updated;pass('HTTP revise consumes actual version/digest and advances head');
+ const old=await post('/api/recover',{action:input.action,key:input.key});assert.equal(old.data.originalRBytes,saved.data.originalRBytes);assert.equal(old.data.R.result.draftVersion,'1');pass('history reads original version1 after current head2');
+ const unknown=copy(input);unknown.key='HTTP-UNKNOWN-'+randomUUID();unknown.delivery='unknown';
+ const lost=await post('/api/operate',unknown);assert.equal(lost.data.outcome,'unknown');for(const k of ['B','L','T','R','originalRBytes'])assert.equal(k in lost.data,false);assert.equal(host.audit().writer.stateEpoch,'3');pass('unknown occurs after actual commit and discloses no receipt');
+ const recovered=await post('/api/recover',{action:'create',key:unknown.key});assert.equal(recovered.data.outcome,'available');assert.equal(host.audit().writer.stateEpoch,'3');artifacts.unknown={lost,recovered};pass('original key recovers actual committed R with exactly one effect');
+ await post('/api/access',{mode:'withdraw_read'});const withdrawn=await post('/api/recover',{action:'create',key:unknown.key});assert.equal(withdrawn.status,403);for(const k of ['B','L','T','R','originalRBytes'])assert.equal(k in withdrawn.data,false);pass('withdrawn current read withholds original B/R');
+ await post('/api/access',{mode:'read_only'});const readOnly=await post('/api/recover',{action:'create',key:unknown.key});assert.equal(readOnly.data.originalRBytes,recovered.data.originalRBytes);const denied=await post('/api/operate',{...input,key:'DENIED-'+randomUUID()});assert.equal(denied.status,403);assert.equal(host.audit().writer.stateEpoch,'3');pass('restored read-only reads identical old R while new writes remain denied');
+ const otherR=await fetch(host.url+'/api/status'),otherCookie=otherR.headers.get('set-cookie').split(';')[0],other=await otherR.json();const borrowed=await post('/api/recover',{action:'create',key:unknown.key},{Cookie:otherCookie,'X-M5-Csrf':other.csrf});assert.equal(borrowed.data.code,'ORIGINAL_RESULT_UNAVAILABLE');pass('another session same actor cannot borrow original opaque owner/key');
+ for(const headers of [{'X-M5-Csrf':'bad'},{Origin:'http://127.0.0.1:9999'}])assert.equal((await post('/api/operate',input,headers)).status,403);
+ assert.equal((await post('/api/recover',{instanceId:randomUUID(),action:'create',key:unknown.key})).data.code,'INSTANCE_CHANGED');assert.equal(host.audit().writer.stateEpoch,'3');pass('CSRF/origin/instance failures produce zero effects');
+ await post('/api/access',{mode:'editable'});
+ const emoji=copy(input);emoji.key='UNICODE-'+randomUUID();emoji.business.reason='😀'.repeat(2000);
+ const unicode=await post('/api/operate',emoji);assert.equal(unicode.data.outcome,'available');assert.equal(unicode.data.B.reason,emoji.business.reason);assert.equal(host.audit().writer.stateEpoch,'4');pass('actual R2 accepts2000 Unicode code points without truncation');
+ const long=copy(emoji);long.key='UNICODE-OVER-'+randomUUID();long.business.reason+='😀';const over=await post('/api/operate',long);assert.equal(over.status,409);assert.equal(host.audit().writer.stateEpoch,'4');pass('actual R2 rejects2001 Unicode code points before business effect');
+ const originalInput=await post('/api/recover',{action:'create',key:long.key});assert.equal(originalInput.data.outcome,'not_committed');assert.equal(originalInput.data.B.reason,long.business.reason);assert.equal('R' in originalInput.data,false);pass('failed request recovers exact input without fabricating a receipt');
+ assert.equal(Object.keys(saved.data).some(k=>/capability|private|sign|root|source|evidence/i.test(k)),false);assert.equal('E' in saved.data,false);pass('public response only carries authorized B/L/T/R and delivery metadata, no private authority or E');
+ for(const body of [{...input,key:'CAP-'+randomUUID(),owner:{}},{...input,key:'PRODUCER-'+randomUUID(),producer:{passed:true}}])assert.equal((await post('/api/operate',body)).status,400);assert.equal(host.audit().writer.stateEpoch,'4');pass('caller-supplied owner/producer proof cannot enter protected operation');
+ artifacts.final={stateEpoch:host.audit().writer.stateEpoch,tableCounts:Object.fromEntries(Object.entries(host.audit().writer.rows).map(([k,v])=>[k,v.length]))};
+ const output=resolve(here,'purchase-workbench-http-'+randomUUID()+'.json');writeFileSync(output,JSON.stringify({sourcePins:host.audit().loadedPins,htmlSHA256:createHash('sha256').update(readFileSync(htmlPath)).digest('hex'),checks,artifacts,limits:['isolated synthetic LOCAL HTTP host; no formal backend or SQL','browser behavior verified separately']},null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({checks:checks.length,output}));
+}catch(e){const output=resolve(here,'purchase-workbench-http-failed-'+randomUUID()+'.json');writeFileSync(output,JSON.stringify({sourcePins:host.audit().loadedPins,checks,artifacts,failure:{message:e.message,stack:e.stack},scope:'failed run; not a passed suite'},null,2)+'\n',{flag:'wx'});console.error(JSON.stringify({failedEvidence:output,passedBeforeFailure:checks.length}));throw e;}finally{await host.close();}

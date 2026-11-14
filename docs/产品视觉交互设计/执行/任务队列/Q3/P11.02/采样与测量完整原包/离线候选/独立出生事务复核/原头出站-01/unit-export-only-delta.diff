@@ -1,0 +1,28 @@
+--- 675ed3 frozen original
++++ 92bcba frozen original
+@@ -11,6 +11,7 @@
+ import {materializePhysicalBirth} from './physicalBirth.mjs';
+ import {buildPhysicalBirthPacket,localBirthTransport} from './physicalBirthPacket.mjs';
+ const owners=new WeakMap(),controllers=new WeakMap(),immediate=async()=>{},sourceKey='registered-record-origin/local-birth.1';
++const bornHeads=new WeakMap();
+ const must=(ok,message)=>{if(!ok)throw Error(message);},safeCopy=x=>parseBirthJSON(encodeBirthJSON(x).canonicalText);
+ const failureMessage=x=>{try{if(typeof x==='string'&&x)return x;if(x instanceof Error&&typeof x.message==='string'&&x.message)return x.message;}catch{}return '本地工作单元失败；输入保留，未确认成功。';};
+ const rawEnds=['desktop','web','touch','mobile'];
+@@ -128,3 +129,17 @@
+ export function readLocalPhysicalBirthOriginal(s,key){const v=owners.get(s?.owner);if(!v)return {status:'owner_unavailable'};if(!authenticate(v))return {status:'forbidden'};if(!rawRead(v))return {status:'restricted'};if(!v.history.some(h=>h.key===key))return {status:v.pending?.key===key?'unknown':'not_found'};return {status:'completed',record:clone(v.world.commands.get(key))};}
+ export function inspectLocalPhysicalBirthUnit(controller){const v=controllers.get(controller);must(v,'unknown/cloned unit controller');return {worldRevision:v.world.revision,rowCounts:Object.fromEntries([...v.world.tables].map(([t,m])=>[t,m.size])),commandCount:v.world.commands.size,intentDraftCount:v.world.intentDrafts.size,commandDefinitionCount:v.world.commandDefinitions.size,documentCount:v.world.documents.size,schemaCount:v.world.schemas.size,archiveCount:v.world.archives.size,receiptCount:v.world.receipts.size,snapshotCount:v.world.snapshots.size,outboxCount:v.world.events.length,eventSequence:v.world.eventSequence,localProfile:localBirthTransport.version};}
+ export function observeLocalPhysicalBirthInspection(controller,expectedVersion){const v=controllers.get(controller);must(v&&typeof expectedVersion==='string'&&/^[1-9][0-9]*$/.test(expectedVersion),'actual local controller/current inspection version required');v.inspection.version=expectedVersion;v.generation++;v.confirmationEpoch++;v.confirmedDigest=null;return project(v);}
++/** New consumers must use the actual confirmed private birth, never replace it
++ * with makeExistingAggregate's historical fixture. This is an opaque read frame,
++ * not a permission to write or a transport to another/new owner.
++ */
++export function readLocalBornHead(s,key){
++ const v=owners.get(s?.owner);must(v&&rawRead(v),'当前出生owner/字段用途不能提供完整原头。');must(!v.pending&&v.history.some(h=>h.key===key),'仅已确认原键可出站，unknown和别键不能出站。');
++ O.verifyRecordOriginFrame(v.origin.owner,v.sourceFrame);const r=v.world.commands.get(key);must(r&&same(r.aggregate,v.world.aggregate),'原出生包不等实际当前根，须按后继当前头读取。');
++ const head=freeze({version:'LOCAL.QLT02.confirmed-born-head.1',sourceCommandKey:key,worldRevision:v.world.revision,aggregate:clone(v.world.aggregate),birthOriginal:{B:clone(r.B),R:clone(r.packet.R),rows:clone(r.rows),contentSchemaRevisionId:r.rows.quality_sampling_collection[0].schema_revision_id,sourceFrameId:r.inputFrameId,transactionId:r.packet.localCommit.transactionId},boundary:{actualConfirmedLocalBirth:true,typedHistoricalFixtureUsed:false,globalIssued:false,writePermissionIssued:false}});
++ bornHeads.set(head,{v,world:v.world,generation:v.generation,permissionEpoch:v.permissionEpoch,frame:v.sourceFrame});return head;
++}
++export function verifyLocalBornHead(s,head){
++ const v=owners.get(s?.owner),proof=bornHeads.get(head);must(v&&proof?.v===v&&rawRead(v)&&!v.pending&&proof.world===v.world&&proof.generation===v.generation&&proof.permissionEpoch===v.permissionEpoch&&proof.frame===v.sourceFrame,'出生原头克隆/跨owner/旧帧或当前读权不成立。');
++ O.verifyRecordOriginFrame(v.origin.owner,proof.frame);must(same(head.aggregate,v.world.aggregate)&&v.history.some(h=>h.key===head.sourceCommandKey),'出站原头不等私有已确认集合。');return head;
++}

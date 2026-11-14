@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as draft from '../../交互原型/src/domains/salesOrders/orderDraftSessionModel.js';
+import * as life from '../../交互原型/src/domains/salesOrders/localOrderLifecycle.js';
+globalThis.crypto ||= webcrypto;
+const context=await draft.createOrderSourceContext(),session=await draft.startOrderDraft(context,{kind:'mixed'}),owner=life.createLocalOrderLifecycle(session),seen=[];
+assert.ok(owner);assert.equal(life.subscribeLocalOrderReaderInvalidation({...owner},()=>{}),null);
+const stop=life.subscribeLocalOrderReaderInvalidation(owner,()=>seen.push(life.inspectLocalOrderLifecycle(owner).state));assert.equal(typeof stop,'function');
+assert.equal(life.setLocalOrderReader(owner,false),true);assert.deepEqual(seen,['denied']);assert.equal(life.subscribeLocalOrderReaderInvalidation(owner,()=>{}),null);
+assert.equal(life.setLocalOrderReader(owner,true),true);assert.equal(seen.length,2);assert.notEqual(seen[1],'denied');
+stop();stop();assert.equal(life.setLocalOrderReader(owner,false),true);assert.equal(seen.length,2);assert.equal(life.setLocalOrderReader({...owner},true),false);
+console.log('PASS: actual synthetic draft owner reader change notifies; clone and denied subscription reject; unsubscribe works');

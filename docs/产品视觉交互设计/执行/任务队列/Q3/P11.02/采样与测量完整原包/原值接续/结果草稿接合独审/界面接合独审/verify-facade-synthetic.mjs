@@ -1,0 +1,15 @@
+import fs from'node:fs';import{createHash}from'node:crypto';import{createInitialResultPublicationPreviewFacade as create}from'./facade.synthetic.mjs';import * as U from'./syntheticUnit.mjs';
+const out={scope:'exact facade with explicit synthetic Unit import only, no actual owner/source',checks:[]};const key='original-key';U.reset();const f=create({controller:{synthetic:true},logicalRequest:{idempotencyKey:key,syntheticBody:'server retained'}});const cmd={type:'submit',key,expectedWorldRevision:'0',acknowledged:true};
+function check(name,passed,evidence=null){out.checks.push({name,passed,evidence});}
+let getters=0;const c={key,expectedWorldRevision:'0',acknowledged:true};Object.defineProperty(c,'type',{enumerable:true,get(){getters++;return 'submit';}});let r=await f.dispatch(c);check('getter command rejected without invoking getter',r.error==='invalid_publication_command'&&getters===0,{getters});
+r=await f.dispatch({...cmd,logicalRequest:{idempotencyKey:'replacement'}});check('browser cannot append or replace B',r.error==='invalid_publication_command'&&U.p.exec===0);
+r=await f.dispatch({...cmd,key:'other'});check('browser cannot switch original key',r.error==='invalid_publication_command'&&U.p.exec===0);
+const pending=f.dispatch(cmd);r=await f.dispatch(cmd);check('in-flight second submit rejected and native endpoint requested once',r.error==='handling_original_key'&&U.p.exec===1);
+check('Unit receives only server-captured complete B',U.p.request.logicalRequest.syntheticBody==='server retained'&&U.p.request.logicalRequest.idempotencyKey===key);
+// A real async boundary exists in facade. Synthetic endpoint returns protected
+// result produced while allowed; permission changes before facade continuation.
+U.p.committed=true;const returned={status:'completed',key,record:{protectedOriginal:'SECRET'},installed:{documents:['SECRET']}};U.p.resolve(returned);U.p.allowed=false;r=await pending;
+check('later denied read must suppress top-level protected result',r.view.readable===false&&!r.result,{actual:r,expected:'no protected result on an unreadable final view',classification:'synthetic control counterexample, not actual source revocation execution'});
+check('restricted view must not expose last protected lifecycle phase',!Object.hasOwn(r.view,'phase')&&!Object.hasOwn(r.view,'busy'),{actual:f.read(),classification:'field-policy question: phase/busy exposed on denial; key may be permitted explicit locator only under a separately defined purpose'});
+U.p.allowed=true;r=await f.dispatch({type:'query',key,expectedWorldRevision:'1',acknowledged:false});check('explicit same-key query can resolve without replaying submit',r.result?.status==='completed'&&U.p.exec===1);
+out.passed=out.checks.every(c=>c.passed);out.sourceSHA256=createHash('sha256').update(fs.readFileSync(new URL('./facade-first.source.txt',import.meta.url))).digest('hex');const dest=new URL('./facade-synthetic-first.json',import.meta.url);if(fs.existsSync(dest))throw Error('preserve first');fs.writeFileSync(dest,JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify({checks:out.checks.length,failed:out.checks.filter(c=>!c.passed)}));

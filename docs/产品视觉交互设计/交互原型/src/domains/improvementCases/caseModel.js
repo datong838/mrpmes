@@ -21,7 +21,7 @@ export const APPROVALS=Object.freeze({publish:Object.freeze(Object.fromEntries([
 export const initialState=()=>({cases:initialCases(),selected:'CASE-P',actor:'coordinator',form:{title:'车次结案资料改进',problem:'交接记录有缺项，需要固定计划、责任及独立验证',objective:'消除车次结案资料缺项，保持原域责任不变',due:'2026-11-02T17:00:00+08:00',assignee:'owner',reason:'已核对该步骤的原资料和责任范围',claim:'claimed_complete',measure:'M1',sample:'standard',original:'exact',verdict:'pass'},view:'plan',environment:'effective',requestMode:'known',message:null});
 function fail(message){throw new Error(message);}
 function actor(s){return ACTORS[s.actor]||ACTORS.viewer;}
-function allow(s,role){if(!actor(s).functions.includes(role))fail('当前查阅身份没有此项办理职责。请切换到具名责任人；切换仅是合成演示身份，不是真实授权。');}
+function allow(s,role){if(!actor(s).functions.includes(role))fail('当前查阅身份没有此项办理职责。请切换到具名责任人；切换仅是合成核对身份，不是真实授权。');}
 function currentPlan(c){return c.plans.find(p=>p.id===c.plan);}
 function completeBody(b){if(!b||!b.objective?.trim()||!b.boundary||!b.criteria||!b.metricProfile||!isOffsetDateTime(b.dueAt)||b.measures.length!==3||new Set(b.measures.map(m=>m.clientKey)).size!==3||b.measures.some(m=>!m.mandatory||!m.description||!['domain_result','manual_evidence','analysis'].includes(m.mode)||!isOffsetDateTime(m.dueAt)))fail('完整目标、边界、标准、固定指标、三项必需措施及带时区期限必须齐全；本案例不支持删除义务。');}
 export function currentInput(c){const p=currentPlan(c);return {task:c.id,cycle:c.cycle,plan:c.plan,assignment:c.assignment,measureIds:p?.measures.map(m=>m.id)||[],results:p?.measures.map(m=>c.results.filter(r=>r.measure===m.id&&r.plan===c.plan).at(-1))||[],links:c.links.filter(l=>l.plan===c.plan),comparisons:c.comparisons.filter(m=>!m.plan||m.plan===c.plan)};}
@@ -76,7 +76,7 @@ export function runAction(state,action,{unknown=false}={}){
   if(c.pending)fail('原尝试结果尚未知，先按原键查原回执，不发新请求。');
   if(s.actor==='revoked')fail('当前权限已撤回，拒绝办理及原件读取。');
   const identity=CASE_IDENTITIES[action];if(!identity)fail('没有此准确原动作。');
-  const intended=clone(s.form),requestKey='DEMO-MGT02-'+c.id+'-'+(c.history.length+1),validated=perform(clone(s),action,intended,requestKey);
+  const intended=clone(s.form),requestKey='MGT-2026-'+c.id+'-'+(c.history.length+1),validated=perform(clone(s),action,intended,requestKey);
   if(unknown){
    const request={...identity,key:requestKey,action,actor:s.actor,employee:actor(s).employee,caseSlot:s.selected,taskId:c.id,taskVersion:c.version,taskCycle:c.cycle,input:intended};
    const record=clone(validated.cases[s.selected].history.at(-1));

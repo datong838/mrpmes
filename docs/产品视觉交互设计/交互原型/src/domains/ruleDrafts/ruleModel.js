@@ -103,7 +103,7 @@ function reduceRuleState(s,a){
  if(a.type==='scenario'){
   c.scenario=a.value;c.source=clone(c.originalSource);
   if(a.value==='stale')c.source.observedDefinitionVersion='10';
-  if(a.value==='missing')c.source.complete=false;if(a.value==='revoked')c.source.authority=false;if(a.value==='disabled')c.source.profileEnabled=false;if(a.value==='noRead')c.source.readAllowed=false;if(a.value==='unknown'&&!c.unknown)c.unknown={key:request(c).idempotencyKey,input:request(c),identity:identity(c),actor:c.source.actor,intentDigest:digest(request(c)),note:'旧演示未取得独立原结果包；保原尝试待核，不假判成功或重发。'};
+  if(a.value==='missing')c.source.complete=false;if(a.value==='revoked')c.source.authority=false;if(a.value==='disabled')c.source.profileEnabled=false;if(a.value==='noRead')c.source.readAllowed=false;if(a.value==='unknown'&&!c.unknown)c.unknown={key:request(c).idempotencyKey,input:request(c),identity:identity(c),actor:c.source.actor,intentDigest:digest(request(c)),note:'旧尝试未取得独立原结果包；保原尝试待核，不假判成功或重发。'};
   clear();return{...put(),panel:null};
  }
  if(a.type==='queryOriginal')return queryOriginal(s,c);

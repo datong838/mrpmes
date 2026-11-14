@@ -1,0 +1,154 @@
+{
+  "id": "QLT02-RECONCILE-HISTORICAL-CURRENT-GATE-01",
+  "classification": "confirmed reachable code-flow defect; no new actual prefix or browser run",
+  "entry": "actual successful reconciliation world replacement adds commandReadGate; publication before replace cannot reveal post-replace cycle",
+  "normal": "Root.project -> requireCurrentReadGates -> Session.readSession -> source3.inspect -> historical -> O4.verifyOriginalForRoot -> U.readHead -> requireCurrentReadGates -> same gate; recursive full reader",
+  "lost": "private pending makes U.readHead !pending reject inside same gate; project redacts; query invokes same gate before confirm clears pending, so original key cannot resolve",
+  "safetyConstraint": "separate actual same-root historical proof/current head; no recursion suppression/skip, no read failure -> absent, no fake owner/UUID or pending bypass",
+  "chain": [
+    {
+      "path": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/本地归约工作单元/reconciliationAction.mjs",
+      "sha256": "549ce7ed02e8e1ec502a49e949e31f2a581fff35a8cb10324cf9cd5caec1b49d",
+      "lines": [
+        {
+          "line": 70,
+          "text": "   next.commandReadGates.set(key,()=>Session.readReconciliationSession(sessionOwner));"
+        }
+      ]
+    },
+    {
+      "path": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/本地归约工作单元/reconciliationSession.mjs",
+      "sha256": "7871890e034255dea99c4b8acfd785cc99603893558fbdd9721479d84f1dd8fa",
+      "lines": [
+        {
+          "line": 58,
+          "text": "export function readReconciliationSession(owner){"
+        },
+        {
+          "line": 59,
+          "text": " const s=state(owner),source=s.source.inspect(s.sourceRuntime.owner);"
+        },
+        {
+          "line": 60,
+          "text": " return freeze({version:'LOCAL.QLT02.reconciliation-session.2',source,target:s.target?clone(s.target):null,approval:s.approval?clone(s.approval.api.readOriginal(s.approval.owner)):null,pastCycles:s.pastCycles.map((p,index)=>({index,targetId:p.target.targetId,reason:p.reason,independentApprovalExists:!!p.approval})),domainCommitted:false});"
+        }
+      ]
+    },
+    {
+      "path": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/本地测量工作单元3/actual-reconcile来源/actualReconciliationOriginalRegistry.v3.mjs",
+      "sha256": "873ba5dd738c2ea445607869de8bbc0f8c416a262a2b5b2539819108581318c6",
+      "lines": [
+        {
+          "line": 46,
+          "text": " function historical(s){current(s);sourceUnchanged();const r=U.readLocalPhysicalBirthOriginal(s.root,s.outcomeKey);must(r.status==='completed'&&sig(r.record)===s.outcomeSignature,'actual original first outcome unreadable/changed');const read=O.readActualOutcomeOriginalByKey(s.outcomeOwner,s.reportKey);O.verifyActualOutcomeOriginalReadForRoot(s.outcomeOwner,read,s.root);must(hash(read.original)===s.reportSignature&&hash(read.parents)===s.parentsSignature,'actual O4 historical originals changed');return read;}"
+        },
+        {
+          "line": 77,
+          "text": " function inspect(owner){const s=state(owner);historical(s);return freeze({version:V,current:clone(s.current),epoch:s.epoch,policy:clone(s.policy),schema:clone(s.schema),supporting:clone(s.supporting),originals:[...s.records.values()].map(clone),boundary:actualReconciliationBoundary});}"
+        }
+      ]
+    },
+    {
+      "path": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/本地测量工作单元3/actualOutcomeOriginalRegistry.mjs",
+      "sha256": "e37c5f6c2954408eea07ec4f263cd7524a8bc41996af52ab94c1e4521328690f",
+      "lines": [
+        {
+          "line": 46,
+          "text": "export function verifyActualOutcomeOriginalReadForRoot(owner,read,actualRootState){"
+        },
+        {
+          "line": 47,
+          "text": " const s=state(owner);verifyActualOutcomeOriginalRead(owner,read);"
+        },
+        {
+          "line": 48,
+          "text": " const descriptor=Object.getOwnPropertyDescriptor(actualRootState||{},'owner');"
+        },
+        {
+          "line": 49,
+          "text": " must(descriptor&&Object.hasOwn(descriptor,'value'),'actual data root owner required for historical original');"
+        },
+        {
+          "line": 50,
+          "text": " const freshHead=U.readLocalBornHead(s.root,s.birthKey);"
+        },
+        {
+          "line": 51,
+          "text": " U.verifyLocalBornHead(Object.freeze({owner:descriptor.value}),freshHead);"
+        },
+        {
+          "line": 52,
+          "text": " return read;"
+        }
+      ]
+    },
+    {
+      "path": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/本地测量工作单元3/physicalMeasurementUnit.mjs",
+      "sha256": "e90e9e153643490e846adf336bf7d164e7f7dfcb50f0cfcd0147b70770002431",
+      "lines": [
+        {
+          "line": 29,
+          "text": "function requireCurrentReadGates(v){for(const gate of v.world.commandReadGates.values())gate();}"
+        },
+        {
+          "line": 32,
+          "text": " const raw=rawRead(v);if(raw){try{requireCurrentReadGates(v);}catch{return {owner:v.owner,generation:v.generation,mode:v.mode,end:v.end,readable:true,rawReadable:false,currentReadable:false,pending:v.pending?{key:v.pending.key}:null,error:'当前后继来源读取资格不足；当前头与关联原件已遮蔽。',runtimeVersion:v.runtimeVersion,summary:{collectionStatus:'unavailable',currentState:'unavailable',pending:!!v.pending,originalCount:null}};}}const s={owner:v.owner,...clone(fields(v)),readable:true,rawReadable:raw,confirmation:!!v.confirmedDigest&&v.confirmedDigest===frameDigest(v),pending:v.pending?clone(v.pending):null,error:v.error,notice:v.notice,localProfile:localBirthTransport.version,runtimeVersion:v.runtimeVersion,boundary:clone(localBirthTransport)};"
+        },
+        {
+          "line": 67,
+          "text": " if(e.type==='query'){"
+        },
+        {
+          "line": 68,
+          "text": "  if(!v.pending)return finish();if(!same(s.pending,v.pending))return done(v,'公开描述符不等私有当前原键，保真实原键。');"
+        },
+        {
+          "line": 69,
+          "text": "  if(['offline','notfound'].includes(v.mode)){v.notice='原键仍未知；不因未查到换键再提交。';return finish();}"
+        },
+        {
+          "line": 70,
+          "text": "  if(!rawRead(v))return done(v,'当前端只读摘要，不能读取完整原结果。');const record=v.world.commands.get(v.pending.key);must(record,'本地原键实际记录不可达，不能补造成功。');try{v.world.commandReadGates.get(record.key)?.();}catch(x){return done(v,failureMessage(x));}confirm(v,record);return finish();"
+        },
+        {
+          "line": 138,
+          "text": "export function readLocalBornHead(s,key){"
+        },
+        {
+          "line": 139,
+          "text": " const v=owners.get(s?.owner);must(v&&rawRead(v),'当前出生owner/字段用途不能提供完整原头。');must(!v.pending&&v.history.some(h=>h.key===key),'仅已确认原键可出站，unknown和别键不能出站。');"
+        },
+        {
+          "line": 140,
+          "text": " O.verifyRecordOriginFrame(v.origin.owner,v.sourceFrame);requireCurrentReadGates(v);const r=v.world.commands.get(key);must(r?.B.commandCode==='quality.samplingCollection.record'&&r.aggregate.collection.id===v.world.aggregate.collection.id&&r.aggregate.tenantId===v.world.aggregate.tenantId,'仅同一实际collection的初生record原键可读当前根；后继当前头与初生历史分开。');"
+        },
+        {
+          "line": 141,
+          "text": " const head=freeze({version:'LOCAL.QLT02.confirmed-born-head.1',sourceCommandKey:key,worldRevision:v.world.revision,currentInspection:clone(v.inspection),aggregate:clone(v.world.aggregate),currentRawRows:Object.fromEntries([...v.world.tables].map(([t,rows])=>[t,[...rows.values()].map(clone)])),currentSchemaRecords:[...v.world.schemas.values()].map(clone),birthOriginal:{B:clone(r.B),R:clone(r.packet.R),rows:clone(r.rows),contentSchemaRevisionId:r.rows.quality_sampling_collection[0].schema_revision_id,sourceFrameId:r.inputFrameId,transactionId:r.packet.localCommit.transactionId},boundary:{actualConfirmedLocalBirth:true,typedHistoricalFixtureUsed:false,globalIssued:false,writePermissionIssued:false}});"
+        },
+        {
+          "line": 142,
+          "text": " bornHeads.set(head,{v,world:v.world,generation:v.generation,permissionEpoch:v.permissionEpoch,frame:v.sourceFrame});return head;"
+        },
+        {
+          "line": 143,
+          "text": "}"
+        },
+        {
+          "line": 144,
+          "text": "export function verifyLocalBornHead(s,head){"
+        },
+        {
+          "line": 145,
+          "text": " const v=owners.get(s?.owner),proof=bornHeads.get(head);must(v&&proof?.v===v&&rawRead(v)&&!v.pending&&proof.world===v.world&&proof.generation===v.generation&&proof.permissionEpoch===v.permissionEpoch&&proof.frame===v.sourceFrame,'出生原头克隆/跨owner/旧帧或当前读权不成立。');"
+        },
+        {
+          "line": 146,
+          "text": " requireCurrentReadGates(v);O.verifyRecordOriginFrame(v.origin.owner,proof.frame);must(same(head.currentInspection,v.inspection)&&same(head.aggregate,v.world.aggregate)&&v.history.some(h=>h.key===head.sourceCommandKey),'出站原头不等私有已确认集合。');return head;"
+        }
+      ]
+    }
+  ],
+  "runtimePinsUnchanged": true,
+  "dynamicReproductionClaimed": false
+}

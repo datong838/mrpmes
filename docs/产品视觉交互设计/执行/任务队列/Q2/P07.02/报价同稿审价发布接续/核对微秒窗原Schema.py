@@ -1,0 +1,7 @@
+from pathlib import Path
+import json,hashlib
+from jsonschema import Draft202012Validator,FormatChecker
+H=Path(__file__).resolve().parent;R=next(p for p in H.parents if(p/'HANDOFF.md').is_file());cat=json.loads((R/'docs/产品视觉交互设计/交互原型/src/domains/quotation/quoteDraftContractCatalog.json').read_text());tests=json.loads((H/'微秒时窗修复作者验证.json').read_text());schema=cat['identities']['create']['roles']['nativeRequest']['schema'];checks=[]
+for c in tests['cases']:
+ b={'schemaVersion':'u22-chain436-native.design.1.native464','idempotencyKey':'STRUCTURE-ONLY-'+c['field']+'-'+c['name'],'businessDate':'2026-10-28','reason':'原Schema结构核对，不证明领域时窗合法','payload':c['body']};errs=list(Draft202012Validator(schema,format_checker=FormatChecker()).iter_errors(b));assert not errs,[(e.json_path,e.message)for e in errs];checks.append({'field':c['field'],'name':c['name'],'schemaPassed':True,'semanticAllowed':c['record']is not None})
+(H/'微秒时窗原Schema标准结构核对.json').write_text(json.dumps({'scope':'16 source grammar/format checks; equal/reversed semantics must separately reject, no fabricated submission','source':cat['identities']['create']['roles']['nativeRequest']['path'],'pointer':cat['identities']['create']['roles']['nativeRequest']['pointer'],'sourceSha256':cat['identities']['create']['roles']['nativeRequest']['sha256'],'total':len(checks),'checks':checks},ensure_ascii=False,indent=2)+'\n');print('PASS',len(checks),'schema/format projections')

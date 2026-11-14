@@ -1,0 +1,13 @@
+# 伙伴草稿UI独立复核
+
+当前UI `b49a989a6b912519ef25a2fc15b367acd60c8361aa4042a7cc878bc75d076c87`，CSS `154b9cf68f1614568c7e7843b1adb7a86fc5c2adf04fa4c69ab9cdc8a2f72331`；实际模型仍`6398b7ae58a1b8e39a1b55556febc6906d711212fcaecba8fe18db1795f0bbea`。源码完整字节保于《伙伴草稿UI独立首审源码.json》，受审UI/CSS前后pin同。
+
+使用实际WorkspaceSessionProvider和useWorkspaceState，在内存追加导出Context，仅由TestSeed向真实Provider的Map注入实际来源/事项后渲染实际工作区；没有替换hook或伪造model view。实际model为同一个外部模块，保真正私有WeakMap owner。缺Provider另实测确实拒绝，旁证原文件与SHA见《伙伴UI真实Provider旁证.json》。这是SSR，不是浏览器/事件处理或端到端提交验证。
+
+首跑22组中19通过、3个断言失败，完整第一脚本及输出已保《伙伴草稿UI独立首审.mjs/json》，均为独立测试夹具/断言问题，未误报产品红：1项要求USD option必须显式value属性，但真实React选中的是合法的`<option selected>USD</option>`；2项期待空/字符串0账期的报错文字，却未先选择币种，实际按模型顺序先显示币种未选。后继脚本只改合法option的断言、为账期案例先选CNY，仍要求空/字符串0账期拒绝，不改产品代码或弱化数量框/原文要求。另存《伙伴草稿UI断言修正独立复核.mjs/json》，22组全部通过；没有覆盖首失败。
+
+实际分支包括：初始空Provider入口不建owner；新币种空项明确disabled/selected；正常0账期、false角色可显示编辑、taxNo省略不出现输入；amend真实USD与9007199254740993原target可核。畸形code对象/name数组/taxNo对象/fields数组、NULL、字符串或整体缺失，整片切回JSON修复并逐字保完整输入，不过滤坏字段或崩溃React；无JSON与HTML字符保原文并转义。未知币种保未核选项，不默认冒CNY；空和字符串0账期仍保数量框并拒绝，Unicode2000原因与税号空值/删除均保真。
+
+真实已收两版显示每版历史按钮和原R；unknown首版只给原键不渲染未投递R/schemaArtifact，unknown第二版只显示已收到的首版为固定历史、不显示新第二版头。失写仍保原记录且保存disabled；事项撤读后旧store无私有raw/输入；来源撤读后整页隐藏原件；恢复来源read不自动授已失author；opaque owner/context clone丢失只显示结束/不可读，不从归档bootstrap。没有正式发布按钮或本地保存冒正式资格的声明。
+
+此UI结果不重复或扩大前一模型52项范围，未审新普通客户需求主入口其它动作；旧11需求样例及其它域作者未操作。本轮未修改运行源码/CSS/Schema/作者测试、未新开浏览器、未写Git或共享状态。父的真实页面验收及标准Schema验证应各自留截点，不能用此SSR代替。

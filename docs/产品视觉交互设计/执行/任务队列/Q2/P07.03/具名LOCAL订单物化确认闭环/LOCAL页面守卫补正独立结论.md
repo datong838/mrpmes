@@ -1,0 +1,9 @@
+# LOCAL页面独立补审结论
+
+新UI 1e44c90f2c9bf19001f77f062d0e8ce16f8f6f4316294ee119286e6cdcce49e5，31项SSR通过：30项真实private owner与WorkspaceSessionProvider检查，1项明确受控的失败报告只读投影。与dd6a相比全文仅canReview补report.localResult=passed条件，完整差异保JSON；核心b711/archive31ea/Schemaedfc/CSS44f/入口cd5d前后不变。
+
+真实owner分支包含空/无entry/未准备/实际生产、八独立席位、拒绝review、物化unknown原键、实际draft/行/条款/B-R、confirm pending、撤读0原件、恢复reader后的已确认历史核准保留/今天资格另核、旧物化B-R选择、clone、九类坏JSON或非batch对象保原文可修与禁确认。没有用公开clone创建owner，实际Provider没有mock；全部SSR前后实际核心原件和权限按原API保持。
+
+失败报告分支只在隔离SSR读视图覆盖localResult/issue，未制造真实私有failed报告，不冒核心checker或业务真红。先前UI该投影会启核准，核心本来拒；最小守卫修后禁用。首31的另六失败仅测试未转义textarea双引号，首24+7、修断言30+1及新31全过分列保留。
+
+SalesOrdersWorkspace相较挂入口前完整字节只有四条新增（import、页面hook、条件返回、卡片），旧body其余相同，静态差异已存。没有执行入口导航/浏览器事件；父的真实同owner闭环与热更前后B-R证据独立，不由SSR冒称。未重跑整核心21/28、未扩源或产品写入，仍不代表企业发行/global或完整P07.03。

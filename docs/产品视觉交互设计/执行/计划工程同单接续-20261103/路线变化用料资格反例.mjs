@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as route from '../../交互原型/src/domains/engineeringBundle/routeSessionModel.js';
+import * as bom from '../../交互原型/src/domains/engineeringBundle/bomSessionModel.js';
+globalThis.crypto ||= webcrypto;const ready=s=>({...s,read:true,ack:true});
+let r=route.initialRouteSession();r=await route.submitRoute(ready(r));let b=await bom.initialBomSession(r);b=await bom.submitBom(ready(b),r);assert.ok(b.draft,b.error);const old=bom.readBomMaterial(b),revision=old.current.head.revision;assert.equal(old.state,'current_received');
+r=route.setRouteAuthority(r,{reader:false});let denied=bom.readBomMaterial(b,{revisionId:revision});assert.equal(denied.state,'source_changed');assert.equal(denied.current,null);assert.equal(denied.fixed.head.revision,revision);r=route.setRouteAuthority(r,{reader:true});assert.equal(bom.readBomMaterial(b).state,'current_received');
+const saving=route.submitRoute(ready({...r,delivery:'unknown'}));let view=bom.readBomMaterial(b,{revisionId:revision});assert.equal(view.state,'source_changed');assert.equal(view.current,null);assert.equal(view.fixed.head.revision,revision);assert.equal(view.latestReceived.head.revision,revision);
+r=await saving;assert.ok(r.unknown,r.error);assert.equal(bom.readBomMaterial(b).state,'source_changed');r=route.readRouteOriginal(r);assert.equal(bom.readBomMaterial(b).state,'source_changed');
+b=bom.rebindBomRoute(b,r);assert.equal(bom.readBomMaterial(b).state,'source_changed');b=await bom.submitBom(ready(b),r);assert.ok(b.draft,b.error);view=bom.readBomMaterial(b,{revisionId:revision});assert.equal(view.state,'current_received');assert.equal(view.current.head.version,'2');assert.equal(view.fixed.head.revision,revision);
+console.log('PASS: route change hides unqualified BOM current, retains fixed original and requires rebind plus saved revision');

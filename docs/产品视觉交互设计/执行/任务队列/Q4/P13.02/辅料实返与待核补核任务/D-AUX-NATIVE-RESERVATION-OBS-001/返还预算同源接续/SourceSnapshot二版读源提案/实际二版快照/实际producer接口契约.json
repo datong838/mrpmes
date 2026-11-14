@@ -1,0 +1,59 @@
+{
+  "scope": "作者实际实现私有collector API，not Main integration/qualification。原26义务和原requestVersion保全。所有端口固定安装，不从prepare注入。",
+  "factory": "createAuxReturnSnapshotSource",
+  "prepareInput": {
+    "readViewId": "UUID",
+    "operationId": "UUID",
+    "logicalRef": "DocRef exact{id,contentSchemaRevisionId,contentDigest}",
+    "draftRef": "DocRef exact三字段"
+  },
+  "result": "issued_complete_snapshot+reference/document（固定source.snapshot.2）；或incomplete+reference:null/document:null/errors。writeAdmission/nativeAdmission恒false。",
+  "readDraft": {
+    "signature": "readDraft(draftRef)",
+    "returns": "{reference:DocRef,registeredSchemaUri:expected固定URI,bytes:string,body:严格解码正文}",
+    "uri": "urn:mrpmes:local:aux-return-native-candidate:draft.1",
+    "body": "严格原draft.1的全部11required：schemaVersion,documentKind,tenantId,ownerId,draftId,draftVersion,operation,savedAt,business,businessDigest,boundaries。draft.business与logical.business及原bytes一致。"
+  },
+  "readLogical": {
+    "signature": "readLogical(logicalRef)",
+    "returns": "{reference:DocRef,registeredSchemaUri:expected固定URI,bytes:string,body:严格解码正文}",
+    "uri": "urn:mrpmes:local:aux-return-native-candidate:logical.1",
+    "body": "严格原logical.1；namespace command/requestVersion仍local1；operationId=input.operationId；嵌draft为实际draft完整wrapper；完整B/businessDigest绑定。"
+  },
+  "readApprovalEntity": {
+    "signature": "readApprovalEntity(business.approvalRef)",
+    "returns": {
+      "id": "真实approval实体UUID",
+      "state": "pending或approved",
+      "draft": "本稿真实DocRef",
+      "businessDigest": "digest(完整B)"
+    },
+    "optionalOwnerFields": [
+      "authorActorId",
+      "approvedBy",
+      "批准状态/撤销历史"
+    ],
+    "meaning": "当前source只核实体存在和本稿归属，不把pending说成已批；planned可用真实pending状态，不是最终approval原件。原approval.1在source/checker后发行，不循环塞入自身source。真正独立approved/revoked/actor规则由后续owner执行末闸实际核。"
+  },
+  "environmentPorts": {
+    "readEnvironment": "exact ownerId/tenantId/actorId/epoch/readAllowed，五字段。",
+    "readCurrentStamp": "exact sourceFrame/purposeEpoch/nativeEpoch/physicalEpoch，四个非负safeinteger。",
+    "currentOwnerGuard": "pure(expectedEnv,expectedStamp)=>strict true；仅直接读实际raw状态逐字段比，不clone/allocate/回调。所有fallible采样/clone/分配后最后调用。"
+  },
+  "dataPorts": {
+    "readCurrent(supplyId)": "actual readable/source，含tenantId/siteId/legalEntityId/supplierId/sourceFrame、当前sourceSupply/subcontractOrder、全supplierScope（supplies/orders/facts/returns/supplyIds、三类实际core wrappers、真实supplierQuery wrapper）、stockRead完整parents/reservations/coverage/reservationCoverage。不能返回kernel snapshot stub。",
+    "readPolicy({namespace,sourceSupplyId})": "实际policy.1 record",
+    "readAgreement(agreementRef)": "{reference,originalSchemaUri:urn:mrpmes:local:aux-supply:agreement.1,decoderRole:actual_saved_aux_supply_agreement,bytes,body}，原保存Schema/bytes不重签。",
+    "readPhysical(physicalProof)": "实际physical.observation.1 record，proof为原documentRevisionId/contentDigest",
+    "readPending({request,physical,sourceSupplyId,sourceFrame})": "实际pending.evidence.1 record，物理/本view/frame/原量强绑",
+    "readBucketQuery({readViewId,bucketIdentity})": "实际observer.query.1 record，full_natural_bucket完整谓词/行数/原件集合/帧/view一致",
+    "readRawObservation({readViewId,bucketIdentity})": "actual Raw2.inspect结果{state:current_complete_raw_observation,document:actual query.2 record}；材料complete、held/qualified NULL；absent/present0不同；ambiguous Snapshot拒。",
+    "readNativeBudget(actualParentId)": "actual native.inspectBalance(queryRef)完整结果+reference；state/universeCoverage/rowCount/heldNative/qualifiedHeldNative/semanticDigest/rawRows/observations。assembler重读实际query/raw/observer并重放；post无预算可null，明确not_evaluated不伪0；resolve必须真实current完整。",
+    "readLineage({readViewId,actualReturnId})": "actual Lineage2.inspect结果 current_traceable_lineage+document；原件从实际book readOriginal递归核，whole=remaining=原core量、reserved0、同四stamp/parent/nativequery。仅报告字串不接受。",
+    "readDependency({request,namespace,sourceFrame,preflightInputDigest,requiredMembers})": "实际dependency.1 record；private producer按assembler真材料seed计算metadata，成员全集必须等requiredMembers，成员逐件实际reader核；缓存同request/currentframe实际原件，不能每collect换新Ref。",
+    "readQualification({request,namespace,sourceFrame,preflightInputDigest,dependency,policy})": "实际qualification.1 record[]；完整原parameters/dependency/checker程序当前源/量/UOM/政策绑定；postpending允许[]，complete/resolve必须全部本动作其他用途证明，不冒正式normal。",
+    "readOriginal(ref,expectedURI)": "固定57图中实际registry原件reader，核SchemaRevision/SHA/URI/bytes/body与真实callable；禁止任意URI fallback。"
+  },
+  "lifecycle": "prepare/inspect/readOriginal/registry/snapshot()/restore(ownOpaqueToken)。opaque book restore不改外部ACL/actor/epoch/stamp/global IDs；外层join全部依赖/Raw/Lineage/Native/Hold书库及IDs。",
+  "knownUnproven": "完整pending私有真实typed book正控与negative/末clone可自测；实际Main/Posting不接V2；完整resolve正向fixture未证，不发pass。"
+}

@@ -1,0 +1,1 @@
+export default {server:{host:'127.0.0.1',port:8818,strictPort:true,hmr:false},build:{outDir:'dist',rollupOptions:{input:{main:new URL('./index.html',import.meta.url).pathname,abort:new URL('./abort.html',import.meta.url).pathname}}}};

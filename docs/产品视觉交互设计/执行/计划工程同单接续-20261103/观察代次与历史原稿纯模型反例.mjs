@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {newTestFence,setTestFence} from './受控围栏测试桩.mjs';
+import * as o from '../../交互原型/src/domains/salesOrders/orderDraftSessionModel.js';
+const h=newTestFence(),c=await o.createOrderSourceContext({engineeringHandoff:h});
+let s=await o.startOrderDraft(c,{kind:'mixed'});s=o.markOrderSourcesRead(s);
+setTestFence(h,false);setTestFence(h,true);s=o.confirmOrderDraft(s,true);assert.ok(s.error,'old observation must fail after ABA');
+s=o.markOrderSourcesRead(s);s=o.confirmOrderDraft(s,true);s=await o.submitOrderDraft(s);let before=o.inspectOrderDraft(s);assert.equal(before.state,'readable');assert.ok(before.head);assert.equal(before.records.length,1);
+setTestFence(h,false);let blocked=o.inspectOrderDraft(s);assert.equal(blocked.state,'readable');assert.equal(blocked.sourceObservation.state,'stale');assert.equal(blocked.head.id,before.head.id);assert.equal(blocked.records[0].key,before.records[0].key);assert.ok(blocked.saveIssue);
+setTestFence(h,true);let restored=o.inspectOrderDraft(s);assert.equal(restored.head.id,before.head.id);assert.equal(restored.sourceObservation.state,'current');assert.equal(restored.confirmed,false);
+console.log('PASS: simulated upstream ABA rejects old confirmation; own historical draft and receipt survive withdrawal');

@@ -1,0 +1,380 @@
+    {
+      "name": "inventory_reservation",
+      "domain": "库存质量",
+      "title": "库存预留",
+      "grain": "订单/工序对一个余额桶的预留",
+      "legacy_tables": [
+        "pmPackage",
+        "khddcpzpgxb"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "稳定技术主键",
+          "ref": ""
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "所属企业/租户",
+          "ref": "tenant"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "创建时间",
+          "ref": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default_sql": "CURRENT_TIMESTAMP",
+          "description": "最近更新时间；不可变记录不更新",
+          "ref": ""
+        },
+        {
+          "name": "row_version",
+          "type": "bigint",
+          "nullable": false,
+          "default_sql": "1",
+          "description": "并发版本，修改时加一",
+          "ref": ""
+        },
+        {
+          "name": "balance_id",
+          "type": "uuid",
+          "nullable": false,
+          "default_sql": null,
+          "description": "库存桶",
+          "ref": "inventory_balance"
+        },
+        {
+          "name": "sales_order_line_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "订单行",
+          "ref": "sales_order_line"
+        },
+        {
+          "name": "work_operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "工序",
+          "ref": "work_operation"
+        },
+        {
+          "name": "reserved_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": null,
+          "description": "预留量",
+          "ref": ""
+        },
+        {
+          "name": "fulfilled_qty",
+          "type": "numeric(20,6)",
+          "nullable": false,
+          "default_sql": "0",
+          "description": "已耗用量",
+          "ref": ""
+        },
+        {
+          "name": "status",
+          "type": "varchar(64)",
+          "nullable": false,
+          "default_sql": "'active'",
+          "description": "active/fulfilled/released",
+          "ref": ""
+        },
+        {
+          "name": "uom_id",
+          "type": "uuid",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实本次预约量纲；历史待明确NULL非假默认",
+          "ref": "uom"
+        },
+        {
+          "name": "initial_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实物理初始预算，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "fulfilled_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实物理消费累计，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "released_piece_count",
+          "type": "bigint",
+          "nullable": true,
+          "default_sql": null,
+          "description": "真实物理释放累计，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "released_qty",
+          "type": "numeric(20,6)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "原量累计释放，legacy未知NULL",
+          "ref": ""
+        },
+        {
+          "name": "reservation_basis",
+          "type": "varchar(24)",
+          "nullable": true,
+          "default_sql": null,
+          "description": "现代明确native或piece；NULL只供历史读，piece允许有据0原量预约但必须真实正件量"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        [
+          "tenant_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "work_operation_id",
+          "balance_id",
+          "uom_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "balance_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "uom_id",
+          "id"
+        ],
+        [
+          "tenant_id",
+          "id",
+          "reservation_basis"
+        ]
+      ],
+      "rules": "订单行/工序恰好一个；0<=fulfilled<=reserved；活跃预留不能超可用量，锁桶事务校验。；434现代piece分支主子basis一致，真实正件集合且native可有据0；当前预约/fulfilled/released原量与片数分别守恒，全部writer显式采用；NULL只保历史读，不能当新piece授权。",
+      "indexes": [
+        [
+          "tenant_id",
+          "balance_id",
+          "status"
+        ],
+        [
+          "tenant_id",
+          "sales_order_line_id"
+        ],
+        [
+          "tenant_id",
+          "work_operation_id"
+        ],
+        [
+          "tenant_id",
+          "balance_id"
+        ]
+      ],
+      "nulls_not_distinct_uniques": [],
+      "check_constraints": [
+        {
+          "columns": [
+            "row_version"
+          ],
+          "expression": "row_version >= 1",
+          "meaning": "并发版本正数"
+        },
+        {
+          "columns": [
+            "reserved_qty"
+          ],
+          "expression": "reserved_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "fulfilled_qty"
+          ],
+          "expression": "fulfilled_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有精度的numeric不能存Infinity"
+        },
+        {
+          "columns": [
+            "status"
+          ],
+          "expression": "status IN ('active', 'fulfilled', 'released')",
+          "meaning": "受限状态或类别值"
+        },
+        {
+          "columns": [
+            "fulfilled_qty",
+            "reserved_qty",
+            "reservation_basis",
+            "initial_piece_count"
+          ],
+          "expression": "fulfilled_qty>=0 AND fulfilled_qty<=reserved_qty AND (((reservation_basis IS NULL OR reservation_basis='native') AND reserved_qty>0) OR (reservation_basis IS NOT NULL AND reservation_basis='piece' AND reserved_qty>=0 AND initial_piece_count IS NOT NULL AND initial_piece_count>0))",
+          "meaning": "预留数量边界"
+        },
+        {
+          "columns": [
+            "sales_order_line_id",
+            "work_operation_id"
+          ],
+          "expression": "(sales_order_line_id IS NULL) <> (work_operation_id IS NULL)",
+          "meaning": "恰好一种预留来源"
+        },
+        {
+          "columns": [
+            "initial_piece_count",
+            "fulfilled_piece_count",
+            "released_piece_count",
+            "released_qty"
+          ],
+          "expression": "num_nonnulls(initial_piece_count,fulfilled_piece_count,released_piece_count,released_qty) IN (0,4)",
+          "meaning": "旧桥接全NULL或两维全部完整"
+        },
+        {
+          "columns": [
+            "initial_piece_count",
+            "fulfilled_piece_count",
+            "released_piece_count",
+            "released_qty",
+            "uom_id",
+            "reserved_qty",
+            "fulfilled_qty",
+            "status"
+          ],
+          "expression": "initial_piece_count IS NULL OR (uom_id IS NOT NULL AND initial_piece_count>0 AND fulfilled_piece_count>=0 AND released_piece_count>=0 AND fulfilled_piece_count::numeric+released_piece_count<=initial_piece_count AND released_qty>=0 AND fulfilled_qty+released_qty<=reserved_qty AND ((status='active' AND (fulfilled_piece_count::numeric+released_piece_count<initial_piece_count OR fulfilled_qty+released_qty<reserved_qty)) OR (status='fulfilled' AND fulfilled_piece_count=initial_piece_count AND fulfilled_qty=reserved_qty AND released_piece_count=0 AND released_qty=0) OR (status='released' AND fulfilled_piece_count::numeric+released_piece_count=initial_piece_count AND fulfilled_qty+released_qty=reserved_qty AND (released_piece_count>0 OR released_qty>0))))",
+          "meaning": "完整双维主预算及关闭，不改旧全NULL状态"
+        },
+        {
+          "columns": [
+            "released_qty"
+          ],
+          "expression": "released_qty IS NULL OR released_qty <> 'NaN'::numeric",
+          "meaning": "拒绝NaN；有限precision不存Infinity"
+        },
+        {
+          "expression": "reservation_basis IS NULL OR reservation_basis IN ('native','piece')",
+          "columns": [
+            "reservation_basis"
+          ]
+        }
+      ],
+      "partial_unique_indexes": [],
+      "origin": "v0.3",
+      "record_kind": "业务单据或关系",
+      "storage_owner": "租户业务分片PostgreSQL",
+      "partition_status": "保持普通表；已明确created_at用途，未来改变须完整键与引用修订",
+      "foreign_keys": [
+        {
+          "columns": [
+            "tenant_id"
+          ],
+          "target": "tenant",
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "sales_order_line_id"
+          ],
+          "target": "sales_order_line",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "work_operation_id"
+          ],
+          "target": "work_operation",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id"
+          ],
+          "target": "uom",
+          "target_columns": [
+            "tenant_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        },
+        {
+          "columns": [
+            "tenant_id",
+            "uom_id",
+            "balance_id"
+          ],
+          "target": "inventory_balance",
+          "target_columns": [
+            "tenant_id",
+            "uom_id",
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "RESTRICT",
+          "deferrable": false
+        }
+      ],
+      "deletion_policy": "被引用RESTRICT；已发布版本/已过账事实不业务删除；主数据停用；草稿/技术缓存按保留政策清理且先查引用",
+      "mutation_policy": "通过所属领域事务与乐观版本控制；投影由事实重建不接受人工改余额。",
+      "physical_scope": "tenant_shard",
+      "routing_unit": "tenant_id；租户全域同一业务分片",
+      "partition": null
+    },

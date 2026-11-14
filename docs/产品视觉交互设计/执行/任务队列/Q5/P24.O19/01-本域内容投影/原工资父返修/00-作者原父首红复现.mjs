@@ -1,0 +1,5 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+import {projectPayrollReportPreviewContent as project} from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/payrollSettlement/payrollReportPreview.mjs';
+const root='/Users/ddt/work/projects/aiagent/mrpmes/',domain=root+'docs/产品视觉交互设计/交互原型/src/domains/payrollSettlement/',review=root+'docs/产品视觉交互设计/执行/任务队列/总负责人独立审查/Q5/RPT019调整父链内容独审/';
+fs.copyFileSync(domain+'payrollReportPreview.mjs',new URL('payrollReportPreview.mjs.d698首红旧源',import.meta.url));
+const input=JSON.parse(fs.readFileSync(review+'缺实际原工资行受控补充输入.json')),result=await project(input);fs.writeFileSync(new URL('01-作者原父首红输入.json',import.meta.url),JSON.stringify(input,null,2));fs.writeFileSync(new URL('02-作者原父首红结果.json',import.meta.url),JSON.stringify(result,null,2));assert(result.mainRows.some(r=>r.cells.adjustmentAmount?.value==='5.0000'));assert.equal(input.tables.payroll_line.length,0);console.log('原工资行父原已缺失，保statement_line映射却known5，作者同源首红复现；不声称删除真实历史行');

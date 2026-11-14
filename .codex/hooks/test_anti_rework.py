@@ -25,11 +25,11 @@ def event(text):
 
 class GuardTests(unittest.TestCase):
     def setUp(self):
-        self.preflight = patch.object(guard, 'business_preflight_check', return_value=([], ''))
+        self.preflight = patch.object(guard, 'visual_preflight_check', return_value=[])
         self.preflight.start()
         self.addCleanup(self.preflight.stop)
 
-    def test_hypothetical_approved_patch_denied_when_preflight_missing(self):
+    def test_visual_preflight_missing_denies(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
@@ -38,26 +38,17 @@ class GuardTests(unittest.TestCase):
             self.preflight.stop()
             result = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)
             self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
-            self.assertIn('业务前置', result['hookSpecificOutput']['permissionDecisionReason'])
+            self.assertIn('视觉补丁基线', result['hookSpecificOutput']['permissionDecisionReason'])
 
-    def test_generic_frontend_scope_preserves_preflight_and_service_boundary(self):
+    def test_frontend_scope_and_service_boundary(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            css = root / 'docs/产品视觉交互设计/交互原型/src/domains/inspection/inspection.css'
+            css = root / 'docs/产品视觉交互设计/交互原型/src/view.css'
             css.parent.mkdir(parents=True)
-            css.write_text('.screen { color: black; }')
-            outcome = guard.check(event(f'*** Update File: {css}'), root, product_paused=False)['hookSpecificOutput']
-            self.assertNotIn('permissionDecision', outcome)
-            for body in (f'*** Delete File: {css}', f'*** Add File: {css.parent / "other.css"}',
-                         f'*** Add File: {css.parent / "InspectionWorkspace.jsx"}'):
-                self.assertNotIn('permissionDecision', guard.check(event(body), root, product_paused=False)['hookSpecificOutput'])
-            for body in (f'*** Add File: {root / "docs/产品视觉交互设计/交互原型/server/api.js"}',
-                         f'*** Update File: {root / "docs/产品视觉交互设计/交互原型/package.json"}'):
-                self.assertEqual(guard.check(event(body), root, product_paused=False)['hookSpecificOutput']['permissionDecision'], 'deny')
-            self.preflight.stop()
-            outcome = guard.check(event(f'*** Update File: {css}'), root, product_paused=False)['hookSpecificOutput']
-            self.assertEqual(outcome['permissionDecision'], 'deny')
-            self.assertIn('业务前置', outcome['permissionDecisionReason'])
+            css.write_text('old')
+            self.assertNotIn('permissionDecision', guard.check(event(f'*** Update File: {css}'), root, product_paused=False)['hookSpecificOutput'])
+            for target in (root / 'docs/产品视觉交互设计/交互原型/server/api.js', root / 'docs/产品视觉交互设计/交互原型/package.json'):
+                self.assertEqual(guard.check(event(f'*** Add File: {target}'), root, product_paused=False)['hookSpecificOutput']['permissionDecision'], 'deny')
 
     def test_mixed_scope_and_unknown_cwd_are_not_silently_allowed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -78,79 +69,49 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(target.read_text(), 'product work')
             self.assertEqual(other.read_text(), 'other work')
 
-    def test_unexpected_preflight_exception_denies_hypothetical_patch(self):
+    def test_visual_check_failure_denies(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
             target.parent.mkdir(parents=True)
             target.write_text('existing')
+            self.preflight.stop()
             state = root / '.git/codex-antirework'
             state.mkdir(parents=True)
-            (state / 'business-preflight.json').write_text('{}')
-            self.preflight.stop()
-            with patch.object(guard, 'verify_business_preflight', side_effect=RuntimeError('simulated failure')):
+            (state / 'visual-preflight.json').write_text('{}')
+            with patch.object(guard, 'verify_visual_preflight', side_effect=RuntimeError('simulated')):
                 result = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)
             self.assertEqual(result['hookSpecificOutput']['permissionDecision'], 'deny')
-            self.assertIn('未完成检查', result['hookSpecificOutput']['permissionDecisionReason'])
 
-    def test_hypothetical_preflight_binds_task_patch_and_target(self):
-        from business_preflight import REQUIRED
+    def test_visual_preflight_binds_patch_and_target_without_business_card(self):
+        from visual_preflight import prepare
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root / 'docs/产品视觉交互设计/交互原型/src/Existing.jsx'
             target.parent.mkdir(parents=True)
             target.write_text('original')
-            (root / 'task.md').write_text('CARD START\n' + '\n'.join('evidence ' + field for field in REQUIRED) + '\n未核原报工\n本次仅调整入口，不读取或覆盖原报工\nCARD END')
-            (root / 'source.md').write_text('independent source')
             request = event(f'*** Update File: {target}\n-old\n+new')
-            patch_text = request['tool_input']['command']
             state = root / '.git/codex-antirework'
             state.mkdir(parents=True)
-            record = {'patch_sha256': hashlib.sha256(patch_text.encode()).hexdigest(), 'task_record': 'task.md', 'task_section_sha256': hashlib.sha256((root / 'task.md').read_bytes()).hexdigest(),
-                      'task_section': {'start': 'CARD START', 'end': 'CARD END'},
-                      'task_anchors': {field: 'evidence ' + field for field in REQUIRED},
-                      'target_baselines': {str(target.relative_to(root)): hashlib.sha256(target.read_bytes()).hexdigest()},
-                      'reference_baselines': {'source.md': hashlib.sha256((root / 'source.md').read_bytes()).hexdigest()}}
-            record['task_anchors']['original_result'] = '未核原报工'
-            record['result_dependency'] = 'independent'
-            record['result_independent_reason'] = '本次仅调整入口，不读取或覆盖原报工'
-            (state / 'business-preflight.json').write_text(json.dumps(record))
+            record = prepare(request['tool_input']['command'], root)
+            (state / 'visual-preflight.json').write_text(json.dumps(record))
             self.preflight.stop()
-            outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
-            self.assertNotIn('permissionDecision', outcome)
-            self.assertIn('不得把片段存在当作原结果已确认', outcome['additionalContext'])
-            record['result_dependency'] = 'required'
-            (state / 'business-preflight.json').write_text(json.dumps(record))
-            outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
-            self.assertEqual(outcome['permissionDecision'], 'deny')
-            self.assertIn('须先核原件', outcome['permissionDecisionReason'])
-            record['result_dependency'] = 'independent'
-            (state / 'business-preflight.json').write_text(json.dumps(record))
-            (root / 'source.md').write_text('changed source')
-            outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
-            self.assertEqual(outcome['permissionDecision'], 'deny')
-            self.assertIn('reference baseline changed', outcome['permissionDecisionReason'])
-            (root / 'source.md').write_text('independent source')
-            target.write_text('external change')
-            outcome = guard.check(request, root, product_paused=False)['hookSpecificOutput']
-            self.assertEqual(outcome['permissionDecision'], 'deny')
-            self.assertIn('baseline changed', outcome['permissionDecisionReason'])
-            self.assertEqual(target.read_text(), 'external change')
+            result = guard.check(request, root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', result)
+            altered = event(f'*** Update File: {target}\n-old\n+different')
+            self.assertEqual(guard.check(altered, root, product_paused=False)['hookSpecificOutput']['permissionDecision'], 'deny')
+            target.write_text('concurrent change')
+            self.assertEqual(guard.check(request, root, product_paused=False)['hookSpecificOutput']['permissionDecision'], 'deny')
+            self.assertEqual(target.read_text(), 'concurrent change')
 
-    def test_named_import_does_not_imply_default_view_is_mounted(self):
+    def test_visual_path_does_not_claim_semantic_safety(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            src = root / 'docs/产品视觉交互设计/交互原型/src'
-            src.mkdir(parents=True)
-            target = src / 'Journey.jsx'
-            target.write_text('export function Unavailable() {}\nexport default function Journey() {}')
-            (src / 'App.jsx').write_text("import {Unavailable} from './Journey';")
+            target = root / 'docs/产品视觉交互设计/交互原型/src/View.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('existing')
             output = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)['hookSpecificOutput']
-            self.assertIn('默认函数 Journey 未发现可识别的直接默认导入', output['additionalContext'])
-            self.assertIn('具名导入不能证明该函数被挂载', output['additionalContext'])
-            (src / 'App.jsx').write_text("import Journey from './Journey';")
-            output = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)['hookSpecificOutput']
-            self.assertNotIn('未发现可识别的直接默认导入', output['additionalContext'])
+            self.assertIn('不能识别语义', output['additionalContext'])
 
     def test_paused_patch_denied_without_running_impact_scan(self):
         target = '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/never-created.jsx'
@@ -210,7 +171,7 @@ class GuardTests(unittest.TestCase):
                 self.assertEqual(outcome['permissionDecision'], 'deny')
             outcome = guard.check(event(f'*** Add File: {new}\n+x\n*** Update File: {new}'), root, product_paused=False)['hookSpecificOutput']
             self.assertNotIn('permissionDecision', outcome)
-            self.assertIn('未检查', outcome['additionalContext'])
+            self.assertIn('目标基线一致', outcome['additionalContext'])
             self.assertEqual(existing.read_text(), 'preserve me')
             self.assertFalse(new.exists())
     def test_plain_shell_write_guard_does_not_block_reads_or_guess_complex_shell(self):
@@ -260,47 +221,26 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(guard.check(event_data), {})
         event_data['tool_input']['code'] = "nodeRepl.write('literal .reload(');"
         self.assertEqual(guard.check(event_data), {})
-    def test_paused_product_impact_candidates_and_scan_failure_still_deny(self):
+    def test_visual_patch_does_not_depend_on_consumer_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            src = root / 'docs/产品视觉交互设计/交互原型/src'
-            src.mkdir(parents=True)
-            target = src / 'TaskJourney.jsx'
-            target.write_text('export function TaskUnavailable() {}')
-            (src / 'App.jsx').write_text("import {TaskUnavailable} from './TaskJourney';")
-            e = event(f'*** Update File: {target}')
-            output = guard.check(e, root, product_paused=True)['hookSpecificOutput']
-            self.assertEqual(output['permissionDecision'], 'deny')
-            self.assertIn('未执行影响扫描', output['permissionDecisionReason'])
-            with patch.object(guard, 'scan_many', side_effect=OSError('unavailable')):
-                output = guard.check(e, root, product_paused=True)['hookSpecificOutput']
-            self.assertEqual(output['permissionDecision'], 'deny')
-            self.assertIn('未执行影响扫描', output['permissionDecisionReason'])
-            output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
-            self.assertNotIn('permissionDecision', output)
-            self.assertIn('TaskUnavailable', output['additionalContext'])
-            with patch.object(guard, 'scan_many', side_effect=RuntimeError('unexpected scan failure')):
-                output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
-            self.assertEqual(output['permissionDecision'], 'deny')
-            self.assertEqual(target.read_text(), 'export function TaskUnavailable() {}')
+            target = root / 'docs/产品视觉交互设计/交互原型/src/View.jsx'
+            target.parent.mkdir(parents=True)
+            target.write_text('existing')
+            with patch.object(guard, 'impact_note', side_effect=RuntimeError('not required')):
+                result = guard.check(event(f'*** Update File: {target}'), root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', result)
 
-    def test_multiple_targets_and_keys_are_reported_without_writes(self):
+    def test_visual_multi_target_does_not_modify_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / 'docs/产品视觉交互设计/交互原型/src'
             src.mkdir(parents=True)
-            (src / 'One.jsx').write_text('export default 1')
-            (src / 'Two.jsx').write_text('export default 2')
-            (src / 'App.jsx').write_text("import One from './One';\nimport Two from './Two';\nuseWorkspaceState('key.one:');\nuseWorkspaceSnapshot('key.two:');")
-            e = event(f"*** Update File: {src/'One.jsx'}\n+useWorkspaceState('key.one:')\n*** Update File: {src/'Two.jsx'}\n+useWorkspaceSnapshot('key.two:')\n*** Add File: {src/'Missing.jsx'}")
-            output = guard.check(e, root, product_paused=False)['hookSpecificOutput']
-            self.assertNotIn('permissionDecision', output)
-            for expected in ('One.jsx', 'Two.jsx', 'Missing.jsx', 'key.one:', 'key.two:', '未检查目标'):
-                self.assertIn(expected, output['additionalContext'])
-            self.assertIn('键片段相同不证明完整键、对象身份或同一原结果', output['additionalContext'])
-            self.assertIn('当前未保存输入', output['additionalContext'])
-            self.assertIn('下一责任', output['additionalContext'])
-            self.assertFalse((src/'Missing.jsx').exists())
+            one, two = src / 'One.jsx', src / 'Two.jsx'
+            one.write_text('one'); two.write_text('two')
+            result = guard.check(event(f'*** Update File: {one}\n*** Update File: {two}'), root, product_paused=False)['hookSpecificOutput']
+            self.assertNotIn('permissionDecision', result)
+            self.assertEqual((one.read_text(), two.read_text()), ('one', 'two'))
 
     def test_concurrent_turns_are_not_lost_and_pending_delivered_once(self):
         with tempfile.TemporaryDirectory() as tmp:

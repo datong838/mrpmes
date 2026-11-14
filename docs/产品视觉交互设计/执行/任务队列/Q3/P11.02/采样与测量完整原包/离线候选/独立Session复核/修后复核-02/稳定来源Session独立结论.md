@@ -1,0 +1,15 @@
+# 稳定来源Session独立复核02：48/48
+
+受审Session b12a3d274dbd7dda0ccf229695f64f438126b128dba93a66645e42761b45dfba、source906e45697c6aaf0c801470bde177ee6777cacba4cbb59cefe112018bf85d8f1b、Transitions30385a4229e675e83e624e1311962916bc956959d84bd2f9a268b0f835cd5c12。9项依赖前后SHA一致，无运行期漂移；所有精确值见session-independent-2026-10-27T17-52-48-110Z.json。原39/38首红和修后45通过档保留，只写本新目录，不改实现。
+
+原45组在当前来源下完整通过，无需放宽业务断言；Session本身使用真实每动作合成时钟，事件at直接取当前私有视图。新增3链后48/48：
+
+1. reserve正常→start响应丢失P1→原键查询→mixedUnknown outcome响应丢失P2→原键查询→reconcile响应丢失P3。旧P1与旧P2 descriptor及同query观察缓存都不能清P3，当前完整P3才确认。每次unknown期仅展示前确认头，无未来R/head。最终4条历史全部完整B/R符合原有限Schema，首consumed piece在归约前后逐值相同，五件实际次数均1；原start R在后继头变化后重复读逐字不变。
+2. 首次reserve/start/none完成→真retest reserve/start/outcome，严格核新executionKey、同原attempt父、retest reserve晚于旧finish、新actual start晚于新reserve，最终每piece次数恰2。封存原B/R保每动作来源时间；实际发生与命令记录时点不混。
+3. reserve→双证明cancel→新initial reserve。取消计数保持0；新reserve在取消后，新sourceInput和executionKey均不同，不复用已关fence的原执行定位。
+
+所有链仍通过实际sourceGuard，没有绕过新增时钟检查或手改来源来消红。已核完整原包时序摘录.json仅从本轮成功封存B/R摘录，含每个完整payload/实际效果区间/回执时点，不是新来源原件。完整B/R原件同时留在run.actual。
+
+原45范围仍含：P1不能清P2、descriptor完整匹配、notfound/offline/当前撤读/失写有读、字段grant隔离variant、完整公开输入/缓存/options/并发、等待期改回原值的epoch、同步/异步hook异常及权限变更后throw、hook重入、readonly重读、新owner/clone/module丢仓不bootstrap、普通record出生incomplete。当前字段变体仅复制本轮Session并注入本地readGrant观察；没有修改真正Source，不能冒真实IAM或受信collector发行。
+
+本报告仍是离线本地private owner/有限Schema/semantic projection的局部验证。fullRawNativeCommit=false、sourceGuardAndBodyAdoptionComplete=false、旧历史issuer/reader未验等边界保留；whole-group不等partialStart完整，record不生成成功出生，无UI挂载/浏览器/真实设备或全端验收。新增selectGroup等后续变化不覆盖本轮SHA结论，应另档独审。

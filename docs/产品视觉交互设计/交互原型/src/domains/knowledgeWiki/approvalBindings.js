@@ -25,7 +25,7 @@ const registry=freeze({
     },
     "draft": {
       "body": {
-        "code": "SOP-DEMO-NEW",
+        "code": "SOP-2026-081",
         "title": "装配前原版资料核对",
         "kind": "sop",
         "markdown": "先核对本工单获准图纸修订、物料标识与当前条件；缺项交原责任岗。本文不代生产放行或质量决定。",
@@ -33,7 +33,7 @@ const registry=freeze({
         "from": "2026-10-26T08:00:00+08:00",
         "until": "2026-11-26T18:00:00+08:00"
       },
-      "contentDigest": "7e46b503895ff17324a369b52a3de1816bd31e2438651baaac8dd809c721c540",
+      "contentDigest": "03e361e39d05edf4895918e71546e0201e9d3107f80d73583c8c78350c13d7e2",
       "frozen": true,
       "id": "FROZEN-ARTICLE-4",
       "version": "2",

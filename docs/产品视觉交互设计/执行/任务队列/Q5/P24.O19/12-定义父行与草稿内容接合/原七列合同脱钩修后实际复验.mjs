@@ -1,0 +1,5 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {projectPayrollTemplateDraftContent as template} from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/payrollSettlement/payrollReportDefinitionDraftContent.mjs';
+const d=new URL('./',import.meta.url),x=JSON.parse(fs.readFileSync(new URL('独立接合审查/02-Dataset列与摘要脱钩完整输入.json',d))),body=x.originalDatasetContent.contractBody,initial={...x.initialTemplateInput,datasetContractBody:body},mutated={...x.mutatedTemplateInput,datasetContractBody:body};
+const positive=await template(initial);let result,error;try{result=await template(mutated);}catch(e){error=e.message;}
+assert(!result);assert(error);assert.equal(positive.row.column_schema.displayColumns.length,7);assert.equal(positive.formalDatasetIssued,false);
+const out={scope:'同独立首红完整旧样例，仅按新内部API补原Dataset完整contractBody；不是native B新字段/资格',positive,redRejected:!result,error,result:result??null};fs.writeFileSync(new URL('07-原七列合同脱钩修后作者实际复验.json',d),JSON.stringify(out,null,2));console.log({normalColumns:7,redRejected:true,error});

@@ -7,7 +7,7 @@ const freeze=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(freeze);Obj
 const reference=(n,version)=>({id:caseUid(n),expectedVersion:version});
 const document=(n,label,body)=>({id:caseUid(n),label,revision:'1',body,byteDigest:sha256(body),uploaded:true,readScope:{tenantId:caseUid(1),legalEntityId:caseUid(2),partnerId:caseUid(10)},state:'available'});
 export const typedSources=freeze({
- kind:'independent_typed_synthetic_case_sources.v1',label:'SYN-Q3-QLT04-TYPED-1 独立合成客诉原件集',tenantId:caseUid(1),legalEntityId:caseUid(2),observedAt:'2026-10-27T12:00:00.000001Z',
+ kind:'independent_typed_synthetic_case_sources.v1',label:'SYN-Q3-QLT04-TYPED-1 本地客诉原件集',tenantId:caseUid(1),legalEntityId:caseUid(2),observedAt:'2026-10-27T12:00:00.000001Z',
  partner:{...reference(10,'7'),label:'合成客户QA',active:true,legalEntityId:caseUid(2),readable:true},
  item:{...reference(11,'9007199254740993'),label:'合成6063型材',active:true,readable:true,uomId:caseUid(12)},
  uom:{id:caseUid(12),label:'支',dimension:'count',precision:0,active:true},

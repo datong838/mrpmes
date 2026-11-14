@@ -1,0 +1,29 @@
+# Inspectable LOCAL wire artifact helper
+
+2026-10-28。新增physicalWireArtifacts.mjs及其固定pin数据/测试，未修改冻结physicalSources.mjs、Transitions、Codec、编码层或live文件。source是否仍2d3ddb…由wire-artifacts-final.json记录完整SHA。此层是inspectable local source artifact，不是当前139/guard/issuer采用。
+
+API：
+
+```
+buildPhysicalWireArtifacts(kind,request,source,{before,after},
+ {at,actorId,receiptId,resultSnapshotId,requestSchemaRevisionId?,nonce})
+ -> {wireContext,originals,requestSchemaOriginal,boundary}
+```
+
+kind接受wire短名record/reserve/start/cancel/outcome/reconcile及长源名recordStarted/cancelBeforeStart/recordOutcome/reconcileUnknown。before是冻结已确认pre；after是caller实际writer candidate post。两者须完整同根，缺after拒完整commit wireContext，不拿pre CAS冒post。控制头分别明确observed与committed；后者只是caller给的本地候选投影，helper不提交业务事实。
+
+wireContext返回at/actorId/receiptId/requestSchemaRevisionId/sourceUsed/nativeSourceUsed/native137RoleBindings/effectReceipt/effectDecision/diagnostic/replayed。affectedObjects、requestDigest、digestRequest由private模型结合实际commit提供。resultSnapshotId和receiptId须caller已有实际身份，helper不分配collection/attempt/piece/control或snapshot，不写state/批准。
+
+originals有sourceUsed、nativeSourceUsed、native137RoleBindings三项，每项含id/body/bytes/digest/schemaRevisionOriginal/docRef。DocRef准确回指完整原件及具名LOCAL内容Schema原行。三body都含tenant/actor/kind/原B/原source input、Scope、实际控制head、选择角色pin、受限local语义复核及全部pending边界；domain source另含完整source observation，native source保全部source original/provenance/resolved，role bindings保准确选择、请求Schema原件及两个sourceDocRef。不是只有UUID/hash的空壳。
+
+源语义复核调用被冻结source guard；这只是对本地typed来源、准确payload及冻结actor身份的再次检查，没有真实UI读写观察/live IAM上下文。private模型仍须完成当前权限、owner、完整异步帧、实际writer和封存。localSemanticObservation.currentRuntimeRightsVerified=false；不能把helper构造的示范context提升成正式授权。
+
+physicalRequestSchemaOriginal(kind)提供固定准确B本地Schema修订映射。ctx未给requestSchemaRevisionId则采用该固定映射，给值不等即拒；它不依nonce或随意新UUID。physicalWireSchemaPins.json保六动作各六角色transport/logicalRequest/execution/response/event/domainResponse准确pin，并为每个B保完整logical原节点及business ref原节点原UTF8 bytes。schemaNodeSha256按所选原节点bytes，artifactSha256按整来源文件，各保路径/JSON pointer/URI；原bytes可JSON解析逐值核。不是把canonical重新序列化称原文件bytes，亦不把文件SHA代节点SHA。该本地原行issued/runtimePermissionIssued/sourceGuardAndBodyAdoptionComplete均false。
+
+LOCAL.QLT02.domain-source.1/native-source.1/role-bindings.1是显式本地候选内容Schema声明，不冒正式contract_schema_revision发行、current139 source、guard签发或source84换SHA。所有physicalWireBoundary布尔继续false；effectReceipt与准确R结构上的committed_domain_effect/allowed_domain_effect只承载本地candidate结果，不证明native已准入。
+
+record三源形状虽有准确B，当前出生差额QLT02-COLLECTION-CREATED-ORIGIN-01仍使helper语义复核拒绝，不生成成功R原件。根04候选方向未在此采用。现有aggregate是typed合成测试输入，不是准确旧版真实issuer/reader/R或迁移正例。
+
+测试：wire-artifacts-first.json保存初12项结果（当时API尚允许pre-only并显式标无committed heads）；负责人随后约定缺after必须拒绝。wire-artifacts-recheck.json有一条旧harness仍期待pre-only通过，属测试期望未同步，不是后端成功提交或业务红；最终verify-wire-artifacts-final.mjs已按新约定测试缺after拒绝，wire-artifacts-final.json 12/12。三档保留，未覆first；完整本地candidate B/R及三原件样例见wire-artifacts-BR-final-examples.json。当前是有限Schema keyword evaluator，不是完整标准引擎、SQL/native或整包验收。
+
+之后时序/并行active source三新红需独立source返修与新SHA；本helper交付未私改冻结工厂，也不据当前helper结构结果掩盖源时序风险。接后续source新版本时，应按新的actionAt重做实际B/R有限核对。

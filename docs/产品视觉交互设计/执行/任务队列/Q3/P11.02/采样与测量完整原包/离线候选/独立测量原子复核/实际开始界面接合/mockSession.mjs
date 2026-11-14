@@ -1,0 +1,1 @@
+const values=new Map();export function useWorkspaceState(k,init){if(!values.has(k))values.set(k,typeof init==='function'?init():init);return[values.get(k),x=>values.set(k,typeof x==='function'?x(values.get(k)):x)]}export const getSession=()=>values.get('quality.physical.actual-start.v3');

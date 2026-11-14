@@ -1,0 +1,515 @@
+--- /dev/null
++++ docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/localEngineeringMethodSemanticViews.js
+@@ -0,0 +1,43 @@
++import {readLocalEngineeringIssuedMaterials,readLocalEngineeringMaterialSourceAuthority} from './localEngineeringMaterials.js';
++import {readLocalEngineeringMethodRegistry,captureLocalEngineeringMethodRegistryFence} from './localEngineeringMethodRegistry.js';
++import {readLocalEngineeringMethods,readLocalEngineeringMethodProof,captureLocalEngineeringMethodProofFence} from './localEngineeringMethodLifecycle.js';
++import {captureEngineeringProviderFence} from './localEngineeringProviderFence.js';
++import {localEngineeringSchemaRow,encodeEngineeringRow} from './localEngineeringRows.js';
++import {localEngineeringSchemaErrors as errors} from './localEngineeringSchema.js';
++import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
++import catalog from './localEngineeringMethodSemanticViewCatalog.json' with {type:'json'};
++const readers=new WeakMap(),modes=new Map(),copy=x=>structuredClone(x),uid=()=>crypto.randomUUID(),same=(a,b)=>canonical(a)===canonical(b),fail=state=>({ok:false,state});
++const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
++const KIND='quality_sampling_method_revision',PURPOSE='local.engineering.quality.fixed-method-definition',PROFILE='engineering.method-semantic-view-registry.local.1';
++function identity(x){return x&&{tenantId:x.tenantId,issuerId:x.issuerId,roles:x.roles,origin:x.origin};}
++function observe(p,writing=false){const material=readLocalEngineeringIssuedMaterials(p.materialReader),registry=readLocalEngineeringMethodRegistry(p.registryReader),authority=writing?readLocalEngineeringMaterialSourceAuthority(p.authority,p.materialReader):null;return {material,registry,authority};}
++function admitted(p,o){return !!o.material?.current&&!!o.registry?.current&&o.authority?.sourceCurrent&&o.authority.role==='issuer'&&o.authority.actorId===o.authority.roles.issuer&&same(identity(o.authority),identity(o.registry.registry.manifest));}
++function guards(p){const registry=captureLocalEngineeringMethodRegistryFence(p.registryReader),method=captureLocalEngineeringMethodProofFence(p.methodReader);return registry&&method?captureEngineeringProviderFence(p,[registry,method]):null;}
++// Exact projection executed below. It preserves the original LOCAL semantic
++// profile, original raw schema ID and all actual fixed member identities.
++export function projectLocalEngineeringMethodSemanticView(proof){
++ const r=proof.row;return {profile:'engineering.method.fixed-content.local.1',method:{id:r.id,tenant_id:r.tenant_id,method_code:r.method_code,revision_no:r.revision_no,method_name:r.method_name,destructive:r.destructive,sharing_allowed:r.sharing_allowed,sample_piece_uom_id:r.sample_piece_uom_id,applicable_value_kinds:[...r.applicable_value_kinds].sort(),window_policy_code:r.window_policy_code,requires_instrument:r.requires_instrument,sop_document_revision_id:r.sop_document_revision_id,source_schema_revision_id:r.source_schema_revision_id,previous_revision_id:r.previous_revision_id},instruments:[...proof.instruments].sort((a,b)=>a.instrument_id<b.instrument_id?-1:a.instrument_id>b.instrument_id?1:0).map(x=>({id:x.id,tenant_id:x.tenant_id,method_revision_id:x.method_revision_id,instrument_id:x.instrument_id,sort_no:x.sort_no})),sopRef:{documentRevisionId:proof.formalSource.sopRef.documentRevisionId,sha256:proof.formalSource.sopRef.sha256}};
++}
++function encodeMode(row){if(errors(catalog.modeRowSchema,row).length||row.subject_kind!==KIND||row.reference_mode!=='content'||row.version_column!==null)throw Error('actual_local_content_mode_row_required');return {table:'draft_reference_kind_mode',modelPointer:'/tables/574',canonicalRowBytes:canonical(row),rowDigest:digest(row)};}
++export function issueLocalEngineeringMethodSemanticView(authority,materialReader,registryReader,methodReader){
++ const trial={authority,materialReader,registryReader,methodReader},guard=guards(trial);if(!guard)return fail('actual_branded_sources_required');const before=observe(trial,true);if(!admitted(trial,before))return fail('actual_same_source_issuer_required');const a=before.authority,reg=before.registry.registry,repository=readLocalEngineeringMethods(methodReader);
++ if(!repository||reg.manifest.profile!=='engineering.method-registry.local.1'||reg.manifest.methodContract!=='engineering.method.body.local.2'||!same(repository.registry,reg)||new Set(Object.values(a.roles)).size!==3)return fail('actual_static_method_repository_contract_required');
++ const key=canonical([a.tenantId,KIND,'content']);if(modes.has(key))return fail('tenant_kind_mode_already_registered');const at=new Date(Date.now()).toISOString(),schemaId=uid(),codecId=uid(),mappingId=uid();
++ const codec={id:codecId,profile:'engineering.method-semantic-codec.local.1',tenantId:a.tenantId,issuerId:a.issuerId,createdBy:a.actorId,createdAt:at,projectionSource:projectLocalEngineeringMethodSemanticView.toString(),projectionDigest:digest(projectLocalEngineeringMethodSemanticView.toString()),canonicalizationSource:canonical.toString(),canonicalizationDigest:digest(canonical.toString()),hash:'SHA-256 UTF8 of exact engineeringCanonical output',oldBodyProfile:'engineering.method.fixed-content.local.1',rawSchemaFieldPreserved:true,semanticProfileRewritten:false,scope:'actual LOCAL issued codec artifact, not native algorithm300 or enterprise registration'};
++ const mapping={id:mappingId,profile:'engineering.method-root-semantic-mapping.local.1',tenantId:a.tenantId,issuerId:a.issuerId,rootKind:KIND,repositoryProfile:'engineering.methods.local.1',repositoryRegistryDigest:digest(reg),repositoryPublishCommandRevisionId:reg.commands.publish.id,rawSourceProfile:'engineering.method.formal-source.local.1',semanticViewSchemaId:schemaId,codecId,codecDigest:digest(codec),purpose:PURPOSE,rawSchemaIdMustEqualRootSourceSchema:true,rootAndReceiptNeverReissued:true};
++ const manifest={profile:PROFILE,tenantId:a.tenantId,issuerId:a.issuerId,issuerActorId:a.actorId,roles:a.roles,origin:a.origin,semanticSchemaDigest:digest(catalog.semanticSchema),codec,mapping,mode:{subjectKind:KIND,referenceMode:'content',versionColumn:null},purpose:PURPOSE,public139Qualified:false,m5Qualified:false,enterpriseIssued:false};
++ const schema=localEngineeringSchemaRow({id:schemaId,tenantId:a.tenantId,actorId:a.actorId,at,code:'engineering.method.fixed-content-view.local.1@issuer:'+a.actorId,schema:catalog.semanticSchema,manifest}),mode={id:uid(),tenant_id:a.tenantId,created_at:at,created_by:a.actorId,subject_kind:KIND,reference_mode:'content',version_column:null,publisher_manifest_digest:digest(manifest)},registration=freeze(copy({profile:PROFILE,manifest,schema,codec,mapping,mode,encodedRows:[encodeEngineeringRow('contract_schema_revision',schema),encodeMode(mode)],scope:'issued LOCAL product mirror and semantic view only; no method, receipt, conversion or claim created'}));
++ const p={...trial,identity:copy(identity(a)),registration},reader=Object.freeze({kind:'local_engineering_method_semantic_view_reader'}),out=Object.freeze({ok:true,state:'local_semantic_view_issued',reader}),after=observe(trial,true);if(!admitted(trial,after)||!same(before,after)||!guard()||modes.has(key))return fail('source_or_actor_or_mode_changed');
++ modes.set(key,p);readers.set(reader,p);return out;
++}
++export function captureLocalEngineeringMethodSemanticViewFence(reader){const p=readers.get(reader);return p?guards(p):null;}
++export function readLocalEngineeringMethodSemanticViewRegistry(reader){const p=readers.get(reader),guard=p&&guards(p);if(!guard)return null;const before=observe(p);if(!before.material||!before.registry)return null;const out=freeze(copy({registration:p.registration,current:!!before.material.current&&!!before.registry.current,scope:'LOCAL source/view registration; not reference-use or execution qualification'})),after=observe(p);if(!after.material||!after.registry||!same(before,after)||!guard())return null;return out;}
++export function readLocalEngineeringMethodSemanticView(reader,methodId){
++ const p=readers.get(reader),guard=p&&guards(p);if(!guard||typeof methodId!=='string')return null;const before=observe(p);if(!before.material||!before.registry)return null;const proof=readLocalEngineeringMethodProof(p.methodReader,methodId);if(!proof)return null;
++ const raw=proof.formalRegistry;if(!same(identity(proof.birth.registry.manifest),p.identity)||raw.manifest.tenantId!==p.identity.tenantId||raw.manifest.issuerId!==p.identity.issuerId||raw.manifest.issuerActorId!==p.identity.roles.issuer||raw.manifest.targetCommandRevisionId!==p.registration.manifest.mapping.repositoryPublishCommandRevisionId||!same(proof.birth.registry,before.registry.registry)||proof.row.tenant_id!==p.identity.tenantId||proof.row.source_schema_revision_id!==raw.row.id||raw.row.publisher_manifest_digest!==digest(raw.manifest)||raw.row.schema_digest!==digest(raw.row.schema_document)||errors(raw.row.schema_document,proof.formalSource).length)return null;
++ let projected;try{projected=projectLocalEngineeringMethodSemanticView(proof);}catch{return null;}
++ if(errors(p.registration.schema.schema_document,projected).length||!same(projected,proof.fixedContent)||digest(projected)!==proof.row.content_digest||proof.subject.subject_kind!==KIND||proof.subject.object_id!==proof.row.id||proof.subject.id!==proof.row.formal_subject_id)return null;
++ const material=copy(before.material);delete material.roleEpoch;delete material.frame.roleEpoch;const consumption={profile:'engineering.method-semantic-view-consumption.local.1',methodId,registrationDigest:digest(p.registration),methodConsumptionDigest:proof.consumption.digest,sourceGrantEpoch:before.material.authorityEpoch,sourceDataDigest:digest(material),controlDigest:digest(proof.control),contentDigest:proof.row.content_digest};consumption.digest=digest(consumption);
++ const out=freeze(copy({profile:'engineering.method-semantic-view-proof.local.1',methodId,registration:p.registration,semanticView:projected,contentDigest:proof.row.content_digest,rawSourceSchemaId:proof.row.source_schema_revision_id,semanticViewSchemaId:p.registration.schema.id,origin:{rawSchema:raw,birthReceiptId:proof.birth.receiptRow.id,birthRequestDigest:proof.birth.requestDigest},methodProof:proof,reference:{subjectId:proof.subject.id,targetKind:KIND,referenceMode:'content',expectedVersion:null,contentSchemaRevisionId:p.registration.schema.id,contentDigest:proof.row.content_digest,purpose:PURPOSE},currentObservation:proof.current,control:proof.control,currentReferenceEligible:false,referenceAdmissionState:'requires separate quality purpose/admission policy and complete selected source checks',executionEligible:false,closure:{selectedReceivedRoot:'complete',predecessors:proof.row.previous_revision_id===null?'not_applicable':'not_loaded'},consumption,writeCapabilityIncluded:false,ownerRestored:false,public139Qualified:false,m5Qualified:false,scope:'accurate LOCAL content reference view; fixed birth is not today use/execution permission'}));
++ const after=observe(p);if(!after.material||!after.registry||!same(before,after)||!guard())return null;return out;
++}
+--- /dev/null
++++ docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/localEngineeringMethodSemanticViewCatalog.json
+@@ -0,0 +1,466 @@
++{
++  "profile": "engineering.method-semantic-view-catalog.local.1",
++  "semanticSchema": {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++      "method": {
++        "type": "object",
++        "additionalProperties": false,
++        "properties": {
++          "id": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "tenant_id": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "method_code": {
++            "type": "string",
++            "maxLength": 64
++          },
++          "revision_no": {
++            "type": "integer",
++            "minimum": 1,
++            "maximum": 2147483647
++          },
++          "method_name": {
++            "type": "string",
++            "maxLength": 200
++          },
++          "destructive": {
++            "type": "boolean"
++          },
++          "sharing_allowed": {
++            "type": "boolean"
++          },
++          "sample_piece_uom_id": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "applicable_value_kinds": {
++            "type": "array",
++            "minItems": 1,
++            "maxItems": 4,
++            "uniqueItems": true,
++            "items": {
++              "enum": [
++                "numeric",
++                "text",
++                "boolean",
++                "evidence"
++              ]
++            },
++            "description": "按ASCII排序的明确固定允许类型，原jsonb严格解析，不是serializedJson字串"
++          },
++          "window_policy_code": {
++            "type": "string",
++            "maxLength": 64
++          },
++          "requires_instrument": {
++            "type": "boolean"
++          },
++          "sop_document_revision_id": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "source_schema_revision_id": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "previous_revision_id": {
++            "anyOf": [
++              {
++                "type": "string",
++                "format": "uuid"
++              },
++              {
++                "type": "null"
++              }
++            ]
++          }
++        },
++        "required": [
++          "id",
++          "tenant_id",
++          "method_code",
++          "revision_no",
++          "method_name",
++          "destructive",
++          "sharing_allowed",
++          "sample_piece_uom_id",
++          "applicable_value_kinds",
++          "window_policy_code",
++          "requires_instrument",
++          "sop_document_revision_id",
++          "source_schema_revision_id",
++          "previous_revision_id"
++        ]
++      },
++      "sopRef": {
++        "type": "object",
++        "additionalProperties": false,
++        "properties": {
++          "documentRevisionId": {
++            "type": "string",
++            "format": "uuid"
++          },
++          "sha256": {
++            "type": "string",
++            "pattern": "^[0-9a-f]{64}$"
++          }
++        },
++        "required": [
++          "documentRevisionId",
++          "sha256"
++        ]
++      },
++      "instruments": {
++        "type": "array",
++        "minItems": 0,
++        "maxItems": 1000,
++        "items": {
++          "type": "object",
++          "additionalProperties": false,
++          "properties": {
++            "id": {
++              "type": "string",
++              "format": "uuid"
++            },
++            "tenant_id": {
++              "type": "string",
++              "format": "uuid"
++            },
++            "method_revision_id": {
++              "type": "string",
++              "format": "uuid"
++            },
++            "instrument_id": {
++              "type": "string",
++              "format": "uuid"
++            },
++            "sort_no": {
++              "type": "integer",
++              "minimum": 1,
++              "maximum": 2147483647
++            }
++          },
++          "required": [
++            "id",
++            "tenant_id",
++            "method_revision_id",
++            "instrument_id",
++            "sort_no"
++          ]
++        }
++      },
++      "profile": {
++        "const": "engineering.method.fixed-content.local.1"
++      }
++    },
++    "required": [
++      "profile",
++      "method",
++      "sopRef",
++      "instruments"
++    ],
++    "allOf": [
++      {
++        "if": {
++          "properties": {
++            "method": {
++              "properties": {
++                "destructive": {
++                  "const": true
++                }
++              },
++              "required": [
++                "destructive"
++              ]
++            }
++          }
++        },
++        "then": {
++          "properties": {
++            "method": {
++              "properties": {
++                "sharing_allowed": {
++                  "const": false
++                }
++              }
++            }
++          }
++        }
++      },
++      {
++        "if": {
++          "properties": {
++            "method": {
++              "properties": {
++                "requires_instrument": {
++                  "const": true
++                }
++              },
++              "required": [
++                "requires_instrument"
++              ]
++            }
++          }
++        },
++        "then": {
++          "properties": {
++            "instruments": {
++              "minItems": 1
++            }
++          }
++        }
++      },
++      {
++        "if": {
++          "properties": {
++            "method": {
++              "properties": {
++                "applicable_value_kinds": {
++                  "contains": {
++                    "const": "numeric"
++                  }
++                }
++              },
++              "required": [
++                "applicable_value_kinds"
++              ]
++            }
++          }
++        },
++        "then": {
++          "properties": {
++            "instruments": {
++              "minItems": 1
++            },
++            "method": {
++              "properties": {
++                "requires_instrument": {
++                  "const": true
++                }
++              }
++            }
++          }
++        }
++      }
++    ],
++    "$schema": "https://json-schema.org/draft/2020-12/schema",
++    "description": "Exact existing LOCAL fixedContent semantic projection; old profile and all row/member identities preserved. Separate new view schema registration, not original251 profile replacement."
++  },
++  "modeRowSchema": {
++    "type": "object",
++    "additionalProperties": false,
++    "properties": {
++      "id": {
++        "type": "string",
++        "format": "uuid"
++      },
++      "tenant_id": {
++        "type": "string",
++        "format": "uuid"
++      },
++      "created_at": {
++        "type": "string",
++        "format": "date-time"
++      },
++      "created_by": {
++        "type": "string",
++        "format": "uuid"
++      },
++      "subject_kind": {
++        "const": "quality_sampling_method_revision"
++      },
++      "reference_mode": {
++        "const": "content"
++      },
++      "version_column": {
++        "const": null
++      },
++      "publisher_manifest_digest": {
++        "type": "string",
++        "pattern": "^[0-9a-f]{64}$"
++      }
++    },
++    "required": [
++      "id",
++      "tenant_id",
++      "created_at",
++      "created_by",
++      "subject_kind",
++      "reference_mode",
++      "version_column",
++      "publisher_manifest_digest"
++    ]
++  },
++  "modeTable": {
++    "path": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json",
++    "sha256": "46f27b78129a99f35cf7b4ee1eadb09676d2f748ea7a001dbc0916ce5930ad63",
++    "pointer": "/tables/574",
++    "definition": {
++      "name": "draft_reference_kind_mode",
++      "domain": "U21共性合同与草稿读取",
++      "title": "草稿目标引用模式产品准入镜像",
++      "grain": "租户内一个受信产品登记的目标kind/mode组合",
++      "columns": [
++        {
++          "name": "id",
++          "type": "uuid",
++          "nullable": false,
++          "default_sql": null,
++          "description": "228 id",
++          "ref": ""
++        },
++        {
++          "name": "tenant_id",
++          "type": "uuid",
++          "nullable": false,
++          "default_sql": null,
++          "description": "228 tenant_id",
++          "ref": "tenant"
++        },
++        {
++          "name": "created_at",
++          "type": "timestamptz",
++          "nullable": false,
++          "default_sql": "CURRENT_TIMESTAMP",
++          "description": "228 created_at",
++          "ref": ""
++        },
++        {
++          "name": "created_by",
++          "type": "uuid",
++          "nullable": false,
++          "default_sql": null,
++          "description": "228 created_by",
++          "ref": "user_account"
++        },
++        {
++          "name": "subject_kind",
++          "type": "varchar(64)",
++          "nullable": false,
++          "default_sql": null,
++          "description": "228 subject_kind",
++          "ref": ""
++        },
++        {
++          "name": "reference_mode",
++          "type": "varchar(24)",
++          "nullable": false,
++          "default_sql": null,
++          "description": "228 reference_mode",
++          "ref": ""
++        },
++        {
++          "name": "version_column",
++          "type": "varchar(64)",
++          "nullable": true,
++          "default_sql": null,
++          "description": "228 version_column",
++          "ref": ""
++        },
++        {
++          "name": "publisher_manifest_digest",
++          "type": "varchar(64)",
++          "nullable": false,
++          "default_sql": null,
++          "description": "228 publisher_manifest_digest",
++          "ref": ""
++        }
++      ],
++      "origin": "U21-working.73",
++      "primary_key": [
++        "id"
++      ],
++      "unique": [
++        [
++          "tenant_id",
++          "id"
++        ],
++        [
++          "tenant_id",
++          "subject_kind",
++          "reference_mode"
++        ]
++      ],
++      "check_constraints": [
++        {
++          "columns": [
++            "reference_mode",
++            "version_column"
++          ],
++          "expression": "(reference_mode='cas' AND version_column IS NOT NULL AND version_column IN ('version','row_version','lifecycle_version')) OR (reference_mode IN ('immutable_identity','content') AND version_column IS NULL)",
++          "meaning": "引用模式与真实版列职责"
++        },
++        {
++          "columns": [
++            "publisher_manifest_digest"
++          ],
++          "expression": "publisher_manifest_digest ~ '^[0-9a-f]{64}$'",
++          "meaning": "受信产品签发包规范digest"
++        }
++      ],
++      "indexes": [
++        [
++          "tenant_id"
++        ],
++        [
++          "tenant_id",
++          "created_by"
++        ]
++      ],
++      "partial_unique_indexes": [],
++      "nulls_not_distinct_uniques": [],
++      "legacy_tables": [],
++      "record_kind": "不可变产品准入镜像",
++      "rules": "受信产品镜像准入，目标真实列/签发包服务核；企业/AI不可写，不自动把CAS候选登记",
++      "storage_owner": "租户业务分片PostgreSQL",
++      "physical_scope": "tenant_shard",
++      "routing_unit": "tenant_id；租户全域同一业务分片",
++      "partition": null,
++      "partition_status": "普通全时间对象；created_at留存/排序用途已明确；未来分区须同时身份锚/全引用设计",
++      "deletion_policy": "被引用RESTRICT；固定准入登记保留历史",
++      "mutation_policy": "固定签发镜像追加；运行授权另核，引用历史不删除不覆盖",
++      "foreign_keys": [
++        {
++          "columns": [
++            "tenant_id"
++          ],
++          "target": "tenant",
++          "target_columns": [
++            "id"
++          ],
++          "on_delete": "RESTRICT",
++          "on_update": "RESTRICT",
++          "deferrable": false
++        },
++        {
++          "columns": [
++            "tenant_id",
++            "created_by"
++          ],
++          "target": "user_account",
++          "target_columns": [
++            "tenant_id",
++            "id"
++          ],
++          "on_delete": "RESTRICT",
++          "on_update": "RESTRICT",
++          "deferrable": false
++        }
++      ]
++    }
++  },
++  "original251": {
++    "path": "docs/system/新MES系统设计/全波次设计附件/U21完整契约/engineering-policy-capabilities/sampling-source-design/content-codecs/method.content.schema.json",
++    "sha256": "09c04434ee0d283f78c29cb0a935f9a2c93d741f58f16540f426b1a818f84c1a"
++  },
++  "deltas": [
++    "root semantic body uses existing LOCAL profile instead of original251 schemaVersion; exact old preimage untouched",
++    "new LOCAL semantic view registration only; no public source qualification"
++  ]
++}

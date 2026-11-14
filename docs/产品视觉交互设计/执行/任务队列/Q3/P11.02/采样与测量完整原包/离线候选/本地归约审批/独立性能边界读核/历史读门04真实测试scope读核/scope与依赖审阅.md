@@ -1,0 +1,27 @@
+# 新04真实测试scope及依赖选择独立只读核
+
+此为对真实运行session43175的脚本静审，未查询/重启其handle，不创建prefix/owner、不改运行脚本或依赖。旧session95284也未操作；其before发布耗时只归重复计算，不当发布后递归动态证据。下述不是04已通过，实际结果归其真实result.json。
+
+## 准确依赖选择
+
+launcher1–9使用Node registerHooks.resolve，调用nextResolve取得真实resolvedURL，仅两个完整URL映射：source2→source4 b54443e8f1739a0ad7af9c590c85f8682e4b2c2f9571666eafca0e33fc66519c、packet848→packet3 a0320f8aa7440f4812aa5d720dafed3ac1f7c5cc717233d218539869e4cd2bd7。没有load钩子、Root文本替换或fs伪pin。Root e90与实际O4保原import/文件原字节，Session仍实际内部持有真实source/issuer，不接受归档或cloneowner。launcher先注册钩子再动态import测试，不存在静态测试模块提前加载source2绕选。
+
+scope与未修改依赖应分别描述：这是新source4/packet3的真实组合运行，不是Root02十源旧运行完成，也不能把新组合结果贴给旧source3或Node848。script中的Boundary版本字符串仍source原profile，不代表module内容相同；完整文件SHA与alias表才是本轮选择事实。
+
+## 实际断言覆盖
+
+23行由实际unknown helper发生birth→reserve→start→首报同Root，25行在target proof建立前set lost，避免提交前改mode导致旧target失效；27–42行实际source登记、target、issuer草稿/核验/送审/独立批准/绑定与ack。43行真正归约world发布，无fault注入。45行核world5、history4、已确认旧attempt unknown；46行notfound保同key；47行撤source读权后query不确认并遮蔽aggregate；48行恢复后第一次同keyquery确认history5/current completed。49–56行读真实currenthead，核binding consumed2、use receipt/key、两新增outcomes/总7、四facts/绑定业务目录、issuer原active1历史、首报原R仍unknown而current attemptCAS4、查询不增world/count。57–58原documents/schema分文件保全文，record中只是文件索引，不是正文被删。
+
+该一条lost→query路径在发布后反复实际读取历史/current，因此确实命中本次回环/pending阻断修复的主风险；不需要再重跑旧before_world_replace故障矩阵才判断此修。但它不是另一个normal即时返回owner的成功场景；正常返回只是在query确认后的正常读取被覆盖。当前读门红若存在，将在45前后fresh/query或49读head显现；不是旧故障分支替代发布。
+
+## 两项证据闭合缺口（harness，不是领域新红）
+
+1. sources15只pin14个指定文件，缺直接执行O4、actualUnknownOutcomePrefix和其Start/Reserve/其它transitive codec/source等。因此该列表可证明选定14源起止，不足单独说“全部依赖原字节稳定”。Root自身/O4等现有fs pin能补一部分，但不是每文件完整闭包。selected-pins.json独立只读补了O4/helper当前点（不是伪成运行起点）。若需要闭包，另保真实resolver实际加载URL集合+各原bytes SHA；不改当前live脚本补签起点。
+
+2. 60行sourceStable只记录，不assert/不改变out.passed与process.exitCode。若发生源码漂移，结果可同时passed:true与sourceStable:false。当前没有发现漂移事实；结论消费端必须同时要求passed && sourceStable，并审完整依赖边界。下一版应显式fail稳定性检查，当前运行原结果原样保。
+
+## 没有实际断言的边界
+
+pending时没有直接调用U.readLocalPhysicalBirthOriginal(newkey)核status unknown、或尝试取新R/native/privateExecution；旧history/aggregate断言不是完整未来原件不可读断言。脚本也未逐种检查source issuefalse保历史、端切换、clone/crossowner、restore后旧target/currentframe拒（旧有限测试覆盖不等本组合这轮实际全覆盖）。不建议为此重建多个prefix；本运行安全终点后若有必要，可用同owner本次实际pending阶段追加窄读取须另版另记录，不能补写此前未发生证据。无法返回旧pending时可保为限定，不虚称已核。
+
+本轮没有对运行源做修改，没有以没部署SQL作红，也没有把新04或旧95284判为已完成。

@@ -1,0 +1,41 @@
+# 初次结果实际工作单元 · 待实际接合
+
+当前源码 `initialResultPublicationUnit.mjs` 固定为6edd9c8d739029945e21a9af8fb05f41b33cade4d777266f077000e9c36a21f2。ddf与adc旧稿保原字节；6edd实际消费预冻结fork请求，并从安装后的私有Map读取28个Doc、35个Schema及intent/definition/receipt/archive/snapshot/outbox，与originalCandidatePacket历史候选明确分开。独立17项合成控制与5项生产硬导入拒假DTO已完成，只证明有限控制，尚无实际质量world/业务input/result提交。原23822/PID39254本轮核实已不存在，37无完成终档；旧内存owner/lease不从档案恢复，新运行代次必须真实重建全生命周期。
+
+## 创建与真实输入
+
+`createInitialResultPublicationUnit({prefix,lease,sourceReady})` 只接受源协调器在同一原Root关闭周期签发的真实私有source-ready帧。构造时逐真A品牌绑定同publication authority/purpose，再构造真实P/R2/M/D/A历史读源；不接调用者verifier或approved字段。每个新LOCAL material namespace最多一个私有质量world，原inspection完整15列是该namespace的初始声明，不能冒原Root/SQL现存行的当前CAS。
+
+构造不分配未来业务UUID。真正执行时，由工作单元从自己已核的source-ready帧取得prepared/material/qualified/bundle/admission；完整logical B与原native key必须等于此前已准入原文。actualInspector employee与command actor account分轴。调用者不能提交projectionBasis、expectedRequest、candidate rows、packet、UUID或回调。
+
+`executeInitialResultPublication(controller,{logicalRequest,expectedWorldRevision,acknowledged})` 的expectedWorldRevision是本工作单元的十进制版本（初始`"0"`）；原B内inspection.expectedVersion仍保持正BIGINT字符串`"1"`等独立业务轴。首次完整合法确认才记原键摘要，错误/未确认稿不能抢占原键。
+
+执行入口在读取/编码调用者内容之前置私有busy隔离。分配规范input、set、5observation、4measured link、3unmeasured origin、7choice共21个主身份，以及receipt/event/transaction/draft、24个Doc与3个criterion Doc身份；所有已见父、Schema和本次新身份防碰，只有ABI明确的跨角色同义引用允许共用。
+
+## 私有context、完整包与单指针
+
+新opaque context只在本模块WeakMap登记，冻结原真实projectionRequest及完整B/实际分配；内部native入口必须取该真实context且每context最多调用一次。纯投影v2必须对该私有原请求校验，完整packet也必须对工作单元另存的原输入确定性重建强等，不能信candidate自带basis/sourceCapture。authority bodyreport只核角色形状，不代这些跨角色关系或CAS。
+
+先预构纯投影/Native/完整packet候选，其中completed/posted均不可见；随后真实私有native入口实际接收`packet.bodies.actualNativeRequest`，严格核其完整scope/key/refs/正文与私有冻结请求一致，从该fork的payload重新构造执行投影并生成实际Native结果，与预构结果完整强等。只有真实私有context已单次消费该请求、留下其全文及编码证据时才可安装世界；不是先计算结果后补一份“实际请求”。纯forecast不算另一次native endpoint。
+
+先在不可见next world安装候选：26条结果相关插入、完整inspection一更新，27个角色Doc加同input ID的规范正文Doc，完整34个publication Schema定义及原N活动Schema引用，intent/definition、receipt/archive/snapshot/event/outbox及原键索引。任何失败前next都不出站，不先发布孤立规范input。
+
+内部只让出一次事件循环，不接外部checkpoint。让出后再核真当前来源、private world pointer及完整before row、投影/包体与私有原输入、bodyreport与同原Root lease。末次私有CAS到`world=next`之间无外部调用或await，全部质量实例随一次指针安装。source-ready或world改变时拒绝，不能以归档JSON重建capability。
+
+## 原物理Root与质量world
+
+这是一个新具名LOCAL质量world，和e90原物理Root的私有world明确分开。物理Root executeAllowed只是本trusted coordinator关门，同Root generation改变使旧in-flight/旧确认失效；公开controller仍能另改观察，因此不冒全局锁或两私有world的原子事务。
+
+质量world实际提交后，再调用官方inspection观察setter同步版本缓存。setter不是CAS。同步失败不回滚质量结果、不重跑native，保sync pending；原键历史查回可分辨业务已提交与缓存待同步。只在同原generation/mode/end/门关/无pending、实际目标检验版已观察且仅自身success路径时恢复原true flag；没有finally开门。未知Root代次/外部观察变化不能自动重取lease。
+
+## 原键、未知与历史
+
+`readInitialResultPublicationByKey(controller,key)` 先按新历史purpose及P/R2/M/D/N/S当前字段读权读历史源，不依赖初次当前检验头。处理中同key返回unknown；lost/notfound/中途offline保原key；not_found不是失败证明或换键授权。已提交同key同全文只读world.commands原记录，永不再invoke native；改稿拒绝，原R的replayed值和bytes不会为重复投递而改写。
+
+`setInitialResultPublicationTransport` 仅为本LOCAL控制器的normal/lost/notfound/offline演练，不修改业务来源政策。开始前offline为not_dispatched；分发后离线可已提交但回包unknown。`retryInitialResultPhysicalObservationSync` 只重试已提交结果的缓存同步，不做业务提交。
+
+`renewInitialResultPublicationHistorySources` 只显式更新真实同policy历史读凭据。`renewInitialResultPublicationCurrentSources({sourceReady})` 只准世界仍为0、无command/无pending且此前准备可证无质量效果时，接同namespace/原B/初始row的新真实关闭source周期；旧私有contexts留历史，不复活或覆盖任何已提交/不确定业务结果。下次明确办理建立新context，不能把已提交unknown当未执行而重做。
+
+## 尚待验证
+
+此候选还没有actual正控、实际改变来源后的末CAS拒绝、真实同key lostACK原件查回、Root缓存同步失败恢复、浏览器办理及历史交互证据。整包18门、适用六端/岗位、NA/更正/替换与独立批准、全部来源与知识输出AI仍未关闭；原41波Goal继续active。SQL、完整161 FK、正式139/641、企业登录审批和质量放行均未授权实施，LOCAL证据不得冒这些事实。

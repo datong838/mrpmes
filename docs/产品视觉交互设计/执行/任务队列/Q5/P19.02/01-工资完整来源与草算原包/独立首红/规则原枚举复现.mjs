@@ -1,0 +1,4 @@
+import fs from 'node:fs';
+import {createPayrollCase} from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/payrollCalculation/payrollCase.mjs';
+const s=createPayrollCase(),model=JSON.parse(fs.readFileSync('/Users/ddt/work/projects/aiagent/mrpmes/docs/dbmodule/新MES数据库模型方案/模型整合工作稿/对象目录商品161联合精简候选516/model-proposal.json','utf8')),table=model.tables.find(t=>t.name==='wage_rule_revision');
+console.log(JSON.stringify({modelVersion:s.modelVersion,originalChecks:table.check_constraints.filter(c=>c.columns.some(k=>['basis','allocation_mode'].includes(k))),sourceRows:s.source.wageRules.map(r=>({id:r.id,basis:r.basis,basisAllowed:['kg','piece','hour','attendance'].includes(r.basis),allocation_mode:r.allocation_mode,allocationModeAllowed:['individual','shared','leader'].includes(r.allocation_mode)}))},null,2));

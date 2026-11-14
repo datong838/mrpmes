@@ -1,0 +1,5 @@
+import {readFile} from 'node:fs/promises';
+const producer=new URL('./localEngineeringBundleLifecycle.cache-candidate.js',import.meta.url);
+const consumer=new URL('./planningEngineeringHandoff.candidate.js',import.meta.url);
+export async function resolve(specifier,context,nextResolve){try{return await nextResolve(specifier,context)}catch(e){if(e.code==='ERR_MODULE_NOT_FOUND'&&(specifier.startsWith('./')||specifier.startsWith('../'))&&!/\.[a-z]+$/i.test(specifier))return nextResolve(specifier+'.js',context);throw e}}
+export async function load(url,context,nextLoad){if(url.endsWith('/orderDraftSessionModel.js'))return {format:'module',source:await readFile(new URL('./orderDraftSessionModel.candidate.js',import.meta.url),'utf8'),shortCircuit:true};if(url.endsWith('/planningEngineeringHandoff.js'))return {format:'module',source:await readFile(consumer,'utf8'),shortCircuit:true};if(url.endsWith('/localEngineeringBundleLifecycle.js'))return {format:'module',source:await readFile(producer,'utf8'),shortCircuit:true};if(url.endsWith('.json'))context={...context,importAttributes:{...context.importAttributes,type:'json'}};return nextLoad(url,context)}

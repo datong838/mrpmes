@@ -1,0 +1,2 @@
+import {fileURLToPath} from 'node:url';
+export default {server:{host:'127.0.0.1',port:8818,strictPort:true,hmr:false},build:{outDir:'dist',rollupOptions:{input:{main:fileURLToPath(new URL('./index.html',import.meta.url)),abort:fileURLToPath(new URL('./abort.html',import.meta.url)),layout:fileURLToPath(new URL('./layout.html',import.meta.url)),cas:fileURLToPath(new URL('./cas.html',import.meta.url))}}}};

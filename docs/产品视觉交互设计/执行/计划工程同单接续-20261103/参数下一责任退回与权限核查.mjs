@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import * as p from '../../交互原型/src/domains/parameterProfiles/profileModel.js';
+import {profileNextResponsibility as hint} from '../../交互原型/src/domains/parameterProfiles/profileNextResponsibility.js';
+globalThis.crypto ||= webcrypto;
+let s=p.initialProfileState();const act=a=>{s=p.profileReducer(s,a);return p.current(s)};
+for(const a of [{type:'read'},{type:'open'},{type:'ack',value:true},{type:'submit'},{type:'read'},{type:'submitReview'},{type:'role',role:'processReviewer'},{type:'read'},{type:'reviewStep',decision:'return',comment:'请修正清单'}])act(a);
+assert.equal(p.current(s).draft.state,'draft');assert.match(hint(p.current(s)),/退回意见/);assert.match(hint(p.current(s)),/修改并保存后/);
+act({type:'role',role:'author'});act({type:'observeWrite',value:false});assert.match(hint(p.current(s)),/编制职责当前不可用/);
+let expired=p.initialProfileState();expired=p.profileReducer(expired,{type:'select',id:'expired'});assert.match(hint(p.current(expired)),/已到期/);
+let revoked=p.initialProfileState();revoked=p.profileReducer(revoked,{type:'select',id:'revoked'});assert.match(hint(p.current(revoked)),/发布职责当前不可用/);
+console.log('PASS: actual synthetic review return, author withdrawal, expired approval and publisher withdrawal receive distinct next steps');

@@ -1,0 +1,5 @@
+import fs from 'node:fs';import{createHash}from'node:crypto';
+const root='/Users/ddt/work/projects/aiagent/mrpmes/',e=root+'docs/产品视觉交互设计/执行/任务队列/Q2/P08.02/具名LOCAL工程整包闭环/',d=root+'docs/产品视觉交互设计/交互原型/src/domains/engineeringBundle/';
+const a=await import('file://'+d+'localEngineeringSourceArchive.js'),r=JSON.parse(fs.readFileSync(e+'四成员两红修后关键帧独立定向复核.json')).record,x=a.decodeEngineeringSourceArchive(r.sourceArchive),q=x.value.actualOriginals.quality.subjects,k=s=>JSON.stringify([s.tenant_id,s.subject_kind,s.object_id]),m=new Map(q.map(s=>[k(s),s])),same=r.subjects.filter(s=>m.has(k(s)));
+const out={scope:'only affected shared quality-cohort bridge positive',actualCommonTargets:same.length,pass:same.length>0&&same.every(s=>s.id===m.get(k(s)).id),rows:same.map(s=>({identity:k(s),qualityId:m.get(k(s)).id,cohortId:s.id})),pins:Object.fromEntries(['localEngineeringSubjectRegistry.js','localEngineeringQuality.js'].map(n=>[n,createHash('sha256').update(fs.readFileSync(d+n)).digest('hex')]))};
+fs.writeFileSync(e+'质量与四稿共享主体桥独立正控-可复现脚本复核.json',JSON.stringify(out,null,2));console.log(out.pass);

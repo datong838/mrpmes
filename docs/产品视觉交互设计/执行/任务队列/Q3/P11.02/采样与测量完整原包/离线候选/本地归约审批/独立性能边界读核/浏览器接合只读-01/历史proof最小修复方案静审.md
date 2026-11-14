@@ -1,0 +1,11 @@
+# 历史proof最小修复方案独立静审
+
+审的是主线提出的Source.v4方案，v4尚未由本agent运行；旧873/source3、O4实际历史API和e90原文只读。
+
+结论：可以只另版source修复，不需要改变Root4。source create48已经执行实际O4.verifyActualOutcomeOriginalReadForRoot(outcomeOwner,read,actualRoot)，建立实际opaque root owner与O4 owner/已确认原outcome/report绑定；随后root(outcome owner/key)只存私仓。setCurrent49白名单只有scope/purpose/fields/end/observedAt/readAllowed/issueAllowed，不可重绑定上述身份。
+
+因此后续historical仍逐次current(s)+sourceUnchanged+U.readLocalPhysicalBirthOriginal(root,outcomeKey)，要求completed及完整signature；O4.readActualOutcomeOriginalByKey+verifyActualOutcomeOriginalRead35逐次验证O4 current字段/用途/角色/时窗、真实root历史start gate、readProof owner/epoch/currentgeneration及完整original/parents。后者只走start→reserve→birth历史链，不要求无pending的currentHead，也不会回新归约current gate。source再核report/parents全signature，原历史证明没有被布尔缓存代替。
+
+必须保持：create初次ForRoot真实建立同owner关系且不得catch放行；root/outcomeOwner/reportKey/outcomeKey不可由后续patch变更；历史key不可替换成future待确认归约key；任一read status或qualification错误即拒，绝不降absence/not_installed。当前fresh仍完整read+verifyHead，verifyCurrentTarget仍U.verifyHead/currentCAS/targetEpoch/active schema/时窗，consumerForRoot仍真实受方rootverify；写资格和历史可读继续分责。sourceRead撤恢复后新历史read可读不等旧current target复活。
+
+此方案保当前Root全部历史gates；去掉的是历史入口额外不适用的currentHead要求，不能以递归guard跳任意gate。修后需主线有界验证normal新world5可读、lost旧头+原keyquery、notfound保pending、read撤恢复新读/旧target拒、issuefalse历史可读/写拒、clone/crossowner/同UUID假root拒。本文没有运行这些场景、不创建prefix，不冒Source.v4已采用。

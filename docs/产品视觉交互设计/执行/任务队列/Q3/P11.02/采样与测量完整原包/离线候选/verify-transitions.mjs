@@ -1,0 +1,48 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {id,clone,same,digest} from './physicalCodec.mjs';
+const here=path.dirname(fileURLToPath(import.meta.url));
+const sourceFile=path.join(here,'来源/physicalSources.mjs');
+const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const before=sha(sourceFile);
+const {physicalSources:S,defaultPhysicalContext,makeExistingAggregate,observePhysicalSource,physicalSourceIssues,getPhysicalActionAt}=await import(pathToFileURL(sourceFile));
+const {applyPhysicalTransition,selectPhysicalAttempt}=await import('./physicalTransitions.mjs');
+const {physicalValidate}=await import('./编码/physicalSchema.mjs');
+const results=[],actual=[];
+async function test(name,fn){try{await fn();results.push({name,passed:true});}catch(e){results.push({name,passed:false,error:e.message});}}
+const long={record:'record',reserve:'reserve',start:'recordStarted',cancel:'cancelBeforeStart',outcome:'recordOutcome',reconcile:'reconcileUnknown'};
+let seq=0;
+function apply(kind,a,scenario='normal',mutate=null){
+ const at=getPhysicalActionAt(long[kind],a,scenario),source=observePhysicalSource(long[kind],a,scenario,at),context=defaultPhysicalContext(long[kind],{observedAt:at});
+ assert.deepEqual(physicalSourceIssues(long[kind],source.body,a,source,context),[],'source admission');
+ const payload=clone(source.body);if(mutate)mutate(payload);
+ const ctx={nonce:'SYN-OFFLINE-TRANSITION-OWNER-1',tenantId:S.tenantId,actorId:context.actorId,key:'SYN-TRANSITION-'+(++seq),at,receiptId:id('transition-probe','receipt',String(seq)),source};
+ const prior=clone(a),out=applyPhysicalTransition(kind,payload,a,ctx);
+ assert(same(a,prior),'pure candidate changed its input');
+ const checked=physicalValidate(kind,'result',out.result);
+ assert.equal(checked.valid,true,JSON.stringify(checked.errors));
+ actual.push({kind,key:ctx.key,payload,result:out.result,affectedObjects:out.affectedObjects});
+ return out;
+}
+await test('new record remains incomplete without invented birth approval',()=>assert.throws(()=>applyPhysicalTransition('record',{},null,{nonce:'x',key:'x',at:S.observedAt,actorId:S.actors.collector.accountId,receiptId:id('p','r','1')}),/QLT02-COLLECTION/));
+await test('existing shared5 reserve returns full five members and seven coverages',()=>{const a=makeExistingAggregate('shared'),o=apply('reserve',a);assert.equal(o.result.pieces.length,5);assert.equal(o.result.coverages.length,7);assert(o.aggregate.pieces.every(x=>x.custodyStatus==='in_storage'&&x.completedPhysicalAttempts===0));});
+await test('start preserves custody and carries actual start identity',()=>{const a=apply('reserve',makeExistingAggregate('shared')).aggregate;const o=apply('start',a);assert.equal(o.result.attempt.status,'started');assert(o.aggregate.pieces.every(x=>x.custodyStatus==='in_storage'));assert.equal(o.result.pieceStates.length,5);});
+await test('not-started/fence cancellation does not create physical attempts',()=>{const a=apply('reserve',makeExistingAggregate('shared')).aggregate;const o=apply('cancel',a);assert.equal(o.result.attempt.status,'cancelled');assert(o.aggregate.pieces.every(x=>x.physicalStatus==='available'&&x.activeAttemptId===null&&x.completedPhysicalAttempts===0&&x.custodyStatus==='in_storage'));});
+await test('mixed consumed and unknown preserve per-piece count and holds',()=>{let a=apply('reserve',makeExistingAggregate('shared')).aggregate;a=apply('start',a).aggregate;const o=apply('outcome',a,'mixedUnknown');assert.equal(o.result.attempt.status,'unknown');assert.equal(o.result.measurementConsumability,'incomplete_identity_or_effect');assert(o.aggregate.pieces.some(x=>x.physicalStatus==='consumed'&&x.completedPhysicalAttempts===1&&x.activeAttemptId===null));assert(o.aggregate.pieces.some(x=>x.physicalStatus==='unknown'&&x.completedPhysicalAttempts===0&&x.activeAttemptId===a.attempt.id));});
+await test('failed measurement with actual damage is not reusable or accepted',()=>{let a=apply('reserve',makeExistingAggregate('shared')).aggregate;a=apply('start',a).aggregate;const o=apply('outcome',a,'failedDamaged');assert.equal(o.result.attempt.status,'failed');assert(o.aggregate.pieces.some(x=>x.physicalStatus==='unusable'));assert(!Object.hasOwn(o.result,'accepted'));});
+await test('wrong CAS and missing physical member leave original unchanged',()=>{const a=makeExistingAggregate('shared'),before=clone(a);assert.throws(()=>apply('reserve',a,'normal',p=>p.pieceControls[0].expectedVersion='9223372036854775808'));assert.throws(()=>apply('reserve',a,'normal',p=>p.sampleUseIds.pop()));assert(same(a,before));});
+await test('wrong parent current event cannot authorize a reserve',()=>{const a=makeExistingAggregate('shared');a.pieces[0].control.currentEvent.pieceId=id('wrong','piece','1');assert.throws(()=>apply('reserve',a));});
+await test('unknown custody record source is preserved but cannot reserve',()=>{const a=makeExistingAggregate('unknownCustody'),src=observePhysicalSource('reserve',a,'normal',S.observedAt);assert(physicalSourceIssues('reserve',src.body,a,src,defaultPhysicalContext('reserve')).length>0);});
+await test('independent groups can reserve concurrently and select their own current attempt',()=>{let a=makeExistingAggregate('independent');a.selectedGroupId=a.groups[0].id;a=apply('reserve',a).aggregate;const A=a.attempt.id;const aPieces=a.pieces.filter(x=>x.groupId===a.attempt.groupId).map(x=>x.id);a.selectedGroupId=a.groups[1].id;a=apply('reserve',a).aggregate;const B=a.attempt.id;assert.notEqual(A,B);assert(a.pieces.filter(x=>aPieces.includes(x.id)).every(x=>x.activeAttemptId===A));a=selectPhysicalAttempt(a,A);a=apply('start',a).aggregate;assert.equal(a.attempt.id,A);assert(a.attemptArchive[B]);});
+await test('retest has a new execution identity and a later physical interval, no second initial',()=>{let a=apply('reserve',makeExistingAggregate('shared')).aggregate;a=apply('start',a).aggregate;a=apply('outcome',a).aggregate;const original=clone(a.attempt),finish=a.outcomes[0].finishedAt;assert.throws(()=>apply('reserve',a));a=apply('reserve',a,'retest').aggregate;assert.notEqual(a.attempt.executionKey,original.executionKey);a=apply('start',a).aggregate;assert(a.attempt.startedAt>finish);a=apply('outcome',a).aggregate;assert(a.pieces.every(x=>x.completedPhysicalAttempts===2));assert.throws(()=>apply('reserve',a,'retest'));});
+await test('causal start before reservation is rejected while original current aggregate stays unchanged',()=>{const a=apply('reserve',makeExistingAggregate('shared')).aggregate;assert.throws(()=>apply('start',a,'normal',p=>p.startedAt='2026-10-28T04:00:00.000001Z'),/早于/);});
+const after=sha(sourceFile);
+const report={scope:'主模块离线语义projection与来源工厂初接有限检查；来源仍在并行补齐，非稳定源码/完整raw/native/页面/六端/整波验收',sourceFileShaBefore:before,sourceFileShaAfter:after,sourceFileStableDuringProbe:before===after,transitionSha256:sha(path.join(here,'physicalTransitions.mjs')),results,actual};
+const output=JSON.stringify(report,null,2)+'\n';
+if(!fs.existsSync(path.join(here,'transitions-first.json')))fs.writeFileSync(path.join(here,'transitions-first.json'),output);
+fs.writeFileSync(path.join(here,'transitions-latest.json'),output);
+console.log(JSON.stringify({passed:results.filter(x=>x.passed).length,total:results.length,failed:results.filter(x=>!x.passed),sourceFileStableDuringProbe:before===after},null,2));
+if(results.some(x=>!x.passed)||before!==after)process.exitCode=1;

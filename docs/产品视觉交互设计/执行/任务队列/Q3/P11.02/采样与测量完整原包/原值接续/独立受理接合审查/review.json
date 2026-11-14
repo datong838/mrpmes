@@ -1,0 +1,113 @@
+{
+  "scope": "三模块接合静态独审、实际导出无owner拒绝、明确synthetic provider顺序/本地仓反例；没有actual Root/source prefix，不声明联合运行通过。",
+  "initialPins": [
+    {
+      "file": "measurementPhysicalReader.v3.mjs",
+      "sha256": "2b9ac1a920a50db301c9d642242f1f72de463d51f6ae9e6c13dde6af77ce4680"
+    },
+    {
+      "file": "physicalObservationBinding.mjs",
+      "sha256": "bde5e1789b3a2017fe48c7633263916a12c5d7e8464957217054722cd8be8d09"
+    },
+    {
+      "file": "receivedMeasurementOriginals.mjs",
+      "sha256": "f7f75d5b7a0d3c5ff77ecbf1bf9ba2c8f0af9965fddddc945b4786c87025823f"
+    },
+    {
+      "file": "方法与人员来源/measurementMethodSource.mjs",
+      "sha256": "496f695575f5ab02249b4c6cd2e56076fe631a5eb9bb7de69a5f0c02ba17c9ba"
+    }
+  ],
+  "secondReadReceivedSource": {
+    "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/独立受理接合审查/received-second-read.mjs",
+    "sha256": "45887b8ea308378c2ca19fb77a1e91eb29c50a9cc4f9806315ea788bacab6f93"
+  },
+  "endPins": [
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/measurementPhysicalReader.v3.mjs",
+      "sha256": "5790273ea9a84105059c424ea20a78f2585febd817c94e1ea69ef7cdbb1494f6"
+    },
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/physicalObservationBinding.mjs",
+      "sha256": "bde5e1789b3a2017fe48c7633263916a12c5d7e8464957217054722cd8be8d09"
+    },
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/receivedMeasurementOriginals.mjs",
+      "sha256": "d6b8a07d1f6fd226dc97fdb5b643b55720137b7447330bbe0fd8e4fbc4da9891"
+    },
+    {
+      "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/方法与人员来源/measurementMethodSource.mjs",
+      "sha256": "61275362e0284036244ed31df459d395d925129f6dfc31e665abc3d34972dde7"
+    }
+  ],
+  "versionSeparation": "主线审中由f7f75d5b修单reader目的错配至45887b8e；原f7源码在source-start，双reader458源码在received-second-read。每项按对应源分层，不把stub结果称真实资格。",
+  "findings": [
+    {
+      "id": "RECEIVE-PURPOSE-01",
+      "status": "主线已窄修，静态复读与无owner层不等于actual双凭据已发行",
+      "original": "f7f75d5b同methodReader在create要求receive_original_value，历史read要求read_original；provider credential第34行严格exact purpose，必错配。",
+      "fixed": "45887b8e构造显式receiveMethodReader/readMethodReader，context按purpose选；create两者真核，发布前method checks只用receiveReader，历史只用readReader。",
+      "proof": "源f7:30-45/140及provider:34；修后458:30-45/114-121。未放宽provider.purpose。"
+    },
+    {
+      "id": "RECEIVE-SCOPE-02",
+      "status": "45887b8e当前组合API缺口；synthetic局部复现，不冒真实两grant实测",
+      "evidence": "create分别context核两个credential，但没有比较tenantId/siteId；context每次历史read也不比对私有受理scope。receive只核body.tenantId===receiveContext.tenantId。",
+      "minimumRepro": "receiveReader来自tenant/site A，readReader来自tenant/site B，两者各自exact purpose有效。receive A后readByKey用B read_original返回A body。synthetic-join-results确认originalTenant A/readCredentialTenant B。",
+      "minimumFix": "构造捕获私有receive scope并强等read scope tenant/site，后续context与原original也按该范围核；允许不同自然人，不要求两reader同人。"
+    },
+    {
+      "id": "RECEIVE-HISTORICAL-GATE-03",
+      "status": "v3出生历史门不能覆盖已收物理outcome字段来源的静态实链缺口；未真实撤权运行",
+      "evidence": [
+        "measurementPhysicalReader.v3:95-100只readLocalPhysicalBirthOriginal(r.state,r.birthKey)。",
+        "Root e90:131只核所选key自己的commandReadGates.get(key)，birthKey的可读不等所有原outcome来源可读。",
+        "receivedMeasurementOriginals:30-34/140/149/170历史read依赖上述出生门及method read凭据；127原件公开sourceChecks.physical含outcome/actualOperator/coverage等来源字段。",
+        "所以撤原O4/outcome字段读权而仍有出生record与method read权时，此history路径没有调用该outcome命令的原历史gate。当前head导出会拒，但历史受理read仍可能暴露它保存的outcome源明细。"
+      ],
+      "minimumFix": "由真实当前Root读取时捕获每项物理binding对应原outcome receipt/command历史定位及私有proof；历史read只核这些精确原key的实际原reader与源gate。保pending可读旧已确认原件，不能回用readHead或要求所有未来command gates，也不能仅birth可读就视作outcome字段可读。"
+    }
+  ],
+  "staticPositives": [
+    "v3保v2冻结owner包装；当前帧由真实Root head WeakMap+current gate校验，克隆/跨reader不能代入。",
+    "physicalBinding先后两次verifyContext，精确attemptPiece/outcome、同指标完整coverage、唯一指标revision，物理真实区间/采样半开窗、kind/method/UOM逐项核。",
+    "received_input按原inputId+精确recordKey取得唯一已登记原项，除valueOrigin外全文比较，值/人/时点/单位/物理引用不能偷偷换；未确认pending阻新受理，也阻该input的item读取。",
+    "全部items的physical binding+method admission先完成，最终receiver/binding/admission再verify，随后生成本LOCAL input/receipt并完成Schema校验，才单点连续写3个私有Map。无await或调用方handler穿越发布点，未见部分member先入仓。",
+    "lost只返回unknown/key，不把future original或receipt放公共输出；notfound只保unknown；恢复正常readByKey同key可清pending，原物理world只读。",
+    "当前受理Schema/receipt是具名LOCAL，业务resultSetSubmitted/globalIssued始终false；不能冒271实际u22受理或原正式SQL/139。"
+  ],
+  "executions": [
+    {
+      "file": {
+        "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/独立受理接合审查/no-owner-results.json",
+        "sha256": "3718b77a3f9cadde22f5ddbde1c2e5ad0da3649fee74115cd30c6c6ccb890628"
+      },
+      "actualExports": true,
+      "checks": 9,
+      "passed": true,
+      "scope": "空对象不具真实brand，一律拒；不创建Root owner。"
+    },
+    {
+      "file": {
+        "file": "docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/原值接续/独立受理接合审查/synthetic-join-results.json",
+        "sha256": "41e8e6b51267e38f4e1f95daf20aa4b98134ae6dcf065301a4f4bc73e353fe07"
+      },
+      "actualSourceAdmission": false,
+      "scope": "仅45887接合副本替换三个provider import，核心受理/Schema/3Map逻辑保原；fixed stubs模拟exact purpose，不是真method grant。",
+      "secondItemFailureRollback": true,
+      "lost": "unknown",
+      "notfound": "unknown",
+      "crossScopeFinding": true
+    }
+  ],
+  "remainingSemanticQuestions": [
+    "observation.sampleNo目前仅Schema正整数，binding未比对use.requirementSampleNo；应沿271确定其与共享来源编号的准确职责再定约束，不擅以pieceNo代替。",
+    "方法provider本身声明crossPhysicalFrameBindingVerified=false；接合以methodRevisionId/characteristicRevisionId/UOM关联，未全文比对物理固定method的destructive/sharing/samplePieceUom/windowPolicy。若本LOCAL新材料用于同一既有method身份，需明确这些固定语义的来源一致性；此处列差额，不伪称已实际准入。"
+  ],
+  "limitations": [
+    "pure stub仅验证控制流/仓写时点，不能证明真实account/employee/person、独立批准、校准窗或历史Rootgate。",
+    "未跑actual prefix、未创建actual root业务owner、未改主源码/旧engine/旧原件。",
+    "未将9项无owner拒绝/纯桩与六角色49/12等相加作为完整包验收。"
+  ],
+  "wholePackageComplete": false
+}

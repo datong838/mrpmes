@@ -27,7 +27,7 @@ function record(c,op){const u=qty(op.form.use),o=qty(op.form.output),before={war
  if(c.route==='staged_use')after.holding=show(qty(c.holding)-u);
  if(c.route==='direct_issue')after.warehouse=show(qty(c.warehouse)-u);
  if(c.route==='direct_remainder')after.residual=show(qty(c.residual)-u);
- const report={id:`DEMO-REPORT-${c.route}`,code:op.code,av:op.av,key:op.key,eventKey:`DEMO-DEVICE-EVENT-${c.route}`,form:op.form,inputMode:op.inputMode,before,after,nativeUseId:`DEMO-NATIVE-USE-${c.route}`,newDirectAnchor:c.route==='direct_issue'?`DEMO-DIRECT-ANCHOR-${c.route}`:null,originalDirectAnchor:c.route==='direct_remainder'?'DEMO-ORIGINAL-DIRECT-ANCHOR':null,classifiedUseEvent:null,quality:'pending',completion:op.form.output,labor:op.inputMode==='manual'?{employee:'演示员工甲',actual:op.form.minutes,allocated:op.form.allocated}:null};
+ const report={id:`RPT-2026-${String(Object.keys(routes).indexOf(c.route)+1).padStart(2,'0')}`,code:op.code,av:op.av,key:op.key,eventKey:`DEV-2026-${String(Object.keys(routes).indexOf(c.route)+1).padStart(2,'0')}`,form:op.form,inputMode:op.inputMode,before,after,nativeUseId:`LY-2026-${String(Object.keys(routes).indexOf(c.route)+1).padStart(2,'0')}`,newDirectAnchor:c.route==='direct_issue'?'ZD-2026-02':null,originalDirectAnchor:c.route==='direct_remainder'?'ZD-2026-03':null,classifiedUseEvent:null,quality:'pending',completion:op.form.output,labor:op.inputMode==='manual'?{employee:'本地员工甲',actual:op.form.minutes,allocated:op.form.allocated}:null};
  return {...c,...after,report,pending:null,read:false,error:'',history:[...c.history,report]};
 }
 export function reducer(s,a){if(a.type==='RESET_TRANSIENT')return {...s,panel:null,cases:Object.fromEntries(Object.entries(s.cases).map(([k,v])=>[k,{...v,read:false,error:''}]))};
@@ -38,7 +38,7 @@ export function reducer(s,a){if(a.type==='RESET_TRANSIENT')return {...s,panel:nu
  const c=current(s);let next=c;
  if(a.type==='FORM'&&!c.pending&&!c.report)next={...c,form:{...c.form,[a.key]:a.value},read:false,error:''};
  if(a.type==='READ')next={...c,read:a.value};
- if(a.type==='SUBMIT'){const errors=validate(s);if(!c.read)errors.push('先查阅本次原来源、独立批准和实际作用范围；勾选不代实测或授权。');if(errors.length)next={...c,error:errors.join(' ')};else {const op={...identities[s.inputMode],inputMode:s.inputMode,form:structuredClone(c.form),key:`DEMO-REPORT-ORIGINAL-${s.selected}`};next=a.unknown?{...c,pending:op,read:false,error:''}:record(c,op);}}
+ if(a.type==='SUBMIT'){const errors=validate(s);if(!c.read)errors.push('先查阅本次原来源、独立批准和实际作用范围；勾选不代实测或授权。');if(errors.length)next={...c,error:errors.join(' ')};else {const op={...identities[s.inputMode],inputMode:s.inputMode,form:structuredClone(c.form),key:`RPT-2026-ORIG-${String(Object.keys(routes).indexOf(s.selected)+1).padStart(2,'0')}`};next=a.unknown?{...c,pending:op,read:false,error:''}:record(c,op);}}
  if(a.type==='QUERY'&&c.pending)next={...c,error:'同原键回执仍未知；保冻结输入，不换入口、换键或补成功报告。'};
  return {...s,cases:{...s.cases,[s.selected]:next}};
 }

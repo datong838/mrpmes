@@ -1,0 +1,36 @@
+--- 旧8829/src/domains/payrollSettlement/payrollReportSourceCase.mjs
++++ 后继/src/domains/payrollSettlement/payrollReportSourceCase.mjs
+@@ -66,3 +66,12 @@
+ export function payrollReportCaptureOriginal(input,key,includeSources=false){const{s,v}=frame(input);readable(s);if(includeSources)sourceAccess(s,v);const a=s.attempts.find(a=>a.key===key),o=v.originals.get(key);if(!a||!o)throw Error('无此工资来源捕获原键');return freeze({attempt:copy(a),business:copy(o.business),requestDigest:o.requestDigest,effect:a.status==='recorded'&&o.effect?(includeSources?copy(o.effect):{result:copy(o.effect.result),resultDigest:o.effect.resultDigest}):null});}
+ export function reservePayrollReportCapture(getSource,key){if(typeof getSource!=='function')throw Error('须实际当前源owner getter');const s=getSource(),{v}=frame(s);sourceAccess(s,v);if(v.inFlight||unknownAttempt(s))throw Error('源捕获未决');const a=s.attempts.find(a=>a.key===key),o=v.originals.get(key);if(a?.status!=='recorded'||!o?.effect||o.effect.document.body.sourceViewId!==v.sourceViewId||o.effect.document.body.sourceVersion!==v.sourceVersion||o.business.purpose!==s.purpose||o.business.query.employeeIds.some(id=>!v.assignments.get(s.actorId).employeeIds.includes(id)))throw Error('须同源当前view/范围/目的的已知捕获，不以历史成功授当前准入');const token=Object.freeze({});capabilities.set(token,{getSource,key,caseId:s.caseId,head:canonical(s),sourceViewId:v.sourceViewId});return token;}
+ export function checkPayrollReportCapture(token){const t=capabilities.get(token);if(!t)throw Error('无实际同realm工资捕获能力');const s=t.getSource(),{v}=frame(s);sourceAccess(s,v);if(s.caseId!==t.caseId||canonical(s)!==t.head||v.sourceViewId!==t.sourceViewId||v.inFlight||unknownAttempt(s))throw Error('捕获能力后的当前源或读取职责已变');const o=v.originals.get(t.key);if(!o?.effect)throw Error('实际捕获原件已不可读');return freeze({sourceCaseId:s.caseId,sourceViewId:v.sourceViewId,readerActorId:s.actorId,purpose:s.purpose,captureDocument:copy(o.effect.document),business:copy(o.business),completeWithinDeclaredUniverse:o.effect.result.completeWithinDeclaredUniverse,nativeCollectorQualified:false,doesNotGrantExecution:true});}
++
++// Validation-only final barrier for consumers that have already assembled a
++// frozen result. No source-document clone or result assembly follows this check.
++export function assertPayrollReportCaptureCurrent(token){
++ const t=capabilities.get(token);if(!t)throw Error('无实际同realm工资捕获能力');
++ const s=t.getSource(),{v}=frame(s);sourceAccess(s,v);
++ if(s.caseId!==t.caseId||canonical(s)!==t.head||v.sourceViewId!==t.sourceViewId||v.inFlight||unknownAttempt(s))throw Error('捕获能力后的当前源或读取职责已变');
++ if(!v.originals.get(t.key)?.effect)throw Error('实际捕获原件已不可读');
++}
+--- 旧8829/src/domains/payrollSettlement/payrollReportComponentLineage.mjs
++++ 后继/src/domains/payrollSettlement/payrollReportComponentLineage.mjs
+@@ -2,7 +2,7 @@
+ // original UI/source graphs remain unchanged. No Dataset/output is issued.
+ import {digest,freeze,decimal,amount} from '../payrollCalculation/payrollExact.mjs';
+ import {projectPayrollReportPreviewContent} from './payrollReportPreview.mjs';
+-import {reservePayrollReportCapture,checkPayrollReportCapture} from './payrollReportSourceCase.mjs';
++import {reservePayrollReportCapture,checkPayrollReportCapture,assertPayrollReportCaptureCurrent} from './payrollReportSourceCase.mjs';
+ const copy=x=>structuredClone(x);
+ export async function projectPayrollReportComponentLineage(input){
+  const c=freeze(copy(input)),base=await projectPayrollReportPreviewContent(c),r=copy(base),proofs=[];
+@@ -41,5 +41,8 @@
+ }
+ export async function readCapturedPayrollReportComponentLineage(getSource,key){
+  const token=reservePayrollReportCapture(getSource,key),source=checkPayrollReportCapture(token),content=await projectPayrollReportComponentLineage(source.captureDocument.body.sourcePacket);
+- checkPayrollReportCapture(token);return freeze({profileCode:'PAYROLL-REPORT-CAPTURED-LINEAGE-LOCAL161.1',captureReference:copy(source.captureDocument.reference),sourceCaseId:source.sourceCaseId,readerActorId:source.readerActorId,purpose:source.purpose,content,contentOnly:true,doesNotGrantExecution:true,nativeCollectorQualified:false,formalDatasetIssued:false,sealedSnapshotIssued:false,artifactIssued:false});
++ const result=freeze({profileCode:'PAYROLL-REPORT-CAPTURED-LINEAGE-LOCAL161.1',captureReference:copy(source.captureDocument.reference),sourceCaseId:source.sourceCaseId,readerActorId:source.readerActorId,purpose:source.purpose,content,contentOnly:true,doesNotGrantExecution:true,nativeCollectorQualified:false,formalDatasetIssued:false,sealedSnapshotIssued:false,artifactIssued:false});
++ // Finish cloning and freezing before the last current-owner check. A normal
++ // source transition during assembly must invalidate this read, including ABA.
++ assertPayrollReportCaptureCurrent(token);return result;
+ }

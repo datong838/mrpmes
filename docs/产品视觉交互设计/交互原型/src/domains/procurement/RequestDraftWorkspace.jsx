@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { ArrowRight, ClipboardText, Info, Warning } from '@phosphor-icons/react';
 import { useWorkspaceState } from '../../shared/WorkspaceSession';
 import {DesignTool} from '../../shared/DesignReviewTools';
@@ -11,6 +11,8 @@ export default function RequestDraftWorkspace() {
   const [scenario, setScenario] = useState('ready');
   const [details, setDetails] = useState(null);
   const [readyView, setReadyView] = useState(false);
+  const [summaryPurpose, setSummaryPurpose] = useState('all');
+  const lineRefs = useRef({}), summaryRef = useRef(null);
   const denied = scenario === 'denied', locked = denied || Boolean(state.pending);
   const current = state.saved.at(-1);
   const errors = validate(state), selected = state.saved.find(x => x.draftVersion === state.historyVersion) || current;
@@ -20,14 +22,15 @@ export default function RequestDraftWorkspace() {
   const save = () => { setState(s => saveLocal(s, { scenario })); setReadyView(false); };
   return <section className="surface buy-author" aria-labelledby="buy-author-title">
     <div className="buy-section-head"><div><span className="buy-eyebrow">BUY-01 · 申请人 / 部门编制</span><h2 id="buy-author-title"><ClipboardText size={23}/>采购申请编制</h2><p>逐行填写物料、用途、数量单位和需要日。保存草稿后，仍需校验与独立许可才能提交数量核准。</p></div><DesignTool title="采购申请编制验证条件"><div className="buy-author buy-author-test"><label className="buy-author-case">本地演练条件<select aria-label="申请编制演练条件" value={scenario} onChange={e => { setScenario(e.target.value); setDetails(null); }}>{Object.entries(scenarioNotes).map(([key, text]) => <option key={key} value={key}>{({ ready:'观察可读', missing:'缺工单来源', stale:'来源过期', conflict:'当前头冲突', denied:'读取撤权', offline:'离线保留编辑', lost:'保存回显丢失' })[key]}</option>)}</select></label></div></DesignTool></div>
-    <div className="buy-summary"><Info size={19}/><span>合成申请案例。保存的是申请草稿，尚未提交数量核准，不产生采购单。</span></div>
+    <div className="buy-summary"><Info size={19}/><span>评审样例 · 申请草稿尚未提交核准，不产生采购单。</span></div>
     <p className="buy-author-condition" role="status">{scenarioNotes[scenario]}</p>
-    {!denied && <details className="buy-author-block"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或采购服务，不能生成、采纳或提交建议；由申请人核逐行原件。</p><p>{state.pending ? '保存回显尚未确定，保留原键查询，不重复保存。' : scenario === 'missing' || scenario === 'stale' ? '生产来源未齐或已过期，先核原工单与版本，不用其他行代替。' : errors.length ? '逐行补齐物料、用途、数量、单位与需要日；空价格不等于零价。' : dirty && current ? '当前编辑尚未保存，已保存版本仍是原内容；逐行核对后由申请人决定。' : '逐行核物料、用途、数量单位和需要日；保存只产生草稿，核准与采购单另办。'}</p><details><summary>查看一条独立合成示例</summary><p>示例：生产用料须核对应工单；维修用途不应借用生产来源。本示例不读取或改写本次申请。</p></details></details>}
+    {!denied && <details className="buy-author-block"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或采购服务，不能生成、采纳或提交建议；由申请人核逐行原件。</p><p>{state.pending ? '保存回显尚未确定，保留原键查询，不重复保存。' : scenario === 'missing' || scenario === 'stale' ? '生产来源未齐或已过期，先核原工单与版本，不用其他行代替。' : errors.length ? '逐行补齐物料、用途、数量、单位与需要日；空价格不等于零价。' : dirty && current ? '当前编辑尚未保存，已保存版本仍是原内容；逐行核对后由申请人决定。' : '逐行核物料、用途、数量单位和需要日；保存只产生草稿，核准与采购单另办。'}</p><details><summary>查看一条本地对照</summary><p>对照：生产用料须核对应工单；维修用途不应借用生产来源。本对照不读取或改写本次申请。</p></details></details>}
     {denied ? <div className="buy-author-block"><Warning size={23}/><h3>读取范围已撤回</h3><p>正文、原观察与历史均已遮蔽。原未知键继续保留；恢复本例读取条件后才能读回。</p>{state.pending && <code>{state.pending.key}</code>}</div> : <>
       <div className="buy-author-top"><div><small>申请场地</small><strong>{observations.site.label}</strong><details className="buy-author-reference"><summary>查看场地来源版本</summary><code>{observations.site.expectedVersion}</code></details></div><div><small>当前编制状态</small><strong>{state.pending ? '原保存回显未知' : current ? `本地版本 ${current.draftVersion}${dirty ? ' · 有未保存编辑' : ' · 已保存'}` : '尚未保存新稿'}</strong><span>{state.lines.length} 行 · 单位、工单与价格各自保留</span></div><button className="button" onClick={() => setDetails(details === 'observations' ? null : 'observations')}>查看本例来源观察</button></div>
+      <details open ref={summaryRef} className="buy-author-block"><summary>采购需求明细</summary><p>当前填写 · {state.pending?'保存结果待核':current?dirty?'已保存版本有未保存修改':'草稿已保存':'尚未保存'}；查看摘要不会提交申请。</p><label>按用途查看<select aria-label="采购需求摘要用途" value={summaryPurpose} onChange={e=>setSummaryPurpose(e.target.value)}><option value="all">全部用途</option>{Object.entries(purposes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><p role="status">{state.lines.filter(l=>summaryPurpose==='all'||l.purpose===summaryPurpose).length} 行需求</p><div className="buy-author-snapshot" aria-label="采购需求摘要">{state.lines.map((l,i)=>({l,i})).filter(({l})=>summaryPurpose==='all'||l.purpose===summaryPurpose).map(({l,i})=><article key={l.clientLineKey}><small>需求行 {i+1} · {purposes[l.purpose]}</small><h4>{observations.items.find(x=>x.id===l.itemId)?.label||'物料待选择'}</h4><strong>{l.quantity||'数量未填写'} <span>{observations.units.find(x=>x.id===l.uomId)?.label||'单位待核'}</span></strong><p>需求日期：{l.neededOn||'未填写'}</p><p>意向供应商：{observations.suppliers.find(x=>x.id===l.supplierId)?.label||'未指定'}</p><p>申请参考价：{l.price!==''?`${l.price} ${l.currencyCode} / ${observations.units.find(x=>x.id===l.priceUomId)?.label||'单位待核'}`:'未填写'}</p><p>来源：{l.purpose==='production'?(observations.productionOrders.find(x=>x.id===l.productionOrderId)?.label||'生产来源待选择'):'非生产用途，按申请资料核对'}</p><button type="button" className="button" disabled={locked} onClick={()=>{lineRefs.current[l.clientLineKey]?.scrollIntoView({block:'start'});lineRefs.current[l.clientLineKey]?.querySelector('input')?.focus();}}>修改此需求行</button></article>)}</div></details>
       <fieldset disabled={locked} className="buy-author-fields"><legend className="sr-only">申请完整编制</legend>
         <div className="buy-form-row"><label>主体业务日<input aria-label="申请主体业务日" type="date" value={state.businessDate} onChange={e => patch({ businessDate: e.target.value })}/></label><label>申请日期<input type="date" value={state.requestedOn} onChange={e => patch({ requestedOn: e.target.value })}/></label></div>
-        <div className="buy-author-lines">{state.lines.map((l, i) => <article className="buy-author-line" key={l.clientLineKey}>
+        <div className="buy-author-lines">{state.lines.map((l, i) => <article className="buy-author-line" key={l.clientLineKey} ref={node=>{lineRefs.current[l.clientLineKey]=node;}}>
           <header><div><small>申请行 {i + 1}</small><h3>{purposes[l.purpose]} · {observations.items.find(x => x.id === l.itemId)?.label}</h3><details className="buy-author-reference"><summary>查看行标识</summary><code>{l.clientLineKey}</code></details></div><button className="button" disabled={state.lines.length <= 1 || locked} onClick={() => patch({ lines: state.lines.filter(x => x.clientLineKey !== l.clientLineKey) })} aria-label={`移除 ${l.clientLineKey}`}>移除此行</button></header>
           <div className="buy-author-form-grid">
             <label>物料<select value={l.itemId} onChange={e => { const item = observations.items.find(x => x.id === e.target.value); linePatch(l.clientLineKey, { itemId: item.id, uomId: item.uomId, price: '', priceUomId: '' }); }}>{observations.items.map(x => <option key={x.id} value={x.id}>{x.label} · v{x.expectedVersion}</option>)}</select></label>
@@ -42,6 +45,7 @@ export default function RequestDraftWorkspace() {
             <label>参考计价单位<select value={l.priceUomId} onChange={e => linePatch(l.clientLineKey, { priceUomId: e.target.value })}><option value="">未指定</option>{observations.units.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
           </div>
         </article>)}</div>
+        <button type="button" className="button" onClick={()=>{if(summaryRef.current){summaryRef.current.open=true;summaryRef.current.scrollIntoView({block:"start"});}}}>查看填写后的需求摘要</button>
         <button className="button" disabled={state.lines.length >= 500 || locked} onClick={() => patch({ lines: [...state.lines, newLine(state.nextLine)], nextLine: state.nextLine + 1 })}>添加独立需求行</button>
         <label className="buy-author-reason">本次编制 / 修订原因<textarea rows={3} value={state.reason} onChange={e => patch({ reason: e.target.value })}/><small>非生产例外在原因和用途内说明；本页没有无计划自动放行或已买补手续再采购。</small></label>
       </fieldset>

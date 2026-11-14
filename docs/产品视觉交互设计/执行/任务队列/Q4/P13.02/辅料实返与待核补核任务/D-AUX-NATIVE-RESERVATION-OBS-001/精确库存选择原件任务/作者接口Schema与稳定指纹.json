@@ -1,0 +1,781 @@
+{
+  "authorOnly": true,
+  "independentAcceptance": false,
+  "result": "pass",
+  "cases": 17,
+  "API": {
+    "constructor": "createAuxNativeSelectionSource({ownerId,tenantId,allocate,readEnvironment,readPurposeEpoch,readPhysicalDelivery,readPhysicalOrigins,readReservationBudget,readReservationObservation,readSourceBalance,readOriginal})",
+    "environment": "{ownerId,tenantId,actorId,epoch,readAllowed}; epoch is current owner readEpoch",
+    "purpose": "readPurposeEpoch() nonnegative monotonic purpose counter, role handoff unchanged",
+    "budget": "actual native.inspectBalance(ref) current result +reference +semanticDigest; native epoch is NOT owner readEpoch; readReservationObservation→actual native.inspect(ref)",
+    "prepare": "exact{readViewId,physicalDelivery:DocRef}; caller quantity/raw/pass rejected; complete/incomplete immutable issued originals",
+    "inspect": "current_complete_selection / historical_only / incomplete; always current real ports re-read for complete state",
+    "methods": [
+      "prepare",
+      "inspect",
+      "readOriginal",
+      "registry",
+      "snapshot",
+      "restore"
+    ],
+    "checkpoint": "opaque own-source WeakMap token; repeated restore book only, external ACL/purpose/heads/IDs never restored"
+  },
+  "schemaUris": {
+    "program": "urn:mrpmes:local:aux-native-selection-source:program.1",
+    "selection": "urn:mrpmes:local:aux-native-selection-source:selection.1"
+  },
+  "ownSchemas": {
+    "urn:mrpmes:local:aux-native-selection-source:program.1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:local:aux-native-selection-source:program.1",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "ownerId",
+        "tenantId",
+        "role",
+        "sourceRevisionDigest"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "aux-native-selection-source.local.1"
+        },
+        "kind": {
+          "const": "registered_native_selection_program"
+        },
+        "ownerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "enum": [
+            "producer",
+            "observer"
+          ]
+        },
+        "sourceRevisionDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "urn:mrpmes:local:aux-native-selection-source:selection.1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "urn:mrpmes:local:aux-native-selection-source:selection.1",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "ownerId",
+        "tenantId",
+        "readViewId",
+        "physicalDelivery",
+        "sourceBalance",
+        "lotId",
+        "uomId",
+        "quantity",
+        "state",
+        "sourceIntervals",
+        "physicalHead",
+        "reservationQuery",
+        "bindingDigest",
+        "purposeEpoch",
+        "environment",
+        "program",
+        "observerProgram",
+        "errors",
+        "bindings",
+        "boundaries"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "aux-native-selection-source.local.1"
+        },
+        "kind": {
+          "const": "local_aux_native_stock_selection"
+        },
+        "ownerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenantId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "readViewId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "physicalDelivery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "contentSchemaRevisionId",
+            "contentDigest"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "sourceBalance": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "expectedVersion"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lotId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uomId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ]
+        },
+        "sourceIntervals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "origin",
+              "start",
+              "end"
+            ],
+            "properties": {
+              "origin": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "contentSchemaRevisionId",
+                  "contentDigest"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "contentSchemaRevisionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "contentDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "start": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,13})\\.[0-9]{6}$"
+              },
+              "end": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9][0-9]{0,13})\\.[0-9]{6}$"
+              }
+            }
+          },
+          "maxItems": 10000
+        },
+        "physicalHead": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "contentSchemaRevisionId",
+                "contentDigest"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentSchemaRevisionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reservationQuery": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "contentSchemaRevisionId",
+                "contentDigest"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentSchemaRevisionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bindingDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "purposeEpoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ownerId",
+            "tenantId",
+            "actorId",
+            "epoch",
+            "readAllowed"
+          ],
+          "properties": {
+            "ownerId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tenantId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "actorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "epoch": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "readAllowed": {
+              "const": true
+            }
+          }
+        },
+        "program": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "contentSchemaRevisionId",
+            "contentDigest"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "observerProgram": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "contentSchemaRevisionId",
+            "contentDigest"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentSchemaRevisionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "contentDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "maxItems": 10000
+        },
+        "bindings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sourceSemanticDigest",
+            "reservationSemanticDigest",
+            "observationSemanticDigest",
+            "snapshotDigest",
+            "physicalQuery",
+            "reservationObservations"
+          ],
+          "properties": {
+            "sourceSemanticDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "reservationSemanticDigest": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "observationSemanticDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "snapshotDigest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "physicalQuery": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "contentSchemaRevisionId",
+                    "contentDigest"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "contentSchemaRevisionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "contentDigest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reservationObservations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "contentSchemaRevisionId",
+                  "contentDigest"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "contentSchemaRevisionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "contentDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "maxItems": 10000
+            }
+          }
+        },
+        "boundaries": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "writeAdmission",
+            "nativeAdmission",
+            "formalIAMVerified",
+            "enterpriseSQLVerified",
+            "reportGrantsAuthority"
+          ],
+          "properties": {
+            "writeAdmission": {
+              "const": false
+            },
+            "nativeAdmission": {
+              "const": false
+            },
+            "formalIAMVerified": {
+              "const": false
+            },
+            "enterpriseSQLVerified": {
+              "const": false
+            },
+            "reportGrantsAuthority": {
+              "const": false
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "state": {
+              "const": "complete"
+            },
+            "sourceBalance": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "expectedVersion"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "expectedVersion": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$"
+                }
+              }
+            },
+            "lotId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "uomId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "quantity": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,13})(?:\\.[0-9]{1,6})?$",
+              "not": {
+                "type": "string",
+                "pattern": "^0(?:\\.0+)?$"
+              }
+            },
+            "physicalHead": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "contentSchemaRevisionId",
+                "contentDigest"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentSchemaRevisionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "reservationQuery": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "contentSchemaRevisionId",
+                "contentDigest"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentSchemaRevisionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "contentDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "sourceIntervals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "origin": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "contentSchemaRevisionId",
+                      "contentDigest"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "contentSchemaRevisionId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "contentDigest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "start": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,13})\\.[0-9]{6}$"
+                  },
+                  "end": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,13})\\.[0-9]{6}$"
+                  }
+                }
+              },
+              "maxItems": 10000,
+              "minItems": 1
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 0
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "incomplete"
+            },
+            "sourceIntervals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin",
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "origin": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "contentSchemaRevisionId",
+                      "contentDigest"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "contentSchemaRevisionId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "contentDigest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "start": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,13})\\.[0-9]{6}$"
+                  },
+                  "end": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]{0,13})\\.[0-9]{6}$"
+                  }
+                }
+              },
+              "maxItems": 0
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10000,
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    }
+  },
+  "binding": {
+    "kept": [
+      "actual delivery original and readstate",
+      "complete raw source parent/CAS",
+      "actual immutable physical head/query",
+      "actual native semantic digest and full raw histories/derived held intervals",
+      "purposeEpoch",
+      "whole delivery amount and exact selected intervals"
+    ],
+    "excluded": [
+      "current reader actor/readEpoch",
+      "new native query/observation reference IDs",
+      "snapshotDigest documenting current read emission"
+    ],
+    "historicalCreator": "preserved in immutable original; current authorized role re-reads all sources without rewriting original"
+  },
+  "limits": [
+    "canonical held20 actual M1 missing remains incomplete; no forged source parent or qualified20",
+    "positive author source fixture only uses actual empty complete warehouse/native universe",
+    "no Supply/Adapter/Source consumer integration or business post claim",
+    "no formal SQL/IAM/governance/native admission"
+  ],
+  "pins": [
+    {
+      "path": "/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/subcontracting/subcontractAuxNativeSelectionSource.js",
+      "sha256": "fdfab03e27d78fe757996fcc10b4fc160de60e6661dda7d2264a49c417fb1e34"
+    },
+    {
+      "path": "/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/subcontracting/verify-aux-native-selection-source.mjs",
+      "sha256": "0191f50ff9f14edd5df700d37804f73dcb544e2573bf7adbde994c72cc48580b"
+    }
+  ],
+  "dependencyPins": [
+    {
+      "path": "/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/subcontracting/subcontractAuxNativePhysicalSource.js",
+      "sha256": "4e0dc1d5aeea1d2e59a1bd5a81870b4a035e27a679d0bc5fdb30877df2943e6c"
+    },
+    {
+      "path": "/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/subcontracting/subcontractAuxNativeReservationSource.js",
+      "sha256": "9be2885229e4108461ca38bd5f965beadc783fc59a05bcbd0cbddba4551e73a0"
+    },
+    {
+      "path": "/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/subcontracting/subcontractAuxReturnProtocol.js",
+      "sha256": "21e9f42d2dfa6ccd8ad720b8ee38f2c14cb9b6bc54567a51fe9db9ec66b223df"
+    }
+  ]
+}

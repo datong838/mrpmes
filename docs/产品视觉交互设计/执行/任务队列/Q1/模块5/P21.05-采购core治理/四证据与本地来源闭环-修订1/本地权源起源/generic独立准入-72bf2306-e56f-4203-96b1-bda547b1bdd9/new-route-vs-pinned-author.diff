@@ -1,0 +1,311 @@
+--- docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreLocalAuthorityGenesisRoute.js
++++ docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/coreGenericDraftAuthorityGenesisRoute.js
+@@ -1,11 +1,14 @@
++// Independent fixed generic profile derived from pinned d7e0 route implementation.
++// Original author module and its process-local repository remain unchanged.
+ import { coreCanonical, coreCopy } from './corePurchaseCodec.js';
+ import { sha256 } from './localDigest.js';
+ import { isCalendarDate } from '../../shared/calendarTime.js';
+ import { readLocalAuthorityIdentityWitness } from './coreLocalAuthorityIdentitySource.js';
++import { GENERIC_DRAFT_AUTHORITY_PROFILE, GENERIC_DRAFT_AUTHORITY_PROFILE_DIGEST, captureGenericDraftAuthorityRegistry, assertGenericDraftAuthorityRegistry } from './coreGenericDraftAuthorityProfile.js';
+ import { validateLocalAuthorityMaterial } from './coreLocalAuthorityMaterials.js';
+ 
+-const NS = 'LOCAL-AUTHORITY-GENESIS-ROUTE.1';
+-const PROFILE = 'LOCAL-AUTHORITY-INCEPTION-PROCUREMENT.1';
++const NS = 'LOCAL-GENERIC-DRAFT-AUTHORITY-GENESIS-ROUTE.1';
++const PROFILE = GENERIC_DRAFT_AUTHORITY_PROFILE.profile;
+ const flags = Object.freeze({ localSimulationOnly: true, enterpriseOwnershipVerified: false, productionExecutionAuthorized: false });
+ const freeze = x => { if (x && typeof x === 'object') { Object.values(x).forEach(freeze); Object.freeze(x); } return x; };
+ const copy = coreCopy, hash = x => sha256(coreCanonical(x));
+@@ -17,18 +20,15 @@
+ const utc6 = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/u.exec(x)?.[0] === x
+   && +x.slice(0, 4) > 0 && isCalendarDate(x.slice(0, 10)) && +x.slice(11, 13) < 24 && +x.slice(14, 16) < 60 && +x.slice(17, 19) < 60;
+ const answer = (status, reason, value = {}) => freeze({ status, reason, ...flags, ...value });
+-const commands = freeze([
+-  { command: 'purchase.request.createDraft', unit: 'UNIT515-f431da9ad1840f6387e1d3bb', av: 'AV458-049e95d0a3755c9f0069' },
+-  { command: 'purchase.request.reviseDraft', unit: 'UNIT515-8b90c72aaf382a7fb7512235', av: 'AV458-c02a25b13c904d7efc97' },
+-]);
++const commands = GENERIC_DRAFT_AUTHORITY_PROFILE.commands;
+ const UUID = { type: 'string', pattern: '^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' };
+ const ids = { type: 'array', items: UUID, minItems: 1, maxItems: 100, uniqueItems: true };
+ const time = { type: 'string', format: 'utc6' };
+ const object = properties => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties) });
+-const schema = (name, body) => ({ $schema: 'https://json-schema.org/draft/2020-12/schema', $id: 'urn:mrpmes:local:genesis-route:' + name + ':1', ...body });
++const schema = (name, body) => ({ $schema: 'https://json-schema.org/draft/2020-12/schema', $id: 'urn:mrpmes:local:generic-draft-genesis-route:' + name + ':1', ...body });
+ const scopeSchema = object({ tenantId: UUID, siteIds: ids, legalEntityIds: ids, departmentIds: ids, positionIds: ids, principalIds: ids,
+   targetKinds: { const: ['role', 'assignment'] }, purposes: { const: ['genesis.role.publish', 'genesis.assignment.grant'] },
+-  authorEntries: { const: commands }, authorCapabilities: { const: ['draft', 'read'] }, validFrom: time, validUntil: time });
++  governanceEntries: { const: commands }, governanceCapabilities: { const: ['govern', 'read'] }, validFrom: time, validUntil: time });
+ const routeBodySchema = schema('body', object({ namespace: { const: NS }, tenantId: UUID, version: { const: 1 }, ruleKind: { const: 'approval' },
+   scope: scopeSchema, requiredReviewKinds: { const: ['validation', 'simulation', 'scope'] },
+   nodes: { type: 'array', minItems: 2, maxItems: 10, items: object({ stepNo: { type: 'integer', minimum: 1, maximum: 10 },
+@@ -38,17 +38,17 @@
+ const evalOutputSchema = schema('evaluation-output', object({ kind: { enum: ['validation', 'simulation', 'scope'] },
+   status: { enum: ['passed', 'failed', 'incomplete'] }, errors: { type: 'array', items: { type: 'string' } },
+   cases: { type: 'array', items: object({ name: { type: 'string' }, inputBytes: { type: 'string' }, expectedBytes: { type: 'string' }, actualBytes: { type: 'string' }, matched: { type: 'boolean' } }) } }));
+-export const LOCAL_GENESIS_ROUTE_SCHEMAS = freeze(Object.fromEntries([routeBodySchema, evalInputSchema, evalOutputSchema].map(x => [x.$id, x])));
+-export const LOCAL_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA = freeze(schema('target-scope-assessment', object({
+-  namespace: { const: 'LOCAL-AUTHORITY-ROUTE-SCOPE-ASSESSMENT.1' }, tenantId: UUID, targetKey: { type: 'string' },
++export const GENERIC_DRAFT_GENESIS_ROUTE_SCHEMAS = freeze(Object.fromEntries([routeBodySchema, evalInputSchema, evalOutputSchema].map(x => [x.$id, x])));
++export const GENERIC_DRAFT_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA = freeze(schema('target-scope-assessment', object({
++  namespace: { const: 'LOCAL-GENERIC-DRAFT-AUTHORITY-ROUTE-SCOPE-ASSESSMENT.1' }, tenantId: UUID, targetKey: { type: 'string' },
+   targetKind: { enum: ['policy_support', 'role', 'assignment'] }, targetBodyDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+   originalScopeDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' }, routeId: UUID, routeVersion: { type: 'string' },
+   routeBodyDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' }, routeScopeDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+   identityReadViewId: UUID, identityRowsDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+   effectiveCaps: object({ siteIds: ids, legalEntityIds: ids, departmentIds: ids, positionIds: ids, principalIds: ids,
+     installationTargetKind: { enum: ['role', 'assignment'] }, installationPurpose: { enum: ['genesis.role.publish', 'genesis.assignment.grant'] },
+-    authorEntries: { type: 'array', minItems: 1, maxItems: 2, items: object({ command: { type: 'string' }, unit: { type: 'string' }, av: { type: 'string' } }) },
+-    authorCapabilities: { const: ['draft', 'read'] }, validFrom: time, validUntil: time }),
++    governanceEntries: { type: 'array', minItems: 1, maxItems: 5, items: object({ command: { type: 'string' }, unit: { type: 'string' }, av: { type: 'string' } }) },
++    governanceCapabilities: { const: ['govern', 'read'] }, validFrom: time, validUntil: time }),
+   selectionModes: object({ site: { type: 'string' }, department: { type: 'string' }, principal: { type: 'string' }, legalEntity: { type: 'string' }, position: { type: 'string' } }),
+   dimensionSubjects: { const: { site: 'business_purchase_request_site', legalEntity: 'business_purchase_request_legal_entity',
+     department: 'actor_current_organization', principal: 'authorization_subject_account', position: 'actor_current_employment_position' } },
+@@ -88,16 +88,17 @@
+     { name: 'missing terminal page', mutation: 'missing-page', expected: 'incomplete' }, { name: 'unavailable source', mutation: 'unavailable', expected: 'incomplete' },
+     { name: 'half-open adjacent route', mutation: 'adjacent', expected: 'passed' }],
+ });
+-export const LOCAL_GENESIS_ROUTE_RUNNERS = freeze(Object.fromEntries(Object.keys(CASES).map(kind => [kind, {
++export const GENERIC_DRAFT_GENESIS_ROUTE_RUNNERS = freeze(Object.fromEntries(Object.keys(CASES).map(kind => [kind, {
+   purpose: kind, algorithmVersion: NS + ':' + kind + ':1', inputSchemaDigest: hash(evalInputSchema), outputSchemaDigest: hash(evalOutputSchema), caseSetDigest: hash(CASES[kind]),
+ }])));
+ 
+ // An intent cannot hash its own field or the signatures which attest it.
+ // This fixed preimage binds the admitted module and exact finite route/scope;
+ // the separate full planDigest is signed by the root AND every route owner.
+-export function localGenesisRouteIntent(configuration) {
++export function genericDraftGenesisRouteIntent(configuration) {
+   return hash({ codec: 'LOCAL-GENESIS-INTENT.1', profile: PROFILE, nonce: configuration.nonce,
+     identityIntentDigest: configuration.identityIntentDigest, moduleContractAdmissionDigest: configuration.moduleContractAdmissionDigest,
++    genericRegistryDigest: configuration.genericRegistryDigest, genericProfileDigest: configuration.genericProfileDigest,
+     routeBody: configuration.routeBody });
+ }
+ 
+@@ -178,21 +179,29 @@
+ // reopen the same tenant/root genesis. Cross-process persistence is not claimed.
+ const repositories = new Map();
+ 
+-export async function openLocalAuthorityGenesisRoute({ signedConfiguration, trustedRootPublicKeySpkiBase64,
+-  expectedImplementationSHA256, identityWitness, boundedPlan, now, allocateId = () => crypto.randomUUID() }) {
++export async function openGenericDraftAuthorityGenesisRoute({ signedConfiguration, trustedRootPublicKeySpkiBase64,
++  expectedImplementationSHA256, expectedSupportImplementationPins, identityWitness, roleRegistry, boundedPlan, now, allocateId = () => crypto.randomUUID() }) {
++  const registryBinding = captureGenericDraftAuthorityRegistry(roleRegistry).binding;
+   const envelope = freeze(copy(signedConfiguration)), plan = freeze(copy(boundedPlan));
+   const c = envelope.configuration;
+   must(closed(envelope, ['configuration', 'signatureBase64']), 'signed_route_configuration_required');
+   must(closed(c, ['configurationVersion', 'profile', 'rootDecisionSHA256', 'modelSHA256', 'implementationSHA256', 'identityIntentDigest', 'identityReadViewId',
+-    'routeBody', 'nonce', 'intentDigest', 'planDigest', 'moduleContractAdmissionDigest', 'validFrom', 'validUntil', 'schemaDigests', 'runnerAdoptions',
++    'routeBody', 'nonce', 'intentDigest', 'planDigest', 'moduleContractAdmissionDigest', 'genericRegistryDigest', 'genericProfileDigest', 'supportImplementationPins', 'validFrom', 'validUntil', 'schemaDigests', 'runnerAdoptions',
+     'localSimulationOnly', 'enterpriseOwnershipVerified', 'productionExecutionAuthorized']), 'closed_route_configuration_required');
++  must(c.genericRegistryDigest === registryBinding.registryDigest && c.genericProfileDigest === GENERIC_DRAFT_AUTHORITY_PROFILE_DIGEST, 'signed_actual_generic_registry_profile_required');
++  must(closed(expectedSupportImplementationPins, ['profile', 'registry', 'ordinaryRequestProjector'])
++    && Object.values(expectedSupportImplementationPins).every(digest)
++    && same(c.supportImplementationPins, expectedSupportImplementationPins)
++    && c.supportImplementationPins.registry === '936d2214c13ed6a410a96611ace9799715558aaf5a98f97e546315a22cb4ee39'
++    && c.supportImplementationPins.ordinaryRequestProjector === GENERIC_DRAFT_AUTHORITY_PROFILE.ordinaryRequestProjector.implementationSHA256,
++  'signed_host_observed_generic_support_implementations_required');
+   must(c.configurationVersion === NS && c.profile === PROFILE && digest(c.rootDecisionSHA256) && digest(c.modelSHA256)
+     && digest(expectedImplementationSHA256) && c.implementationSHA256 === expectedImplementationSHA256 && digest(c.identityIntentDigest)
+-    && uuid(c.identityReadViewId) && typeof c.nonce === 'string' && c.nonce.length > 0 && c.nonce.length <= 128 && c.intentDigest === localGenesisRouteIntent(c)
++    && uuid(c.identityReadViewId) && typeof c.nonce === 'string' && c.nonce.length > 0 && c.nonce.length <= 128 && c.intentDigest === genericDraftGenesisRouteIntent(c)
+     && digest(c.moduleContractAdmissionDigest) && c.planDigest === hash(plan) && utc6(c.validFrom) && utc6(c.validUntil) && c.validFrom < c.validUntil
+     && c.localSimulationOnly === true && c.enterpriseOwnershipVerified === false && c.productionExecutionAuthorized === false
+-    && same(c.schemaDigests, Object.fromEntries(Object.values(LOCAL_GENESIS_ROUTE_SCHEMAS).map(s => [s.$id, hash(s)])))
+-    && same(c.runnerAdoptions, LOCAL_GENESIS_ROUTE_RUNNERS), 'fixed_route_configuration_mismatch');
++    && same(c.schemaDigests, Object.fromEntries(Object.values(GENERIC_DRAFT_GENESIS_ROUTE_SCHEMAS).map(s => [s.$id, hash(s)])))
++    && same(c.runnerAdoptions, GENERIC_DRAFT_GENESIS_ROUTE_RUNNERS), 'fixed_route_configuration_mismatch');
+   must(typeof now === 'function' && typeof allocateId === 'function', 'trusted_local_clock_allocator_required');
+   if (plan.schemaVersion === 'authority-bounded-genesis-plan.1') {
+     validateLocalAuthorityMaterial('urn:mrpmes:auth416:bootstrap.plan', plan);
+@@ -213,6 +222,7 @@
+     // The host clock can re-enter lifecycle operations. Re-read the opaque
+     // source AFTER it returns; no callback follows this final admission check.
+     const final = readLocalAuthorityIdentityWitness(identityWitness, 'bounded_genesis_identity_source');
++    assertGenericDraftAuthorityRegistry(roleRegistry, registryBinding);
+     must(final.status === 'available' && final.readViewId === source.readViewId && final.rowsDigest === source.rowsDigest,
+       'identity_source_changed_during_route_clock');
+     const at = final.observedThrough > clockAt ? final.observedThrough : clockAt;
+@@ -221,15 +231,19 @@
+   }
+   const initial = identity();
+   must(validateBody(c.routeBody, initial.source, initial.at).status === 'passed', 'typed_current_route_body_invalid');
+-  const repositoryKey = rootFingerprint + ':' + initial.source.tenantId;
++  const repositoryKey = rootFingerprint + ':' + initial.source.tenantId.toLowerCase() + ':' + PROFILE;
+   if (!repositories.has(repositoryKey)) repositories.set(repositoryKey, { published: null, generation: 0, busy: false, targetAttempt: null });
+   const repository = repositories.get(repositoryKey);
+   const allocated = new Set();
+-  const allocate = () => { const id = allocateId(); must(uuid(id) && !allocated.has(id), 'unique_local_route_uuid_required'); allocated.add(id); return id; };
++  const allocate = () => {
++    const raw = allocateId(); must(uuid(raw), 'unique_local_route_uuid_required');
++    const id = raw.toLowerCase(); must(!allocated.has(id), 'unique_local_route_uuid_required');
++    allocated.add(id); return id;
++  };
+   const capability = Object.freeze({}), collectorCapability = Object.freeze({}), pending = new WeakMap();
+-  const registrations = Object.values(LOCAL_GENESIS_ROUTE_SCHEMAS).map(s => ({ id: allocate(), namespace: NS, kind: 'schema', state: 'active',
++  const registrations = Object.values(GENERIC_DRAFT_GENESIS_ROUTE_SCHEMAS).map(s => ({ id: allocate(), namespace: NS, kind: 'schema', state: 'active',
+     schemaUri: s.$id, bytes: coreCanonical(s), digest: hash(s), createdAt: initial.at }));
+-  const adoptions = Object.entries(LOCAL_GENESIS_ROUTE_RUNNERS).map(([kind, body]) => ({ id: allocate(), namespace: NS, kind: 'runner_adoption', state: 'active',
++  const adoptions = Object.entries(GENERIC_DRAFT_GENESIS_ROUTE_RUNNERS).map(([kind, body]) => ({ id: allocate(), namespace: NS, kind: 'runner_adoption', state: 'active',
+     purpose: kind, body: copy(body), digest: hash(body), rootConfigurationDigest: hash(c), createdAt: initial.at, expiresAt: c.validUntil }));
+   function query(excludeId = null) {
+     const rows = repository.published && repository.published.route.id !== excludeId ? [copy(repository.published.route.body.scope)] : [];
+@@ -269,6 +283,8 @@
+         routeId: id, routeBodyDigest: hash(c.routeBody), scopeDigest: hash(c.routeBody.scope), identityDigest: source.rowsDigest,
+         evaluationDigests: outputs.map(x => ({ kind: x.kind, id: x.id, digest: x.digest })), adoptionDigest: hash(adoptions),
+         configurationDigest: hash(c), validFrom: c.validFrom, validUntil: c.validUntil });
++      identity();
++      must(repository.generation === generation && !repository.published, 'generic_route_origin_changed_during_final_allocation');
+       pending.set(token, { id, challenge, outputs, identityDigest: verified.source.rowsDigest, generation, signatures: new Map(), verifying: false,
+         stages: [{ state: 'draft', at }, { state: 'validated', at: verified.at }] });
+       return Object.freeze({ status: 'prepared', token, challenge, evaluations: outputs, ...flags });
+@@ -347,7 +363,7 @@
+     const originalScope = request.targetKind === 'role' ? body.rules[ruleIndex ?? 0]?.scope : body.scope;
+     must(originalScope && same(originalScope, request.scope), 'actual_original_target_scope_required');
+     validateLocalAuthorityMaterial('urn:mrpmes:auth416:scope.body', originalScope);
+-    must(originalScope.resourceKind === 'purchase_request' && originalScope.purposeCode === 'purchase.draft.author', 'route_target_resource_or_purpose_outside');
++    must(originalScope.resourceKind === 'purchase_request' && originalScope.purposeCode === GENERIC_DRAFT_AUTHORITY_PROFILE.purposeCode, 'route_target_resource_or_purpose_outside');
+     must(utc6(request.validFrom) && utc6(request.validUntil) && s.validFrom <= request.validFrom && request.validFrom < request.validUntil
+       && request.validUntil <= s.validUntil && routeScope.validFrom <= request.validFrom && request.validUntil <= routeScope.validUntil,
+       'target_window_outside_route');
+@@ -357,7 +373,7 @@
+     const installationKind = request.targetKind === 'assignment' ? 'assignment' : 'role';
+     const operation = installationKind === 'assignment' ? 'genesis.assignment.grant' : 'genesis.role.publish';
+     must(routeScope.targetKinds.includes(installationKind) && routeScope.purposes.includes(operation)
+-      && same(routeScope.authorCapabilities, ['draft', 'read']), 'target_kind_purpose_or_capability_outside_route');
++      && same(routeScope.governanceCapabilities, ['govern', 'read']), 'target_kind_purpose_or_capability_outside_route');
+     let entries;
+     if (request.targetKind === 'policy_support') entries = body.entries;
+     else if (request.targetKind === 'role') entries = body.rules.map(r => r.entry);
+@@ -365,8 +381,8 @@
+       const roles = plan.roles.filter(r => r.clientKey === body.roleClientKey); must(roles.length === 1, 'assignment_scope_role_parent_missing');
+       entries = roles[0].body.rules.map(r => r.entry);
+     }
+-    must(Array.isArray(entries) && entries.length > 0 && entries.every(e => e.kind === 'command' && e.version === 'Q1-PURCHASE-AUTHOR.local.1'
+-      && routeScope.authorEntries.some(r => r.command === e.code)), 'target_author_entry_outside_route');
++    must(Array.isArray(entries) && entries.length > 0 && entries.every(e => e.kind === 'command' && e.version === GENERIC_DRAFT_AUTHORITY_PROFILE.entryVersion
++      && routeScope.governanceEntries.some(r => r.command === e.code)), 'target_governance_entry_outside_route');
+     const lower = x => x.toLowerCase(), unique = xs => [...new Set(xs.map(lower))].sort();
+     const subset = (values, upper, reason) => { must(values.every(v => upper.some(x => lower(x) === lower(v))), reason); };
+     const by = table => source.rows.filter(x => x.table === table).map(x => x.row);
+@@ -410,13 +426,13 @@
+     const legalEntities = unique(routeScope.legalEntityIds); for (const id of legalEntities) parent('legal_entity', id);
+     const final = identity(); must(final.source.rowsDigest === source.rowsDigest && readPublishedRoute(handle, { tenantId: s.tenantId, nonce: s.nonce, intentDigest: s.intentDigest }).bodyDigest === projection.bodyDigest,
+       'scope_or_route_source_changed_during_assessment');
+-    const result = { namespace: 'LOCAL-AUTHORITY-ROUTE-SCOPE-ASSESSMENT.1', tenantId: s.tenantId, targetKey: request.targetKey, targetKind: request.targetKind,
++    const result = { namespace: 'LOCAL-GENERIC-DRAFT-AUTHORITY-ROUTE-SCOPE-ASSESSMENT.1', tenantId: s.tenantId, targetKey: request.targetKey, targetKind: request.targetKind,
+       targetBodyDigest: hash(body), originalScopeDigest: hash(originalScope), routeId: projection.id, routeVersion: projection.version,
+       routeBodyDigest: projection.bodyDigest, routeScopeDigest: projection.scopeDigest, identityReadViewId: source.readViewId, identityRowsDigest: source.rowsDigest,
+       effectiveCaps: { siteIds: effectiveSites, legalEntityIds: legalEntities, departmentIds: effectiveDepartments, positionIds: effectivePositions,
+         principalIds: request.targetKind === 'assignment' ? [lower(body.userId)] : effectivePrincipals, installationTargetKind: installationKind,
+-        installationPurpose: operation, authorEntries: routeScope.authorEntries.filter(e => entries.some(x => x.code === e.command)),
+-        authorCapabilities: ['draft', 'read'], validFrom: request.validFrom, validUntil: request.validUntil },
++        installationPurpose: operation, governanceEntries: routeScope.governanceEntries.filter(e => entries.some(x => x.code === e.command)),
++        governanceCapabilities: ['govern', 'read'], validFrom: request.validFrom, validUntil: request.validUntil },
+       selectionModes: { site: sites.length ? 'explicit_subset_intersected' : 'resolved_from_actual_directory',
+         department: departments.length || employees.length ? 'explicit_or_resolved_subset_intersected' : 'inherited_route_cap_intersected',
+         principal: request.targetKind === 'assignment' || employees.length ? 'explicit_or_resolved_subset_intersected' : 'inherited_route_cap_intersected',
+@@ -435,14 +451,14 @@
+       result.selectionModes.site = 'per_rule_caps_and_original_rule_scope_must_both_apply';
+       result.selectionModes.department = 'per_rule_caps_and_original_rule_scope_must_both_apply';
+     }
+-    must(shape(LOCAL_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA, result), 'typed_route_scope_assessment_invalid'); return freeze(result);
++    must(shape(GENERIC_DRAFT_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA, result), 'typed_route_scope_assessment_invalid'); return freeze(result);
+   }
+   function requireTargetRouteScope(handle, request) { return assessTargetRouteScope(handle, freeze(copy(request))); }
+-  function assessScopedAuthorUse(handle, input) {
++  function assessScopedGovernanceUse(handle, input) {
+     input = freeze(copy(input));
+     requireSourceSession(handle);
+     must(closed(input, ['consumerProfile', 'roleTargetKey', 'assignmentTargetKey', 'ruleKey', 'context'])
+-      && input.consumerProfile === 'LOCAL-PURCHASE-AUTHOR-SCOPE-CONSUMER.1', 'known_scope_enforcing_consumer_required');
++      && input.consumerProfile === 'LOCAL-GENERIC-DRAFT-SCOPE-CONSUMER.1', 'known_scope_enforcing_consumer_required');
+     const context = input.context;
+     must(closed(context, ['actorId', 'siteId', 'legalEntityId', 'departmentId', 'positionId', 'entry'])
+       && ['actorId', 'siteId', 'legalEntityId', 'departmentId', 'positionId'].every(k => uuid(context[k]))
+@@ -450,7 +466,7 @@
+     const lookup = { tenantId: c.routeBody.tenantId, nonce: c.nonce, intentDigest: c.intentDigest };
+     readPublishedRoute(handle, lookup);
+     const publication = repository.targetAttempt?.state === 'committed' ? repository.targetAttempt.result : null;
+-    must(publication?.scopeBindings?.namespace === 'LOCAL-AUTHORITY-TARGET-SCOPE-BINDINGS.1'
++    must(publication?.scopeBindings?.namespace === 'LOCAL-GENERIC-DRAFT-AUTHORITY-TARGET-SCOPE-BINDINGS.1'
+       && publication.scopeBindings.consumerMustEnforceAllApplicableBindings === true, 'scope_bound_target_publication_required');
+     const role = plan.roles.find(x => x.clientKey === input.roleTargetKey), assignment = plan.assignments.find(x => x.clientKey === input.assignmentTargetKey);
+     must(role && assignment && assignment.roleClientKey === role.clientKey && assignment.userId.toLowerCase() === context.actorId.toLowerCase(), 'same_role_assignment_and_subject_required');
+@@ -471,8 +487,8 @@
+     const lower = x => x.toLowerCase(), within = (key, value) => checked.every(caps => Array.isArray(caps[key]) && caps[key].some(x => lower(x) === lower(value)));
+     const capChecks = [['siteIds', context.siteId], ['legalEntityIds', context.legalEntityId], ['departmentIds', context.departmentId],
+       ['positionIds', context.positionId], ['principalIds', context.actorId]].every(([key, value]) => within(key, value));
+-    const entryWithin = checked.every(caps => caps.authorEntries.some(x => same(x, context.entry)) && caps.authorCapabilities.includes('draft'))
+-      && rule.entry.kind === 'command' && rule.entry.code === context.entry.command && rule.entry.version === 'Q1-PURCHASE-AUTHOR.local.1';
++    const entryWithin = checked.every(caps => caps.governanceEntries.some(x => same(x, context.entry)) && caps.governanceCapabilities.includes('govern'))
++      && rule.entry.kind === 'command' && rule.entry.code === context.entry.command && rule.entry.version === GENERIC_DRAFT_AUTHORITY_PROFILE.entryVersion;
+     const live = identity(), account = live.source.rows.find(x => x.table === 'user_account' && lower(x.row.id) === lower(context.actorId))?.row;
+     if (!checked.every(caps => caps.validFrom <= live.at && live.at < caps.validUntil)) return answer('outside', 'scope_binding_not_current',
+       { scopeIntersectionWithin: false, authorityDecisionProduced: false });
+@@ -487,7 +503,7 @@
+     // Context IDs are candidate values. Directory existence and a bounded
+     // intersection do not prove employment, legal context or full current IAM.
+     return answer('incomplete', 'scope_intersection_within_current_authority_evidence_still_required', { scopeIntersectionWithin: true,
+-      authorityDecisionProduced: false, currentEmploymentVerified: false, requiredExecutionEvidence: copy(LOCAL_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA.properties.requiredExecutionEvidence.const) });
++      authorityDecisionProduced: false, currentEmploymentVerified: false, requiredExecutionEvidence: copy(GENERIC_DRAFT_ROUTE_TARGET_SCOPE_ASSESSMENT_SCHEMA.properties.requiredExecutionEvidence.const) });
+   }
+   function qualifiedTargetFence(handle, claim, options, currentRead) {
+     // Snapshot untrusted data BEFORE any clock/source callback. The claim itself
+@@ -517,7 +533,7 @@
+       && final.at >= options.notBefore && final.at < session.validUntil
+       && assessments.every(a => a.effectiveCaps.validFrom <= final.at && final.at < a.effectiveCaps.validUntil),
+     'target_anchor_claim_or_scope_changed_at_final_fence');
+-    return freeze({ namespace: currentRead ? 'LOCAL-TARGET-CURRENT-READ-FENCE.1' : 'LOCAL-TARGET-ADOPTION-FENCE.1', observedAt: final.at, tenantId: session.tenantId,
++    return freeze({ namespace: currentRead ? 'LOCAL-GENERIC-DRAFT-TARGET-CURRENT-READ-FENCE.1' : 'LOCAL-GENERIC-DRAFT-TARGET-ADOPTION-FENCE.1', observedAt: final.at, tenantId: session.tenantId,
+       nonce: session.nonce, intentDigest: session.intentDigest, planDigest: session.planDigest,
+       routeId: repository.published.route.id, routeBodyDigest: repository.published.route.bodyDigest,
+       identityReadViewId: final.source.readViewId, identityRowsDigest: final.source.rowsDigest,
+@@ -529,7 +545,7 @@
+     claimGenesis(handle, context) {
+       context = freeze(copy(context));
+       const s = requireSession(handle); readPublishedRoute(handle, { tenantId: s.tenantId, nonce: s.nonce, intentDigest: s.intentDigest });
+-      must(closed(context, ['namespace', 'tenantId', 'nonce', 'intentDigest', 'planDigest']) && context.namespace === 'LOCAL-AUTHORITY-TARGET-MATERIALS.1'
++      must(closed(context, ['namespace', 'tenantId', 'nonce', 'intentDigest', 'planDigest']) && context.namespace === 'LOCAL-GENERIC-DRAFT-AUTHORITY-TARGET-MATERIALS.1'
+         && context.tenantId === s.tenantId && context.nonce === s.nonce && context.intentDigest === s.intentDigest && context.planDigest === s.planDigest,
+         'exact_target_genesis_claim_required');
+       must(repository.targetAttempt === null, 'tenant_target_genesis_already_attempted');
+@@ -543,10 +559,10 @@
+       // Copy/validate the entire public result BEFORE either private pointer is
+       // swapped. The trusted synchronous install callback only swaps references.
+       const preparedResult = freeze(copy(originalResult));
+-      must(preparedResult.namespace === 'LOCAL-AUTHORITY-TARGET-MATERIALS.1' && preparedResult.nativeBindingSatisfied === false,
++      must(preparedResult.namespace === 'LOCAL-GENERIC-DRAFT-AUTHORITY-TARGET-MATERIALS.1' && preparedResult.nativeBindingSatisfied === false,
+         'explicit_local_target_result_required');
+       if (plan.schemaVersion === 'authority-bounded-genesis-plan.1') {
+-        must(preparedResult.scopeBindings?.namespace === 'LOCAL-AUTHORITY-TARGET-SCOPE-BINDINGS.1', 'scope_bound_publication_required_at_commit');
++        must(preparedResult.scopeBindings?.namespace === 'LOCAL-GENERIC-DRAFT-AUTHORITY-TARGET-SCOPE-BINDINGS.1', 'scope_bound_publication_required_at_commit');
+         const bindings = preparedResult.scopeBindings.bindings;
+         must(Array.isArray(bindings), 'complete_publication_scope_bindings_required');
+         const scopes = bindings.map(binding => {
+@@ -587,7 +603,7 @@
+     challenge = freeze(copy(challenge));
+     const s = requireSession(handle), { source } = identity();
+     must(plan.schemaVersion === 'authority-bounded-genesis-plan.1', 'full_auth416_plan_required_for_target_decision');
+-    must(challenge.namespace === 'LOCAL-AUTHORITY-TARGET-MATERIALS.1' && challenge.profile === PROFILE && challenge.tenantId === s.tenantId
++    must(challenge.namespace === 'LOCAL-GENERIC-DRAFT-AUTHORITY-TARGET-MATERIALS.1' && challenge.profile === PROFILE && challenge.tenantId === s.tenantId
+       && challenge.mode === 'genesis' && challenge.nonce === s.nonce && challenge.intentDigest === s.intentDigest && challenge.planDigest === s.planDigest
+       && challenge.decision === 'approved' && utc6(challenge.validUntil) && challenge.validUntil <= s.validUntil,
+     'bounded_target_decision_required');
+@@ -613,6 +629,7 @@
+     must(challenge.scopeAssessmentValidFrom <= verifiedAt && verifiedAt < challenge.scopeAssessmentValidUntil, 'target_scope_expired_during_signature_verification');
+     return verified;
+   } });
++  identity(); // Allocation callbacks cannot leave a successfully opened retired registry.
+   return Object.freeze({ host: Object.freeze({ sessionCapability: capability, collectorCapability, prepare, decide, publish,
+     observeOrigin(handle) {
+       requireSession(handle);
+@@ -623,7 +640,7 @@
+     },
+     revoke() { enabled = false; }, inspect() { return freeze({ namespace: NS, configurationBytes: coreCanonical(envelope), schemaRegistrations: copy(registrations), runnerAdoptions: copy(adoptions),
+       publication: repository.published ? copy(repository.published) : null, ...flags }); } }),
+-  gate, reader: Object.freeze({ readPublishedRoute, assessScopedAuthorUse, original(handle, lookup) {
++  gate, reader: Object.freeze({ readPublishedRoute, assessScopedGovernanceUse, original(handle, lookup) {
+     try { readPublishedRoute(handle, lookup); return answer('completed', 'original_local_route_publication', { publication: copy(repository.published) }); }
+     catch (error) { return answer('unavailable', error.message); }
+   } }) });

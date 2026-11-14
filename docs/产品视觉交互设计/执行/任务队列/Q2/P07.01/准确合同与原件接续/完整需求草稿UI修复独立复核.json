@@ -1,0 +1,945 @@
+{
+  "scope": "只审UI修复与相关SSR，不重跑模型55；不改源/不操作浏览器",
+  "firstRedPreserved": [
+    "完整需求草稿UI独立首审.json",
+    "完整需求草稿UI独立首审.md"
+  ],
+  "firstRepairSourceArchive": "完整需求草稿UI修复首审源码.json",
+  "first26Output": "完整需求草稿UI修复独立首输出.json",
+  "first26": {
+    "total": 26,
+    "passed": 26,
+    "uiPin": "ca83ee43297990cdde2358ed09751694767536a09d4a81f007577d144c733de3",
+    "afterUiPin": "ca83ee43297990cdde2358ed09751694767536a09d4a81f007577d144c733de3"
+  },
+  "successorOwnerEnded1": {
+    "scope": "UI补例：用实际WorkspaceSession context种入失owner旧句柄，不模拟业务成功，不操作浏览器",
+    "uiPin": "a64226ad0f6a615971e2c5212d07e1218845e2e49ae695d0ea171c7dcc69fca8",
+    "modelPin": "4a3313797f7061e23a55d5a4d37a71b471489604c94be62ff8c125e5312071b5",
+    "source": "import React,{useRef,useState} from 'react';\nimport {useWorkspaceState} from '../../shared/WorkspaceSession';\nimport * as model from './demandDraftSessionModel.js';\nimport './demandDraft.css';\nexport default function DemandDraftWorkspace(){\n const [store,setStore]=useWorkspaceState('customer.demand.full.groups.v1',()=>({groups:[],selected:null,next:1})),[kind,setKind]=useState('forecast'),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),gate=useRef(false);\n const group=store.groups.find(x=>x.id===store.selected),source=group?model.readDemandSourceContext(group.context):null,selected=group?.cases.find(x=>x.id===group.selected);\n const load=async()=>{if(gate.current)return;gate.current=true;setLoading(true);try{const context=await model.initialDemandSourceContext();setStore(x=>({...x,selected:x.next,next:x.next+1,groups:[...x.groups,{id:x.next,context,cases:[],selected:null,next:1,tick:0}]}));setError('');}catch(e){setError(e.message);}finally{gate.current=false;setLoading(false);}};\n const patchGroup=fn=>setStore(x=>({...x,groups:x.groups.map(g=>g.id===group.id?fn(g):g)}));\n const add=()=>{const session=model.initialDemandDraftSession(group.context,{kind});if(session.error){setError(session.error);return;}patchGroup(g=>({...g,selected:g.next,next:g.next+1,cases:[...g.cases,{id:g.next,initialKind:kind,session}]}));setError('');};\n const observe=patch=>{model.setDemandSourceObservation(group.context,patch);patchGroup(g=>({...g,tick:g.tick+1}));};\n const openOriginal=name=>{const target=group.cases.find(c=>model.readDemandDraftSession(c.session).caseId===name);if(target)patchGroup(g=>({...g,selected:target.id}));};\n return <div className=\"cdraft\"><header className=\"cdraft-card\"><small>SAL-01 · 需求完整草稿接续 · 独立合成原件</small><h1>说清需求用途，保留每次原稿</h1><p>先核物料、单位、客户与规格、来源证据，再保存完整草稿。草稿、需求授权和转单分别办理；预测不形成订单承诺。</p><ol><li>建立来源与独立事项</li><li>编完整需求与可省项</li><li>阅读、确认并保存</li><li>读原结果，交授权岗</li></ol><button disabled={busy||loading} onClick={load}>{loading?'正在建立原件…':store.groups.length?'建立另一组独立合成来源':'建立独立合成来源'}</button><p>每组新租户与来源独立，不借旧演示资料改签UUID。来源文件为本地合成原文，不代表真实上传、企业政策或批准。</p></header>\n {store.groups.length>0&&<section className=\"cdraft-card\"><h2>选本次来源和具体事项</h2><div className=\"cdraft-grid\"><label>独立来源组<select aria-label=\"独立需求来源组\" disabled={busy||loading} value={store.selected||''} onChange={e=>setStore(x=>({...x,selected:Number(e.target.value)}))}>{store.groups.map(g=><option key={g.id} value={g.id}>来源组{g.id}</option>)}</select></label><label>来源读取场景<select aria-label=\"需求来源读取场景\" value={source?.sources?'allowed':source?.state==='denied'?'denied':'unknown'} disabled={!group||source?.state==='owner_ended'} onChange={e=>observe({reader:e.target.value==='allowed'})}><option value=\"allowed\">可以读取来源</option><option value=\"denied\">撤销来源读取</option><option value=\"unknown\" disabled>原拥有者当前不可核</option></select></label><label>来源当前性场景<select aria-label=\"需求来源当前性场景\" value={source?.observation?.sourceState||'unknown'} disabled={!source?.sources} onChange={e=>observe({sourceState:e.target.value})}><option value=\"current\">当前原件一致</option><option value=\"stale\">来源已变化待补核</option><option value=\"unknown\" disabled>当前不可核</option></select></label><label>新事项需求用途<select aria-label=\"新事项需求用途\" disabled={busy||!source?.sources} value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(model.demandDraftKinds).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></div><button disabled={busy||loading||source?.state!=='current'} onClick={add}>建立这一用途的新需求事项</button><label>本组具体事项<select aria-label=\"完整需求事项\" disabled={busy||!group?.cases.length} value={group?.selected||''} onChange={e=>patchGroup(g=>({...g,selected:Number(e.target.value)}))}><option value=\"\" disabled>尚未建立事项</option>{group?.cases.map(c=><option key={c.id} value={c.id}>事项{c.id} · 初始{model.demandDraftKinds[c.initialKind]}</option>)}</select></label>{source?.state==='owner_ended'&&<p role=\"status\">本来源原拥有者已结束。旧档保作历史，不重建原作者；可显式建立另一组独立来源。</p>}{source?.state==='denied'&&<p role=\"status\">来源原文、相关输入与原回执当前不显示。恢复来源读权不恢复事项编制权。</p>}</section>}\n {selected&&<DemandDraftCase key={group.id+'.'+selected.id} workspaceKey={'customer.demand.full.case.'+group.id+'.'+selected.id} initial={selected.session} sourceTick={group.tick} onBusy={setBusy} onOpenOriginal={openOriginal}/>}\n {error&&<p className=\"cdraft-alert\" role=\"alert\">{error}</p>}</div>;\n}\nfunction DemandDraftCase({workspaceKey,initial,sourceTick,onBusy,onOpenOriginal}){\n const [s,set]=useWorkspaceState(workspaceKey,()=>initial),[working,setWorking]=useState(false),[rawOpen,setRawOpen]=useState(false),[fixedKey,setFixedKey]=useState(null),[reuseOpen,setReuseOpen]=useState(false),[localError,setLocalError]=useState(''),gate=useRef(false);\n const v=model.readDemandDraftSession(s),input=v.input;let body=null;try{body=input?JSON.parse(input.bodyText):null;}catch{}\n const plain=x=>x&&typeof x==='object'&&!Array.isArray(x),reference=x=>plain(x)&&typeof x.id==='string'&&typeof x.expectedVersion==='string';\n const renderable=plain(body)&&typeof body.kind==='string'&&reference(body.item)&&plain(body.quantity)&&typeof body.quantity.value==='string'&&typeof body.quantity.uomId==='string'&&plain(body.source)&&typeof body.source.sourceSystem==='string'&&typeof body.source.sourceKey==='string'&&Array.isArray(body.source.sourceEvidenceRevisionIds)&&body.source.sourceEvidenceRevisionIds.every(x=>typeof x==='string')&&typeof body.draftPolicyRevisionId==='string'&&(!('partner'in body)||reference(body.partner))&&(!('specRevision'in body)||reference(body.specRevision))&&(!('authorizedUntil'in body)||typeof body.authorizedUntil==='string');\n const locked=working||v.state!=='readable'||!v.authority?.author||!!v.frameIssue;\n const change=patch=>set(model.updateDemandDraftInput(s,patch));\n const edit=fn=>{if(!renderable)return;const b=structuredClone(body);fn(b);change({bodyText:JSON.stringify(b,null,2)});};\n const act=async fn=>{if(gate.current)return;gate.current=true;setWorking(true);onBusy(true);setLocalError('');try{set(await fn());}catch(e){setLocalError(e.message||'本次本地办理未完成，原输入保留，请核原状态。');}finally{gate.current=false;setWorking(false);onBusy(false);}};\n const optional=(key,on)=>edit(b=>{if(!on){delete b[key];return;}b[key]=key==='authorizedUntil'?'2026-11-30T18:00:00+08:00':{id:v.sources[key==='partner'?'partners':'specs'][0].id,expectedVersion:v.sources[key==='partner'?'partners':'specs'][0].version};});\n const chosenKey=fixedKey||v.records?.at(-1)?.input.nativeRequest.idempotencyKey,fixed=chosenKey?model.readDemandDraftFixed(s,chosenKey):null;\n return <><section className=\"cdraft-card\" aria-label=\"完整需求草稿事项\"><header><h2>{v.caseId||'原需求事项'} · 当前输入与原稿</h2><p>全部输入由本事项持有；切换任务保留原记录。当前读写、来源和阅读确认分别核，不从历史回执恢复今天的写权。</p></header>{v.authority&&<div className=\"cdraft-grid\"><label>事项读取场景<select aria-label=\"完整需求读取场景\" value={v.authority.reader?'allowed':'denied'} onChange={e=>set(model.setDemandDraftAuthority(s,{reader:e.target.value==='allowed'}))}><option value=\"allowed\">可以读取本需求</option><option value=\"denied\">撤销本需求读取</option></select></label><label>事项编制场景<select aria-label=\"完整需求编制场景\" value={v.authority.author?'allowed':'denied'} onChange={e=>set(model.setDemandDraftAuthority(s,{author:e.target.value==='allowed'}))}><option value=\"allowed\">可以编制本需求</option><option value=\"denied\">撤销本需求编制</option></select></label></div>}\n {!input?<p role=\"status\">{v.reason}</p>:<><p>{v.head?'当前已收到草稿第'+v.head.version+'版。':v.state==='pending_original'?'本次原保存待核；未收到的新稿头不展示。':'本事项尚无已收到的新草稿。'}{v.latestReceived&&!v.head?' 最近收到第'+v.latestReceived.version+'版，仅为固定历史。':''}</p>{v.frameIssue&&<p className=\"cdraft-alert\" role=\"status\">{v.frameIssue}</p>}<button disabled={working||v.state==='source_reused'} onClick={()=>set(model.refreshDemandDraftSession(s))}>显式重核本事项当前状态</button>\n <details><summary>核本组物料、单位、引用与来源原文</summary><pre className=\"cdraft-sources\">{JSON.stringify(v.sources,null,2)}</pre><p>本组允许客户、固定规格和申请截止在草稿中省略；更严条件按企业政策及正式授权另核。原件样张不授实际业务资格。</p></details>\n {renderable?<><div className=\"cdraft-grid\"><label>需求草稿用途<select aria-label=\"需求草稿用途\" disabled={locked} value={body.kind||''} onChange={e=>edit(b=>{b.kind=e.target.value;})}>{!Object.hasOwn(model.demandDraftKinds,body.kind)&&<option value={body.kind} disabled>原输入用途未核，请明确选择</option>}{Object.entries(model.demandDraftKinds).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label>物料与准确版本<select aria-label=\"完整需求物料\" disabled={locked} value={body.item?.id||''} onChange={e=>edit(b=>{const item=v.sources.items.find(x=>x.id===e.target.value);if(item){const different=b.quantity.uomId!==item.uomId;b.item={id:item.id,expectedVersion:item.version};b.quantity.uomId=item.uomId;if(different)b.quantity.value='';}})}><option value=\"\" disabled>请核原输入引用</option>{!v.sources.items.some(x=>x.id===body.item.id)&&<option value={body.item.id} disabled>原输入物料未核，请明确选择</option>}{v.sources.items.map(x=><option key={x.id} value={x.id}>{x.name} · 读取版本{x.version}</option>)}</select><small>本次引用版本：{body.item.expectedVersion}。必须与所选原件准确一致。</small></label><label>需求正数量<input aria-label=\"完整需求数量\" inputMode=\"decimal\" disabled={locked} value={typeof body.quantity.value==='string'?body.quantity.value:''} onChange={e=>edit(b=>{b.quantity.value=e.target.value;})}/><small>单位：{v.sources.uoms.find(x=>x.id===body.quantity.uomId)?.name||'原单位尚未核'}。换量纲后数量留空重填，不自动换算或补0。</small></label><label>业务日<input aria-label=\"完整需求业务日\" type=\"date\" disabled={locked} value={input.businessDate} onChange={e=>change({businessDate:e.target.value})}/></label><label>受控来源命名域<select aria-label=\"完整需求来源系统\" disabled={locked} value={body.source.sourceSystem||''} onChange={e=>edit(b=>{b.source.sourceSystem=e.target.value;})}>{!v.sources.namespaces.includes(body.source.sourceSystem)&&<option value={body.source.sourceSystem} disabled>原输入命名域未核，请明确选择</option>}{v.sources.namespaces.map(x=><option key={x}>{x}</option>)}</select></label><label>来源稳定键<input aria-label=\"完整需求来源稳定键\" disabled={locked} value={typeof body.source.sourceKey==='string'?body.source.sourceKey:''} onChange={e=>edit(b=>{b.source.sourceKey=e.target.value;})}/></label></div>\n <div className=\"cdraft-grid\"><div><label className=\"cdraft-check\"><input type=\"checkbox\" aria-label=\"提供可省客户引用\" disabled={locked} checked={'partner'in body} onChange={e=>optional('partner',e.target.checked)}/>提供客户引用</label>{'partner'in body&&<p>固定客户：{v.sources.partners.find(x=>x.id===body.partner?.id)?.name||'当前引用不符'}；版本{body.partner?.expectedVersion||'未核'}。</p>}</div><div><label className=\"cdraft-check\"><input type=\"checkbox\" aria-label=\"提供可省规格引用\" disabled={locked} checked={'specRevision'in body} onChange={e=>optional('specRevision',e.target.checked)}/>提供固定规格引用</label>{'specRevision'in body&&<p>固定规格：{v.sources.specs.find(x=>x.id===body.specRevision?.id)?.name||'当前引用不符'}；版本{body.specRevision?.expectedVersion||'未核'}。</p>}</div><div><label className=\"cdraft-check\"><input type=\"checkbox\" aria-label=\"提供可省申请截止\" disabled={locked} checked={'authorizedUntil'in body} onChange={e=>optional('authorizedUntil',e.target.checked)}/>提供申请授权截止</label>{'authorizedUntil'in body&&<input aria-label=\"完整需求申请截止\" disabled={locked} value={typeof body.authorizedUntil==='string'?body.authorizedUntil:''} onChange={e=>edit(b=>{b.authorizedUntil=e.target.value;})}/>}<small>省略保持未知；填写也不等已获批准。</small></div></div></>:<p role=\"alert\">完整JSON结构尚不可呈现，请从下方全部字段修复；原文本保留。</p>}\n <label>本次办理原因<textarea aria-label=\"完整需求办理原因\" disabled={locked} value={input.reason} onChange={e=>change({reason:e.target.value})}/></label><label>保存投递场景<select aria-label=\"完整需求投递场景\" disabled={locked} value={input.delivery} onChange={e=>change({delivery:e.target.value})}><option value=\"known\">正常收到本次原结果</option><option value=\"unknown\">办理一次，结果投递中断</option></select></label>\n <details><summary>编辑全部准确需求字段</summary><label>完整需求内容JSON<textarea className=\"cdraft-body\" aria-label=\"完整需求内容JSON\" disabled={locked} spellCheck=\"false\" value={input.bodyText} onChange={e=>change({bodyText:e.target.value})}/></label></details><details><summary>并排核当前原稿与本次输入</summary><div className=\"cdraft-compare\"><div><h3>当前已收原稿</h3><pre>{v.head?JSON.stringify(v.head.body,null,2):'当前原稿未核，不用历史替代。'}</pre></div><div><h3>本次完整原输入</h3><pre>{input.bodyText}</pre></div></div></details>\n <button disabled={working||v.state!=='readable'||!!v.frameIssue||v.sourceObservation.sourceState!=='current'} onClick={()=>set(model.markDemandDraftSourcesRead(s))}>已读本代次全部原件与完整输入</button><label className=\"cdraft-check\"><input aria-label=\"确认完整需求本代次输入\" type=\"checkbox\" disabled={locked||!v.read} checked={v.confirmed} onChange={e=>set(model.confirmDemandDraftInput(s,e.target.checked))}/>确认本代次全部需求输入与有限效力</label><button className=\"cdraft-save\" disabled={locked||!!v.saveIssue} onClick={()=>act(()=>model.submitDemandDraft(s))}>{working?'正在办理本次需求…':v.state==='pending_original'?'等待原需求结果':v.head?'保存同稿完整需求修订':'新建完整需求草稿'}</button>{v.saveIssue&&<p className=\"cdraft-status\" role=\"status\">{v.saveIssue}</p>}\n {v.pending&&<section className=\"cdraft-pending\"><h3>需求原保存结果未知</h3><code>{v.pending.key}</code><p>保持原身份、原键和原请求摘要；不显示未收到的新头，不换键重做。</p><button disabled={working} onClick={()=>set(model.readDemandDraftOriginal(s,v.pending))}>按原键读取需求原结果</button></section>}\n {v.state==='source_reused'&&<section className=\"cdraft-pending\"><h3>同一来源的完整载荷已有原事项</h3>{v.sourceReuse?<><p>只读复用{v.sourceReuse.caseId}固定第{v.sourceReuse.record.head.version}版；没有本事项新草稿或新回执，原事项今天头另核。</p><button onClick={()=>onOpenOriginal(v.sourceReuse.caseId)}>返回来源原需求事项</button><button aria-expanded={reuseOpen} onClick={()=>setReuseOpen(x=>!x)}>查看被复用的固定原记录</button>{reuseOpen&&<pre className=\"cdraft-reused-original\">{JSON.stringify(v.sourceReuse.record,null,2)}</pre>}</>:<p role=\"status\">既有事项当前读取不足，固定原记录也不显示；不因曾经复用而恢复读权。</p>}</section>}\n <section><h3>原需求结果与历史</h3><p>已收到{v.records.length}份本事项原回执。选择固定版只回看，不倒退当前稿。</p><div className=\"cdraft-actions\">{v.records.map(r=><button key={r.input.nativeRequest.idempotencyKey} onClick={()=>setFixedKey(r.input.nativeRequest.idempotencyKey)}>回看需求第{r.head.version}版</button>)}</div>{fixed&&<><p>固定第{fixed.head.version}版 · {fixed.input.identity.command} · 回执{fixed.nativeResponse.receipt.receiptId}</p><button aria-expanded={rawOpen} onClick={()=>setRawOpen(x=>!x)}>查看完整需求原输入与原返回</button>{rawOpen&&<pre className=\"cdraft-original\">{JSON.stringify(fixed,null,2)}</pre>}</>}</section>\n </>}{localError&&<p className=\"cdraft-alert\" role=\"alert\">{localError}</p>}{s.error&&<p className=\"cdraft-alert\" role=\"alert\">{s.error}</p>}{s.notice&&<p className=\"cdraft-status\" role=\"status\">{s.notice}</p>}</section><section className=\"cdraft-card\"><h2>这份草稿之后，谁接手</h2><p>需求授权岗核固定草稿、完整报告、依赖与独立批准后才建立正式需求。销售转单再核全部正反腿、关闭事实、净余量、当前授权和准确既有订单；不把本次草稿量重复计入订单需求。</p><details><summary>本地解释摘要与开发边界</summary><p>需求修订输入描述新的替代完整正文；本入口明确使用demand-draft.local-json.1作本地解释。正式codec的前像、真实137来源/守卫、角色绑定和writer仍须取得准确采纳，不用本地hash自证。原需求响应只含原合同字段，内部解释摘要另保；这里没有批准、正式需求余额或订单业务写入。</p></details></section></>;\n}\n",
+    "passed": true,
+    "html": "<div class=\"cdraft\"><header class=\"cdraft-card\"><small>SAL-01 · 需求完整草稿接续 · 独立合成原件</small><h1>说清需求用途，保留每次原稿</h1><p>先核物料、单位、客户与规格、来源证据，再保存完整草稿。草稿、需求授权和转单分别办理；预测不形成订单承诺。</p><ol><li>建立来源与独立事项</li><li>编完整需求与可省项</li><li>阅读、确认并保存</li><li>读原结果，交授权岗</li></ol><button>建立另一组独立合成来源</button><p>每组新租户与来源独立，不借旧演示资料改签UUID。来源文件为本地合成原文，不代表真实上传、企业政策或批准。</p></header><section class=\"cdraft-card\"><h2>选本次来源和具体事项</h2><div class=\"cdraft-grid\"><label>独立来源组<select aria-label=\"独立需求来源组\"><option value=\"1\" selected=\"\">来源组1</option></select></label><label>来源读取场景<select aria-label=\"需求来源读取场景\" disabled=\"\"><option value=\"allowed\">可以读取来源</option><option value=\"denied\">撤销来源读取</option><option value=\"unknown\" disabled=\"\" selected=\"\">原拥有者当前不可核</option></select></label><label>来源当前性场景<select aria-label=\"需求来源当前性场景\" disabled=\"\"><option value=\"current\">当前原件一致</option><option value=\"stale\">来源已变化待补核</option><option value=\"unknown\" disabled=\"\" selected=\"\">当前不可核</option></select></label><label>新事项需求用途<select aria-label=\"新事项需求用途\" disabled=\"\"><option value=\"forecast\" selected=\"\">预测需求</option><option value=\"firm\">正式客户申请</option><option value=\"stock_authorized\">授权备货申请</option><option value=\"sample\">样品需求</option><option value=\"customer_material\">客户来料</option><option value=\"internal_replenishment\">内部补库</option></select></label></div><button disabled=\"\">建立这一用途的新需求事项</button><label>本组具体事项<select aria-label=\"完整需求事项\" disabled=\"\"><option value=\"\" disabled=\"\" selected=\"\">尚未建立事项</option></select></label><p role=\"status\">本来源原拥有者已结束。旧档保作历史，不重建原作者；可显式建立另一组独立来源。</p></section></div>",
+    "reproductionScript": "import {readFileSync}from'node:fs';import{createHash}from'node:crypto';import assert from'node:assert/strict';\nimport * as m from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/customerDemand/demandDraftSessionModel.js';\nimport React from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/node_modules/react/index.js';\nimport {renderToStaticMarkup}from'/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/node_modules/react-dom/server.node.js';\nimport esbuild from '/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/node_modules/.pnpm/esbuild@0.25.12/node_modules/esbuild/lib/main.js';\nconst dir='/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/customerDemand/',ui=readFileSync(dir+'DemandDraftWorkspace.jsx','utf8'),modelPin=createHash('sha256').update(readFileSync(dir+'demandDraftSessionModel.js')).digest('hex'),uiPin=createHash('sha256').update(ui).digest('hex');\n\nconst bundle=await esbuild.build({stdin:{contents:ui+'\\nexport {WorkspaceSession} from \"../../shared/WorkspaceSession\";',resolveDir:dir,loader:'jsx'},bundle:true,write:false,format:'esm',platform:'node',loader:{'.css':'empty'},plugins:[{name:'actual-context-exposed-for-SSR-only',setup(build){build.onResolve({filter:/^react$/},()=>({path:'file:///Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/node_modules/react/index.js',external:true}));build.onResolve({filter:/demandDraftSessionModel\\.js$/},()=>({path:'file://'+dir+'demandDraftSessionModel.js',external:true}));build.onLoad({filter:/WorkspaceSession\\.jsx$/},args=>({contents:readFileSync(args.path,'utf8')+'\\nexport {WorkspaceSession};',loader:'jsx'}));}}]});\nconst compiled=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')),context=await m.initialDemandSourceContext(),lost=structuredClone(context),seed=new Map([['customer.demand.full.groups.v1',{groups:[{id:1,context:lost,cases:[],selected:null,next:1,tick:0}],selected:1,next:2}]]),html=renderToStaticMarkup(React.createElement(compiled.WorkspaceSession.Provider,{value:seed},React.createElement(compiled.default)));\nassert.ok(/aria-label=\"需求来源读取场景\"[^>]*disabled=\"\"/.test(html));assert.ok(/<option[^>]*value=\"unknown\"[^>]*selected=\"\"/.test(html));assert.ok(html.includes('原拥有者当前不可核'));assert.ok(html.includes('本来源原拥有者已结束'));console.log(JSON.stringify({scope:'UI补例：用实际WorkspaceSession context种入失owner旧句柄，不模拟业务成功，不操作浏览器',uiPin,modelPin,source:ui,passed:true,html,reproductionScript:readFileSync('/tmp/demand-ui-ownerended-SSR-corrected.mjs','utf8')},null,2));\n"
+  },
+  "sourcePins": {
+    "DemandDraftWorkspace.jsx": {
+      "before": "ca83ee43297990cdde2358ed09751694767536a09d4a81f007577d144c733de3",
+      "after": "a64226ad0f6a615971e2c5212d07e1218845e2e49ae695d0ea171c7dcc69fca8"
+    },
+    "demandDraft.css": {
+      "before": "15d32dbdd93f5bcdd4c3e14a8d0b063a776acbe28b22e77aa75684d59c3f4c08",
+      "after": "15d32dbdd93f5bcdd4c3e14a8d0b063a776acbe28b22e77aa75684d59c3f4c08"
+    },
+    "demandDraftSessionModel.js": {
+      "before": "4a3313797f7061e23a55d5a4d37a71b471489604c94be62ff8c125e5312071b5",
+      "after": "4a3313797f7061e23a55d5a4d37a71b471489604c94be62ff8c125e5312071b5"
+    },
+    "demandDraftHash.js": {
+      "before": "9884c7b3ef65548f976c32e60c517da135ce56dceb0defb015eb658510e92217",
+      "after": "9884c7b3ef65548f976c32e60c517da135ce56dceb0defb015eb658510e92217"
+    },
+    "demandDraftContractCatalog.json": {
+      "before": "467f8b8a5d4ef7360275865b3911b1e7e788d974c6367eff9465c289c898ff08",
+      "after": "467f8b8a5d4ef7360275865b3911b1e7e788d974c6367eff9465c289c898ff08"
+    }
+  },
+  "checks": [
+    {
+      "name": "后继UI只有两个unknown占位disabled，不冒26同字节",
+      "passed": true
+    },
+    {
+      "name": "异步catch仅写localError/finally，未set丢输入或伪结果",
+      "passed": true
+    },
+    {
+      "name": "UI只缓存open/key/state，不缓存raw records；fixed与reused逐render按current读取",
+      "passed": true
+    },
+    {
+      "name": "model/hash/catalog保持原55截点，不重跑55",
+      "passed": true
+    }
+  ],
+  "successorUiDiff": "--- \n+++ \n@@ -11,7 +11,7 @@\n  const observe=patch=>{model.setDemandSourceObservation(group.context,patch);patchGroup(g=>({...g,tick:g.tick+1}));};\n  const openOriginal=name=>{const target=group.cases.find(c=>model.readDemandDraftSession(c.session).caseId===name);if(target)patchGroup(g=>({...g,selected:target.id}));};\n  return <div className=\"cdraft\"><header className=\"cdraft-card\"><small>SAL-01 · 需求完整草稿接续 · 独立合成原件</small><h1>说清需求用途，保留每次原稿</h1><p>先核物料、单位、客户与规格、来源证据，再保存完整草稿。草稿、需求授权和转单分别办理；预测不形成订单承诺。</p><ol><li>建立来源与独立事项</li><li>编完整需求与可省项</li><li>阅读、确认并保存</li><li>读原结果，交授权岗</li></ol><button disabled={busy||loading} onClick={load}>{loading?'正在建立原件…':store.groups.length?'建立另一组独立合成来源':'建立独立合成来源'}</button><p>每组新租户与来源独立，不借旧演示资料改签UUID。来源文件为本地合成原文，不代表真实上传、企业政策或批准。</p></header>\n- {store.groups.length>0&&<section className=\"cdraft-card\"><h2>选本次来源和具体事项</h2><div className=\"cdraft-grid\"><label>独立来源组<select aria-label=\"独立需求来源组\" disabled={busy||loading} value={store.selected||''} onChange={e=>setStore(x=>({...x,selected:Number(e.target.value)}))}>{store.groups.map(g=><option key={g.id} value={g.id}>来源组{g.id}</option>)}</select></label><label>来源读取场景<select aria-label=\"需求来源读取场景\" value={source?.sources?'allowed':source?.state==='denied'?'denied':'unknown'} disabled={!group||source?.state==='owner_ended'} onChange={e=>observe({reader:e.target.value==='allowed'})}><option value=\"allowed\">可以读取来源</option><option value=\"denied\">撤销来源读取</option><option value=\"unknown\">原拥有者当前不可核</option></select></label><label>来源当前性场景<select aria-label=\"需求来源当前性场景\" value={source?.observation?.sourceState||'unknown'} disabled={!source?.sources} onChange={e=>observe({sourceState:e.target.value})}><option value=\"current\">当前原件一致</option><option value=\"stale\">来源已变化待补核</option><option value=\"unknown\">当前不可核</option></select></label><label>新事项需求用途<select aria-label=\"新事项需求用途\" disabled={busy||!source?.sources} value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(model.demandDraftKinds).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></div><button disabled={busy||loading||source?.state!=='current'} onClick={add}>建立这一用途的新需求事项</button><label>本组具体事项<select aria-label=\"完整需求事项\" disabled={busy||!group?.cases.length} value={group?.selected||''} onChange={e=>patchGroup(g=>({...g,selected:Number(e.target.value)}))}><option value=\"\" disabled>尚未建立事项</option>{group?.cases.map(c=><option key={c.id} value={c.id}>事项{c.id} · 初始{model.demandDraftKinds[c.initialKind]}</option>)}</select></label>{source?.state==='owner_ended'&&<p role=\"status\">本来源原拥有者已结束。旧档保作历史，不重建原作者；可显式建立另一组独立来源。</p>}{source?.state==='denied'&&<p role=\"status\">来源原文、相关输入与原回执当前不显示。恢复来源读权不恢复事项编制权。</p>}</section>}\n+ {store.groups.length>0&&<section className=\"cdraft-card\"><h2>选本次来源和具体事项</h2><div className=\"cdraft-grid\"><label>独立来源组<select aria-label=\"独立需求来源组\" disabled={busy||loading} value={store.selected||''} onChange={e=>setStore(x=>({...x,selected:Number(e.target.value)}))}>{store.groups.map(g=><option key={g.id} value={g.id}>来源组{g.id}</option>)}</select></label><label>来源读取场景<select aria-label=\"需求来源读取场景\" value={source?.sources?'allowed':source?.state==='denied'?'denied':'unknown'} disabled={!group||source?.state==='owner_ended'} onChange={e=>observe({reader:e.target.value==='allowed'})}><option value=\"allowed\">可以读取来源</option><option value=\"denied\">撤销来源读取</option><option value=\"unknown\" disabled>原拥有者当前不可核</option></select></label><label>来源当前性场景<select aria-label=\"需求来源当前性场景\" value={source?.observation?.sourceState||'unknown'} disabled={!source?.sources} onChange={e=>observe({sourceState:e.target.value})}><option value=\"current\">当前原件一致</option><option value=\"stale\">来源已变化待补核</option><option value=\"unknown\" disabled>当前不可核</option></select></label><label>新事项需求用途<select aria-label=\"新事项需求用途\" disabled={busy||!source?.sources} value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(model.demandDraftKinds).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></div><button disabled={busy||loading||source?.state!=='current'} onClick={add}>建立这一用途的新需求事项</button><label>本组具体事项<select aria-label=\"完整需求事项\" disabled={busy||!group?.cases.length} value={group?.selected||''} onChange={e=>patchGroup(g=>({...g,selected:Number(e.target.value)}))}><option value=\"\" disabled>尚未建立事项</option>{group?.cases.map(c=><option key={c.id} value={c.id}>事项{c.id} · 初始{model.demandDraftKinds[c.initialKind]}</option>)}</select></label>{source?.state==='owner_ended'&&<p role=\"status\">本来源原拥有者已结束。旧档保作历史，不重建原作者；可显式建立另一组独立来源。</p>}{source?.state==='denied'&&<p role=\"status\">来源原文、相关输入与原回执当前不显示。恢复来源读权不恢复事项编制权。</p>}</section>}\n  {selected&&<DemandDraftCase key={group.id+'.'+selected.id} workspaceKey={'customer.demand.full.case.'+group.id+'.'+selected.id} initial={selected.session} sourceTick={group.tick} onBusy={setBusy} onOpenOriginal={openOriginal}/>}\n  {error&&<p className=\"cdraft-alert\" role=\"alert\">{error}</p>}</div>;\n }\n",
+  "latestUiSource": "import React,{useRef,useState} from 'react';\nimport {useWorkspaceState} from '../../shared/WorkspaceSession';\nimport * as model from './demandDraftSessionModel.js';\nimport './demandDraft.css';\nexport default function DemandDraftWorkspace(){\n const [store,setStore]=useWorkspaceState('customer.demand.full.groups.v1',()=>({groups:[],selected:null,next:1})),[kind,setKind]=useState('forecast'),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),gate=useRef(false);\n const group=store.groups.find(x=>x.id===store.selected),source=group?model.readDemandSourceContext(group.context):null,selected=group?.cases.find(x=>x.id===group.selected);\n const load=async()=>{if(gate.current)return;gate.current=true;setLoading(true);try{const context=await model.initialDemandSourceContext();setStore(x=>({...x,selected:x.next,next:x.next+1,groups:[...x.groups,{id:x.next,context,cases:[],selected:null,next:1,tick:0}]}));setError('');}catch(e){setError(e.message);}finally{gate.current=false;setLoading(false);}};\n const patchGroup=fn=>setStore(x=>({...x,groups:x.groups.map(g=>g.id===group.id?fn(g):g)}));\n const add=()=>{const session=model.initialDemandDraftSession(group.context,{kind});if(session.error){setError(session.error);return;}patchGroup(g=>({...g,selected:g.next,next:g.next+1,cases:[...g.cases,{id:g.next,initialKind:kind,session}]}));setError('');};\n const observe=patch=>{model.setDemandSourceObservation(group.context,patch);patchGroup(g=>({...g,tick:g.tick+1}));};\n const openOriginal=name=>{const target=group.cases.find(c=>model.readDemandDraftSession(c.session).caseId===name);if(target)patchGroup(g=>({...g,selected:target.id}));};\n return <div className=\"cdraft\"><header className=\"cdraft-card\"><small>SAL-01 · 需求完整草稿接续 · 独立合成原件</small><h1>说清需求用途，保留每次原稿</h1><p>先核物料、单位、客户与规格、来源证据，再保存完整草稿。草稿、需求授权和转单分别办理；预测不形成订单承诺。</p><ol><li>建立来源与独立事项</li><li>编完整需求与可省项</li><li>阅读、确认并保存</li><li>读原结果，交授权岗</li></ol><button disabled={busy||loading} onClick={load}>{loading?'正在建立原件…':store.groups.length?'建立另一组独立合成来源':'建立独立合成来源'}</button><p>每组新租户与来源独立，不借旧演示资料改签UUID。来源文件为本地合成原文，不代表真实上传、企业政策或批准。</p></header>\n {store.groups.length>0&&<section className=\"cdraft-card\"><h2>选本次来源和具体事项</h2><div className=\"cdraft-grid\"><label>独立来源组<select aria-label=\"独立需求来源组\" disabled={busy||loading} value={store.selected||''} onChange={e=>setStore(x=>({...x,selected:Number(e.target.value)}))}>{store.groups.map(g=><option key={g.id} value={g.id}>来源组{g.id}</option>)}</select></label><label>来源读取场景<select aria-label=\"需求来源读取场景\" value={source?.sources?'allowed':source?.state==='denied'?'denied':'unknown'} disabled={!group||source?.state==='owner_ended'} onChange={e=>observe({reader:e.target.value==='allowed'})}><option value=\"allowed\">可以读取来源</option><option value=\"denied\">撤销来源读取</option><option value=\"unknown\" disabled>原拥有者当前不可核</option></select></label><label>来源当前性场景<select aria-label=\"需求来源当前性场景\" value={source?.observation?.sourceState||'unknown'} disabled={!source?.sources} onChange={e=>observe({sourceState:e.target.value})}><option value=\"current\">当前原件一致</option><option value=\"stale\">来源已变化待补核</option><option value=\"unknown\" disabled>当前不可核</option></select></label><label>新事项需求用途<select aria-label=\"新事项需求用途\" disabled={busy||!source?.sources} value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(model.demandDraftKinds).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></div><button disabled={busy||loading||source?.state!=='current'} onClick={add}>建立这一用途的新需求事项</button><label>本组具体事项<select aria-label=\"完整需求事项\" disabled={busy||!group?.cases.length} value={group?.selected||''} onChange={e=>patchGroup(g=>({...g,selected:Number(e.target.value)}))}><option value=\"\" disabled>尚未建立事项</option>{group?.cases.map(c=><option key={c.id} value={c.id}>事项{c.id} · 初始{model.demandDraftKinds[c.initialKind]}</option>)}</select></label>{source?.state==='owner_ended'&&<p role=\"status\">本来源原拥有者已结束。旧档保作历史，不重建原作者；可显式建立另一组独立来源。</p>}{source?.state==='denied'&&<p role=\"status\">来源原文、相关输入与原回执当前不显示。恢复来源读权不恢复事项编制权。</p>}</section>}\n {selected&&<DemandDraftCase key={group.id+'.'+selected.id} workspaceKey={'customer.demand.full.case.'+group.id+'.'+selected.id} initial={selected.session} sourceTick={group.tick} onBusy={setBusy} onOpenOriginal={openOriginal}/>}\n {error&&<p className=\"cdraft-alert\" role=\"alert\">{error}</p>}</div>;\n}\nfunction DemandDraftCase({workspaceKey,initial,sourceTick,onBusy,onOpenOriginal}){\n const [s,set]=useWorkspaceState(workspaceKey,()=>initial),[working,setWorking]=useState(false),[rawOpen,setRawOpen]=useState(false),[fixedKey,setFixedKey]=useState(null),[reuseOpen,setReuseOpen]=useState(false),[localError,setLocalError]=useState(''),gate=useRef(false);\n const v=model.readDemandDraftSession(s),input=v.input;let body=null;try{body=input?JSON.parse(input.bodyText):null;}catch{}\n const plain=x=>x&&typeof x==='object'&&!Array.isArray(x),reference=x=>plain(x)&&typeof x.id==='string'&&typeof x.expectedVersion==='string';\n const renderable=plain(body)&&typeof body.kind==='string'&&reference(body.item)&&plain(body.quantity)&&typeof body.quantity.value==='string'&&typeof body.quantity.uomId==='string'&&plain(body.source)&&typeof body.source.sourceSystem==='string'&&typeof body.source.sourceKey==='string'&&Array.isArray(body.source.sourceEvidenceRevisionIds)&&body.source.sourceEvidenceRevisionIds.every(x=>typeof x==='string')&&typeof body.draftPolicyRevisionId==='string'&&(!('partner'in body)||reference(body.partner))&&(!('specRevision'in body)||reference(body.specRevision))&&(!('authorizedUntil'in body)||typeof body.authorizedUntil==='string');\n const locked=working||v.state!=='readable'||!v.authority?.author||!!v.frameIssue;\n const change=patch=>set(model.updateDemandDraftInput(s,patch));\n const edit=fn=>{if(!renderable)return;const b=structuredClone(body);fn(b);change({bodyText:JSON.stringify(b,null,2)});};\n const act=async fn=>{if(gate.current)return;gate.current=true;setWorking(true);onBusy(true);setLocalError('');try{set(await fn());}catch(e){setLocalError(e.message||'本次本地办理未完成，原输入保留，请核原状态。');}finally{gate.current=false;setWorking(false);onBusy(false);}};\n const optional=(key,on)=>edit(b=>{if(!on){delete b[key];return;}b[key]=key==='authorizedUntil'?'2026-11-30T18:00:00+08:00':{id:v.sources[key==='partner'?'partners':'specs'][0].id,expectedVersion:v.sources[key==='partner'?'partners':'specs'][0].version};});\n const chosenKey=fixedKey||v.records?.at(-1)?.input.nativeRequest.idempotencyKey,fixed=chosenKey?model.readDemandDraftFixed(s,chosenKey):null;\n return <><section className=\"cdraft-card\" aria-label=\"完整需求草稿事项\"><header><h2>{v.caseId||'原需求事项'} · 当前输入与原稿</h2><p>全部输入由本事项持有；切换任务保留原记录。当前读写、来源和阅读确认分别核，不从历史回执恢复今天的写权。</p></header>{v.authority&&<div className=\"cdraft-grid\"><label>事项读取场景<select aria-label=\"完整需求读取场景\" value={v.authority.reader?'allowed':'denied'} onChange={e=>set(model.setDemandDraftAuthority(s,{reader:e.target.value==='allowed'}))}><option value=\"allowed\">可以读取本需求</option><option value=\"denied\">撤销本需求读取</option></select></label><label>事项编制场景<select aria-label=\"完整需求编制场景\" value={v.authority.author?'allowed':'denied'} onChange={e=>set(model.setDemandDraftAuthority(s,{author:e.target.value==='allowed'}))}><option value=\"allowed\">可以编制本需求</option><option value=\"denied\">撤销本需求编制</option></select></label></div>}\n {!input?<p role=\"status\">{v.reason}</p>:<><p>{v.head?'当前已收到草稿第'+v.head.version+'版。':v.state==='pending_original'?'本次原保存待核；未收到的新稿头不展示。':'本事项尚无已收到的新草稿。'}{v.latestReceived&&!v.head?' 最近收到第'+v.latestReceived.version+'版，仅为固定历史。':''}</p>{v.frameIssue&&<p className=\"cdraft-alert\" role=\"status\">{v.frameIssue}</p>}<button disabled={working||v.state==='source_reused'} onClick={()=>set(model.refreshDemandDraftSession(s))}>显式重核本事项当前状态</button>\n <details><summary>核本组物料、单位、引用与来源原文</summary><pre className=\"cdraft-sources\">{JSON.stringify(v.sources,null,2)}</pre><p>本组允许客户、固定规格和申请截止在草稿中省略；更严条件按企业政策及正式授权另核。原件样张不授实际业务资格。</p></details>\n {renderable?<><div className=\"cdraft-grid\"><label>需求草稿用途<select aria-label=\"需求草稿用途\" disabled={locked} value={body.kind||''} onChange={e=>edit(b=>{b.kind=e.target.value;})}>{!Object.hasOwn(model.demandDraftKinds,body.kind)&&<option value={body.kind} disabled>原输入用途未核，请明确选择</option>}{Object.entries(model.demandDraftKinds).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label>物料与准确版本<select aria-label=\"完整需求物料\" disabled={locked} value={body.item?.id||''} onChange={e=>edit(b=>{const item=v.sources.items.find(x=>x.id===e.target.value);if(item){const different=b.quantity.uomId!==item.uomId;b.item={id:item.id,expectedVersion:item.version};b.quantity.uomId=item.uomId;if(different)b.quantity.value='';}})}><option value=\"\" disabled>请核原输入引用</option>{!v.sources.items.some(x=>x.id===body.item.id)&&<option value={body.item.id} disabled>原输入物料未核，请明确选择</option>}{v.sources.items.map(x=><option key={x.id} value={x.id}>{x.name} · 读取版本{x.version}</option>)}</select><small>本次引用版本：{body.item.expectedVersion}。必须与所选原件准确一致。</small></label><label>需求正数量<input aria-label=\"完整需求数量\" inputMode=\"decimal\" disabled={locked} value={typeof body.quantity.value==='string'?body.quantity.value:''} onChange={e=>edit(b=>{b.quantity.value=e.target.value;})}/><small>单位：{v.sources.uoms.find(x=>x.id===body.quantity.uomId)?.name||'原单位尚未核'}。换量纲后数量留空重填，不自动换算或补0。</small></label><label>业务日<input aria-label=\"完整需求业务日\" type=\"date\" disabled={locked} value={input.businessDate} onChange={e=>change({businessDate:e.target.value})}/></label><label>受控来源命名域<select aria-label=\"完整需求来源系统\" disabled={locked} value={body.source.sourceSystem||''} onChange={e=>edit(b=>{b.source.sourceSystem=e.target.value;})}>{!v.sources.namespaces.includes(body.source.sourceSystem)&&<option value={body.source.sourceSystem} disabled>原输入命名域未核，请明确选择</option>}{v.sources.namespaces.map(x=><option key={x}>{x}</option>)}</select></label><label>来源稳定键<input aria-label=\"完整需求来源稳定键\" disabled={locked} value={typeof body.source.sourceKey==='string'?body.source.sourceKey:''} onChange={e=>edit(b=>{b.source.sourceKey=e.target.value;})}/></label></div>\n <div className=\"cdraft-grid\"><div><label className=\"cdraft-check\"><input type=\"checkbox\" aria-label=\"提供可省客户引用\" disabled={locked} checked={'partner'in body} onChange={e=>optional('partner',e.target.checked)}/>提供客户引用</label>{'partner'in body&&<p>固定客户：{v.sources.partners.find(x=>x.id===body.partner?.id)?.name||'当前引用不符'}；版本{body.partner?.expectedVersion||'未核'}。</p>}</div><div><label className=\"cdraft-check\"><input type=\"checkbox\" aria-label=\"提供可省规格引用\" disabled={locked} checked={'specRevision'in body} onChange={e=>optional('specRevision',e.target.checked)}/>提供固定规格引用</label>{'specRevision'in body&&<p>固定规格：{v.sources.specs.find(x=>x.id===body.specRevision?.id)?.name||'当前引用不符'}；版本{body.specRevision?.expectedVersion||'未核'}。</p>}</div><div><label className=\"cdraft-check\"><input type=\"checkbox\" aria-label=\"提供可省申请截止\" disabled={locked} checked={'authorizedUntil'in body} onChange={e=>optional('authorizedUntil',e.target.checked)}/>提供申请授权截止</label>{'authorizedUntil'in body&&<input aria-label=\"完整需求申请截止\" disabled={locked} value={typeof body.authorizedUntil==='string'?body.authorizedUntil:''} onChange={e=>edit(b=>{b.authorizedUntil=e.target.value;})}/>}<small>省略保持未知；填写也不等已获批准。</small></div></div></>:<p role=\"alert\">完整JSON结构尚不可呈现，请从下方全部字段修复；原文本保留。</p>}\n <label>本次办理原因<textarea aria-label=\"完整需求办理原因\" disabled={locked} value={input.reason} onChange={e=>change({reason:e.target.value})}/></label><label>保存投递场景<select aria-label=\"完整需求投递场景\" disabled={locked} value={input.delivery} onChange={e=>change({delivery:e.target.value})}><option value=\"known\">正常收到本次原结果</option><option value=\"unknown\">办理一次，结果投递中断</option></select></label>\n <details><summary>编辑全部准确需求字段</summary><label>完整需求内容JSON<textarea className=\"cdraft-body\" aria-label=\"完整需求内容JSON\" disabled={locked} spellCheck=\"false\" value={input.bodyText} onChange={e=>change({bodyText:e.target.value})}/></label></details><details><summary>并排核当前原稿与本次输入</summary><div className=\"cdraft-compare\"><div><h3>当前已收原稿</h3><pre>{v.head?JSON.stringify(v.head.body,null,2):'当前原稿未核，不用历史替代。'}</pre></div><div><h3>本次完整原输入</h3><pre>{input.bodyText}</pre></div></div></details>\n <button disabled={working||v.state!=='readable'||!!v.frameIssue||v.sourceObservation.sourceState!=='current'} onClick={()=>set(model.markDemandDraftSourcesRead(s))}>已读本代次全部原件与完整输入</button><label className=\"cdraft-check\"><input aria-label=\"确认完整需求本代次输入\" type=\"checkbox\" disabled={locked||!v.read} checked={v.confirmed} onChange={e=>set(model.confirmDemandDraftInput(s,e.target.checked))}/>确认本代次全部需求输入与有限效力</label><button className=\"cdraft-save\" disabled={locked||!!v.saveIssue} onClick={()=>act(()=>model.submitDemandDraft(s))}>{working?'正在办理本次需求…':v.state==='pending_original'?'等待原需求结果':v.head?'保存同稿完整需求修订':'新建完整需求草稿'}</button>{v.saveIssue&&<p className=\"cdraft-status\" role=\"status\">{v.saveIssue}</p>}\n {v.pending&&<section className=\"cdraft-pending\"><h3>需求原保存结果未知</h3><code>{v.pending.key}</code><p>保持原身份、原键和原请求摘要；不显示未收到的新头，不换键重做。</p><button disabled={working} onClick={()=>set(model.readDemandDraftOriginal(s,v.pending))}>按原键读取需求原结果</button></section>}\n {v.state==='source_reused'&&<section className=\"cdraft-pending\"><h3>同一来源的完整载荷已有原事项</h3>{v.sourceReuse?<><p>只读复用{v.sourceReuse.caseId}固定第{v.sourceReuse.record.head.version}版；没有本事项新草稿或新回执，原事项今天头另核。</p><button onClick={()=>onOpenOriginal(v.sourceReuse.caseId)}>返回来源原需求事项</button><button aria-expanded={reuseOpen} onClick={()=>setReuseOpen(x=>!x)}>查看被复用的固定原记录</button>{reuseOpen&&<pre className=\"cdraft-reused-original\">{JSON.stringify(v.sourceReuse.record,null,2)}</pre>}</>:<p role=\"status\">既有事项当前读取不足，固定原记录也不显示；不因曾经复用而恢复读权。</p>}</section>}\n <section><h3>原需求结果与历史</h3><p>已收到{v.records.length}份本事项原回执。选择固定版只回看，不倒退当前稿。</p><div className=\"cdraft-actions\">{v.records.map(r=><button key={r.input.nativeRequest.idempotencyKey} onClick={()=>setFixedKey(r.input.nativeRequest.idempotencyKey)}>回看需求第{r.head.version}版</button>)}</div>{fixed&&<><p>固定第{fixed.head.version}版 · {fixed.input.identity.command} · 回执{fixed.nativeResponse.receipt.receiptId}</p><button aria-expanded={rawOpen} onClick={()=>setRawOpen(x=>!x)}>查看完整需求原输入与原返回</button>{rawOpen&&<pre className=\"cdraft-original\">{JSON.stringify(fixed,null,2)}</pre>}</>}</section>\n </>}{localError&&<p className=\"cdraft-alert\" role=\"alert\">{localError}</p>}{s.error&&<p className=\"cdraft-alert\" role=\"alert\">{s.error}</p>}{s.notice&&<p className=\"cdraft-status\" role=\"status\">{s.notice}</p>}</section><section className=\"cdraft-card\"><h2>这份草稿之后，谁接手</h2><p>需求授权岗核固定草稿、完整报告、依赖与独立批准后才建立正式需求。销售转单再核全部正反腿、关闭事实、净余量、当前授权和准确既有订单；不把本次草稿量重复计入订单需求。</p><details><summary>本地解释摘要与开发边界</summary><p>需求修订输入描述新的替代完整正文；本入口明确使用demand-draft.local-json.1作本地解释。正式codec的前像、真实137来源/守卫、角色绑定和writer仍须取得准确采纳，不用本地hash自证。原需求响应只含原合同字段，内部解释摘要另保；这里没有批准、正式需求余额或订单业务写入。</p></details></section></>;\n}\n",
+  "browserArtifactRead": {
+    "scope": "独立只读主已保存浏览器原BR/复用原件；未操作浏览器，不创建owner",
+    "total": 14,
+    "passed": 14,
+    "checks": [
+      {
+        "name": "create pureBusiness",
+        "passed": true
+      },
+      {
+        "name": "create logicalRequest",
+        "passed": true
+      },
+      {
+        "name": "create nativeRequest",
+        "passed": true
+      },
+      {
+        "name": "create nativeResponse",
+        "passed": true
+      },
+      {
+        "name": "create nativeBusinessResult",
+        "passed": true
+      },
+      {
+        "name": "revise pureBusiness",
+        "passed": true
+      },
+      {
+        "name": "revise logicalRequest",
+        "passed": true
+      },
+      {
+        "name": "revise nativeRequest",
+        "passed": true
+      },
+      {
+        "name": "revise nativeResponse",
+        "passed": true
+      },
+      {
+        "name": "revise nativeBusinessResult",
+        "passed": true
+      },
+      {
+        "name": "实际两版同稿CAS1→2及原先head保真",
+        "passed": true
+      },
+      {
+        "name": "替代新正文准确本地SHA，不复制旧digest且不冒正式codec",
+        "passed": true
+      },
+      {
+        "name": "案例2复用与案例1固定R2完整逐值相等，不新建receipt",
+        "passed": true
+      },
+      {
+        "name": "准确R三根字段/三result列，源qualification不冒实际业务资格",
+        "passed": true
+      }
+    ],
+    "originals": {
+      "浏览器需求案例1第1版完整BR.json": {
+        "sha256": "05ae97901d11e73f52726993e2e6fb1a1ffaf28d776611a7a8576057ecc008f6",
+        "data": {
+          "input": {
+            "identity": {
+              "unit": "UNIT515-39e88d3bb7ccb3333112445d",
+              "av": "AV458-32aa9d2733ac2c3da121",
+              "command": "demand.createDraft"
+            },
+            "pureBusiness": {
+              "schemaVersion": "chain436-business.1",
+              "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+              "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+              "entryCode": "demand.createDraft",
+              "wireVersion": "u22-sales-engineering-plan.design.1",
+              "business": {
+                "businessDate": "2026-10-28",
+                "reason": "按本案例完整来源编制需求草稿",
+                "payload": {
+                  "kind": "forecast",
+                  "item": {
+                    "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                    "expectedVersion": "9007199254740993"
+                  },
+                  "quantity": {
+                    "value": "300.000000",
+                    "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                  },
+                  "source": {
+                    "sourceSystem": "customer_portal",
+                    "sourceKey": "LOCAL-forecast-1",
+                    "sourceEvidenceRevisionIds": [
+                      "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                    ]
+                  },
+                  "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+                }
+              },
+              "captureDependentProofsAllowed": false
+            },
+            "currentLogical": {
+              "schemaVersion": "mes.logical-business.design.509.1",
+              "actionVariantKey": "AV458-32aa9d2733ac2c3da121",
+              "commandCode": "demand.createDraft",
+              "business": {
+                "schemaVersion": "chain436-business.1",
+                "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+                "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+                "entryCode": "demand.createDraft",
+                "wireVersion": "u22-sales-engineering-plan.design.1",
+                "business": {
+                  "businessDate": "2026-10-28",
+                  "reason": "按本案例完整来源编制需求草稿",
+                  "payload": {
+                    "kind": "forecast",
+                    "item": {
+                      "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                      "expectedVersion": "9007199254740993"
+                    },
+                    "quantity": {
+                      "value": "300.000000",
+                      "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                    },
+                    "source": {
+                      "sourceSystem": "customer_portal",
+                      "sourceKey": "LOCAL-forecast-1",
+                      "sourceEvidenceRevisionIds": [
+                        "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                      ]
+                    },
+                    "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+                  }
+                },
+                "captureDependentProofsAllowed": false
+              }
+            },
+            "nativeRequest": {
+              "schemaVersion": "u22-chain436-native.design.1.native464",
+              "idempotencyKey": "DEMAND-LOCAL-588b08a0-7854-457f-a6af-5d9a0cb695be-1",
+              "businessDate": "2026-10-28",
+              "reason": "按本案例完整来源编制需求草稿",
+              "payload": {
+                "kind": "forecast",
+                "item": {
+                  "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                  "expectedVersion": "9007199254740993"
+                },
+                "quantity": {
+                  "value": "300.000000",
+                  "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                },
+                "source": {
+                  "sourceSystem": "customer_portal",
+                  "sourceKey": "LOCAL-forecast-1",
+                  "sourceEvidenceRevisionIds": [
+                    "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                  ]
+                },
+                "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+              }
+            }
+          },
+          "nativeResponse": {
+            "status": "completed",
+            "receipt": {
+              "receiptId": "634d8213-5560-4a76-acdb-3ebe7d1765b8",
+              "commandCode": "demand.createDraft",
+              "idempotencyKey": "DEMAND-LOCAL-588b08a0-7854-457f-a6af-5d9a0cb695be-1",
+              "resultKind": "draft",
+              "completedAt": "2026-10-27T18:18:05.908Z",
+              "replayed": false,
+              "affectedObjects": [
+                {
+                  "objectType": "domain_draft",
+                  "objectId": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                  "version": "1"
+                }
+              ]
+            },
+            "result": {
+              "draftId": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+              "draftVersion": "1",
+              "state": "draft"
+            }
+          },
+          "head": {
+            "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+            "version": "1",
+            "body": {
+              "kind": "forecast",
+              "item": {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "expectedVersion": "9007199254740993"
+              },
+              "quantity": {
+                "value": "300.000000",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              "source": {
+                "sourceSystem": "customer_portal",
+                "sourceKey": "LOCAL-forecast-1",
+                "sourceEvidenceRevisionIds": [
+                  "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                ]
+              },
+              "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+            },
+            "localContentDigest": "958360d2f1fbed4f4072c0174470267a56d07c7e266a8bea357d7012999be78e"
+          },
+          "priorHead": null,
+          "localCodec": {
+            "code": "demand-draft.local-json.1",
+            "meaning": "本地新完整业务正文解释摘要；不冒已注册需求codec或原签发前像算法",
+            "formalConformance": false
+          },
+          "sourceOriginals": {
+            "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+            "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+            "uoms": [
+              {
+                "id": "52e3130d-c40f-4ccd-9bf6-73acf85184a1",
+                "name": "支",
+                "dimension": "count"
+              },
+              {
+                "id": "e2225a50-22cb-4201-a6aa-503e9bdc63cb",
+                "name": "千克",
+                "dimension": "mass"
+              }
+            ],
+            "items": [
+              {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "version": "9007199254740993",
+                "name": "合成型材",
+                "dimension": "count",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              {
+                "id": "9234366e-a0ee-40b6-b97b-a5497f8cee73",
+                "version": "5",
+                "name": "合成客户铝料",
+                "dimension": "mass",
+                "uomId": "e2225a50-22cb-4201-a6aa-503e9bdc63cb"
+              }
+            ],
+            "partners": [
+              {
+                "id": "d112cf74-0758-4e4e-a352-479ef14e1610",
+                "version": "7",
+                "name": "合成客户",
+                "role": "customer"
+              }
+            ],
+            "specs": [
+              {
+                "id": "a9de2e2b-0f0d-4b6b-b41c-57a8e751d2b7",
+                "version": "9007199254740993",
+                "name": "合成固定规格"
+              }
+            ],
+            "evidence": [
+              {
+                "id": "5e771c5c-59cc-424d-8c0c-e2b748ded9f0",
+                "name": "本地独立需求来源样张",
+                "content": "本地合成需求：预测、客户申请、备货、样品、客户来料与内部补库分别办理。",
+                "localUploadState": "completed_local_example_only",
+                "origin": "本应用新建的合成原文件内容，不代表真实上传服务或企业业务文件",
+                "contentDigest": "aa19e4849a9cecf35ad647a3022d001802a4b12e9b15d84a0d26024142763960"
+              }
+            ],
+            "namespaces": [
+              "customer_portal",
+              "internal_plan"
+            ],
+            "policy": {
+              "id": "585c4118-f608-4479-829c-59c6bea65e13",
+              "name": "本地需求草稿结构政策样张",
+              "allowedKinds": [
+                "forecast",
+                "firm",
+                "stock_authorized",
+                "sample",
+                "customer_material",
+                "internal_replenishment"
+              ],
+              "optionalFields": [
+                "partner",
+                "specRevision",
+                "authorizedUntil"
+              ],
+              "origin": "本案例政策仅说明允许的草稿可缺项，不授正式需求/信用/备货/转单批准"
+            },
+            "qualification": {
+              "trusted137": false,
+              "enterpriseApproved": false,
+              "uploadServiceVerified": false,
+              "formalCodecVerified": false
+            }
+          },
+          "sequence": 1
+        }
+      },
+      "浏览器需求案例1第2版完整BR.json": {
+        "sha256": "70318ecfe3b202875322e450744a74b6d5bf5516e3345a8b3d187b5349ff728e",
+        "data": {
+          "input": {
+            "identity": {
+              "unit": "UNIT515-d0100961677ea65906a85c22",
+              "av": "AV458-7ddb9f16097c093a8ec5",
+              "command": "demand.reviseDraft"
+            },
+            "pureBusiness": {
+              "schemaVersion": "chain436-business.1",
+              "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+              "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+              "entryCode": "demand.reviseDraft",
+              "wireVersion": "u22-sales-engineering-plan.design.1",
+              "business": {
+                "businessDate": "2026-10-28",
+                "reason": "按本案例完整来源编制需求草稿",
+                "payload": {
+                  "kind": "forecast",
+                  "item": {
+                    "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                    "expectedVersion": "9007199254740993"
+                  },
+                  "quantity": {
+                    "value": "12.500001",
+                    "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                  },
+                  "source": {
+                    "sourceSystem": "customer_portal",
+                    "sourceKey": "LOCAL-forecast-1",
+                    "sourceEvidenceRevisionIds": [
+                      "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                    ]
+                  },
+                  "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13",
+                  "draft": {
+                    "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                    "expectedVersion": "1"
+                  },
+                  "contentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+                }
+              },
+              "captureDependentProofsAllowed": false
+            },
+            "currentLogical": {
+              "schemaVersion": "mes.logical-business.design.509.1",
+              "actionVariantKey": "AV458-7ddb9f16097c093a8ec5",
+              "commandCode": "demand.reviseDraft",
+              "business": {
+                "schemaVersion": "chain436-business.1",
+                "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+                "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+                "entryCode": "demand.reviseDraft",
+                "wireVersion": "u22-sales-engineering-plan.design.1",
+                "business": {
+                  "businessDate": "2026-10-28",
+                  "reason": "按本案例完整来源编制需求草稿",
+                  "payload": {
+                    "kind": "forecast",
+                    "item": {
+                      "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                      "expectedVersion": "9007199254740993"
+                    },
+                    "quantity": {
+                      "value": "12.500001",
+                      "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                    },
+                    "source": {
+                      "sourceSystem": "customer_portal",
+                      "sourceKey": "LOCAL-forecast-1",
+                      "sourceEvidenceRevisionIds": [
+                        "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                      ]
+                    },
+                    "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13",
+                    "draft": {
+                      "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                      "expectedVersion": "1"
+                    },
+                    "contentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+                  }
+                },
+                "captureDependentProofsAllowed": false
+              }
+            },
+            "nativeRequest": {
+              "schemaVersion": "u22-chain436-native.design.1.native464",
+              "idempotencyKey": "DEMAND-LOCAL-588b08a0-7854-457f-a6af-5d9a0cb695be-2",
+              "businessDate": "2026-10-28",
+              "reason": "按本案例完整来源编制需求草稿",
+              "payload": {
+                "kind": "forecast",
+                "item": {
+                  "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                  "expectedVersion": "9007199254740993"
+                },
+                "quantity": {
+                  "value": "12.500001",
+                  "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                },
+                "source": {
+                  "sourceSystem": "customer_portal",
+                  "sourceKey": "LOCAL-forecast-1",
+                  "sourceEvidenceRevisionIds": [
+                    "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                  ]
+                },
+                "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13",
+                "draft": {
+                  "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                  "expectedVersion": "1"
+                },
+                "contentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+              }
+            }
+          },
+          "nativeResponse": {
+            "status": "completed",
+            "receipt": {
+              "receiptId": "5da0572c-5789-41c7-9d08-7cd4831bbf5b",
+              "commandCode": "demand.reviseDraft",
+              "idempotencyKey": "DEMAND-LOCAL-588b08a0-7854-457f-a6af-5d9a0cb695be-2",
+              "resultKind": "draft",
+              "completedAt": "2026-10-27T18:19:03.358Z",
+              "replayed": false,
+              "affectedObjects": [
+                {
+                  "objectType": "domain_draft",
+                  "objectId": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                  "version": "2"
+                }
+              ]
+            },
+            "result": {
+              "draftId": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+              "draftVersion": "2",
+              "state": "draft"
+            }
+          },
+          "head": {
+            "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+            "version": "2",
+            "body": {
+              "kind": "forecast",
+              "item": {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "expectedVersion": "9007199254740993"
+              },
+              "quantity": {
+                "value": "12.500001",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              "source": {
+                "sourceSystem": "customer_portal",
+                "sourceKey": "LOCAL-forecast-1",
+                "sourceEvidenceRevisionIds": [
+                  "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                ]
+              },
+              "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+            },
+            "localContentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+          },
+          "priorHead": {
+            "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+            "version": "1",
+            "body": {
+              "kind": "forecast",
+              "item": {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "expectedVersion": "9007199254740993"
+              },
+              "quantity": {
+                "value": "300.000000",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              "source": {
+                "sourceSystem": "customer_portal",
+                "sourceKey": "LOCAL-forecast-1",
+                "sourceEvidenceRevisionIds": [
+                  "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                ]
+              },
+              "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+            },
+            "localContentDigest": "958360d2f1fbed4f4072c0174470267a56d07c7e266a8bea357d7012999be78e"
+          },
+          "localCodec": {
+            "code": "demand-draft.local-json.1",
+            "meaning": "本地新完整业务正文解释摘要；不冒已注册需求codec或原签发前像算法",
+            "formalConformance": false
+          },
+          "sourceOriginals": {
+            "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+            "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+            "uoms": [
+              {
+                "id": "52e3130d-c40f-4ccd-9bf6-73acf85184a1",
+                "name": "支",
+                "dimension": "count"
+              },
+              {
+                "id": "e2225a50-22cb-4201-a6aa-503e9bdc63cb",
+                "name": "千克",
+                "dimension": "mass"
+              }
+            ],
+            "items": [
+              {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "version": "9007199254740993",
+                "name": "合成型材",
+                "dimension": "count",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              {
+                "id": "9234366e-a0ee-40b6-b97b-a5497f8cee73",
+                "version": "5",
+                "name": "合成客户铝料",
+                "dimension": "mass",
+                "uomId": "e2225a50-22cb-4201-a6aa-503e9bdc63cb"
+              }
+            ],
+            "partners": [
+              {
+                "id": "d112cf74-0758-4e4e-a352-479ef14e1610",
+                "version": "7",
+                "name": "合成客户",
+                "role": "customer"
+              }
+            ],
+            "specs": [
+              {
+                "id": "a9de2e2b-0f0d-4b6b-b41c-57a8e751d2b7",
+                "version": "9007199254740993",
+                "name": "合成固定规格"
+              }
+            ],
+            "evidence": [
+              {
+                "id": "5e771c5c-59cc-424d-8c0c-e2b748ded9f0",
+                "name": "本地独立需求来源样张",
+                "content": "本地合成需求：预测、客户申请、备货、样品、客户来料与内部补库分别办理。",
+                "localUploadState": "completed_local_example_only",
+                "origin": "本应用新建的合成原文件内容，不代表真实上传服务或企业业务文件",
+                "contentDigest": "aa19e4849a9cecf35ad647a3022d001802a4b12e9b15d84a0d26024142763960"
+              }
+            ],
+            "namespaces": [
+              "customer_portal",
+              "internal_plan"
+            ],
+            "policy": {
+              "id": "585c4118-f608-4479-829c-59c6bea65e13",
+              "name": "本地需求草稿结构政策样张",
+              "allowedKinds": [
+                "forecast",
+                "firm",
+                "stock_authorized",
+                "sample",
+                "customer_material",
+                "internal_replenishment"
+              ],
+              "optionalFields": [
+                "partner",
+                "specRevision",
+                "authorizedUntil"
+              ],
+              "origin": "本案例政策仅说明允许的草稿可缺项，不授正式需求/信用/备货/转单批准"
+            },
+            "qualification": {
+              "trusted137": false,
+              "enterpriseApproved": false,
+              "uploadServiceVerified": false,
+              "formalCodecVerified": false
+            }
+          },
+          "sequence": 2
+        }
+      },
+      "浏览器同源复用案例2固定原件.json": {
+        "sha256": "70318ecfe3b202875322e450744a74b6d5bf5516e3345a8b3d187b5349ff728e",
+        "data": {
+          "input": {
+            "identity": {
+              "unit": "UNIT515-d0100961677ea65906a85c22",
+              "av": "AV458-7ddb9f16097c093a8ec5",
+              "command": "demand.reviseDraft"
+            },
+            "pureBusiness": {
+              "schemaVersion": "chain436-business.1",
+              "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+              "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+              "entryCode": "demand.reviseDraft",
+              "wireVersion": "u22-sales-engineering-plan.design.1",
+              "business": {
+                "businessDate": "2026-10-28",
+                "reason": "按本案例完整来源编制需求草稿",
+                "payload": {
+                  "kind": "forecast",
+                  "item": {
+                    "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                    "expectedVersion": "9007199254740993"
+                  },
+                  "quantity": {
+                    "value": "12.500001",
+                    "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                  },
+                  "source": {
+                    "sourceSystem": "customer_portal",
+                    "sourceKey": "LOCAL-forecast-1",
+                    "sourceEvidenceRevisionIds": [
+                      "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                    ]
+                  },
+                  "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13",
+                  "draft": {
+                    "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                    "expectedVersion": "1"
+                  },
+                  "contentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+                }
+              },
+              "captureDependentProofsAllowed": false
+            },
+            "currentLogical": {
+              "schemaVersion": "mes.logical-business.design.509.1",
+              "actionVariantKey": "AV458-7ddb9f16097c093a8ec5",
+              "commandCode": "demand.reviseDraft",
+              "business": {
+                "schemaVersion": "chain436-business.1",
+                "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+                "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+                "entryCode": "demand.reviseDraft",
+                "wireVersion": "u22-sales-engineering-plan.design.1",
+                "business": {
+                  "businessDate": "2026-10-28",
+                  "reason": "按本案例完整来源编制需求草稿",
+                  "payload": {
+                    "kind": "forecast",
+                    "item": {
+                      "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                      "expectedVersion": "9007199254740993"
+                    },
+                    "quantity": {
+                      "value": "12.500001",
+                      "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                    },
+                    "source": {
+                      "sourceSystem": "customer_portal",
+                      "sourceKey": "LOCAL-forecast-1",
+                      "sourceEvidenceRevisionIds": [
+                        "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                      ]
+                    },
+                    "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13",
+                    "draft": {
+                      "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                      "expectedVersion": "1"
+                    },
+                    "contentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+                  }
+                },
+                "captureDependentProofsAllowed": false
+              }
+            },
+            "nativeRequest": {
+              "schemaVersion": "u22-chain436-native.design.1.native464",
+              "idempotencyKey": "DEMAND-LOCAL-588b08a0-7854-457f-a6af-5d9a0cb695be-2",
+              "businessDate": "2026-10-28",
+              "reason": "按本案例完整来源编制需求草稿",
+              "payload": {
+                "kind": "forecast",
+                "item": {
+                  "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                  "expectedVersion": "9007199254740993"
+                },
+                "quantity": {
+                  "value": "12.500001",
+                  "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+                },
+                "source": {
+                  "sourceSystem": "customer_portal",
+                  "sourceKey": "LOCAL-forecast-1",
+                  "sourceEvidenceRevisionIds": [
+                    "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                  ]
+                },
+                "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13",
+                "draft": {
+                  "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                  "expectedVersion": "1"
+                },
+                "contentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+              }
+            }
+          },
+          "nativeResponse": {
+            "status": "completed",
+            "receipt": {
+              "receiptId": "5da0572c-5789-41c7-9d08-7cd4831bbf5b",
+              "commandCode": "demand.reviseDraft",
+              "idempotencyKey": "DEMAND-LOCAL-588b08a0-7854-457f-a6af-5d9a0cb695be-2",
+              "resultKind": "draft",
+              "completedAt": "2026-10-27T18:19:03.358Z",
+              "replayed": false,
+              "affectedObjects": [
+                {
+                  "objectType": "domain_draft",
+                  "objectId": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+                  "version": "2"
+                }
+              ]
+            },
+            "result": {
+              "draftId": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+              "draftVersion": "2",
+              "state": "draft"
+            }
+          },
+          "head": {
+            "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+            "version": "2",
+            "body": {
+              "kind": "forecast",
+              "item": {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "expectedVersion": "9007199254740993"
+              },
+              "quantity": {
+                "value": "12.500001",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              "source": {
+                "sourceSystem": "customer_portal",
+                "sourceKey": "LOCAL-forecast-1",
+                "sourceEvidenceRevisionIds": [
+                  "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                ]
+              },
+              "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+            },
+            "localContentDigest": "017a43a814aa1390212f4a031ac03500fc911330a066e71319679d7b4f4c8828"
+          },
+          "priorHead": {
+            "id": "74bd6895-877a-4c70-b6cd-cfc49bc8c118",
+            "version": "1",
+            "body": {
+              "kind": "forecast",
+              "item": {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "expectedVersion": "9007199254740993"
+              },
+              "quantity": {
+                "value": "300.000000",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              "source": {
+                "sourceSystem": "customer_portal",
+                "sourceKey": "LOCAL-forecast-1",
+                "sourceEvidenceRevisionIds": [
+                  "5e771c5c-59cc-424d-8c0c-e2b748ded9f0"
+                ]
+              },
+              "draftPolicyRevisionId": "585c4118-f608-4479-829c-59c6bea65e13"
+            },
+            "localContentDigest": "958360d2f1fbed4f4072c0174470267a56d07c7e266a8bea357d7012999be78e"
+          },
+          "localCodec": {
+            "code": "demand-draft.local-json.1",
+            "meaning": "本地新完整业务正文解释摘要；不冒已注册需求codec或原签发前像算法",
+            "formalConformance": false
+          },
+          "sourceOriginals": {
+            "tenantId": "b40fbcb1-80dc-4871-9dcf-5625e1d85f0f",
+            "actorId": "6c72f726-e6ee-4ab0-b376-0788b15bf4bb",
+            "uoms": [
+              {
+                "id": "52e3130d-c40f-4ccd-9bf6-73acf85184a1",
+                "name": "支",
+                "dimension": "count"
+              },
+              {
+                "id": "e2225a50-22cb-4201-a6aa-503e9bdc63cb",
+                "name": "千克",
+                "dimension": "mass"
+              }
+            ],
+            "items": [
+              {
+                "id": "58ee0694-f120-4bd1-ae57-5003e3961a14",
+                "version": "9007199254740993",
+                "name": "合成型材",
+                "dimension": "count",
+                "uomId": "52e3130d-c40f-4ccd-9bf6-73acf85184a1"
+              },
+              {
+                "id": "9234366e-a0ee-40b6-b97b-a5497f8cee73",
+                "version": "5",
+                "name": "合成客户铝料",
+                "dimension": "mass",
+                "uomId": "e2225a50-22cb-4201-a6aa-503e9bdc63cb"
+              }
+            ],
+            "partners": [
+              {
+                "id": "d112cf74-0758-4e4e-a352-479ef14e1610",
+                "version": "7",
+                "name": "合成客户",
+                "role": "customer"
+              }
+            ],
+            "specs": [
+              {
+                "id": "a9de2e2b-0f0d-4b6b-b41c-57a8e751d2b7",
+                "version": "9007199254740993",
+                "name": "合成固定规格"
+              }
+            ],
+            "evidence": [
+              {
+                "id": "5e771c5c-59cc-424d-8c0c-e2b748ded9f0",
+                "name": "本地独立需求来源样张",
+                "content": "本地合成需求：预测、客户申请、备货、样品、客户来料与内部补库分别办理。",
+                "localUploadState": "completed_local_example_only",
+                "origin": "本应用新建的合成原文件内容，不代表真实上传服务或企业业务文件",
+                "contentDigest": "aa19e4849a9cecf35ad647a3022d001802a4b12e9b15d84a0d26024142763960"
+              }
+            ],
+            "namespaces": [
+              "customer_portal",
+              "internal_plan"
+            ],
+            "policy": {
+              "id": "585c4118-f608-4479-829c-59c6bea65e13",
+              "name": "本地需求草稿结构政策样张",
+              "allowedKinds": [
+                "forecast",
+                "firm",
+                "stock_authorized",
+                "sample",
+                "customer_material",
+                "internal_replenishment"
+              ],
+              "optionalFields": [
+                "partner",
+                "specRevision",
+                "authorizedUntil"
+              ],
+              "origin": "本案例政策仅说明允许的草稿可缺项，不授正式需求/信用/备货/转单批准"
+            },
+            "qualification": {
+              "trusted137": false,
+              "enterpriseApproved": false,
+              "uploadServiceVerified": false,
+              "formalCodecVerified": false
+            }
+          },
+          "sequence": 2
+        }
+      }
+    },
+    "reproductionScript": "import{readFileSync}from'node:fs';import{createHash}from'node:crypto';import assert from'node:assert/strict';import{shapeIssues}from'/Users/ddt/work/projects/aiagent/mrpmes/docs/产品视觉交互设计/交互原型/src/domains/configurationGovernance/schemaCheck.js';\nconst root='/Users/ddt/work/projects/aiagent/mrpmes/',base=root+'docs/产品视觉交互设计/执行/任务队列/Q2/P07.01/准确合同与原件接续/',files=['浏览器需求案例1第1版完整BR.json','浏览器需求案例1第2版完整BR.json','浏览器同源复用案例2固定原件.json'],originals=Object.fromEntries(files.map(f=>[f,{sha256:createHash('sha256').update(readFileSync(base+f)).digest('hex'),data:JSON.parse(readFileSync(base+f))}])),[a,b,reused]=files.map(f=>originals[f].data),catalog=JSON.parse(readFileSync(root+'docs/产品视觉交互设计/交互原型/src/domains/customerDemand/demandDraftContractCatalog.json')),checks=[],canon=z=>z===null||typeof z!=='object'?JSON.stringify(z):Array.isArray(z)?'['+z.map(canon).join(',')+']':'{'+Object.keys(z).sort().map(k=>JSON.stringify(k)+':'+canon(z[k])).join(',')+'}',hash=z=>createHash('sha256').update(canon(z),'utf8').digest('hex');\nfunction check(name,fn){try{fn();checks.push({name,passed:true});}catch(e){checks.push({name,passed:false,error:e.message});}}\nfor(const[mode,r]of[['create',a],['revise',b]])for(const[k,v]of Object.entries({pureBusiness:r.input.pureBusiness,logicalRequest:r.input.currentLogical,nativeRequest:r.input.nativeRequest,nativeResponse:r.nativeResponse,nativeBusinessResult:r.nativeResponse.result}))check(mode+' '+k,()=>assert.deepEqual(shapeIssues(catalog.identities[mode].roles[k].schema,v),[]));\ncheck('实际两版同稿CAS1→2及原先head保真',()=>{assert.equal(a.head.id,b.head.id);assert.equal(a.head.version,'1');assert.equal(b.head.version,'2');assert.deepEqual(b.priorHead,a.head);assert.equal(b.input.nativeRequest.payload.draft.expectedVersion,'1');});\ncheck('替代新正文准确本地SHA，不复制旧digest且不冒正式codec',()=>{assert.equal(a.head.localContentDigest,hash(a.head.body));assert.equal(b.head.localContentDigest,hash(b.head.body));assert.equal(b.input.nativeRequest.payload.contentDigest,hash(b.head.body));assert.notEqual(b.input.nativeRequest.payload.contentDigest,a.head.localContentDigest);assert.equal(b.localCodec.formalConformance,false);});\ncheck('案例2复用与案例1固定R2完整逐值相等，不新建receipt',()=>assert.deepEqual(reused,b));\ncheck('准确R三根字段/三result列，源qualification不冒实际业务资格',()=>{for(const r of[a,b,reused]){assert.deepEqual(Object.keys(r.nativeResponse).sort(),['receipt','result','status']);assert.deepEqual(Object.keys(r.nativeResponse.result).sort(),['draftId','draftVersion','state']);assert.equal(r.sourceOriginals.qualification.trusted137,false);assert.equal(r.sourceOriginals.qualification.enterpriseApproved,false);assert.equal(r.sourceOriginals.qualification.uploadServiceVerified,false);}});\nconsole.log(JSON.stringify({scope:'独立只读主已保存浏览器原BR/复用原件；未操作浏览器，不创建owner',total:checks.length,passed:checks.filter(q=>q.passed).length,checks,originals,reproductionScript:readFileSync('/tmp/demand-browser-readonly.mjs','utf8')},null,2));\n"
+  },
+  "limits": [
+    "26+1为两个明确UI截点，不说最新UI完整重跑26；仅两unknown disabled差异已机械对账",
+    "SSR强制raw/reuse open只在内存展示已打开分支，非新浏览器操作",
+    "source ownerended补例首断言错误假定value与selected相邻；合法disabled插入导致误断言，原脚本/错误保留，后继按语义selected核通过",
+    "异步异常catch仅静态核，未声称SSR执行了事件/网络失败",
+    "14归档对账含两身份10有限投影；不是模型55重跑/正式Schema引擎/真实137资格",
+    "旧11及原38身份仍保，未把本UI修复升级为全P07.01完成"
+  ]
+}

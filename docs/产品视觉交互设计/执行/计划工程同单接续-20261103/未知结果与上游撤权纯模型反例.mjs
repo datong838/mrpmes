@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {newTestFence,setTestFence} from './受控围栏测试桩.mjs';
+import * as o from '../../交互原型/src/domains/salesOrders/orderDraftSessionModel.js';
+const h=newTestFence(),c=await o.createOrderSourceContext({engineeringHandoff:h});
+let s=await o.startOrderDraft(c,{kind:'mixed'});s=o.updateOrderDraft(s,{delivery:'unknown'});s=o.markOrderSourcesRead(s);s=o.confirmOrderDraft(s,true);s=await o.submitOrderDraft(s);
+const before=o.inspectOrderDraft(s);assert.equal(before.state,'pending_original');assert.ok(before.pending);assert.equal(before.head,null);assert.equal(before.records.length,0);
+setTestFence(h,false);let pending=o.inspectOrderDraft(s);assert.equal(pending.state,'pending_original');assert.deepEqual(pending.pending,before.pending);assert.equal(pending.sourceObservation.state,'stale');
+let attempted=o.updateOrderDraft(s,{reason:'不可替换未知尝试'});assert.ok(attempted.error);let wrong=o.readOrderOriginal(attempted,{...before.pending,key:before.pending.key+'-other'});assert.ok(wrong.error);assert.deepEqual(o.inspectOrderDraft(wrong).pending,before.pending);
+s=o.readOrderOriginal(wrong,before.pending);const recovered=o.inspectOrderDraft(s);assert.equal(recovered.pending,null);assert.ok(recovered.head);assert.equal(recovered.records.length,1);assert.equal(recovered.records[0].key,before.pending.key);assert.equal(recovered.sourceObservation.state,'stale');assert.ok(recovered.saveIssue);
+setTestFence(h,true);const restored=o.inspectOrderDraft(s);assert.equal(restored.records[0].key,before.pending.key);assert.equal(restored.confirmed,false);
+console.log('PASS: pending original key is preserved and recovered despite simulated upstream withdrawal; stale source cannot authorize next save');

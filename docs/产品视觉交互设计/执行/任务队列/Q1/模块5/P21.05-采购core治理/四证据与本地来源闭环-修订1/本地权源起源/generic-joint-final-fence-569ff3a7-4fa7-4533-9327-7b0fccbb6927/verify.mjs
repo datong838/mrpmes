@@ -1,0 +1,33 @@
+import {createActualCurrentActorFixture} from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/%E4%BA%A7%E5%93%81%E8%A7%86%E8%A7%89%E4%BA%A4%E4%BA%92%E8%AE%BE%E8%AE%A1/%E6%89%A7%E8%A1%8C/%E4%BB%BB%E5%8A%A1%E9%98%9F%E5%88%97/Q1/%E6%A8%A1%E5%9D%975/P21.05-%E9%87%87%E8%B4%ADcore%E6%B2%BB%E7%90%86/%E5%9B%9B%E8%AF%81%E6%8D%AE%E4%B8%8E%E6%9C%AC%E5%9C%B0%E6%9D%A5%E6%BA%90%E9%97%AD%E7%8E%AF-%E4%BF%AE%E8%AE%A21/%E6%9C%AC%E5%9C%B0%E6%9D%83%E6%BA%90%E8%B5%B7%E6%BA%90/create_actual_current_actor_fixture.mjs";
+import {createSharedGenericAuthorityFixture} from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/%E4%BA%A7%E5%93%81%E8%A7%86%E8%A7%89%E4%BA%A4%E4%BA%92%E8%AE%BE%E8%AE%A1/%E6%89%A7%E8%A1%8C/%E4%BB%BB%E5%8A%A1%E9%98%9F%E5%88%97/Q1/%E6%A8%A1%E5%9D%975/P21.05-%E9%87%87%E8%B4%ADcore%E6%B2%BB%E7%90%86/%E5%9B%9B%E8%AF%81%E6%8D%AE%E4%B8%8E%E6%9C%AC%E5%9C%B0%E6%9D%A5%E6%BA%90%E9%97%AD%E7%8E%AF-%E4%BF%AE%E8%AE%A21/%E6%9C%AC%E5%9C%B0%E6%9D%83%E6%BA%90%E8%B5%B7%E6%BA%90/shared-origin-generic-fixture-7cec52e7-2246-45a6-9171-dee2a71d2de8/create_shared_generic_authority_fixture.mjs";
+import {assertActualGenericDraftAuthorityCurrentFrameAt as pure,qualifyActualGenericDraftAuthorityCurrentFrame as qualify} from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/%E4%BA%A7%E5%93%81%E8%A7%86%E8%A7%89%E4%BA%A4%E4%BA%92%E8%AE%BE%E8%AE%A1/%E4%BA%A4%E4%BA%92%E5%8E%9F%E5%9E%8B/src/domains/configurationGovernance/coreGenericDraftAuthorityCurrentFrame.js";
+import {qualifyActualLocalAuthorityCurrentFrame as oldQualify} from "file:///Users/ddt/work/projects/aiagent/mrpmes/docs/%E4%BA%A7%E5%93%81%E8%A7%86%E8%A7%89%E4%BA%A4%E4%BA%92%E8%AE%BE%E8%AE%A1/%E4%BA%A4%E4%BA%92%E5%8E%9F%E5%9E%8B/src/domains/configurationGovernance/coreLocalAuthorityCurrentFrame.js";
+import assert from 'node:assert/strict';import fs from 'node:fs';import crypto from 'node:crypto';
+const checks=[],artifacts={};let error=null;
+const test=(name,f)=>{const value=f();checks.push({name,pass:true});return value;};
+try {
+ const actor=await createActualCurrentActorFixture(),shared=await createSharedGenericAuthorityFixture({actorFixture:actor}),draft=await shared.createAuthorDraft();
+ const captured=shared.collectGeneric(),last=oldQualify(shared.oldCommon,draft.proof.commonFrame);
+ let calls=0;shared.setTargetClockHook(()=>calls++);shared.setSemanticClockHook(()=>calls++);
+ const q=test('actual_shared_old_final_observation_then_generic_pure_accepts_without_callbacks',()=>{const q=pure(shared.commonFrame,captured.frame,last.evaluatedAt);assert.equal(calls,0);assert.equal(q.observationDigest,qualify(shared.commonFrame,captured.frame).observationDigest);return q;});
+ artifacts.baseline={evaluatedAt:q.evaluatedAt,validUntil:q.validUntil,sourceFence:q.observation.sourceFence,actualWriterEpoch:draft.writer.host.inspect().stateEpoch};
+ calls=0;test('pure_qualification_has_no_target_or_semantic_clock_callbacks',()=>{pure(shared.commonFrame,captured.frame,last.evaluatedAt);assert.equal(calls,0);});
+ test('copied_common_capability_rejected',()=>assert.throws(()=>pure(shared.commonFrame,{...captured.frame},last.evaluatedAt),/actual_common_frame_required/));
+ test('time_before_capture_rejected',()=>assert.throws(()=>pure(shared.commonFrame,captured.frame,'2026-10-28T04:59:59.000000Z')));
+ test('exact_expiry_rejected',()=>assert.throws(()=>pure(shared.commonFrame,captured.frame,q.validUntil)));
+ const id=shared.targetFixture.inputs.localPermissions[0].id,manager=shared.permissionSource.host.managementCapability;
+ shared.permissionSource.host.withdraw(manager,id);
+ test('provider_withdrawal_after_old_final_observation_rejects_same_frame',()=>assert.throws(()=>pure(shared.commonFrame,captured.frame,last.evaluatedAt)));
+ shared.permissionSource.host.restore(manager,id);
+ test('provider_ABA_does_not_revalidate_old_frame',()=>assert.throws(()=>pure(shared.commonFrame,captured.frame,last.evaluatedAt)));
+ const fresh=shared.collectGeneric(),oldAgain=oldQualify(shared.oldCommon,draft.proof.commonFrame);
+ test('fresh_frame_after_provider_restore_qualifies',()=>pure(shared.commonFrame,fresh.frame,oldAgain.evaluatedAt));
+ shared.targetFixture.controller.host.revoke();
+ test('generic_root_revocation_after_other_root_observation_rejects_current_frame',()=>assert.throws(()=>pure(shared.commonFrame,fresh.frame,oldAgain.evaluatedAt),/generic_gate_state_changed_after_observation/));
+ test('historical_common_bytes_retained_after_root_revocation',()=>assert.deepEqual(shared.commonFrame.reader.readOriginal(shared.commonFrame.host.collectorCapability,fresh.frame).observation,fresh.observation));
+ const actor2=await createActualCurrentActorFixture(),s2=await createSharedGenericAuthorityFixture({actorFixture:actor2}),c2=s2.collectGeneric();
+ test('foreign_actual_service_frame_rejected',()=>assert.throws(()=>pure(s2.commonFrame,fresh.frame,c2.observation.evaluatedAt),/actual_common_frame_required/));
+ s2.semanticSource.host.withdrawSet(s2.semanticSource.host.managementCapability,'policies');
+ test('semantic_lifecycle_withdrawal_rejected_without_read',()=>assert.throws(()=>pure(s2.commonFrame,c2.frame,c2.observation.evaluatedAt),/complete_current_semantic_frame_changed/));
+}catch(e){error={message:e.message,stack:e.stack};}
+const out=new URL('./joint-fence-'+crypto.randomUUID()+'.json',import.meta.url);fs.writeFileSync(out,JSON.stringify({scope:'conditional pure generic fence after actual old same-identity observation; no IAM decision/report',error,checks,artifacts},null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({out,error,total:checks.length,passed:checks.filter(x=>x.pass).length}));

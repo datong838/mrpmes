@@ -12,7 +12,7 @@ export const personas = [
   { id: 'releaser', name: '赵工 · 用途放行', responsibility: '按已批准决定另办实际放行' },
 ];
 export const dispositions = [
-  { id: 'concession', name: '让步接收', purpose: '指定客户 · 华辰（演示）', next: '独立批准后，另办本次指定客户用途放行。原判定仍不通过。' },
+  { id: 'concession', name: '让步接收', purpose: '指定客户 · 华辰', next: '独立批准后，另办本次指定客户用途放行。原判定仍不通过。' },
   { id: 'rework', name: '返工', purpose: '指定工序 · 返工任务 DEMO-RW-08', next: '批准只确定返工范围；实际返工、再次检验及后续许可另行办理。本首版不执行返工。' },
   { id: 'scrap', name: '报废处置', purpose: '报废处置用途', next: '批准不等实际报废、库存扣减或费用处理；交仓储及相应责任岗另办。本首版不执行报废。' },
   { id: 'return_supplier', name: '退供应商', purpose: '供应商退回用途', next: '批准不等退供出库、运输或财务结算；交采购、仓储另办。本首版不执行退供。' },
@@ -37,7 +37,7 @@ export function formatQuantity(value) {
 }
 export function createScenario(id = 'normal') {
   const selected = scenarios.find(item => item.id === id) || scenarios[0];
-  const draft = { disposition: 'concession', quantity: '300', conditions: '仅限华辰演示订单 DEMO-SO-218；保留壁厚偏差说明，禁止转作一般生产用途。' };
+  const draft = { disposition: 'concession', quantity: '300', conditions: '仅限华辰订单 DEMO-SO-218；保留壁厚偏差说明，禁止转作一般生产用途。' };
   const unknown = selected.id === 'unknown';
   return {
     scenario: selected.id, persona: unknown ? 'releaser' : 'compiler', draft,
@@ -50,7 +50,7 @@ export function draftIssue(state) {
   const amount = quantityMicros(state.draft.quantity);
   if (amount === null || amount <= 0n) return '请输入大于 0、最多六位小数的 kg 数量。';
   if (amount > 600n * MICRO) return '拟处置量不能超过本合成案例的隔离范围 600 kg。';
-  if (state.draft.disposition === 'concession' && amount > 300n * MICRO) return '现有演示客户依据最多支持 300 kg；扩大范围须另行取得依据。';
+  if (state.draft.disposition === 'concession' && amount > 300n * MICRO) return '现有客户依据最多支持 300 kg；扩大范围须另行取得依据。';
   if (state.draft.conditions.trim().length === 0 || state.draft.conditions.length > 2000) return '请写清适用条件（1—2000 字）；备注不能代替正式证据。';
   return '';
 }
@@ -65,7 +65,7 @@ export function approvalIssue(state) {
   if (state.release) return '本次已登记放行结果，原批准与事实保留。';
   if (state.approval) return '本次处置决定已登记，请查看原决定及后续责任。';
   if (!state.proposal) return '先由编制视图保存本地处置意见。';
-  if (state.persona !== 'reviewer') return '需切换到独立处置审阅的演示责任视图。';
+  if (state.persona !== 'reviewer') return '需切换到独立处置审阅的当前责任视图。';
   return scenarioIssue(state) || draftIssue(state);
 }
 export function releaseIssue(state) {
@@ -73,7 +73,7 @@ export function releaseIssue(state) {
   if (state.unknown) return scenarioIssue(state);
   if (!state.approval) return '处置尚未批准，不能执行用途放行。';
   if (state.approval.disposition !== 'concession') return '本首版只模拟让步后的部分用途放行；此处置的实际执行交原责任岗。';
-  if (state.persona !== 'releaser') return '需切换到用途放行的演示责任视图。';
+  if (state.persona !== 'releaser') return '需切换到用途放行的当前责任视图。';
   return scenarioIssue(state);
 }
 export function qualityReducer(state, action) {
@@ -82,12 +82,12 @@ export function qualityReducer(state, action) {
   if (action.type === 'read') return { ...state, sourceRead: true, notice: '已查看原事实；此操作不批准、不放行。', error: '' };
   if (action.type === 'edit') {
     if (state.release || state.unknown || state.approval || state.persona !== 'compiler') return state;
-    const defaults = { concession: '仅限华辰演示订单 DEMO-SO-218；保留壁厚偏差说明，禁止转作一般生产用途。', rework: '仅交演示返工任务 DEMO-RW-08；实际返工后另办检验及后续许可。', scrap: '仅批准本范围报废处置；实际库存扣减及费用另交责任岗办理。', return_supplier: '仅批准本范围退供应商处置；实际出库、运输和结算另行办理。' };
+    const defaults = { concession: '仅限华辰订单 DEMO-SO-218；保留壁厚偏差说明，禁止转作一般生产用途。', rework: '仅交返工任务 DEMO-RW-08；实际返工后另办检验及后续许可。', scrap: '仅批准本范围报废处置；实际库存扣减及费用另交责任岗办理。', return_supplier: '仅批准本范围退供应商处置；实际出库、运输和结算另行办理。' };
     const patch = action.patch.disposition ? { ...action.patch, conditions: defaults[action.patch.disposition] || '' } : action.patch;
     return { ...state, draft: { ...state.draft, ...patch }, proposal: null, error: '', notice: '意见已变更，须重新整理后交独立审阅。' };
   }
   if (action.type === 'propose') {
-    const error = state.persona !== 'compiler' ? '由编制演示视图整理意见。' : state.approval || state.release || state.unknown ? '已有决定或原尝试，不能覆盖原意见。' : !state.sourceRead ? '先查看原检验与隔离范围。' : draftIssue(state);
+    const error = state.persona !== 'compiler' ? '由编制视图整理意见。' : state.approval || state.release || state.unknown ? '已有决定或原尝试，不能覆盖原意见。' : !state.sourceRead ? '先查看原检验与隔离范围。' : draftIssue(state);
     return error ? { ...state, error } : { ...state, proposal: { ...state.draft, creator: 'compiler', id: 'DEMO-OPINION-01' }, error: '', notice: '本地意见已整理，交独立质量责任岗审阅；库存未变。' };
   }
   if (action.type === 'approve') {
@@ -99,8 +99,8 @@ export function qualityReducer(state, action) {
     if (error) return { ...state, error };
     const amount = quantityMicros(state.approval.quantity);
     if (amount === null || amount <= 0n || amount > 300n * MICRO) return { ...state, error: '原批准量不满足本案例边界。' };
-    return { ...state, release: { id: 'DEMO-RELEASE-QLT-01', receipt: 'DEMO-RECEIPT-QLT-01', attempt: 'DEMO-KEY-QLT-RELEASE-01', inventoryTxn: 'DEMO-INV-QLT-01', quantity: formatQuantity(amount), remaining: formatQuantity(600n * MICRO - amount), purpose: 'specified_customer', customer: '华辰（演示）', sourceLocation: '隔离库 A-03', destinationLocation: '受限可用库 A-05' }, error: '', notice: '本地模拟部分放行已登记；保留用途限制，尚未发货或耗用。' };
+    return { ...state, release: { id: 'DEMO-RELEASE-QLT-01', receipt: 'DEMO-RECEIPT-QLT-01', attempt: 'DEMO-KEY-QLT-RELEASE-01', inventoryTxn: 'DEMO-INV-QLT-01', quantity: formatQuantity(amount), remaining: formatQuantity(600n * MICRO - amount), purpose: 'specified_customer', customer: '华辰', sourceLocation: '隔离库 A-03', destinationLocation: '受限可用库 A-05' }, error: '', notice: '本地模拟部分放行已登记；保留用途限制，尚未发货或耗用。' };
   }
-  if (action.type === 'query') return state.unknown ? { ...state, queried: true, error: '', notice: '演示查询仍未确认。原 key 保留，未触发再次放行。' } : state;
+  if (action.type === 'query') return state.unknown ? { ...state, queried: true, error: '', notice: '查询仍未确认。原 key 保留，未触发再次放行。' } : state;
   return state;
 }

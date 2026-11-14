@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+import {resolveLocalEngineeringCriteria as resolve} from '../../../../../交互原型/src/domains/engineeringBundle/localEngineeringCriteriaResolution.js';
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),policy={revisionId:id(1)},method={methods:[{methodRevisionId:id(2),sortNo:1,isDefault:true}]};
+const n=(key,lower,upper)=>({clientLineKey:key,characteristic:{id:id(3),expectedVersion:'1'},characteristicRevisionId:id(4),valueKind:'numeric',numberDomain:'nonnegative',uom:{id:id(5),expectedVersion:'1'},criterionMode:'range',lowerLimit:lower,upperLimit:upper,sampleSize:2,required:true,samplingMethods:structuredClone(method)}),checks=[];
+function test(name,standards,verify){const r=resolve({clientGroupKey:'G',standards},policy);verify(r.resolutions[0],r.issues);checks.push(name);}
+test('empty_known_interval',[n('A','1','2'),n('B','3','4')],(r,i)=>assert(i.some(x=>x.rule==='criterion_numeric_empty_intersection')));
+test('closed_boundary_equal',[n('A','1','2'),n('B','2','3')],r=>assert(r.resolved.lowerLimit==='2'&&r.resolved.upperLimit==='2'));
+test('true_overlap',[n('A','1','4'),n('B','2','3')],r=>assert(r.resolved.lowerLimit==='2'&&r.resolved.upperLimit==='3'));
+test('six_decimal_large_integer',[n('A','99999999999999.000001','99999999999999.000003'),n('B','99999999999999.000002','99999999999999.000003')],r=>assert.equal(r.resolved.lowerLimit,'99999999999999.000002'));
+const text=(key,mode,extra)=>({...n(key,'1','2'),valueKind:'text',numberDomain:undefined,uom:undefined,criterionMode:mode,...extra});
+test('text_exact_set_intersection',[text('A','exact',{expectedText:'A'}),text('B','approved_set',{acceptedTextValues:['B','A']})],r=>assert.deepEqual(r.resolved.acceptedTextValues,['A']));
+test('text_empty_intersection',[text('A','exact',{expectedText:'A'}),text('B','exact',{expectedText:'B'})],(_,i)=>assert(i.some(x=>x.rule==='criterion_text_empty_intersection')));
+const boolean=(key,value)=>({...text(key,'exact',{}),valueKind:'boolean',expectedBoolean:value});
+test('false_is_preserved',[boolean('A',false),boolean('B',false)],r=>assert.equal(r.resolved.expectedBoolean,false));
+test('boolean_opposites_conflict',[boolean('A',false),boolean('B',true)],(_,i)=>assert(i.some(x=>x.rule==='criterion_boolean_empty_intersection')));
+test('record_only_retains_collection_without_predicate',[{...n('A','1','2'),criterionMode:'record_only',required:false,sampleSize:3}],r=>assert(r.recordOnly&&r.resolved.lowerLimit===null&&r.minimumSampleSize===3&&r.collectionRequired===false&&r.samplingTasks.length===1));
+const evidence=(key,p)=>({...text(key,'evidence_policy',{}),valueKind:'evidence',evidencePolicyRevisionId:id(p)});
+test('all_evidence_policies_retained',[evidence('A',7),evidence('B',8)],r=>assert.deepEqual(r.resolved.evidencePolicyRevisionIds,[id(7),id(8)]));
+test('different_fixed_method_conditions_not_blindly_intersected',[n('A','1','2'),{...n('B','3','4'),samplingMethods:{methods:[{methodRevisionId:id(9),sortNo:1,isDefault:true}]}}],(r,i)=>assert(r.outcome==='incomplete'&&i.some(x=>x.rule==='criterion_method_condition_applicability_required')&&!i.some(x=>x.rule==='criterion_numeric_empty_intersection')));
+test('different_units_need_controlled_conversion',[n('A','1','2'),{...n('B','3','4'),uom:{id:id(10),expectedVersion:'1'}}],(r,i)=>assert(r.outcome==='incomplete'&&i.some(x=>x.rule==='criterion_unit_conversion_or_scope_required')));
+fs.writeFileSync(new URL('联合判据有限函数核对.json',import.meta.url),JSON.stringify({scope:'pure function truth table only, artificial typed IDs convey no owner or source qualification; actual three-case producer/report/submit evidence separate',count:checks.length,checks},null,2));console.log(JSON.stringify({pureCases:checks.length,allPassed:true}));

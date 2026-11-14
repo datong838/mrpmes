@@ -1,0 +1,34 @@
+--- adc5ca frozen
++++ 6edd current
+@@ -202,13 +202,29 @@
+     requestDigest:enc(c.B).digest,transactionId:c.writer.transactionId,worldRevision:next.revision,
+     normalizedInputId:c.projectionRequest.allocation.normalizedInputId,receiptId:c.receiptId,
+     archiveId:p.provider.archiveId,snapshotId:p.provider.snapshotId,
+-    rows:c.projection.rows,packet:p,actualNativeConsumption:c.actualRequestConsumed,
++    rows:c.projection.rows,originalCandidatePacket:p,
++    installedDocumentIds:[...p.documents.map(d=>d.id),c.projectionRequest.allocation.normalizedInputId],
++    installedSchemaIds:[...p.schemaDependencies.map(r=>r.id),n.id],
++    installedIntentDraftId:p.intentDraft.id,installedCommandDefinitionId:p.commandDefinition.id,
++    installedEventId:c.eventId,actualNativeConsumption:c.actualRequestConsumed,
+     nativeInvocationsForThisCommand:1,boundary});
+   return next;
+ }
+ 
+ function result(s,key){history(s);const record=s.world.commands.get(key);must(record,'actual committed command required');
+-  return {status:'completed',key,record:clone(record),physicalObservationSync:s.sync?.status??'pending',
++  const found=(map,id)=>{const value=map.get(id);must(value,'actual installed object missing from private quality world');return clone(value);};
++  // The uncommitted candidate is retained as an explicitly historical proposal.
++  // Current installation metadata comes only from the actual replaced world.
++  const installed={phase:'installed_same_quality_world',worldRevision:record.worldRevision,
++    transactionId:record.transactionId,documents:record.installedDocumentIds.map(id=>found(s.world.documents,id)),
++    schemaRecords:record.installedSchemaIds.map(id=>found(s.world.schemas,id)),
++    schemaReferenceIndex:clone(record.originalCandidatePacket.schemaReferenceIndex),
++    intentDraft:found(s.world.intentDrafts,record.installedIntentDraftId),
++    commandDefinition:found(s.world.commandDefinitions,record.installedCommandDefinitionId),
++    receipt:found(s.world.receipts,record.receiptId),archive:found(s.world.archives,record.archiveId),
++    snapshot:found(s.world.snapshots,record.snapshotId),outbox:found(s.world.outbox,record.installedEventId),
++    inspection:clone(s.world.inspection),normalizedInputCreated:true,resultSetSubmitted:true};
++  return {status:'completed',key,record:clone(record),installed,physicalObservationSync:s.sync?.status??'pending',
+     qualityWorldRevision:s.world.revision,normalizedInputCreated:true,resultSetSubmitted:true,boundary};}
+ 
+ /** A true single quality-world installation. The physical Root observation is

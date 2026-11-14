@@ -15,7 +15,7 @@ export default function PayrollReportDefinitionMaterialEditor({sourceFrame,busy,
  const change=(kind,key,value)=>setEditing(old=>({...old,value:{...old.value,[kind]:{...old.value[kind],nativeRequest:{...old.value[kind].nativeRequest,...(key==='name'?{payload:{...old.value[kind].nativeRequest.payload,name:value}}:{[key]:value})}}}}));
  const apply=()=>{try{decode('dataset.createDraft',editing.value.datasetInput.nativeRequest);decode('template.createDraft',editing.value.templateInput.nativeRequest);onReplace(editing.head,editing.value);setEditing(null);setError('');}catch(e){setError(e.message);}};
  return <section aria-label="候选声明核对与修改"><h3>先核对本次声明材料</h3><p>可修改名称、业务日期和办理原因；版本与引用保持原声明。采用修改会使已有准备失效，已保存原件保持原文。</p>
-  <p>当前声明样例仅用于本地内容关系演练，参数与查询尚未接合完整报表合同。来源版本、政策签发与实际登记仍由对应维护岗交付。</p>
+  <p>当前声明用于核对内容关系，参数与查询尚未接合完整报表合同。来源版本、政策签发与实际登记仍由对应维护岗交付。</p>
   <button disabled={busy||!available} onClick={load}>{editing?'重新读取当前声明':'读取当前声明材料'}</button>
   {!available&&<p role="status">声明全文读取未获准。请先核对当前读取职责。</p>}
   {editing&&!current&&<p role="status">材料来源或读取职责已变化。先重新读取，再核对修改。</p>}

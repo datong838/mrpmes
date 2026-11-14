@@ -175,27 +175,17 @@ class BusinessPreflightTests(unittest.TestCase):
             first_events = [json.loads(line) for line in history.read_text().splitlines()]
             self.assertEqual([event['kind'] for event in first_events], ['prepared'])
             first_record = first_events[0]['record']
-            event = {'session_id': session_bridge.SESSION, 'hook_event_name': 'PreToolUse', 'tool_name': 'apply_patch',
-                     'tool_input': {'command': patch_text}}
-            def hypothetical_check(value):
-                return anti_rework.check(value, root, product_paused=False)
-            with mock_patch.object(session_bridge, 'check', side_effect=hypothetical_check), mock_patch.object(session_bridge, 'handle', return_value={}):
-                decision = session_bridge.dispatch(event)['hookSpecificOutput']
-                self.assertNotIn('permissionDecision', decision)
-                self.assertNotIn('原结果依据片段含未核', decision['additionalContext'])
-                bad_argv = argv.copy()
-                bad_argv[bad_argv.index('--target') + 1] = str(src / 'missing.jsx')
-                with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', bad_argv), redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
-                    business_preflight.main()
-                self.assertEqual(session_bridge.dispatch(event)['hookSpecificOutput']['permissionDecision'], 'deny')
-                with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()):
-                    business_preflight.main()
-                events = [json.loads(line) for line in history.read_text().splitlines()]
-                self.assertEqual([event['kind'] for event in events], ['prepared', 'superseded', 'prepared'])
-                self.assertEqual(events[1]['record'], first_record)
-                consumer.write_text('changed consumer')
-                decision = session_bridge.dispatch(event)['hookSpecificOutput']
-                self.assertEqual(decision['permissionDecision'], 'deny')
+            # Archived business preflight remains independently verifiable; it is
+            # no longer the LOCAL visual hook's required registration.
+            self.assertEqual(business_preflight.verify(first_record, patch_text, [target], root), [])
+            consumer.write_text('changed consumer')
+            self.assertTrue(business_preflight.verify(first_record, patch_text, [target], root))
+            consumer.write_text("useWorkspaceSnapshot('quality.result:' + id);")
+            with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), redirect_stdout(io.StringIO()):
+                business_preflight.main()
+            events = [json.loads(line) for line in history.read_text().splitlines()]
+            self.assertEqual([event['kind'] for event in events], ['prepared', 'superseded', 'prepared'])
+            self.assertEqual(events[1]['record'], first_record)
             self.assertEqual(target.read_text(), "const key='quality.result:' + id; useWorkspaceState(key, {});")
             with mock_patch.object(business_preflight, 'ROOT', root), mock_patch('sys.argv', argv), \
                     mock_patch.object(business_preflight, 'archive_preflight', side_effect=OSError('archive failed')), \

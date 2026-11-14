@@ -95,7 +95,7 @@ export const actions = [
     "av": "AV458-44f214bc796f22d83731",
     "group": "plans",
     "coverage": "代表单行任务交互（第三段计划）；非全来源/全部复杂来历/真实许可",
-    "remaining": "独立角色演示；真实自然人/IAM/批准绑定待接"
+    "remaining": "独立角色核对；真实自然人/IAM/批准绑定待接"
   },
   {
     "code": "fundPlan.publish",
