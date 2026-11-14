@@ -13,7 +13,7 @@ const messages = {
   unreleased: ['尚无已确认发布的生产单', '已保存来源草稿不代表已发布。先核本稿独立批准和原发布回执。'],
   incomplete: ['原发布结果与来源明细尚未核齐', '原回执、生产单或逐行来源未能准确对应。请交计划责任岗核清原件，不用其他工单补齐。'],
 };
-const unitName = unit => unit === 'DEMO-PLN01-UOM-PIECE' ? '支' : `原单位 ${unit}`;
+const unitName = unit => unit === 'DEMO-PLN01-UOM-PIECE' ? '支' : unit === 'DEMO-PLN01-UOM-KG' ? '千克' : '原单位记录';
 function IntakeAiExampleChoice(){
  const [choice,setChoice]=useState(null);
  return <div className="intake-ai-choice"><strong>样例中的人工选择</strong><p>以下选择只改变样例显示，不采纳建议、不修改当前生产单，也不代表已排程。</p><div role="group" aria-label="排程接收样例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交计划岗核对</button></div><p role="status">{choice==='reference'?'样例选择：仅作参考。':choice==='followup'?'样例选择：交计划岗核对。':'样例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际排程仍按原入口办理。</small></div>;
