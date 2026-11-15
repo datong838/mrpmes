@@ -1,6 +1,6 @@
 import React, {useEffect,useRef,useState} from 'react';
 import './mesAssistantChat.css';
-import {Chats, UserCircle, Stack, UsersThree} from '@phosphor-icons/react';
+import {Chats, UserCircle, Stack, UsersThree, Paperclip, Image as ImageIcon, PaperPlaneTilt} from '@phosphor-icons/react';
 import {useWorkspaceState,useWorkspaceNavigationState,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
 import {reminderThemes} from './reminderThemes';
 
@@ -20,6 +20,7 @@ const groups = {
 };
 
 const secondBatchPlannedTons = 8;
+const kindCount=(previous,group)=>(previous[group]||[]).length;
 
 function readRequestedTons(text) {
   const quantities = [...text.matchAll(/(-?\d+(?:\.\d+)?)\s*吨/g)];
@@ -120,13 +121,22 @@ export default function MesAssistantChat({route=''}) {
   },[open]);
   // 切群 / 切侧栏视图后回到底部，避免换群停在上一群滚动位置。
   useEffect(()=>{if(open&&messagesArea.current) messagesArea.current.scrollTop=messagesArea.current.scrollHeight;},[group,sideView]);
+  const [attachments,setAttachments]=useWorkspaceState('mes-chat-attachments',{});
+  const pickFiles=(kind,files)=>{
+    if(!files||!files.length)return;
+    const picked=[...files];
+    const room=remaining=>Math.max(0,4-kindCount({...attachments},group)-((attachments[group]||[]).length));
+    setAttachments(previous=>({...previous,[group]:[...(previous[group]||[]),...picked.slice(0,Math.max(0,4-(previous[group]||[]).length))]}));
+  };
+  const attachInput=useRef(null);
   const send=()=>{
     const value=text.trim();
-    if(!value)return;
+    const pending=(attachments[group]||[]);
+    if(!value&&!pending.length)return;
     const stamp=Date.now();
     const isAssistant=value.includes('@MES助理');
     const isColleague=groups[group].members.split('、').some(member=>member!=='我'&&member!=='MES 助理'&&value.includes(`@${member.replace(/\s/g,'')}`));
-    const own={id:`${stamp}-own`,sender:'我',text:value,kind:isAssistant?'request':isColleague?'mention':'person'};
+    const own={id:`${stamp}-own`,sender:'我',text:value||'（附件）',kind:isAssistant?'request':isColleague?'mention':'person',files:pending};
     const refund=group==='finance'&&/^@MES助理\s*退款了吗[？?。！!]*$/.test(value);
     const orderDelivery=group==='sales'&&/订单.*(交付|发货)/.test(value)&&String(route).replace(/^#/,'')==='order-journey';
     const qualityStatus=group==='quality'&&/(来料|批次|检验).*(情况|结果|进度|怎样|如何)/.test(value)&&String(route).replace(/^#/,'')==='quality-journey';
@@ -142,6 +152,7 @@ export default function MesAssistantChat({route=''}) {
     const response=isAssistant ? {id:`${stamp}-reply`,sender:'MES助理',kind:'assistant',refund,orderDelivery,qualityStatus,purchaseDelivery,warehouseDelivery,taskCard,requestedTons,text:deliveryIssue|| (taskCard?`已理解请求：${taskCards[taskCard].title}。按「理解 → 查清 → 办理 → 协同 → 写回」生成办理任务卡（草稿），不直接产生业务记录。`:refund?'退款状态待核：当前资料不足以确认是否退款。':orderDelivery?'订单 XS-2026-018 共 20 吨：第一批 12 吨已发出，第二批 8 吨待安排。':qualityStatus?'合成收货批次 SH-2026-FOLLOW-01 的检验结果显示不合格，隔离和质量处置仍待核对。':purchaseDelivery?'采购单 CG-2026-027 共 500 千克，首批 300 千克已到货，后续 200 千克待到货。':warehouseDelivery?'成品批次 FG-2026-031 页面显示发货记录 60 支，运输与签收情况待查看。':`当前${groups[group].context}不足，暂无法分析这个问题。请核对对应业务资料。`)} : null;
     setMessages(previous=>({...previous,[group]:response?[...previous[group],own,response]:[...previous[group],own]}));
     setText('');
+    setAttachments(previous=>({...previous,[group]:[]}));
   };
   const visibleGroups=joinedGroups.filter(([id])=>domain==='all'||id===domain);
   const memberOptions=[['overview','协作群总览'],['finance','结算会计'],['engineering','产品工程师']];
@@ -198,12 +209,21 @@ export default function MesAssistantChat({route=''}) {
         <div className="mes-chat-main">
           {outsideGroup&&<p className="mes-chat-notice" role="status">当前身份未加入提醒所属的协作群。</p>}
           <div className="mes-chat-context-line" title={groups[group].context}><span>所属领域</span>{groups[group].context}<small>本地合成资料 · 各工作区资料请分别核对</small></div>
-          <div ref={messagesArea} className="mes-chat-messages" role="log" aria-label="群聊消息" aria-live="polite">{messages[group].map(message=><article className={`mes-chat-message ${message.sender==='我'?'is-own':''}`} key={message.id}><span className="mes-chat-avatar" aria-hidden="true">{message.sender==='MES助理'?'MES':message.sender.slice(0,1)}</span><div><small>{message.sender}{message.kind==='mention'?' · 提及同事，未实际发送':message.kind==='request'?' · 助理分析':''}</small><div className="mes-chat-bubble"><p>{message.text}</p>{message.theme&&reminderThemes[message.theme]&&<div className="mes-chat-theme"><ul>{reminderThemes[message.theme].points.map(point=><li key={point}>{point}</li>)}</ul><a href={reminderThemes[message.theme].anchor}>完整规则见 {reminderThemes[message.theme].anchor} 页面 →</a></div>}{message.refund&&<div className="mes-chat-task"><strong>退款核对任务 · 本地查看</strong><ol><li>已接收：核对订单退款情况</li><li>分析：当前对话缺少退款单和实际收款记录</li><li>结果待核：无法判断是否退款</li></ol><p>下一步：请财务在收付款工作区选择退款单和原收款记录核对。</p></div>}{message.orderDelivery&&<div className="mes-chat-task"><strong>订单交付跟进</strong><p>下一步：仓储核对第二批发货安排，销售跟进客户交期；实际签收情况待核对。</p><a href="#order-batch-review-demo">查看分批交付资料 →</a></div>}{message.qualityStatus&&<div className="mes-chat-task"><strong>来料质量跟进</strong><p>下一步：仓储核对隔离情况，质量负责人查看处置；处置和库存状态仍待确认。</p><a href="#quality-journey">查看来料质量跟进 →</a></div>}{message.purchaseDelivery&&<div className="mes-chat-task"><strong>分批到货跟进</strong><p>下一步：采购向供应商确认后续到货时间，仓储核对已到货数量。</p><a href="#purchase-delivery-demo">查看分批催交 →</a></div>}{message.warehouseDelivery&&<div className="mes-chat-task"><strong>发货与运输跟进</strong><p>下一步：发货员核对发货单，物流调度查看运输和签收资料。</p><a href="#transport-handoff-demo">查看运输交接 →</a></div>}{message.taskCard&&(()=>{const card=taskCards[message.taskCard];const confirmed=confirmedTasks.find(task=>task.id===message.id);return <div className={`mes-chat-taskcard${confirmed?' is-confirmed':''}`}><header><strong>办理任务 · {card.title}</strong><span className="task-state">{confirmed?'已转待办 · 待责任岗办理':'草稿待确认'}</span></header><div className="task-knowledge">知识依据：<a href="#knowledge-journey">{card.knowledge}</a></div><ol className="task-plan">{card.plan.map(step=><li key={step}>{step}</li>)}</ol><div className="task-draft"><strong>草稿预览</strong><p>{typeof card.draft==='function'?card.draft(message.requestedTons):card.draft}</p></div><footer><button type="button" className="task-confirm" onClick={()=>confirmTask(message,card)}>确认转待办</button>{confirmed&&<span className="task-confirm-done">已转待办</span>}<small>{card.evidence}</small><a className="task-workbench-link" href="#workbench" onClick={navigateWithState?event=>navigateWithState(event,'#workbench'):undefined}>去我的工作查看待办 →</a></footer></div>})()}{message.deliveryIssue&&<div className="mes-chat-task"><strong>数量核对提示</strong><p>{message.deliveryIssue}</p></div>}</div></div></article>)}</div>
+          <div ref={messagesArea} className="mes-chat-messages" role="log" aria-label="群聊消息" aria-live="polite">{messages[group].map(message=><article className={`mes-chat-message ${message.sender==='我'?'is-own':''}`} key={message.id}><span className="mes-chat-avatar" aria-hidden="true">{message.sender==='MES助理'?'MES':message.sender.slice(0,1)}</span><div><small>{message.sender}{message.kind==='mention'?' · 提及同事，未实际发送':message.kind==='request'?' · 助理分析':''}</small><div className="mes-chat-bubble"><p>{message.text}</p>{(message.files||[]).length>0&&<div className="mes-chat-bubble-files">{message.files.map((file,index)=><span className="mes-chat-attachment-chip" key={`${message.id}-${index}`}>{String(file.type||'').startsWith('image/')?<ImageIcon size={14}/>:<Paperclip size={14}/>}{file.name}</span>)}</div>}{message.theme&&reminderThemes[message.theme]&&<div className="mes-chat-theme"><ul>{reminderThemes[message.theme].points.map(point=><li key={point}>{point}</li>)}</ul><a href={reminderThemes[message.theme].anchor}>完整规则见 {reminderThemes[message.theme].anchor} 页面 →</a></div>}{message.refund&&<div className="mes-chat-task"><strong>退款核对任务 · 本地查看</strong><ol><li>已接收：核对订单退款情况</li><li>分析：当前对话缺少退款单和实际收款记录</li><li>结果待核：无法判断是否退款</li></ol><p>下一步：请财务在收付款工作区选择退款单和原收款记录核对。</p></div>}{message.orderDelivery&&<div className="mes-chat-task"><strong>订单交付跟进</strong><p>下一步：仓储核对第二批发货安排，销售跟进客户交期；实际签收情况待核对。</p><a href="#order-batch-review-demo">查看分批交付资料 →</a></div>}{message.qualityStatus&&<div className="mes-chat-task"><strong>来料质量跟进</strong><p>下一步：仓储核对隔离情况，质量负责人查看处置；处置和库存状态仍待确认。</p><a href="#quality-journey">查看来料质量跟进 →</a></div>}{message.purchaseDelivery&&<div className="mes-chat-task"><strong>分批到货跟进</strong><p>下一步：采购向供应商确认后续到货时间，仓储核对已到货数量。</p><a href="#purchase-delivery-demo">查看分批催交 →</a></div>}{message.warehouseDelivery&&<div className="mes-chat-task"><strong>发货与运输跟进</strong><p>下一步：发货员核对发货单，物流调度查看运输和签收资料。</p><a href="#transport-handoff-demo">查看运输交接 →</a></div>}{message.taskCard&&(()=>{const card=taskCards[message.taskCard];const confirmed=confirmedTasks.find(task=>task.id===message.id);return <div className={`mes-chat-taskcard${confirmed?' is-confirmed':''}`}><header><strong>办理任务 · {card.title}</strong><span className="task-state">{confirmed?'已转待办 · 待责任岗办理':'草稿待确认'}</span></header><div className="task-knowledge">知识依据：<a href="#knowledge-journey">{card.knowledge}</a></div><ol className="task-plan">{card.plan.map(step=><li key={step}>{step}</li>)}</ol><div className="task-draft"><strong>草稿预览</strong><p>{typeof card.draft==='function'?card.draft(message.requestedTons):card.draft}</p></div><footer><button type="button" className="task-confirm" onClick={()=>confirmTask(message,card)}>确认转待办</button>{confirmed&&<span className="task-confirm-done">已转待办</span>}<small>{card.evidence}</small><a className="task-workbench-link" href="#workbench" onClick={navigateWithState?event=>navigateWithState(event,'#workbench'):undefined}>去我的工作查看待办 →</a></footer></div>})()}{message.deliveryIssue&&<div className="mes-chat-task"><strong>数量核对提示</strong><p>{message.deliveryIssue}</p></div>}</div></div></article>)}</div>
           <div className="mes-chat-compose">
             {mentionOpen&&<div className="mes-chat-mention" role="group" aria-label="选择当前群成员">{mentionMembers.map(member=><button key={member} type="button" onClick={()=>insertMention(member)}>{member}</button>)}{mentionMembers.length===0&&<p role="status">当前群没有匹配的成员</p>}</div>}
             <div className="mes-chat-compose-label"><label htmlFor="mes-chat-input">输入消息</label><span className="mes-chat-compose-chips"><button type="button" onClick={()=>{setText(previous=>/@\S*$/.test(previous)?previous:`${previous}${previous&&!/\s$/.test(previous)?' ':''}@`);setMentionOpen(true);document.getElementById('mes-chat-input')?.focus();}} title="输入 @ 提及成员或 MES 助理">@ 成员</button><button type="button" onClick={()=>setText(group==='finance'?'@MES助理 退款了吗？':group==='engineering'?'@MES助理 图纸版本是什么？':'@MES助理 ')} title="一键 @MES 助理提问">@MES助理</button></span></div>
             <textarea id="mes-chat-input" rows="3" value={text} onChange={event=>{const value=event.target.value;setText(value);setMentionOpen(/@[^\s@]*$/.test(value));}} onKeyDown={event=>{if(event.key==='Escape'&&mentionOpen){event.stopPropagation();setMentionOpen(false);}else if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();if(mentionOpen){if(mentionMembers.length)insertMention(mentionMembers[0]);}else send();}}} placeholder="输入消息，或 @MES助理 提问"/>
-            <div className="mes-chat-actions"><small>Enter 发送 · Shift + Enter 换行 · 本地查看</small><button type="button" disabled={!text.trim()} onClick={send}>发送</button></div>
+            {(attachments[group]||[]).length>0&&<div className="mes-chat-attachment-row">{attachments[group].map((file,index)=><span className="mes-chat-attachment-chip" key={`${file.name}-${index}`}>{String(file.type||'').startsWith('image/')?<ImageIcon size={14}/>:<Paperclip size={14}/>}{file.name}<button type="button" aria-label={`移除 ${file.name}`} onClick={()=>setAttachments(previous=>({...previous,[group]:previous[group].filter((_,i)=>i!==index)}))}>×</button></span>)}</div>}
+            <div className="mes-chat-actions">
+              <span className="mes-chat-tool-icons">
+                <input ref={attachInput} id="mes-chat-attachment-input" type="file" multiple className="mes-chat-file-input" onChange={event=>pickFiles('file',event.target.files)}/>
+                <button type="button" title="发送文件" aria-label="发送文件" onClick={()=>attachInput.current?.click()}><Paperclip size={17}/></button>
+                <button type="button" title="发送图片" aria-label="发送图片" onClick={()=>{const input=document.getElementById('mes-chat-image-input');input?.click();}}><ImageIcon size={17}/></button>
+                <input id="mes-chat-image-input" type="file" accept="image/*" multiple className="mes-chat-file-input" onChange={event=>{pickFiles('image',event.target.files);event.target.value='';}}/>
+              </span>
+              <button type="button" className="mes-chat-send" disabled={!text.trim()&&!(attachments[group]||[]).length} onClick={send} title="发送（Enter）" aria-label="发送"><PaperPlaneTilt size={17} weight="fill"/></button>
+            </div>
           </div>
         </div>
       </div>
