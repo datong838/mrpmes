@@ -1,5 +1,6 @@
 import React, {useEffect,useRef,useState} from 'react';
 import './mesAssistantChat.css';
+import {Chats, UserCircle, Stack, UsersThree} from '@phosphor-icons/react';
 import {useWorkspaceState,useWorkspaceNavigationState,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
 import {reminderThemes} from './reminderThemes';
 
@@ -31,11 +32,11 @@ const taskCards={
   drawing:{title:'图纸升版申请',knowledge:'KB-D02 · 工程包发布与修订边界 · v1 已批准',anchor:'#drawing-spec-demo',plan:['查清：核对铝型材 A-01 的图纸 A-01-03 第 3 版','草稿：预填升版申请（变更段：壁厚公差）','缺项：变更原因未填写'],draft:'升版申请 SG-2026-0xx · A-01-03 第 3 版 → 拟修订第 4 版 · 待变更原因',evidence:'依据：知识库 KB-D02（工程包发布与修订边界 v1）与图纸规格页；升版草稿为本地合成预览，变更原因与正式发布待人工确认。'},
 };
 
-// 侧栏功能列：竖排窄列，点击切换右侧列表内容；再次点击当前项回到群列表。
+// 侧栏功能列：图标 + 悬浮提示（title），不再竖排文字占宽度。
 const sideFunctions=[
-  {id:'identity',label:'身份',title:'查看身份（协作群总览 / 具体岗位）'},
-  {id:'domain',label:'领域',title:'按业务领域筛选群'},
-  {id:'members',label:'成员',title:'查看当前群成员'},
+  {id:'identity',label:'查看身份（协作群总览 / 具体岗位）',Icon:UserCircle},
+  {id:'domain',label:'按业务领域筛选群',Icon:Stack},
+  {id:'members',label:'查看当前群成员',Icon:UsersThree},
 ];
 
 export default function MesAssistantChat({route=''}) {
@@ -151,8 +152,8 @@ export default function MesAssistantChat({route=''}) {
       <div className="mes-chat-body">
         <div className="mes-chat-side">
           <nav className="mes-chat-side-fn" aria-label="面板功能">
-            <button type="button" className={sideView==='groups'?'is-on':''} aria-pressed={sideView==='groups'} onClick={()=>setSideView('groups')} title="我加入的群"><span aria-hidden="true">群</span></button>
-            {sideFunctions.map(fn=><button type="button" key={fn.id} className={sideView===fn.id?'is-on':''} aria-pressed={sideView===fn.id} onClick={()=>setSideView(sideView===fn.id?'groups':fn.id)} title={fn.title}><span aria-hidden="true">{fn.label}</span></button>)}
+            <button type="button" className={sideView==='groups'?'is-on':''} aria-pressed={sideView==='groups'} aria-label="我加入的群" title="我加入的群" onClick={()=>setSideView('groups')}><Chats size={18} weight={sideView==='groups'?'fill':'regular'}/></button>
+            {sideFunctions.map(fn=><button type="button" key={fn.id} className={sideView===fn.id?'is-on':''} aria-pressed={sideView===fn.id} aria-label={fn.label} title={fn.label} onClick={()=>setSideView(sideView===fn.id?'groups':fn.id)}><fn.Icon size={18} weight={sideView===fn.id?'fill':'regular'}/></button>)}
           </nav>
           <div className="mes-chat-side-list" role="listbox" aria-label="群与联系人">
             {sideView==='groups'&&<>
