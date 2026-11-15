@@ -33,7 +33,7 @@ function ImpcTodo({state,onPick,currentId}){
 }
 function ImpcExceptions(){
  return <section className="surface improve-panel improve-exceptions" aria-label="例外与结果"><h2>例外与结果</h2><p className="improve-muted">以下情形各自独立判定，不能用前一步的结果替代。</p><ul className="improve-exception-list">
-  <li className="improve-exception is-danger"><strong>措施完成 ≠ 独立验证</strong><p>申报完成只表示本岗已记录实际结果，不写原域状态，也不等于通过独立验证。</p></li>
+  <li className="improve-exception is-danger"><strong>措施完成 ≠ 独立验证</strong><p>申报完成只表示本岗已记录实际结果，不写原域状态，也不等于通过独立验证。</p><button className="ui-assist-hint" type="button" onClick={()=>{window.dispatchEvent(new CustomEvent('mes-chat-open',{detail:{theme:'measure-done-not-verified'}}));}}>？助手提示</button></li>
   <li className="improve-exception is-warn"><strong>汇总不越权</strong><p>缺项率、样本分母与其它指标按原范围比较，不合并成一个跨域“总改进率”，也不外推到企业全集。</p></li>
   <li className="improve-exception is-warn"><strong>关闭 ≠ 成功</strong><p>取消或重开保留原未完义务与原事实；关闭只关闭本改进事项，不代表库存、运费或付款已完成。</p></li>
   <li className="improve-exception is-info"><strong>缺项不补零</strong><p>缺少后期分母或范围不可比时，如实记为不可比或不完整，不补零、不算收益，也不能据此完整送验。</p></li>

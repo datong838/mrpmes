@@ -170,6 +170,7 @@ function QuoteTable(){
     </table></div>
     {rows.length===0&&<p className="qj-empty">报价行项目为空。<button type="button" onClick={add}>新增行</button>后开始编制。</p>}
     <p className="qj-hint">改期 ≠ 改价（交期变更不动单价） · 未税与含税不可混算 · 价格待定保留空白，不写成 0 · 检测服务按「项」计，不折算支数</p>
+    <button className="ui-assist-hint" type="button" onClick={()=>{window.dispatchEvent(new CustomEvent('mes-chat-open',{detail:{theme:'reschedule-not-reprice'}}));}}>？助手提示</button>
     <footer className="qj-actions">
       <button type="button" onClick={add}>新增行</button>
       <button type="button" onClick={()=>setSaved(true)}>{saved?'草稿已保存':'保存草稿'}</button>
