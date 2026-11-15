@@ -15,7 +15,7 @@ export function readExecutionLifecycle(start,s){
   if(s.scenario==='inactive'){f.employee.state='inactive';f.employee.qualification='expired';}
   if(s.scenario==='quality')f.qualityPurpose.state='held';
   if(s.scenario==='period')f.period.state='closed';
-  if(s.scenario==='otherHold')f.predicates.otherHolds.push({resourceId:f.employee.resourceId,id:'DEMO-PLN05-OTHER-HOLD',active:true});
+  if(s.scenario==='otherHold')f.predicates.otherHolds.push({resourceId:f.employee.resourceId,id:'PLN05-OTHER-HOLD',active:true});
   if(s.scenario==='incomplete')f.predicates.otherHoldsComplete=false;
   if(s.scenario==='evidence')event.evidence.complete=false;
   if(s.scenario==='clearEvidence'&&event.clearEvidence)event.clearEvidence.complete=false;
@@ -82,7 +82,7 @@ export function executionLifecycleReducer(s,a){
  if(a.type==='READ')return read.status==='ready'?{...s,read:{frame:lifecycleFrame(a.start,s),source:clone(read.source)},ack:false,error:''}:fail(read.issues?.join(' ')||'原件未齐。');
  if(a.type!=='COMMIT')return s;
  if(read.status!=='ready'||!s.read||s.read.frame!==lifecycleFrame(a.start,s)||!same(s.read.source,read.source)||!s.ack||!s.reason.trim()||s.reason.length>2000)return fail(read.issues?.join(' ')||'本次范围、原版本、权限或说明已变化，请重核完整原件并确认。');
- const src=read.source,c=clone(src.current),e=src.event,key='DEMO-PLN05-'+c.execution.id+'-'+s.eventKey,beforeDigest=digest(read.current),ref=x=>({id:x.id,expectedVersion:x.version}),base={policyRevisionId:src.policy.phaseRevisionId,evidenceRevisionId:e.evidence.id};let payload,result,effects={};
+ const src=read.source,c=clone(src.current),e=src.event,key='PLN05-'+c.execution.id+'-'+s.eventKey,beforeDigest=digest(read.current),ref=x=>({id:x.id,expectedVersion:x.version}),base={policyRevisionId:src.policy.phaseRevisionId,evidenceRevisionId:e.evidence.id};let payload,result,effects={};
  if(e.kind==='phase'){
   payload={executionRef:ref(c.execution),currentPhaseId:c.phase.id,phaseKind:e.phaseKind,occurredAt:e.occurredAt,continueHolds:src.continued.map(h=>({holdRef:ref(h),mode:h.mode,purpose:e.phaseKind,assignmentResourceIds:clone(h.assignmentResourceIds)})),clearHolds:src.cleared.map(h=>({holdRef:ref(h),evidenceRevisionId:e.clearEvidence.id})),acquireAssignmentResourceIds:src.acquired.map(r=>r.id),actualStates:c.resourceStates.map(r=>({resourceId:r.resourceId,actualStateRef:ref(r)})),...base};
   const old=c.phase,newPhase={id:key+'-PHASE',executionId:c.execution.id,kind:e.phaseKind,number:inc(old.number),startedAt:e.occurredAt,previousPhaseId:old.id};c.phaseEnds.push({id:key+'-PHASE-END',phaseId:old.id,executionId:c.execution.id,endKind:'transition',endedAt:e.occurredAt,nextPhaseId:newPhase.id});c.phase=newPhase;c.phases.push(clone(newPhase));c.execution.version=inc(c.execution.version);c.execution.currentPhaseId=newPhase.id;

@@ -1,29 +1,39 @@
-import React, { useState } from 'react';
-import BatchBranchBlock from '../orderJourney/orderBatchBranch';
+import React from 'react';
+import {useWorkspaceState} from '../../shared/WorkspaceSession';
+import '../orderJourney/orderJourney.css';
 import './orderSecondDelivery.css';
-function OsdTable(){
-  const [sel,setSel]=React.useState('short'),[q,setQ]=React.useState('');
-  const tone={short:'warning',delay:'warning',diff:'danger',cancel:'info'};
-  const data=[
-    {id:'short',no:'XS-2026-018-B1',label:'① 首批少交',plan:'计划 12 吨 / 实交 9 吨',due:'2026-11-18',status:'少交 3 吨 · 待补交',action:'确认实交 9 吨；尾批排 11 吨；按实交结算',owner:'销售跟单 → 仓储发货'},
-    {id:'delay',no:'XS-2026-018-B2',label:'② 尾批延期',plan:'计划 8 吨 / 实交 0 吨',due:'2026-12-05（原 11-28）',status:'客户改期 · 待确认',action:'登记改期；重排 12-05；保留原价',owner:'销售跟单 → 生产计划'},
-    {id:'diff',no:'XS-2026-018-B2-R',label:'③ 分批差异待核',plan:'计划 8 吨 / 实收 7.6 吨',due:'2026-11-28',status:'短少 0.4 吨 · 待核',action:'暂缓结算；封存磅单；发起差异核对',owner:'仓储收货 → 质量／财务'},
-    {id:'cancel',no:'XS-2026-018-B3',label:'④ 客户取消剩余批',plan:'计划 8 吨 / 实交 0 吨',due:'—',status:'余量待关闭 · 待回执',action:'关闭余量；转库存或转他单；出具回执',owner:'销售跟单 → 计划／仓储'},
-  ];
-  const rows=data.filter(r=>!q.trim()||`${r.no}${r.label}${r.owner}${r.action}`.includes(q.trim())),cur=data.find(r=>r.id===sel)||data[0];
+
+const checks = [
+  {id:'date',title:'客户交期',owner:'销售跟单',state:'待客户确认',detail:'原定 11 月 28 日，拟改为 12 月 5 日。',href:'#order-delivery-change-draft-demo'},
+  {id:'inventory',title:'库存与拣配',owner:'仓储发货',state:'待核对',detail:'核对第二批 8 吨的可用库存与拣配安排。',href:'#shipping-pick-demo'},
+  {id:'quality',title:'检验与放行资料',owner:'质量负责人',state:'待核对',detail:'按实际出库批次核对检验记录及放行状态。',href:'#quality-journey'},
+];
+
+export default function OrderSecondDelivery(){
+  const [checked,setChecked]=useWorkspaceState('second-delivery-reviewed',{});
+  const count=checks.filter(item=>checked[item.id]).length;
   return <main className="qj-page">
-    <header className="qj-page-head"><div><p>销售订单 / 二次交付</p><h1>二次交付 · 批次明细</h1><span className="qj-badge" data-tone="warning">订单 XS-2026-018 · 4 条异常分支 · 共 20 吨</span></div><a className="qj-btn" href="#order-journey">返回订单跟进</a></header>
-    <dl className="qj-fieldgrid qj-docmeta"><div><dt>订单号</dt><dd>XS-2026-018</dd></div><div><dt>客户</dt><dd>华辰制造</dd></div><div><dt>产品 / 总量</dt><dd>铝型材 A-01 · 20 吨</dd></div><div><dt>交付进度</dt><dd>12 吨已发 / 8 吨待安排</dd></div></dl>
-    <div className="qj-filter"><label>批次号／责任岗<input value={q} onChange={e=>setQ(e.target.value)} placeholder="输入批次号或岗位"/></label><button type="button" onClick={()=>setQ('')}>重置</button></div>
-    <div className="qj-titlebar"><h2>批次明细表</h2><span>共 {rows.length} 条 · 点选行查看办理详情</span></div>
-    <div className="qj-table-wrap"><table className="qj-table"><thead><tr><th>批次号</th><th>计划 / 实交数量</th><th>交期</th><th>状态</th><th>允许动作</th><th>下一步责任岗</th><th>操作</th></tr></thead>
-      <tbody>{rows.map(r=><tr key={r.id} data-selected={cur.id===r.id}><td data-label="批次号"><strong>{r.no}</strong><small>{r.label}</small></td><td data-label="计划 / 实交数量">{r.plan}</td><td data-label="交期">{r.due}</td><td data-label="状态"><span className="qj-badge" data-tone={tone[r.id]}>{r.status}</span></td><td data-label="允许动作">{r.action}</td><td data-label="下一步责任岗">{r.owner}</td><td data-label="操作"><button type="button" className="qj-link" onClick={()=>setSel(r.id)}>查看 →</button></td></tr>)}</tbody>
-      <tfoot><tr><td colSpan="4">合计</td><td colSpan="3">计划 20 吨 · 已交 12 吨</td></tr></tfoot></table></div>
-    {rows.length===0&&<p className="qj-empty">当前条件下没有批次。<button type="button" onClick={()=>setQ('')}>清除条件</button>后查看全部 {data.length} 条。</p>}
-    <p className="qj-hint">分批 ≠ 拆单 · 已交付 ≠ 已收款 · 改期 ≠ 改价 · 暂收 ≠ 已入库（差异待核前不更新库存用途）</p>
-    <section className="qj-panel" aria-live="polite"><div className="qj-detail-head"><div><span className="qj-docno">{cur.no}</span><h2>{cur.label}</h2></div><span className="qj-badge" data-tone={tone[cur.id]}>{cur.status}</span></div>
-      <dl className="qj-fieldgrid"><div><dt>计划 / 实交数量</dt><dd>{cur.plan}</dd></div><div><dt>交期</dt><dd>{cur.due}</dd></div><div><dt>允许动作</dt><dd>{cur.action}</dd></div><div><dt>下一步责任岗</dt><dd>{cur.owner}</dd></div><div><dt>关联订单</dt><dd>XS-2026-018</dd></div><div><dt>单据状态</dt><dd>待责任岗办理</dd></div></dl>
-      <footer className="qj-actions"><button type="button">保存草稿</button><button type="button">提交办理</button><button type="button">退回上一岗</button><button type="button">预览回执</button><button type="button" className="qj-primary">进入发货工作区 →</button></footer></section>
+    <header className="qj-page-head">
+      <div><p>销售订单 / 发货准备</p><h1>第二批交付准备</h1><span className="qj-badge" data-tone="warning">待安排发货</span></div>
+      <a className="qj-btn" href="#order-journey">返回订单跟进</a>
+    </header>
+    <dl className="qj-fieldgrid qj-docmeta">
+      <div><dt>订单与批次</dt><dd>XS-2026-018-B2</dd></div>
+      <div><dt>客户</dt><dd>华辰制造</dd></div>
+      <div><dt>计划发货</dt><dd>铝型材 A-01 · 8 吨</dd></div>
+      <div><dt>发货状态</dt><dd>待安排</dd></div>
+    </dl>
+    <section className="qj-panel" aria-label="第二批发货准备事项">
+      <div className="qj-titlebar"><h2>发货前核对</h2><span role="status">已查看 {count} / {checks.length} 项</span></div>
+      <p>勾选表示本次已查看资料。各项办理状态由责任岗位确认。</p>
+      <ul className="osd-readiness">{checks.map(item=><li key={item.id}>
+        <div><strong>{item.title}</strong><p>{item.owner} · {item.state}</p><p>{item.detail}</p></div>
+        <div><label><input type="checkbox" checked={Boolean(checked[item.id])} onChange={event=>{
+          const value=event.target.checked;
+          setChecked(previous=>({...previous,[item.id]:value}));
+        }}/> 已查看{item.title}</label><a className="qj-btn" href={item.href}>查看{item.title}样例</a></div>
+      </li>)}</ul>
+      <a className="qj-btn" href="#order-handoff-demo">返回分批交接</a>
+    </section>
   </main>;
 }
-export default function OrderSecondDelivery({onBack}){return <OsdTable/>;}

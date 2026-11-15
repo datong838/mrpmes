@@ -22,7 +22,7 @@ export function collectProductionInputs(intake,s,ledger,issueLedger,executionLed
  if(s.scenario==='unknown')f.material.quantity=null;
  if(s.scenario==='short'){f.material.otherReserved='200';f.material.reservationPredicate.rows[0].quantity='200';}
  if(s.scenario==='quality')f.material.quality.state='held';
- if(s.scenario==='newBooking'){f.resources[0].bookings=[{id:'DEMO-PLN01-NEW-BOOKING',start:f.horizon.start,end:f.horizon.end}];f.resources[0].constraintsEpoch='5';}
+ if(s.scenario==='newBooking'){f.resources[0].bookings=[{id:'PLN01-NEW-BOOKING',start:f.horizon.start,end:f.horizon.end}];f.resources[0].constraintsEpoch='5';}
  if(!f.capture.complete)issues.push('当前来源集合未完整返回，请交计划责任岗补齐，不能按可见首屏冻结。');
  if(!Number.isFinite(Date.parse(s.clock))||Date.parse(s.clock)<Date.parse(f.capture.observedAt)||Date.parse(s.clock)>Date.parse(f.capture.expiresAt))issues.push('当前来源读取已失效或办理时点无效，请重新取得有效来源。');
  if(f.engineering.state!=='effective'||f.engineering.spec!==intake.engineering.spec?.id||f.engineering.route!==intake.engineering.route?.id||f.engineering.bom!==intake.engineering.bom?.id||f.engineering.specVersion!==intake.engineering.spec?.expectedVersion||f.engineering.routeVersion!==intake.engineering.route?.expectedVersion||f.engineering.bomVersion!==intake.engineering.bom?.expectedVersion)issues.push('当前有效工程与本单原引用不一致，请交工程责任岗核清。');
@@ -35,7 +35,7 @@ export function collectProductionInputs(intake,s,ledger,issueLedger,executionLed
  if(stock===null||reserved===null||!m.reservationPredicate.complete||!Array.isArray(rows)||rows.some(x=>q(x.quantity)===null)||rows.reduce((n,x)=>n+q(x.quantity),0n)!==reserved)issues.push('材料库存或完整有效预留量尚未核齐，不能把未知按零计算。');
  else {available=stock-reserved;if(available<0n||need===null||available<need)issues.push('本单材料预算不足，请交物料责任岗补齐；冻结不产生预留或领料。');}
  if(m.quality.state!=='eligible'||m.quality.purpose!=='production')issues.push('本单材料的生产用途受限，请交质量责任岗处理。');
- if(m.recipe.id!==intake.engineering.bom?.id||m.recipe.forUom!=='DEMO-PLN01-UOM-PIECE'||m.recipe.requiredUom!==m.uom||!intake.production.operations.some(x=>x.nodeKey===m.recipe.forNode&&x.plannedQuantity.value===m.recipe.forQuantity&&x.plannedQuantity.uomId===m.recipe.forUom))issues.push('材料预算与本单工序、数量单位或物料清单未准确对应。');
+ if(m.recipe.id!==intake.engineering.bom?.id||m.recipe.forUom!=='PLN01-UOM-PIECE'||m.recipe.requiredUom!==m.uom||!intake.production.operations.some(x=>x.nodeKey===m.recipe.forNode&&x.plannedQuantity.value===m.recipe.forQuantity&&x.plannedQuantity.uomId===m.recipe.forUom))issues.push('材料预算与本单工序、数量单位或物料清单未准确对应。');
  const physicalRead=readPlanningPhysicalSource(m,intake.productionOrderId,{missing:s.scenario==='physicalMissing',clock:s.clock});issues.push(...physicalRead.issues);
  const body=applyStagedIssueFacts(applyProductionReleaseFacts({complete:issues.length===0,issues:[...new Set(issues)],productionOrderId:intake.productionOrderId,sourceReceiptId:intake.receiptId,sourceReleaseKey:intake.releaseKey,operations:clone(intake.production.operations),engineering:f.engineering,resources:f.resources,material:{...m,physical:physicalRead.physical,available:available===null?null:decimal(available)},horizon:f.horizon,policies:f.policies,simulationRules:f.simulationRules,capture:{...f.capture,currentEpoch:s.epoch,readClock:s.clock},localOnly:true},ledger),issueLedger,ledger);
  if(lifecycleLedger?.pending||lifecycleLedger?.canRead===false)return {complete:false,issues:['本段后续阶段、结束或清空原结果与读取权限待核，请到现场按原编号核对。']};

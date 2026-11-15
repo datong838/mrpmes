@@ -7,14 +7,14 @@ const steps=[
   {
     id:'inspection',number:'01',name:'检验记录',docNo:'JY-2026-036',state:'已测待判',tone:'warning',
     owner:'检验员 李岚',due:'11-14 16:00',title:'来料检验单 JY-2026-036',
-    facts:[['收货批次','SH-2026-036 · 华源材料'],['来料','6063 铝棒 1,000 千克'],['已测项目','长度、外径（YP-01～YP-03）'],['缺测项','YP-03 外径'],['测量结论','实测已记录，质量判定待复核'],['责任岗位','检验员记录 · 质量负责人判定']],
+    facts:[['收货批次','SH-2026-036 · 华源材料'],['来料','6063 铝棒 1,000 千克'],['已测项目','长度、外径（YP-01、YP-02）'],['缺测项','YP-03 长度和外径'],['测量结论','实测已记录，质量判定待复核'],['责任岗位','检验员记录 · 质量负责人判定']],
     records:[
       {no:'YP-01',object:'样品 1 · 长度／外径',qty:'1 件',state:'已测',tone:'success',owner:'检验员 李岚',href:'#inspection-samples-demo'},
-      {no:'YP-02',object:'样品 2 · 长度／外径',qty:'1 件',state:'已测',tone:'success',owner:'检验员 李岚',href:'#inspection-measurement-review-demo'},
-      {no:'YP-03',object:'样品 3 · 外径',qty:'1 件',state:'待补测',tone:'warning',owner:'检验员 李岚',href:'#inspection-samples-demo'},
+      {no:'YP-02',object:'样品 2 · 长度／外径',qty:'1 件',state:'已测',tone:'success',owner:'检验员 李岚',href:'#inspection-samples-demo'},
+      {no:'YP-03',object:'样品 3 · 长度／外径',qty:'1 件',state:'待补测',tone:'warning',owner:'检验员 李岚',href:'#inspection-samples-demo'},
     ],
     boundary:'测量记录只保存实测值，不生成质量结论；判定由质量负责人复核后另行办理。',
-    href:'#inspection',action:'进入检验工作区',
+    href:'#inspection-samples-demo',action:'查看本批样品测量',
   },
   {
     id:'isolation',number:'02',name:'隔离确认',docNo:'SH-2026-036',state:'待核对',tone:'warning',
@@ -25,7 +25,7 @@ const steps=[
       {no:'GL-2026-036-2',object:'6063 铝棒 · B 托',qty:'400 千克',state:'位置待核',tone:'warning',owner:'仓管 周敏',href:'#warehouse'},
     ],
     boundary:'暂收不等于已入库；隔离数量核对完成前，库存用途状态不更新。',
-    href:'#warehouse',action:'进入收货工作区',
+    href:'#warehouse',action:'查看收货工作区示例',
   },
   {
     id:'disposition',number:'03',name:'质量处置',docNo:'NG-2026-018',state:'待处理',tone:'danger',
@@ -37,7 +37,7 @@ const steps=[
       {no:'CZ-2026-018-3',object:'隔离余量 30 件',qty:'30 件',state:'隔离中',tone:'danger',owner:'仓管 周敏',href:'#quality-disposition-preview'},
     ],
     boundary:'拟分量不等于处置结论；让步使用未获客户与质量双签，不代表已放行。',
-    href:'#quality',action:'进入质量处置',
+    href:'#quality',action:'查看隔离与处置示例',
   },
   {
     id:'inventory',number:'04',name:'库存核对',docNo:'KC-2026-036',state:'待核对',tone:'info',
@@ -48,12 +48,12 @@ const steps=[
       {no:'KC-2026-036-2',object:'可用库存 · 6063 铝棒',qty:'0 千克',state:'待放行',tone:'info',owner:'质量负责人 陈工',href:'#inventory'},
     ],
     boundary:'测量、判定、放行由不同岗位分别办理；放行前该批保持隔离，可用数量记 0。',
-    href:'#inventory',action:'进入库存工作区',
+    href:'#inventory',action:'查看库存工作区示例',
   },
 ];
 
 const related=[
-  {no:'JY-2026-036',type:'来料检验',object:'SH-2026-036 · 6063 铝棒',state:'已测待判',tone:'warning',owner:'检验员 李岚',href:'#inspection'},
+  {no:'JY-2026-036',type:'来料检验',object:'SH-2026-036 · 6063 铝棒',state:'已测待判',tone:'warning',owner:'检验员 李岚',href:'#inspection-samples-demo'},
   {no:'SH-2026-036',type:'收货隔离',object:'华源材料 · 1,000 千克',state:'位置待核',tone:'warning',owner:'仓管 周敏',href:'#warehouse'},
   {no:'CY-2026-036',type:'采样安排',object:'YP-01～YP-03 三件样品',state:'已采样',tone:'success',owner:'检验员 李岚',href:'#inspection-sampling-arrangement-demo'},
   {no:'CL-2026-036',type:'测量复核',object:'长度／外径实测值',state:'YP-03 缺测',tone:'warning',owner:'质量负责人 陈工',href:'#inspection-measurement-review-demo'},
@@ -76,16 +76,21 @@ export default function QualityJourney({onOpen,onBack}){
   const [keyword,setKeyword]=useState('');
   const [status,setStatus]=useState('全部状态');
   const [type,setType]=useState('全部类型');
-  const [saved,setSaved]=useState(false);
+  const [reviewDrafts,setReviewDrafts]=useWorkspaceState('quality-journey-review-drafts',{});
   const current=steps.find(step=>step.id===selected)||steps[0];
+  const reviewDraft=reviewDrafts[current.id];
+  const setReviewDraft=action=>setReviewDrafts(previous=>({...previous,[current.id]:action}));
   const types=['全部类型',...new Set(related.map(r=>r.type))];
   const rows=related.filter(r=>
     (status==='全部状态'||r.state===status)
     &&(type==='全部类型'||r.type===type)
     &&(!keyword.trim()||`${r.no}${r.object}${r.owner}`.includes(keyword.trim()))
   );
-  const open=(href)=>onOpen?onOpen(href.slice(1)):(window.location.hash=href);
-  const pick=(id)=>{setSelected(id);setSaved(false);if(window.matchMedia('(max-width:700px)').matches)requestAnimationFrame(()=>document.getElementById('quality-journey-detail')?.scrollIntoView({behavior:'smooth',block:'start'}));};
+  const open=(href)=>{
+    onOpen?.(href.slice(1));
+    window.location.hash=href;
+  };
+  const pick=(id)=>{setSelected(id);if(window.matchMedia('(max-width:700px)').matches)requestAnimationFrame(()=>document.getElementById('quality-journey-detail')?.scrollIntoView({behavior:'smooth',block:'start'}));};
   return <main className="oj qj-ui">
     <header className="oj-header">
       <div><p>质量工作台 / 来料质量跟进</p><h1>来料质量与处置跟进</h1><span className="qj-header-state"><i className="qj-dot" data-tone="warning"/>当前批次 SH-2026-036 · 4 个环节 · 2 项待复核</span></div>
@@ -95,7 +100,7 @@ export default function QualityJourney({onOpen,onBack}){
     <section className="oj-order" aria-label="来料批次概况">
       <div><span>来料检验单</span><strong>JY-2026-036</strong><small>收货批次 SH-2026-036</small></div>
       <div><span>来料</span><strong>6063 铝棒</strong><small>华源材料 · 1,000 千克</small></div>
-      <div><span>测量进度</span><strong>已测 2 / 3 件</strong><small>YP-03 外径缺测</small></div>
+      <div><span>测量进度</span><strong>已测 2 / 3 件</strong><small>YP-03 长度和外径缺测</small></div>
       <div><span>当前关注</span><strong>待质量负责人判定</strong><small>测量、判定、放行分岗办理</small></div>
     </section>
 
@@ -123,11 +128,13 @@ export default function QualityJourney({onOpen,onBack}){
       </tr>)}</tbody></table></div>
       <p className="qj-hint">{current.boundary}</p>
       <footer className="qj-actions">
-        <button type="button" onClick={()=>setSaved(true)}>{saved?'草稿已保存':'保存草稿'}</button>
-        <button type="button">提交复核</button>
-        <button type="button">退回上一岗</button>
+        <button type="button" onClick={()=>setReviewDraft('已保存本地核对草稿')}>保存核对草稿</button>
+        <button type="button" onClick={()=>setReviewDraft('拟提交复核')}>预览提交复核</button>
+        {current.id!=='inspection'&&<button type="button" onClick={()=>setReviewDraft('拟退回上一环节')}>预览退回</button>}
         <button type="button" className="qj-primary" onClick={()=>open(current.href)}>{current.action} →</button>
       </footer>
+      {reviewDraft&&<p role="status" className="qj-hint">{current.docNo} · {reviewDraft} · 原办理状态：{current.state}</p>}
+      {current.id!=='inspection'&&<p className="qj-hint">工作区链接用于查看独立样例。本批记录以上方单据和明细为准。</p>}
     </section>
 
     <section className="qj-related" aria-label="关联单据">

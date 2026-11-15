@@ -33,7 +33,6 @@ function kbCatalog(){
  return {domainLibs,roleLibs,caseLibs,roleDomainOf};
 }
 const KB_CATALOG=kbCatalog();
-function KBGroupCount({lib}){const counts=KB_CATEGORY_KEYS.map(k=>[k,(lib.articles||[]).filter(a=>kbCategoryOf(a)===k).length]);return <span className="kb-cats">{counts.map(([k,n])=><span key={k} className={`kb-cat kb-cat-${k}`} title={`${KB_CATEGORY_NAMES[k]} ${n} 篇`}><i aria-hidden="true"/><small>{n}</small></span>)}</span>;}
 function KBStatusBadge({status}){const s=kbStatusOf({status});return <span className={`ui-badge kb-status-${s.tone}`} data-tone={s.tone} data-kb-status="1">{s.label}</span>;}
 function KBCategoryBadge({a}){const k=kbCategoryOf(a);return <span className={`kb-cat-badge kb-cat-badge-${k}`}><i aria-hidden="true"/>{KB_CATEGORY_NAMES[k]}</span>;}
 function KnowledgeDirectory(){
@@ -80,39 +79,31 @@ function KnowledgeDirectory(){
    <p className="kb-lib-foot">共 {rows.length} 篇{drafts>0?` · 未批准草稿 ${drafts} 篇（不进入 AI 有效规范检索）`:''}</p>
   </section>;
  }
- const groupBlock=(kind,cols)=>{
-  const libs=shown[kind];if(!libs.length)return null;
+ const groupBlock=(kind)=>{
+  const libs=shown[kind];
+  if(!libs.length)return null;
   return <div className="kb-group" data-kb-group={KB_GROUP_NAMES[kind]}>
    <h3>{KB_GROUP_NAMES[kind]}<small>{libs.length} 库</small></h3>
-   <div className="ui-table-wrap"><table className="ui-table kb-lib-table"><thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>
-    {libs.map(lib=><tr key={lib.id}>
-     <td data-label="库编号"><strong>{lib.id}</strong></td>
-     <td data-label={kind==='role'?'岗位':'名称'}>{lib.name}</td>
-     {kind==='role'?<>
-      <td data-label="挂载自">{lib.domainMount?`${lib.domainMount} · ${domainKnowledgeBases[lib.domainMount]?.name||''}`:<span className="kb-muted">—</span>}</td>
-      <td data-label="文章数">{(lib.articles||[]).length}</td>
-     </>:<>
-      <td data-label="类别计数"><KBGroupCount lib={lib}/></td>
-      <td data-label="版本">{lib.version||'v1'}</td>
-      <td data-label="状态"><KBStatusBadge status={lib.status||'approved'}/></td>
-      <td data-label="挂载岗位数">{(KB_ROLE_MOUNTS[lib.id]||[]).length}</td>
-     </>}
-     <td data-label="操作"><button type="button" className="ui-link" onClick={()=>go({level:'lib',libId:lib.id})}>浏览 →</button></td>
-    </tr>)}
-   </tbody></table></div></div>;
+   <ul className="kb-directory-list">
+    {libs.map(lib=><li key={lib.id}>
+     <div><strong>{lib.name}</strong><small>{kind==='role'&&lib.domainMount&&domainKnowledgeBases[lib.domainMount]?.name ? `相关知识：${domainKnowledgeBases[lib.domainMount].name}` : `${(lib.articles||[]).length} 篇文章`}</small></div>
+     <button type="button" className="button" aria-label={`查看${lib.name}文章`} onClick={()=>go({level:'lib',libId:lib.id})}>查看文章</button>
+    </li>)}
+   </ul>
+  </div>;
  };
  return <section className="surface wikiui-section kb-dir" aria-label="知识库目录">
-  <div className="wikiui-section-head"><h2>知识库目录</h2><span className="kb-dir-sub">对齐《Wiki知识设计》KB-D01~D11 / KB-R01~R25 / KB-C03 · 岗位库挂载领域库受控版本，不复制正文</span></div>
+  <div className="wikiui-section-head"><h2>知识库目录</h2><span className="kb-dir-sub">按业务或岗位查找操作规程和案例。</span></div>
   <div className="ui-filter">
    <label>分组<select value={group} onChange={e=>setGroup(e.target.value)}><option value="all">全部分组</option><option value="domain">领域知识库</option><option value="role">岗位知识库</option><option value="case">受控案例库</option></select></label>
    <label>关键词<input value={q} placeholder="库编号 / 名称 / 岗位" onChange={e=>setQ(e.target.value)}/></label>
    <button type="button" onClick={()=>{setGroup('all');setQ('');}}>重置</button>
   </div>
   <p className="kb-dir-count" data-kb-total={total}>共 {total} 库 · 领域 {shown.domain.length} · 岗位 {shown.role.length} · 案例 {shown.case.length}（全部库 {counts.domain+counts.role+counts.case} 库）</p>
-  {groupBlock('domain',['库编号','名称','类别计数','版本','状态','挂载岗位数','操作'])}
-  {groupBlock('role',['库编号','岗位','挂载自','文章数','操作'])}
-  {groupBlock('case',['库编号','名称','类别计数','版本','状态','挂载岗位数','操作'])}
-  <p className="kb-article-foot">未批准草稿不进入现场操作指导与 AI 有效规范检索；岗位库挂载领域库受控版本。</p>
+  {groupBlock('domain')}
+  {groupBlock('role')}
+  {groupBlock('case')}
+  {total===0&&<p role="status">没有找到匹配的知识库，请换个关键词或分组。</p>}
  </section>;
 }
 function ReadingView({release,confirmationRef,articleRef}){

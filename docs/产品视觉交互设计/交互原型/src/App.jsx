@@ -1,5 +1,5 @@
 import EngineeringPublishedBasisInbox from './domains/engineeringBundle/EngineeringPublishedBasisInbox.jsx';
-import {useWorkspaceState} from './shared/WorkspaceSession';
+import {useWorkspaceState,useWorkspaceSnapshot,useWorkspaceNavigationState} from './shared/WorkspaceSession';
 import {DesignReviewProvider,DesignTool}from './shared/DesignReviewTools';
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { House, Wrench, CalendarBlank, ClipboardText, Cube, ChartBar, ShareNetwork, Tray, GearSix, SidebarSimple, CaretRight, CaretLeft, CaretDown, X, Check, Info, Factory, Buildings, FileText, Users, ShieldCheck, Warning, ArrowRight, Sparkle, MagnifyingGlass, ArrowCounterClockwise, Clock, CheckCircle, Circle, ArrowSquareOut } from '@phosphor-icons/react';
@@ -403,6 +403,12 @@ function Drawer({ panel,close,children }) {
 export function App() {
   const location=useHash();
   const route=location.route;
+  const roleTaskHandoff=useWorkspaceSnapshot('role-task-handoff');
+  const setNavigationState=useWorkspaceNavigationState();
+  const showRoleTaskHandoff=roleTaskHandoff?.href===`#${route}`;
+  useEffect(()=>{
+    if(!showRoleTaskHandoff&&roleTaskHandoff)setNavigationState('role-task-handoff',null);
+  },[route]);
   useEffect(()=>{window.scrollTo(0,0);},[route]);
   const [collapsed,setCollapsed]=useState(()=>{try{return localStorage.getItem('mes-visual-nav')!=='expanded';}catch{return true;}});
   useEffect(()=>{
@@ -577,6 +583,10 @@ export function App() {
     </aside>
     <main className="workspace">
       <TaskContextBar location={location}/>
+      {showRoleTaskHandoff&&<aside className="task-context" aria-label={roleTaskHandoff.sourceLabel??'来自岗位待办'}>
+        <div><small>{roleTaskHandoff.roleName} · {roleTaskHandoff.sourceLabel??'待接续任务'}</small><strong>{roleTaskHandoff.title} · {roleTaskHandoff.document}</strong><span>{roleTaskHandoff.status}。请按单据号核对当前工作区资料。</span></div>
+        <a className="button secondary" href={roleTaskHandoff.returnHref??'#workbench'}>{roleTaskHandoff.returnLabel??'返回我的工作'}</a>
+      </aside>}
       {salesReturn===route&&<aside className="task-context" aria-label="需求与报价路线"><div><small>需求与报价 · 独立案例</small><strong>继续核对当前事项</strong><span>返回路线不提交业务，也不表示两个案例已接续。</span></div><a className="button secondary" href="#sales-task-route" onClick={()=>setSalesReturn(null)}>回到需求与报价路线</a></aside>}
       {purchaseReturn===route&&<aside className="task-context" aria-label="采购办理路线"><div><small>采购需求、采购单与收货</small><strong>继续核对当前事项</strong><span>返回路线后，可选择其他采购环节。</span></div><a className="button secondary" href="#purchase-task-route" onClick={()=>setPurchaseReturn(null)}>回到采购办理路线</a></aside>}
       {financeReturn===route&&<aside className="task-context" aria-label="结算与收付款路线"><div><small>结算、发票、收付款与核销</small><strong>继续核对当前事项</strong><span>返回路线后，可选择其他财务环节。</span></div><a className="button secondary" href="#finance-task-route" onClick={()=>setFinanceReturn(null)}>回到财务办理路线</a></aside>}

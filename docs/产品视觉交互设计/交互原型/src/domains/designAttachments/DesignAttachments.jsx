@@ -25,15 +25,29 @@ export default function DesignAttachments({onBack}) {
  const [status,setStatus]=useState('全部状态');
  const [keyword,setKeyword]=useState('');
  const [selected,setSelected]=useState(rows[0].id);
- const [saved,setSaved]=useState(false);
+ const [attachment,setAttachment]=useState('empty');
  const list=rows.filter(r=>(status==='全部状态'||r.state===status)&&(!keyword.trim()||`${r.no}${r.object}${r.owner}${r.scope}`.toLowerCase().includes(keyword.trim().toLowerCase())));
- const current=rows.find(r=>r.id===selected)||list[0]||rows[0];
- const pick=id=>{setSelected(id);setSaved(false);};
+ const current=list.find(r=>r.id===selected)||list[0];
+ const pick=setSelected;
  const reset=()=>{setStatus('全部状态');setKeyword('');setSelected(rows[0].id);};
  const open=href=>{window.location.hash=href;};
- const detailLines=[[current.no+'-1',current.object,current.qty,current.state,current.tone],[current.no+'-2',current.sub,'1 项','待办理','info']];
+ const detailLines=current?[[current.no+'-1',current.object,current.qty,current.state,current.tone],[current.no+'-2',current.sub,'1 项','待办理','info']]:[];
  return <main className="si-page">
   <header className="si-header"><div><p>工作界面 / 附件</p><h1>附件与上传</h1><span>按单据查看八类界面状态，选中行查看办理明细。</span></div><button type="button" onClick={()=>onBack?onBack():(window.location.hash='#design-overview')}>返回常用界面</button></header>
+  <section className="si-section" aria-label="附件交互演示">
+   <h2>检验标准附件 · WJ-2026-008</h2>
+   <p>{attachment==='empty'?'选择样例文件，查看失败和重试的反馈。':'来料检验标准.pdf · 680 KB'}</p>
+   <p role="status">{{
+    empty:'尚未选择文件',ready:'文件待核对',failed:'上传失败：网络中断，已保留文件信息',
+    recovered:'重试通过：文件待审阅，现行版本继续使用',
+   }[attachment]}</p>
+   <div className="si-actions">
+    {attachment==='empty'&&<button type="button" onClick={()=>setAttachment('ready')}>选择样例附件</button>}
+    {attachment==='ready'&&<button type="button" onClick={()=>setAttachment('failed')}>演示上传失败</button>}
+    {attachment==='failed'&&<button type="button" onClick={()=>setAttachment('recovered')}>重试原附件</button>}
+    {attachment!=='empty'&&<button type="button" onClick={()=>setAttachment('empty')}>移除样例附件</button>}
+   </div>
+  </section>
   <section className="si-section" aria-label="状态实例表">
    <div className="si-bar"><h2>状态实例</h2><span className="si-count" aria-live="polite">共 {list.length} 条</span></div>
    <div className="si-filter">
@@ -41,7 +55,7 @@ export default function DesignAttachments({onBack}) {
     <label>单号／对象<input value={keyword} onChange={e=>setKeyword(e.target.value)} placeholder="输入单号或对象"/></label>
     <button type="button" onClick={reset}>重置</button>
    </div>
-   <div className="si-table-wrap"><table className="si-table"><thead><tr><th>单据号</th><th>业务对象</th><th>状态</th><th>责任岗位</th><th>可见范围</th><th>操作</th></tr></thead><tbody>{list.map(r=><tr key={r.id} className={current.id===r.id?'is-selected':''} onClick={()=>pick(r.id)}>
+   <div className="si-table-wrap"><table className="si-table"><thead><tr><th>单据号</th><th>业务对象</th><th>状态</th><th>责任岗位</th><th>可见范围</th><th>操作</th></tr></thead><tbody>{list.map(r=><tr key={r.id} className={current?.id===r.id?'is-selected':''} onClick={()=>pick(r.id)}>
     <td data-label="单据号"><strong>{r.no}</strong></td><td data-label="业务对象">{r.object}</td>
     <td data-label="状态"><span className="si-badge" data-tone={r.tone}>{r.state}</span></td><td data-label="责任岗位">{r.owner}</td><td data-label="可见范围">{r.scope}</td>
     <td data-label="操作"><button type="button" className="si-link" onClick={e=>{e.stopPropagation();pick(r.id);}}>查看 →</button></td>
@@ -49,7 +63,7 @@ export default function DesignAttachments({onBack}) {
    {list.length===0&&<div className="si-empty"><strong>当前条件下没有单据</strong>清除单号或状态条件后重新查询。<button type="button" onClick={reset}>清除条件</button></div>}
    <p className="si-note">状态为界面呈现口径：暂收不等于已入库、待同步不等于已报工成功、结果未知不重复提交，办理以对应工作区记录为准。</p>
   </section>
-  <section className="si-section" aria-label="单据办理明细" aria-live="polite">
+  {current&&<section className="si-section" aria-label="单据办理明细" aria-live="polite">
    <div className="si-detail-head"><div><span className="si-docno">单据号 {current.no}</span><h2>{current.object}</h2></div><span className="si-badge" data-tone={current.tone}>{current.state}</span></div>
    <dl className="si-fieldgrid">{[
     ['关联单据',current.no],['业务对象',current.object],['责任岗位',current.owner],
@@ -63,12 +77,8 @@ export default function DesignAttachments({onBack}) {
    </tr>)}</tbody></table></div>
    <p className="si-note">{current.note}</p>
    <footer className="si-actions">
-    <button type="button" onClick={()=>setSaved(true)}>{saved?'草稿已保存':'保存草稿'}</button>
-    <button type="button" className="si-primary">提交复核</button>
-    <button type="button">退回上一岗</button>
-    <button type="button">预览明细</button>
     <button type="button" onClick={()=>open(current.href)}>{current.action} →</button>
    </footer>
-  </section>
+  </section>}
  </main>;
 }

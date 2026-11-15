@@ -1,7 +1,7 @@
 // Independent, explicitly synthetic read cases. No domain command/approval producers.
 const frozen=x=>{Object.freeze(x);for(const v of Object.values(x))if(v&&typeof v==='object'&&!Object.isFrozen(v))frozen(v);return x;};
 function make(id,label,mode='normal'){
- const prefix=`DEMO-PLN03-${id.toUpperCase()}`,key=x=>`${prefix}-${x}`,at=mode==='linked'?'2026-10-26T13:30:00+08:00':'2026-10-26T09:30:00+08:00';
+ const prefix=`PLN03-${id.toUpperCase()}`,key=x=>`${prefix}-${x}`,at=mode==='linked'?'2026-10-26T13:30:00+08:00':'2026-10-26T09:30:00+08:00';
  const source=(name,rows,options={})=>({id:key('READ-'+name),label:name,asOf:at,knowledgeCut:at,state:'visible',complete:true,countKnown:true,count:String(rows.length),cursor:null,rows,...options});
  const resource=(n,name,kind,extra={})=>({id:key('RESOURCE-'+n),name,kind,equipment_id:kind==='equipment'?key('EQUIPMENT-'+n):null,mold_id:kind==='mold'?key('MOLD-'+n):null,employee_id:kind==='person'?key('EMPLOYEE-'+n):null,version:'8',...extra});
  const press=resource('PRESS','一号挤压机','equipment'),mold=resource('MOLD','6063实体模具','mold'),operator=resource('PERSON-A','操作人员甲','person'),furnace=resource('FURNACE','二号时效炉','equipment'),pool=resource('POOL','包装工位容量池','pool');

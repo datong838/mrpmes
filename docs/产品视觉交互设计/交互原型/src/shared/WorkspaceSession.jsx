@@ -1,9 +1,14 @@
 import React, { createContext, useContext, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { seedProductionChain } from './seedProductionChain';
 
 // Synthetic prototype state for this app lifetime. No storage, network or business authority.
 const WorkspaceSession = createContext(null);
 export function WorkspaceSessionProvider({ children }) {
-  const values = useRef(new Map());
+  const values = useRef(null);
+  if (values.current === null) {
+    values.current = new Map();
+    seedProductionChain(values.current);
+  }
   return <WorkspaceSession.Provider value={values.current}>{children}</WorkspaceSession.Provider>;
 }
 function useSession() {

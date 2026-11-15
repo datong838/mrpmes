@@ -1,9 +1,10 @@
+import {quotationReviewSample} from '../../shared/quotationReviewSample';
 import QuoteReviewWorkspace from './QuoteReviewWorkspace';
 import QuoteDraftWorkspace from './QuoteDraftWorkspace';
 import { createPortal } from "react-dom";
 import React, { useState, useEffect, useLayoutEffect, useRef, useId, useCallback } from "react";
 import { X, ArrowRight, Info, ListChecks, Warning, Check } from "@phosphor-icons/react";
-import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
+import { useWorkspaceReducer, useWorkspaceState, useWorkspaceNavigationState } from "../../shared/WorkspaceSession";
 import { actions, roles, tasks, route, initialQuotationState, quotationReducer, current, capacity, lineContent, netAcceptance, priceSnapshot, businessError, status } from "./quotationModel";
 import "./quotation.css";
 function QotAiExampleChoice(){
@@ -138,22 +139,29 @@ function PartialAcceptanceExample() {
   return <details className="quote-line-detail"><summary>查看部分采纳样例</summary><p>本地样例：客户可分别考虑型材和检测服务；选择仅切换展示，不登记客户接受。</p><div role="group" aria-label="比较报价项目"><button type="button" className="button secondary" aria-pressed={product} onClick={() => setChoice('product')}>型材报价</button><button type="button" className="button secondary" aria-pressed={!product} onClick={() => setChoice('service')}>检测服务</button></div><div className="quote-compare" aria-live="polite"><Fact label="报价项目">{product ? '型材' : '检测服务'}</Fact><Fact label="价格方式">{product ? '32.12345678 CNY/支 · 不含税' : '1,000 CNY · 固定总额 · 不含税'}</Fact><Fact label="样例采纳范围">{product ? '100 支报价中仅考虑 20 支' : '单独考虑服务金额，不换算件数'}</Fact><Fact label="当前结果">仅比较，尚未登记客户接受</Fact></div><details><summary>并列查看两项报价</summary><table><thead><tr><th>报价项目</th><th>价格方式</th><th>样例采纳范围</th></tr></thead><tbody><tr><td>型材</td><td>32.12345678 CNY/支 · 不含税</td><td>100 支中考虑 20 支</td></tr><tr><td>检测服务</td><td>1,000 CNY · 固定总额 · 不含税</td><td>单独考虑服务金额</td></tr></tbody></table></details><p>实际采纳需核客户响应和对应订单或服务资料；本样例不改报价、订单或收款。</p></details>;
 }
 function QuoteTable(){
-  const [rows,setRows]=React.useState([
-    {id:1,customer:'华辰制造',product:'铝型材 A-01（6063 · 6000mm）',process:'挤压 → 时效 → 切割',qty:'100',unit:'支',price:'32.12345678',due:'2026-11-28'},
+  const [rows,setRows]=useWorkspaceState('quote-review-rows',[
+    {id:1,customer:quotationReviewSample.customer,product:quotationReviewSample.product,process:'挤压 → 时效 → 切割',qty:'100',unit:'支',price:'32.12345678',due:'2026-11-28'},
     {id:2,customer:'华辰制造',product:'检测服务',process:'来料检验',qty:'1',unit:'项',price:'1000.00',due:'2026-12-05'},
   ]);
+  const setNavigationState=useWorkspaceNavigationState();
   const [saved,setSaved]=React.useState(false);
-  const edit=(id,k,v)=>setRows(rs=>rs.map(r=>r.id===id?{...r,[k]:v}:r));
-  const add=()=>setRows(rs=>[...rs,{id:Date.now(),customer:'华辰制造',product:'',process:'',qty:'',unit:'支',price:'',due:''}]);
-  const del=(id)=>setRows(rs=>rs.filter(r=>r.id!==id));
-  const amount=(r)=>{const n=Number(r.qty||0)*Number(r.price||0);return Number.isFinite(n)?n.toFixed(2):'—';};
-  const total=rows.reduce((s,r)=>s+(Number(r.qty||0)*Number(r.price||0)||0),0).toFixed(2);
+  const [preview,setPreview]=React.useState(false);
+  const edit=(id,k,v)=>{setSaved(false);setRows(rs=>rs.map(r=>r.id===id?{...r,[k]:v}:r));};
+  const add=()=>{setSaved(false);setRows(rs=>[...rs,{id:Date.now(),customer:quotationReviewSample.customer,product:'',process:'',qty:'',unit:'支',price:'',due:''}]);};
+  const del=(id)=>{setSaved(false);setRows(rs=>rs.filter(r=>r.id!==id));};
+  const amount=r=>{
+    if(!r.qty.trim()||!r.price.trim())return null;
+    const value=Number(r.qty)*Number(r.price);
+    return Number.isFinite(value)?value:null;
+  };
+  const missing=rows.filter(row=>amount(row)===null).length;
+  const total=rows.reduce((sum,row)=>sum+(amount(row)??0),0).toFixed(2);
   const pre=[['customer','客户'],['product','产品'],['process','工艺'],['qty','数量'],['unit','单位'],['price','单价']];
   return <main className="qj-page">
-    <header className="qj-page-head"><div><p>销售 / SAL-02 · 报价编制</p><h1>报价单 Q-2026-018</h1><span className="qj-badge" data-tone="warning">草稿 R7 · 待独立审价</span></div><a className="qj-btn" href="#workbench">返回我的工作</a></header>
+    <header className="qj-page-head"><div><p>销售 / SAL-02 · 报价编制</p><h1>报价单 {quotationReviewSample.number}</h1><span className="qj-badge" data-tone="warning">草稿 R7 · 待独立审价</span></div><a className="qj-btn" href="#workbench">返回我的工作</a></header>
     <dl className="qj-fieldgrid qj-docmeta">
-      <div><dt>报价单号</dt><dd>Q-2026-018</dd></div>
-      <div><dt>客户 / 法人</dt><dd>华辰制造 / A 法人</dd></div>
+      <div><dt>报价单号</dt><dd>{quotationReviewSample.number}</dd></div>
+      <div><dt>客户 / 法人</dt><dd>{quotationReviewSample.customer} / A 法人</dd></div>
       <div><dt>币种 · 税口径</dt><dd>CNY · 未税（税率 0.13）</dd></div>
       <div><dt>首批交期</dt><dd>2026-11-28</dd></div>
     </dl>
@@ -161,12 +169,12 @@ function QuoteTable(){
     <div className="qj-table-wrap"><table className="qj-table">
       <thead><tr><th>客户</th><th>产品</th><th>工艺</th><th>数量</th><th>单位</th><th>单价</th><th>金额</th><th>交期</th><th>操作</th></tr></thead>
       <tbody>{rows.map(r=><tr key={r.id}>
-        {pre.map(([k,label])=><td key={k} data-label={label}><input className="qj-input" value={r[k]} onChange={e=>edit(r.id,k,e.target.value)} aria-label={label}/></td>)}
-        <td data-label="金额"><strong>{amount(r)}</strong></td>
+        {pre.map(([k,label])=><td key={k} data-label={label}><input className="qj-input" value={r[k]} onChange={e=>edit(r.id,k,e.target.value)} aria-label={label}/>{k==='customer'&&<a className="qj-link quote-customer-picker" href="#customer-selector-review" onClick={()=>setNavigationState('quote-customer-selection',{rowId:r.id})}>选择客户</a>}</td>)}
+        <td data-label="金额"><strong>{amount(r)?.toFixed(2)??'待填写'}</strong></td>
         <td data-label="交期"><input className="qj-input" value={r.due} onChange={e=>edit(r.id,'due',e.target.value)} aria-label="交期"/></td>
         <td data-label="操作"><button type="button" className="qj-link" onClick={()=>del(r.id)}>删除</button></td>
       </tr>)}</tbody>
-      <tfoot><tr><td colSpan="6">合计（未税）</td><td><strong>{total} CNY</strong></td><td colSpan="2">共 {rows.length} 行</td></tr></tfoot>
+      <tfoot><tr><td colSpan="6">{missing?'已填写金额小计（未税）':'合计（未税）'}</td><td><strong>{total} CNY</strong></td><td colSpan="2">共 {rows.length} 行</td></tr></tfoot>
     </table></div>
     {rows.length===0&&<p className="qj-empty">报价行项目为空。<button type="button" onClick={add}>新增行</button>后开始编制。</p>}
     <p className="qj-hint">改期 ≠ 改价（交期变更不动单价） · 未税与含税不可混算 · 价格待定保留空白，不写成 0 · 检测服务按「项」计，不折算支数</p>
@@ -174,9 +182,13 @@ function QuoteTable(){
     <footer className="qj-actions">
       <button type="button" onClick={add}>新增行</button>
       <button type="button" onClick={()=>setSaved(true)}>{saved?'草稿已保存':'保存草稿'}</button>
-      <button type="button">提交审价</button><button type="button">退回上一岗</button><button type="button">预览报价单</button>
-      <button type="button" className="qj-primary">提交发布 →</button>
+      <button type="button" aria-expanded={preview} onClick={()=>setPreview(!preview)}>{preview?'收起报价预览':'预览报价单'}</button>
     </footer>
+    {preview&&<section className="qj-panel" aria-label="报价单预览">
+      <h2>报价单预览 · {quotationReviewSample.number}</h2>
+      <p>{rows.length} 行 · {missing?`已填写金额小计 ${total} CNY（未税） · ${missing} 行待补数量或单价`:`未税合计 ${total} CNY`}</p>
+      <p>当前为本地报价草稿。</p>
+    </section>}
   </main>;
 }
 export default function QuotationWorkspace(){return <QuoteTable/>;}

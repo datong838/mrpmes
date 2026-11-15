@@ -1,3 +1,4 @@
+import roleViews from '../roleTaskHome/roleViews.json';
 import React, { useState } from 'react';
 import './reviewBusinessBrowse.css';
 
@@ -14,11 +15,25 @@ const groups=[
  {name:'文件与知识',description:'文件审阅、岗位知识及报表',links:[['文件与知识跟进','#document-journey'],['文件修订','#document-review-demo'],['知识文章草稿','#wiki-draft-demo'],['报表预览','#report-output-review-demo']]},
  {name:'经营管理',description:'经营指标、交付风险和改进措施',links:[['经营跟进','#improvement-journey'],['交付风险','#management-delivery-risk-demo'],['改进措施与验证','#improvement-verify-demo'],['经营指标','#management-metrics-demo']]},
 ];
+const workspacesById = new Map(
+ [...roleViews.roles.flatMap(role=>role.pages),...roleViews.unassignedPages]
+  .map(page=>[page.id,page])
+);
+const workspaces=[...workspacesById.values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
+
 export default function ReviewBusinessBrowse({onBack}){
  const [query,setQuery]=useState('');
  const text=query.trim().toLowerCase();
+ const matchingWorkspaces=workspaces.filter(page=>[page.id,page.name].some(value=>value.toLowerCase().includes(text)));
  const visible=groups.filter(group=>[group.name,group.description,...group.links.map(link=>link[0])].some(value=>value.toLowerCase().includes(text)));
  return <main className="review-business-browse"><header className="rbb-head"><div><p>业务画面 / 浏览</p><h1>按业务浏览</h1><span>选择业务，直接进入相关工作页面。</span></div><button type="button" onClick={()=>onBack?onBack():window.location.hash='#review-portal'}>返回浏览首页</button></header>
  <div className="rbb-intro"><p>按业务分类进入对应工作页面；页面使用合成资料，不代表真实业务数据，进入工作区后需重新选择要办理的单据。</p><label>查找业务<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜索业务或页面名称" /></label></div>
- <div className="rbb-heading"><h2>业务分类</h2><div className="rbb-result"><span role="status">{text?`“${query.trim()}”：找到 ${visible.length} 类`:`全部 ${visible.length} 类`}</span>{text&&<button type="button" onClick={()=>setQuery('')}>查看全部</button>}</div></div>{visible.length?<section className="rbb-grid">{visible.map(group=><article className="rbb-card" key={group.name}><h3>{group.name}</h3><p>{group.description}</p><div>{group.links.filter(([label])=>!text||group.name.toLowerCase().includes(text)||group.description.toLowerCase().includes(text)||label.toLowerCase().includes(text)).map(([label,href])=><a key={href} href={href}>{label}<span aria-hidden="true">→</span></a>)}</div></article>)}</section>:<div className="rbb-empty"><strong>没有找到相关业务</strong><p>试试其他名称，或清除搜索查看全部分类。</p><button type="button" onClick={()=>setQuery('')}>清除搜索</button></div>}</main>;
+ <div className="rbb-heading"><h2>业务分类</h2><div className="rbb-result"><span role="status">{text?`“${query.trim()}”：找到 ${visible.length} 类`:`全部 ${visible.length} 类`}</span>{text&&<button type="button" onClick={()=>setQuery('')}>查看全部</button>}</div></div>{visible.length?<section className="rbb-grid">{visible.map(group=><article className="rbb-card" key={group.name}><h3>{group.name}</h3><p>{group.description}</p><div>{group.links.filter(([label])=>!text||group.name.toLowerCase().includes(text)||group.description.toLowerCase().includes(text)||label.toLowerCase().includes(text)).map(([label,href])=><a key={href} href={href}>{label}<span aria-hidden="true">→</span></a>)}</div></article>)}</section>:<div className="rbb-empty"><strong>没有找到相关业务分类</strong><p>试试其他名称，或清除搜索查看全部分类。</p><button type="button" onClick={()=>setQuery('')}>清除搜索</button></div>}
+ <details className="rbb-workspace-directory" open={Boolean(text)||undefined}>
+  <summary>全部工作区目录 · {matchingWorkspaces.length} / {workspaces.length}</summary>
+  {matchingWorkspaces.length?<ul>{matchingWorkspaces.map(page=><li key={page.id}>
+   <a href={page.href}>{page.name}</a><small>{page.id}</small>
+  </li>)}</ul>:<p role="status">没有匹配的工作区。</p>}
+ </details>
+ </main>;
 }

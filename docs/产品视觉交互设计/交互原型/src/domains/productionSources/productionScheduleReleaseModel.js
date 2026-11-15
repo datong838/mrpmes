@@ -12,7 +12,7 @@ export function collectReleaseRead(s,c){
  const read=clone(fixture),issues=[],intake=readProductionPlanIntake(c.productionSource),intent=reviewScope(c.snapshot,c.result);
  if(s.scenario==='customer')read.customerEligibility.customerUnits[0].status='restricted';
  if(s.scenario==='scope')read.scopeComplete=false;
- if(s.scenario==='policy')read.commandRevisionId='DEMO-PLN02-RELEASE-COMMAND-R2';
+ if(s.scenario==='policy')read.commandRevisionId='PLN02-RELEASE-COMMAND-R2';
  if(s.scenario==='expired')read.capture.expiresAt='2026-10-26T10:24:00+08:00';
  if(!c.canRead||!s.canRead||!read.actor.read||!s.canRelease||!read.actor.release||read.actor.qualificationState!=='qualified'||Date.parse(s.clock)<Date.parse(read.actor.validFrom)||Date.parse(s.clock)>=Date.parse(read.actor.validUntil))issues.push('当前排程执行岗位无本次完整读取或释放资格。');
  if(s.pending)issues.push('原释放结果未知，先查原执行回执，不另办。');

@@ -5,8 +5,8 @@ export const initialInspectionResult=()=>({canRead:true,canSubmit:true,values:in
 const permitted=(ctx,s)=>s.canRead&&['outcomeState','startState','measurementState','samplingState','taskState','reportState','issueState'].every(k=>ctx[k]?.canRead===true);
 function derive(ctx,view){
  const source=view.source,f=source.current,p=view.business.payload,sample=ctx.samplingState.receipts[0],reserve=ctx.measurementState.receipts[0],outcome=ctx.outcomeState.receipts[0];
- const key='DEMO-PLN14-'+p.inspection.id+'-RESULT-1',receiptId=key+'-RECEIPT',inputId=key+'-INPUT',setId=key+'-SET',createdAt=f.recordedAt,createdBy=f.actor.id;
- const input={id:inputId,receiptId,schemaRevisionId:'DEMO-PLN14-LOCAL-271-NORMALIZED-INPUT-R1',sourceSystem:'local-lab-synthetic',sourceKey:'result-'+digest(receiptId).slice(0,32),contentDigest:digest(view.normalizedInput),actualInspectorId:p.actualInspectorId,frame:clone(view.normalizedInput),createdAt,createdBy};
+ const key='PLN14-'+p.inspection.id+'-RESULT-1',receiptId=key+'-RECEIPT',inputId=key+'-INPUT',setId=key+'-SET',createdAt=f.recordedAt,createdBy=f.actor.id;
+ const input={id:inputId,receiptId,schemaRevisionId:'PLN14-LOCAL-271-NORMALIZED-INPUT-R1',sourceSystem:'local-lab-synthetic',sourceKey:'result-'+digest(receiptId).slice(0,32),contentDigest:digest(view.normalizedInput),actualInspectorId:p.actualInspectorId,frame:clone(view.normalizedInput),createdAt,createdBy};
  const resultSet={id:setId,inspectionId:p.inspection.id,revisionNo:1,submissionMode:'initial',previousSetId:null,impactSnapshotId:null,originInputRevisionId:inputId,actualInspectorId:p.actualInspectorId,inspectedAt:p.inspectedAt,reason:view.business.reason,createdAt,createdBy};
  const observations=[],measurements=[],links=[],choices=[];
  for(const m of p.measurements){

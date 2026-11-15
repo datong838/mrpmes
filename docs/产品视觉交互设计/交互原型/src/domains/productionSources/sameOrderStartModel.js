@@ -32,7 +32,7 @@ export function readSameOrderStart(context,s){
   if(s.scenario==='quality')f.materialPlacement.qualityState='held';
   if(s.scenario==='customer')f.customerEligibility.customerState='restricted';
   if(s.scenario==='period')f.period.state='closed';
-  if(s.scenario==='occupied')f.resources[0].liveHolds.push({id:'DEMO-PLN04-OTHER-LIVE-HOLD',active:true,attributed:false});
+  if(s.scenario==='occupied')f.resources[0].liveHolds.push({id:'PLN04-OTHER-LIVE-HOLD',active:true,attributed:false});
   if(s.scenario==='unobserved')f.resources[0].actualState.state='unknown';
   if(s.scenario==='incompleteHolds')f.resources[0].holdsComplete=false;
   if(s.scenario==='stale')f.resources[0].actualState.observedAt='2026-11-02T07:00:00+08:00';
@@ -85,7 +85,7 @@ export function sameOrderStartReducer(s,a){
  if(!s.canRead||!s.canStart)return fail('当前记录岗无本次开工读取或登记权限。');
  if(current.status!=='ready')return fail(current.issues?.join(' ')||'本安排已经有原执行，不换键重开。');
  if(!s.read||s.read.frame!==sameOrderStartFrame(a.context,s)||!same(s.read.body,current.source)||!s.ack||!s.reason.trim()||s.reason.length>2000)return fail('请先核本次完整当前原件并确认；版本、实物、权限或说明变化须重新读取。');
- const c=current.source,key='DEMO-PLN04-START-'+c.assignment.id,executionId=key+'-EXECUTION',phaseId=key+'-PHASE-1';
+ const c=current.source,key='PLN04-START-'+c.assignment.id,executionId=key+'-EXECUTION',phaseId=key+'-PHASE-1';
  const business={businessDate:fixture.businessDate,reason:s.reason.trim(),payload:{assignmentRef:{id:c.assignment.id,expectedVersion:c.assignment.version},actualStates:c.resources.map(r=>({resourceId:r.id,actualStateRef:{id:r.actualState.id,expectedVersion:r.actualState.version}})),actualEmployeeId:c.employee.id,startedAt:s.startedAt,policyRevisionId:c.policy.id,evidenceRevisionId:c.startEvidence.id,initialAssignmentResourceIds:c.assignmentResources.map(r=>r.id),initialPhaseKind:c.policy.phaseKind}};
  const evidence=clone(c.startEvidence);
  const holds=c.resources.map((r,i)=>({id:key+'-HOLD-'+(i+1),version:'1',resourceId:r.id,assignmentId:c.assignment.id,executionId,phaseId,mode:r.mode,quantity:null,uomId:null,active:true,startedAt:s.startedAt,actualEnd:null,assignmentResourceIds:c.assignmentResources.filter(b=>b.resourceId===r.id).map(b=>b.id),bookingIds:c.bookings.filter(b=>b.resourceId===r.id).map(b=>b.id)}));

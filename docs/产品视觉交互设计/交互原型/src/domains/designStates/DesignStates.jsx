@@ -12,8 +12,8 @@ const rows=[
   note:'待同步不等于已报工成功；恢复后需核对系统回执。',action:'打开报工工作区',href:'#reporting'},
  {id:'s5',no:'CG-2026-018',object:'采购明细批量导入 · 12 行',state:'部分成功',tone:'warning',owner:'采购员 赵鹏',scope:'本厂 · 采购明细',due:'11-15 09:00',duty:'修正 3 行失败内容',qty:'12 行',sub:'失败行清单',
   note:'9 行成功不等于整单提交；失败行单独修正，成功行不重复生成。',action:'打开采购单',href:'#purchase-order'},
- {id:'s6',no:'BG-2026-112',object:'报工提交回执 · 已提交',state:'结果未知',tone:'danger',owner:'生产主管 郑浩',scope:'本班报工',due:'11-14 20:00',duty:'查看原回执再决定',qty:'1 笔',sub:'原提交回执',
-  note:'结果未知时先查回执，不重复提交，也不按已成功计算当班产量。',action:'打开生产任务',href:'#production'},
+ {id:'s6',no:'BG-2026-112',object:'报工回执 · 提交结果待核',state:'结果未知',tone:'danger',owner:'生产主管 郑浩',scope:'本班报工',due:'11-14 20:00',duty:'查看原回执再决定',qty:'1 笔',sub:'原提交回执',
+  note:'结果未知时先查回执，不重复提交，也不按已成功计算当班产量。',action:'查看生产任务样例',href:'#production'},
  {id:'s7',no:'WJ-2026-008',object:'检验标准附件 · 来料检验标准.pdf',state:'失败后恢复',tone:'success',owner:'文控员 孙倩',scope:'文控 · 现行版本',due:'11-16 11:00',duty:'核对版本与用途后提交审阅',qty:'680 KB',sub:'附件版本记录',
   note:'重试沿用原文件名与用途，不重复建档；上传未完成前不替换已发布版本。',action:'打开文件审阅',href:'#document-review'},
  {id:'s8',no:'BJ-2026-014',object:'报价单 · 华辰制造 12 吨',state:'超时重新登录',tone:'warning',owner:'销售业务员 林悦',scope:'本人草稿',due:'11-15 14:00',duty:'登录后确认未保存内容',qty:'12 吨',sub:'未保存内容记录',
@@ -25,13 +25,13 @@ export default function DesignStates({onBack}) {
  const [status,setStatus]=useState('全部状态');
  const [keyword,setKeyword]=useState('');
  const [selected,setSelected]=useState(rows[0].id);
- const [saved,setSaved]=useState(false);
+ const [checked,setChecked]=useState(null);
  const list=rows.filter(r=>(status==='全部状态'||r.state===status)&&(!keyword.trim()||`${r.no}${r.object}${r.owner}${r.scope}`.toLowerCase().includes(keyword.trim().toLowerCase())));
- const current=rows.find(r=>r.id===selected)||list[0]||rows[0];
- const pick=id=>{setSelected(id);setSaved(false);};
+ const current=list.find(r=>r.id===selected)||list[0];
+ const pick=id=>{setSelected(id);setChecked(null);};
  const reset=()=>{setStatus('全部状态');setKeyword('');setSelected(rows[0].id);};
  const open=href=>{window.location.hash=href;};
- const detailLines=[[current.no+'-1',current.object,current.qty,current.state,current.tone],[current.no+'-2',current.sub,'1 项','待办理','info']];
+ const detailLines=current?[[current.no+'-1',current.object,current.qty,current.state,current.tone],[current.no+'-2',current.sub,'1 项','待办理','info']]:[];
  return <main className="si-page">
   <header className="si-header"><div><p>工作界面 / 状态与反馈</p><h1>状态与反馈</h1><span>按单据查看八类界面状态，选中行查看办理明细。</span></div><button type="button" onClick={()=>onBack?onBack():(window.location.hash='#design-overview')}>返回常用界面</button></header>
   <section className="si-section" aria-label="状态实例表">
@@ -41,7 +41,7 @@ export default function DesignStates({onBack}) {
     <label>单号／对象<input value={keyword} onChange={e=>setKeyword(e.target.value)} placeholder="输入单号或对象"/></label>
     <button type="button" onClick={reset}>重置</button>
    </div>
-   <div className="si-table-wrap"><table className="si-table"><thead><tr><th>单据号</th><th>业务对象</th><th>状态</th><th>责任岗位</th><th>可见范围</th><th>操作</th></tr></thead><tbody>{list.map(r=><tr key={r.id} className={current.id===r.id?'is-selected':''} onClick={()=>pick(r.id)}>
+   <div className="si-table-wrap"><table className="si-table"><thead><tr><th>单据号</th><th>业务对象</th><th>状态</th><th>责任岗位</th><th>可见范围</th><th>操作</th></tr></thead><tbody>{list.map(r=><tr key={r.id} className={current?.id===r.id?'is-selected':''} onClick={()=>pick(r.id)}>
     <td data-label="单据号"><strong>{r.no}</strong></td><td data-label="业务对象">{r.object}</td>
     <td data-label="状态"><span className="si-badge" data-tone={r.tone}>{r.state}</span></td><td data-label="责任岗位">{r.owner}</td><td data-label="可见范围">{r.scope}</td>
     <td data-label="操作"><button type="button" className="si-link" onClick={e=>{e.stopPropagation();pick(r.id);}}>查看 →</button></td>
@@ -49,7 +49,7 @@ export default function DesignStates({onBack}) {
    {list.length===0&&<div className="si-empty"><strong>当前条件下没有单据</strong>清除单号或状态条件后重新查询。<button type="button" onClick={reset}>清除条件</button></div>}
    <p className="si-note">状态为界面呈现口径：暂收不等于已入库、待同步不等于已报工成功、结果未知不重复提交，办理以对应工作区记录为准。</p>
   </section>
-  <section className="si-section" aria-label="单据办理明细" aria-live="polite">
+  {current&&<section className="si-section" aria-label="单据办理明细" aria-live="polite">
    <div className="si-detail-head"><div><span className="si-docno">单据号 {current.no}</span><h2>{current.object}</h2></div><span className="si-badge" data-tone={current.tone}>{current.state}</span></div>
    <dl className="si-fieldgrid">{[
     ['关联单据',current.no],['业务对象',current.object],['责任岗位',current.owner],
@@ -63,12 +63,11 @@ export default function DesignStates({onBack}) {
    </tr>)}</tbody></table></div>
    <p className="si-note">{current.note}</p>
    <footer className="si-actions">
-    <button type="button" onClick={()=>setSaved(true)}>{saved?'草稿已保存':'保存草稿'}</button>
-    <button type="button" className="si-primary">提交复核</button>
-    <button type="button">退回上一岗</button>
-    <button type="button">预览明细</button>
+    {current.state==='结果未知'&&<button type="button" onClick={()=>setChecked(current.id)}>核对原提交回执</button>}
+    {current.state==='离线待同步'&&<a className="si-link" href="#device-sync">查看离线队列与回执</a>}
     <button type="button" onClick={()=>open(current.href)}>{current.action} →</button>
    </footer>
-  </section>
+   {checked===current.id&&<p className="si-note" role="status">{current.no} · 暂未找到回执，结果仍待核对。</p>}
+  </section>}
  </main>;
 }

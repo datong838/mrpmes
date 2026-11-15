@@ -6,6 +6,6 @@ export function readReturnIntake(intake,returned,report,issues){
  const facts=readMaterialReturnFacts(returned,report,issues);
  if(facts.status!=='known')return facts;
  const receipt=returned.receipts[0],observation=receipt.sourceBefore?.current?.observation,lines=receipt.lineEffects;
- if(receipt.productionOrderId!==intake.productionOrderId||report.receipts[0].productionOrderId!==intake.productionOrderId||observation?.uomId!=='DEMO-PLN01-UOM-KG'||!Array.isArray(lines)||!lines.length||lines.some(line=>line.stockTransaction?.quantity?.uomId!==observation.uomId))return {status:'incomplete'};
+ if(receipt.productionOrderId!==intake.productionOrderId||report.receipts[0].productionOrderId!==intake.productionOrderId||observation?.uomId!=='PLN01-UOM-KG'||!Array.isArray(lines)||!lines.length||lines.some(line=>line.stockTransaction?.quantity?.uomId!==observation.uomId))return {status:'incomplete'};
  return {...facts,unit:'千克'};
 }
