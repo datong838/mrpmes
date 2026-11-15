@@ -7,7 +7,7 @@ const articles=[
  {id:'inspect',label:'质量检查',title:'来料检查前准备',role:'质量人员',version:'第 2 版 · 对照',summary:'确认待检查批次及适用检查资料，按实际流程记录结果。',points:['核对待检批次','查看适用检查资料','检查结果由质量岗位确认'],source:'来料质量检查指引 · 对照'},
 ];
 const readingTodos=[
- {id:'kb021',no:'KB-2026-021',name:'挤压岗位知识 · 交班要点',note:'模板新样例待核对',amount:'待更新 1 篇',amountNote:'第 2 版',owner:'知识维护员 周工',status:'待更新',tone:'warn'},
+ {id:'kb021',no:'KB-2026-021',name:'挤压岗位知识 · 交班要点',note:'模板新案例待核对',amount:'待更新 1 篇',amountNote:'第 2 版',owner:'知识维护员 周工',status:'待更新',tone:'warn'},
  {id:'kb023',no:'KB-2026-023',name:'时效岗位知识 · 首件核对',note:'来源与适用岗位已确认',amount:'已确认 1 篇',amountNote:'现行版',owner:'知识维护员 周工',status:'现行',tone:'done'},
  {id:'kb018',no:'KB-2026-018',name:'挤压岗位知识 · 温控参数',note:'来源文件已变更，需重新核对',amount:'待复核 1 篇',amountNote:'旧版保留',owner:'知识维护员 周工',status:'来源变化',tone:'danger'},
 ];

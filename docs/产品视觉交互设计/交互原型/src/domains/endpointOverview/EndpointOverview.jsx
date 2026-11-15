@@ -53,7 +53,7 @@ function EndpointTable(){
   const cur=rows.find(r=>r.id===sel)||rows[0];
   return <main className="qj-page endpoint-list-page">
     <header className="qj-page-head"><div><p>工作界面 / 六端入口</p><h1>六端工作体验 · 终端清单</h1><span className="qj-badge" data-tone="warning">桌面、Web、移动、现场触摸、经营、设备同步</span></div><a className="qj-btn" href="#workbench">返回我的工作</a></header>
-    <nav className="endpoint-review-scenarios" aria-label="终端交互演示">
+    <nav className="endpoint-review-scenarios" aria-label="终端交互情形">
       <a className="qj-btn" href="#cross-device-handoff-demo">桌面发起与移动接力</a>
       <a className="qj-btn" href="#shared-terminal-demo">共享工位换人</a>
       <a className="qj-btn" href="#device-sync">离线暂存与回执</a>
@@ -72,7 +72,7 @@ function EndpointTable(){
         <td data-label="操作"><button type="button" className="qj-link" onClick={()=>setSel(r.id)}>查看 →</button></td>
       </tr>)}</tbody></table></div>
     {rows.length===0&&<p className="qj-empty">当前条件下没有终端。<button type="button" onClick={()=>{setQ('');setVr('全部');}}>清除条件</button>后查看全部 {data.length} 条。</p>}
-    <p className="qj-hint">按工作场景打开对应页面。共享工位换人可从上方交互演示进入。</p>
+    <p className="qj-hint">按工作场景打开对应页面。共享工位换人可从上方交互对照进入。</p>
     {cur&&<section className="qj-panel" aria-live="polite">
       <div className="qj-detail-head"><div><span className="qj-docno">{cur.type}</span><h2>{cur.entry}</h2></div><span className="qj-badge" data-tone={cur.isV?'warning':'info'}>{cur.variant}</span></div>
       <dl className="qj-fieldgrid">

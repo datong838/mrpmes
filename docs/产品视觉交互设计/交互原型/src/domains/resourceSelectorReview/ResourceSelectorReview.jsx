@@ -3,7 +3,7 @@ import './resourceSelectorReview.css';
 
 const resources = [
   {id:'ex1',name:'挤压机 EX-01',pool:'一车间挤压资源池',plan:'计划时段待核',actual:'现场状态待核'},
-  {id:'ex2',name:'挤压机 EX-02',pool:'一车间挤压资源池',plan:'已有计划安排 · 样例',actual:'现场状态待核'},
+  {id:'ex2',name:'挤压机 EX-02',pool:'一车间挤压资源池',plan:'已有计划安排 · 案例',actual:'现场状态待核'},
   {id:'pool',name:'二车间挤压资源池',pool:'资源池 · 未指定设备',plan:'计划时段待核',actual:'具体设备待核'},
 ];
 

@@ -31,7 +31,7 @@ export default function OrderSecondDelivery(){
         <div><label><input type="checkbox" checked={Boolean(checked[item.id])} onChange={event=>{
           const value=event.target.checked;
           setChecked(previous=>({...previous,[item.id]:value}));
-        }}/> 已查看{item.title}</label><a className="qj-btn" href={item.href}>查看{item.title}样例</a></div>
+        }}/> 已查看{item.title}</label><a className="qj-btn" href={item.href}>查看{item.title}案例</a></div>
       </li>)}</ul>
       <a className="qj-btn" href="#order-handoff-demo">返回分批交接</a>
     </section>

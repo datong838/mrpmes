@@ -3,6 +3,7 @@
 import { chainLocator } from './businessChainMap.js';
 import { navigation, domainPaths } from './workspaceFlowData.js';
 import { workspaceDutyBriefs } from './workspaceDutyBriefs.js';
+import { aliasTabFor, pageIdFor } from './workspacePageMap.js';
 
 const domainOf = id => navigation.find(item => item.id === id) || navigation[0];
 const firstSentence = text => (text || '').split(/[；。]/)[0].trim();
@@ -12,17 +13,23 @@ const lastSentence = text => {
 };
 
 export function buildChainNavigation(route, parentRoute) {
-  const domainId = parentRoute || route;
+  const rawDomainId = parentRoute || route;
+  // 独立办理页没有一级域：统一归到「我的工作」，与左侧菜单、面包屑的归属一致，
+  // 不让一个不存在的域 id 渗进链路定位与节点归属判断。
+  const domainId = navigation.some(item => item.id === rawDomainId) ? rawDomainId : 'workbench';
   const domain = domainOf(domainId);
   const locator = chainLocator(domainId, route);
   const pathDef = domainPaths[domainId];
   const fromTabs = !!pathDef && pathDef.steps.length >= 2;
 
+  const aliasTab = aliasTabFor(domainId, route);
   const steps = fromTabs
     ? pathDef.steps.map((step, index) => ({
         position: index + 1,
         route: step.route,
-        href: `#${step.route}`,
+        pageId: pageIdFor(domainId, step.route),
+        // 域首页是某个页签的别名：高亮落在现行页签上，但链接留在当前页，不把用户带去另一个 hash。
+        href: aliasTab === step.route ? `#${route}` : `#${step.route}`,
         title: step.title,
         detail: step.hint || domain.description,
         boundary: lastSentence(step.hint || '') || step.hint || '',
@@ -45,18 +52,24 @@ export function buildChainNavigation(route, parentRoute) {
         };
       });
 
-  // 精确命中页签时高亮该页；未直接列为页签的旅程页 / 任务页，按本域在链上的锚点
-  // 定位到对应环节，仍给出完整前后顺序，不把未知页面伪装成某个具体步骤。
-  const exactIndex = steps.findIndex(step => step.route === route);
+  // 三类页面共用一条规则：只有本域页签（含域首页别名）才渲染页级流程；
+  // 域内专项页与独立办理页没有页签序列，绝不把某个页签伪装成「本页办理」。
+  const exactIndex = steps.findIndex(step => step.route === route || (aliasTab && step.route === aliasTab));
+  const pageKind = exactIndex >= 0 ? 'tab' : (fromTabs ? 'domain-special' : 'standalone');
+  const entryHref = pageKind === 'domain-special'
+    ? (locator.nodes.find(node => node.pageId === locator.anchor)?.href || `#${domainId}`)
+    : '#workbench';
   const anchorNode = locator.nodes.find(node => node.pageId === locator.anchor);
   const anchorRoute = anchorNode?.href.slice(1) || '';
   // 多个工作区可能落在同一个一级域，按工作区编号优先定位，避免落到同域的前序节点。
   const anchorStep = steps.findIndex(step => step.pageId === locator.anchor
     || (!step.pageId && step.route === anchorRoute));
   const chainIndex = Math.max(0, locator.nodes.indexOf(anchorNode));
-  const currentIndex = exactIndex >= 0 ? exactIndex
-    : anchorStep >= 0 ? anchorStep
-      : Math.min(chainIndex, steps.length - 1);
+  // 只有页签页有「本页办理」；专项办理页没有当前步，数据层也不制造假高亮。
+  const currentIndex = pageKind !== 'tab' ? -1
+    : exactIndex >= 0 ? exactIndex
+      : anchorStep >= 0 ? anchorStep
+        : Math.min(chainIndex, steps.length - 1);
   const current = currentIndex >= 0 ? steps[currentIndex] : null;
   const before = currentIndex > 0 ? steps[currentIndex - 1] : null;
   const after = currentIndex >= 0 && currentIndex < steps.length - 1 ? steps[currentIndex + 1] : null;
@@ -64,7 +77,7 @@ export function buildChainNavigation(route, parentRoute) {
   const stepsWithState = steps.map((step, index) => ({
     ...step,
     isOwn: index === currentIndex,
-    state: index < currentIndex ? '前序已办' : index === currentIndex ? '本页办理' : '后续待办'
+    state: currentIndex < 0 ? '本域流程' : index < currentIndex ? '前序已办' : index === currentIndex ? '本页办理' : '后续待办'
   }));
 
   // 事件 → 业务 → 结果三段式只属于 A 本域办理流程：前序 / 本步 / 后续都取自本域步骤，
@@ -89,11 +102,14 @@ export function buildChainNavigation(route, parentRoute) {
     route,
     domain,
     locator,
+    pageKind,
+    entryHref,
+    exactIndex,
     fromTabs,
     sourceLabel: fromTabs ? pathDef.label : locator.chain.name,
     steps: stepsWithState,
     currentIndex,
-    currentLabel: `${current?.title || domain.name}${exactIndex >= 0 ? '' : ' · 本域接续环节'}`,
+    currentLabel: pageKind === 'tab' ? current?.title || domain.name : '专项办理页',
     ownCount: current ? 1 : 0,
     triplet: { trigger, action, outcome },
     notes: [

@@ -34,18 +34,18 @@ export default function DesignAttachments({onBack}) {
  const detailLines=current?[[current.no+'-1',current.object,current.qty,current.state,current.tone],[current.no+'-2',current.sub,'1 项','待办理','info']]:[];
  return <main className="si-page">
   <header className="si-header"><div><p>工作界面 / 附件</p><h1>附件与上传</h1><span>按单据查看八类界面状态，选中行查看办理明细。</span></div><button type="button" onClick={()=>onBack?onBack():(window.location.hash='#design-overview')}>返回常用界面</button></header>
-  <section className="si-section" aria-label="附件交互演示">
+  <section className="si-section" aria-label="附件交互情形">
    <h2>检验标准附件 · WJ-2026-008</h2>
-   <p>{attachment==='empty'?'选择样例文件，查看失败和重试的反馈。':'来料检验标准.pdf · 680 KB'}</p>
+   <p>{attachment==='empty'?'选择案例文件，查看失败和重试的反馈。':'来料检验标准.pdf · 680 KB'}</p>
    <p role="status">{{
     empty:'尚未选择文件',ready:'文件待核对',failed:'上传失败：网络中断，已保留文件信息',
     recovered:'重试通过：文件待审阅，现行版本继续使用',
    }[attachment]}</p>
    <div className="si-actions">
-    {attachment==='empty'&&<button type="button" onClick={()=>setAttachment('ready')}>选择样例附件</button>}
-    {attachment==='ready'&&<button type="button" onClick={()=>setAttachment('failed')}>演示上传失败</button>}
+    {attachment==='empty'&&<button type="button" onClick={()=>setAttachment('ready')}>选择案例附件</button>}
+    {attachment==='ready'&&<button type="button" onClick={()=>setAttachment('failed')}>上传失败情形</button>}
     {attachment==='failed'&&<button type="button" onClick={()=>setAttachment('recovered')}>重试原附件</button>}
-    {attachment!=='empty'&&<button type="button" onClick={()=>setAttachment('empty')}>移除样例附件</button>}
+    {attachment!=='empty'&&<button type="button" onClick={()=>setAttachment('empty')}>移除案例附件</button>}
    </div>
   </section>
   <section className="si-section" aria-label="状态实例表">

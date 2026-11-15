@@ -3,8 +3,8 @@ import '../improvementJourney/improvementSurface.css';
 import './aluminiumExposureDemo.css';
 
 const views = [
-  {id:'demand',label:'采购需求',title:'查看预计采购需求',quantity:'100 吨',status:'数量待核 · 样例',detail:'对照期间预计需要采购 100 吨铝材，具体采购数量和时间仍需核对。',facts:[['需求期间','2026 年 12 月'],['物料','铝材 · 样例'],['数量依据','采购计划待核']]},
-  {id:'coverage',label:'覆盖资料',title:'查看已有覆盖资料',quantity:'60 吨',status:'覆盖待核 · 样例',detail:'对照资料显示 60 吨覆盖意向，数量、期间和依据尚未确认。',facts:[['覆盖期间','2026 年 12 月 · 样例'],['覆盖数量','60 吨'],['资料状态','待核对']]},
+  {id:'demand',label:'采购需求',title:'查看预计采购需求',quantity:'100 吨',status:'数量待核 · 案例',detail:'对照期间预计需要采购 100 吨铝材，具体采购数量和时间仍需核对。',facts:[['需求期间','2026 年 12 月'],['物料','铝材 · 案例'],['数量依据','采购计划待核']]},
+  {id:'coverage',label:'覆盖资料',title:'查看已有覆盖资料',quantity:'60 吨',status:'覆盖待核 · 案例',detail:'对照资料显示 60 吨覆盖意向，数量、期间和依据尚未确认。',facts:[['覆盖期间','2026 年 12 月 · 案例'],['覆盖数量','60 吨'],['资料状态','待核对']]},
 ];
 
 const exposureTodos=[

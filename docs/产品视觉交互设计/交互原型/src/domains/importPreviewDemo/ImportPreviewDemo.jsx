@@ -3,9 +3,9 @@ import '../documentJourney/documentSurface.css';
 import './importPreviewDemo.css';
 
 const rows = [
-   {id:'2',code:'WL-2026-001',name:'6063 铝棒',unit:'千克',status:'有效 · 样例',hint:'物料编号、名称和单位均已填写。'},
-   {id:'3',code:'WL-2026-002',name:'包装膜',unit:'未填写',status:'待修正 · 样例',hint:'缺少计量单位，请在原文件中补充后重新核对。'},
-   {id:'4',code:'未填写',name:'保护胶带',unit:'卷',status:'待修正 · 样例',hint:'缺少物料编号，请在原文件中补充后重新核对。'},
+   {id:'2',code:'WL-2026-001',name:'6063 铝棒',unit:'千克',status:'有效 · 案例',hint:'物料编号、名称和单位均已填写。'},
+   {id:'3',code:'WL-2026-002',name:'包装膜',unit:'未填写',status:'待修正 · 案例',hint:'缺少计量单位，请在原文件中补充后重新核对。'},
+   {id:'4',code:'未填写',name:'保护胶带',unit:'卷',status:'待修正 · 案例',hint:'缺少物料编号，请在原文件中补充后重新核对。'},
  ];
 const mappings = [['物料编码','物料编号'],['物料名称','物料名称'],['单位','计量单位']];
 

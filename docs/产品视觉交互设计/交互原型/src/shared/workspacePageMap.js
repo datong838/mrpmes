@@ -97,9 +97,22 @@ export const domainTabWorkspaces={
  ]
 };
 
+// 两个域首页与某个页签渲染同一份业务内容（现行页签条把二者一起标 aria-current）：
+// 域首页是页签的别名，不是独立的第 0 步。登记别名后，页级流程与工作区段都能精确命中。
+export const domainHomeAliases={
+ configuration:'master-imports',
+ reports:'management-overview'
+};
+export const aliasTabFor=(domainId,route)=>route===domainId?domainHomeAliases[domainId]||null:null;
+
 // 当前页属于链上哪个工作区段；未登记的域（我的工作、账号与访问、协同与消息等）返回 null。
-export const pageIdFor=(domainId,route)=>
- (domainTabWorkspaces[domainId]||[]).find(([tab])=>tab===route)?.[1]||null;
+export const pageIdFor=(domainId,route)=>{
+ const entries=domainTabWorkspaces[domainId]||[];
+ const direct=entries.find(([tab])=>tab===route)?.[1];
+ if(direct)return direct;
+ const alias=aliasTabFor(domainId,route);
+ return alias?entries.find(([tab])=>tab===alias)?.[1]||null:null;
+};
 
 // 每个工作区段的代表页：先登记者为该段入口，同段多页不覆盖。
 export const representativeTabByPageId=(()=>{

@@ -172,15 +172,20 @@ export function chainLocator(domainId,route){
   const nodes=nodesOf(chain,anchor,domainId);
   const at=chain.pages.indexOf(anchor);
   const trunkAt=mainChain.pages.indexOf(anchor);
-  // 主干视图始终有高亮段：本页段在骨干上就高亮本页段，否则高亮本域在骨干上的段。
-  const trunkAnchor=trunkAt>=0?anchor:(mainChain.pages.find(p=>domainForWorkspace(p)===domainId)||null);
+  // 主干视图始终有高亮段：本页段在骨干上就高亮本页段；不占主干段位的域，
+  // 依次取本页所在链与主干相接的最近段、本域在骨干上的段、主干入口段，并标成「衔接段」，
+  // 不把别的段伪装成本页段，也不让 15 段全部没有高亮。
+  const linked=chain.pages.find(p=>mainChain.pages.includes(p))||null;
+  const ownTrunk=mainChain.pages.find(p=>domainForWorkspace(p)===domainId)||null;
+  const trunkAnchor=trunkAt>=0?anchor:(linked||ownTrunk||mainChain.pages[0]);
   const trunkAnchorAt=mainChain.pages.indexOf(trunkAnchor);
-  const trunkNodes=nodesOf(mainChain,trunkAnchor||anchor,domainId);
+  const trunkNodes=nodesOf(mainChain,trunkAnchor,domainId);
   return {
     domainId,chain,anchor,anchorKind,nodes,position:`${at+1} / ${chain.pages.length}`,
     previous:at>0?nodes[at-1]:null,
     next:at>=0&&at<nodes.length-1?nodes[at+1]:null,
     trunk:{nodes:trunkNodes,anchor:trunkAnchor,inTrunk:trunkAt>=0,
+      relation:trunkAt>=0?'本页段':'衔接段',
       position:trunkAnchorAt>=0?`${trunkAnchorAt+1} / ${mainChain.pages.length}`:'横向衔接',
       handoff:trunkAnchorAt>=0?mainChain.kinds?.[trunkAnchorAt]||'':''},
     related:flowDefinitions.filter(c=>c.id!=='main'&&c.id!==chainId&&c.pages.includes(anchor)).map(c=>c.name)

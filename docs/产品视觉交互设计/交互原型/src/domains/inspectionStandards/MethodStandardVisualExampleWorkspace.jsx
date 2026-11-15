@@ -2,4 +2,4 @@ import React from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {createMethodStandardVisualExample} from './methodStandardVisualExample.js';
 import MethodStandardVisualWorkspace from './MethodStandardVisualWorkspace.jsx';
-export default function MethodStandardVisualExampleWorkspace(){const [handoff,setHandoff]=useWorkspaceState('quality.method-standard.independent-example',null);return <>{!handoff?<section className="method-standard-workspace"><h1>独立标准交互样例</h1><p>新建本地案例。固定方法与上游发布仅为本样例前提，不接旧会话或企业来源。</p><button onClick={()=>setHandoff(createMethodStandardVisualExample())}>开始独立标准交互演练</button></section>:<MethodStandardVisualWorkspace handoff={handoff}/>}</>;}
+export default function MethodStandardVisualExampleWorkspace(){const [handoff,setHandoff]=useWorkspaceState('quality.method-standard.independent-example',null);return <>{!handoff?<section className="method-standard-workspace"><h1>独立标准交互案例</h1><p>新建本地案例。固定方法与上游发布仅为本案例前提，不接旧会话或企业来源。</p><button onClick={()=>setHandoff(createMethodStandardVisualExample())}>开始独立标准交互演练</button></section>:<MethodStandardVisualWorkspace handoff={handoff}/>}</>;}

@@ -25,7 +25,7 @@ const steps=[
       {no:'GL-2026-036-2',object:'6063 铝棒 · B 托',qty:'400 千克',state:'位置待核',tone:'warning',owner:'仓管 周敏',href:'#warehouse'},
     ],
     boundary:'暂收不等于已入库；隔离数量核对完成前，库存用途状态不更新。',
-    href:'#warehouse',action:'查看收货工作区示例',
+    href:'#warehouse',action:'查看收货工作区案例',
   },
   {
     id:'disposition',number:'03',name:'质量处置',docNo:'NG-2026-018',state:'待处理',tone:'danger',
@@ -37,7 +37,7 @@ const steps=[
       {no:'CZ-2026-018-3',object:'隔离余量 30 件',qty:'30 件',state:'隔离中',tone:'danger',owner:'仓管 周敏',href:'#quality-disposition-preview'},
     ],
     boundary:'拟分量不等于处置结论；让步使用未获客户与质量双签，不代表已放行。',
-    href:'#quality',action:'查看隔离与处置示例',
+    href:'#quality',action:'查看隔离与处置案例',
   },
   {
     id:'inventory',number:'04',name:'库存核对',docNo:'KC-2026-036',state:'待核对',tone:'info',
@@ -48,7 +48,7 @@ const steps=[
       {no:'KC-2026-036-2',object:'可用库存 · 6063 铝棒',qty:'0 千克',state:'待放行',tone:'info',owner:'质量负责人 陈工',href:'#inventory'},
     ],
     boundary:'测量、判定、放行由不同岗位分别办理；放行前该批保持隔离，可用数量记 0。',
-    href:'#inventory',action:'查看库存工作区示例',
+    href:'#inventory',action:'查看库存工作区案例',
   },
 ];
 
@@ -134,7 +134,7 @@ export default function QualityJourney({onOpen,onBack}){
         <button type="button" className="qj-primary" onClick={()=>open(current.href)}>{current.action} →</button>
       </footer>
       {reviewDraft&&<p role="status" className="qj-hint">{current.docNo} · {reviewDraft} · 原办理状态：{current.state}</p>}
-      {current.id!=='inspection'&&<p className="qj-hint">工作区链接用于查看独立样例。本批记录以上方单据和明细为准。</p>}
+      {current.id!=='inspection'&&<p className="qj-hint">工作区链接用于查看独立案例。本批记录以上方单据和明细为准。</p>}
     </section>
 
     <section className="qj-related" aria-label="关联单据">

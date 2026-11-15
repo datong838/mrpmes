@@ -1,7 +1,7 @@
 export const tasks = [
-  { id: 'CAND-2026-101', process: '挤压', product: '铝型材 A-01', quantity: 600, unit: 'kg', resource: 'EQ-2026-01', resourceName: '挤压机 1', start: '08:00', end: '10:00', engineering: 'ENG-DEMO-07 · 固定采用版 v3', material: '演示原料批次 MAT-101', owner: '生产计划 · 张工' },
-  { id: 'DEMO-102', process: '挤压', product: '铝型材 B-02', quantity: 400, unit: 'kg', resource: 'DEMO-E02', resourceName: '挤压机 2', start: '08:00', end: '10:00', engineering: 'ENG-DEMO-08 · 固定采用版 v2', material: '演示原料批次 MAT-102', owner: '生产计划 · 张工' },
-  { id: 'DEMO-103', process: '时效', product: '铝型材 C-03', quantity: 240, unit: 'kg', resource: 'DEMO-E03', resourceName: '时效炉 1', start: '10:00', end: '12:00', engineering: 'ENG-DEMO-09 · 固定采用版 v4', material: '演示前序产出 MAT-103', owner: '生产计划 · 张工' },
+  { id: 'CAND-2026-101', process: '挤压', product: '铝型材 A-01', quantity: 600, unit: 'kg', resource: 'EQ-2026-01', resourceName: '挤压机 1', start: '08:00', end: '10:00', engineering: 'ENG-DEMO-07 · 固定采用版 v3', material: '原料批次 MAT-101', owner: '生产计划 · 张工' },
+  { id: 'DEMO-102', process: '挤压', product: '铝型材 B-02', quantity: 400, unit: 'kg', resource: 'DEMO-E02', resourceName: '挤压机 2', start: '08:00', end: '10:00', engineering: 'ENG-DEMO-08 · 固定采用版 v2', material: '原料批次 MAT-102', owner: '生产计划 · 张工' },
+  { id: 'DEMO-103', process: '时效', product: '铝型材 C-03', quantity: 240, unit: 'kg', resource: 'DEMO-E03', resourceName: '时效炉 1', start: '10:00', end: '12:00', engineering: 'ENG-DEMO-09 · 固定采用版 v4', material: '前序产出 MAT-103', owner: '生产计划 · 张工' },
 ];
 export const journey = [
   { name: '准备任务', short: '收集需求与约束条件', who: '计划员、工程与供应岗位', preparation: '核真实工单、固定工程依据、任务量和资源范围。', result: '本次安排的任务与范围明确；缺项有责任人。', boundary: '工单出生由生产单释放负责，不在排程时重复创建。' },
@@ -11,7 +11,7 @@ export const journey = [
   { name: '现场执行', short: '核实条件后登记执行', who: '班组长、实际作业员工', preparation: '核当前人员、资源真实状态、质量用途及全部开工条件。', result: '按实际开工/阶段/结束记录；报工和占用清理另有真实事实。', boundary: '计划到点不自动开工，执行结束不等报工或清空全部占用。' },
 ];
 export const checks = [
-  { id:'source', title:'当前来源版本', description:'核对固定采用版本及当前有效性', owner:'工程与计划', evidence:'三项任务的固定工程依据和输入版本相容；演示中没有自动切换为最新版。' },
+  { id:'source', title:'当前来源版本', description:'核对固定采用版本及当前有效性', owner:'工程与计划', evidence:'三项任务的固定工程依据和输入版本相容；本批次未自动切换为最新版。' },
   { id:'customer', title:'客户 / 工程可行性', description:'交期、技术要求与客户条件', owner:'跟单与工程', evidence:'本次范围、客户条件与原工程包相容；不以销售代录冒客户批准。' },
   { id:'quality', title:'质量与用途', description:'检验要求、限制与可用范围', owner:'质量与仓储', evidence:'核当前材料与任务用途；库存可见或已定价不代质量放行。' },
   { id:'site', title:'现场实际条件', description:'设备状态、模具、人员与物料齐套', owner:'现场与计划', evidence:'重新核实际占用和现场认知；预约、预计结束和旧的空闲记录不代当前事实。' },

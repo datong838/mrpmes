@@ -2,9 +2,9 @@ import React, {useState} from 'react';
 import './reportCapabilityDemo.css';
 
 const records = [
-  {id:'generating',label:'生成中',number:'RPT-2026-025',period:'2026-11-25',time:'11 月 25 日 16:30',status:'生成中 · 样例',capability:'下载状态待核',detail:'对照记录仍在生成，当前没有可查看的内容。'},
-  {id:'pending',label:'待核',number:'RPT-2026-024',period:'2026-11-24',time:'11 月 24 日 17:00',status:'结果待核 · 样例',capability:'下载状态待核',detail:'对照生成结果尚待核对，不能据此认定文件已可下载。'},
-  {id:'viewable',label:'可查看',number:'RPT-2026-023',period:'2026-11-23',time:'11 月 23 日 17:00',status:'可查看 · 样例',capability:'本页不提供下载',detail:'对照内容可在本页查看，正式文件与下载能力需另行核对。'},
+  {id:'generating',label:'生成中',number:'RPT-2026-025',period:'2026-11-25',time:'11 月 25 日 16:30',status:'生成中 · 案例',capability:'下载状态待核',detail:'对照记录仍在生成，当前没有可查看的内容。'},
+  {id:'pending',label:'待核',number:'RPT-2026-024',period:'2026-11-24',time:'11 月 24 日 17:00',status:'结果待核 · 案例',capability:'下载状态待核',detail:'对照生成结果尚待核对，不能据此认定文件已可下载。'},
+  {id:'viewable',label:'可查看',number:'RPT-2026-023',period:'2026-11-23',time:'11 月 23 日 17:00',status:'可查看 · 案例',capability:'本页不提供下载',detail:'对照内容可在本页查看，正式文件与下载能力需另行核对。'},
 ];
 
 export default function ReportCapabilityDemo() {

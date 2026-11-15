@@ -43,7 +43,7 @@ function OjTable({onOpen}){
       <label>状态<select value={st} onChange={e=>setSt(e.target.value)}>{['全部状态','少交','改期','待核','待关闭'].map(s=><option key={s}>{s}</option>)}</select></label>
       <button type="button" onClick={()=>{setQ('');setSt('全部状态');}}>重置</button>
     </div>
-    <div className="qj-titlebar"><h2>交付异常情形</h2><span>共 {rows.length} 条 · 各情形独立演示</span></div>
+    <div className="qj-titlebar"><h2>交付异常情形</h2><span>共 {rows.length} 条 · 各情形独立查看</span></div>
     <div className="qj-table-wrap"><table className="qj-table">
       <thead><tr><th>批次号</th><th>计划 / 实交数量</th><th>交期</th><th>状态</th><th>允许动作</th><th>下一步责任岗</th><th>操作</th></tr></thead>
       <tbody>{rows.map(r=><tr key={r.id} data-selected={cur?.id===r.id}>
@@ -65,16 +65,16 @@ function OjTable({onOpen}){
         <div><dt>交期</dt><dd>{cur.due}</dd></div>
         <div><dt>允许动作</dt><dd>{cur.action}</dd></div>
         <div><dt>下一步责任岗</dt><dd>{cur.owner}</dd></div>
-        <div><dt>样例订单</dt><dd>XS-2026-018</dd></div>
+        <div><dt>案例订单</dt><dd>XS-2026-018</dd></div>
         <div><dt>单据状态</dt><dd>待责任岗办理</dd></div>
       </dl>
       <footer className="qj-actions">
         <button type="button" onClick={()=>showPreview('已保存本地核对草稿')}>保存核对草稿</button>
         <button type="button" onClick={()=>showPreview('拟交下一责任岗')}>预览交接</button>
-        <a className="qj-btn" href={destination[0]} onClick={()=>onOpen?.(destination[0].slice(1))}>查看{destination[1]}示例 →</a>
+        <a className="qj-btn" href={destination[0]} onClick={()=>onOpen?.(destination[0].slice(1))}>查看{destination[1]}案例 →</a>
       </footer>
       {previews[cur.id]&&<p className="qj-hint" role="status">{cur.no} · {previews[cur.id]} · {cur.owner}</p>}
-      <p className="qj-hint">工作区链接打开独立样例。本批次资料见上方明细。</p>
+      <p className="qj-hint">工作区链接打开独立案例。本批次资料见上方明细。</p>
     </section>}
   </main>;
 }

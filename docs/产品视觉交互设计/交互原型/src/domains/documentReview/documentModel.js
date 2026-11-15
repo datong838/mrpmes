@@ -6,7 +6,7 @@ export const NOW='2026-10-26T09:00:00+08:00';
 export const uploadFixtures={
  acked:{id:'TRANSFER-ACKED-2048',version:'3',status:'staged',name:'设备点检说明.pdf',size:'2048',hash:'a'.repeat(64),mime:'application/pdf',context:'UPLOAD-CONTEXT-ACKED',ack:true,scan:null,committed:null,expires:'2026-10-26T12:00:00+08:00'},
  clean:{id:'TRANSFER-CLEAN-1024',version:'5',status:'verified',name:'受控操作规程.pdf',size:'1024',hash:'b'.repeat(64),mime:'application/pdf',context:'UPLOAD-CONTEXT-CLEAN',ack:true,scan:'clean',committed:null,expires:'2026-10-26T12:00:00+08:00',immutable:'IMMUTABLE-CLEAN-1024'},
- quarantine:{id:'TRANSFER-QUARANTINE',version:'4',status:'verified',name:'待隔离样例.pdf',size:'1024',hash:'c'.repeat(64),mime:'application/pdf',context:'UPLOAD-CONTEXT-QUARANTINE',ack:true,scan:'quarantined',committed:null,expires:'2026-10-26T12:00:00+08:00'},
+ quarantine:{id:'TRANSFER-QUARANTINE',version:'4',status:'verified',name:'待隔离文件.pdf',size:'1024',hash:'c'.repeat(64),mime:'application/pdf',context:'UPLOAD-CONTEXT-QUARANTINE',ack:true,scan:'quarantined',committed:null,expires:'2026-10-26T12:00:00+08:00'},
  committed:{id:'TRANSFER-COMMITTED-EXPIRED',version:'8',status:'committed',name:'已正式提交的历史文件.pdf',size:'1024',hash:'b'.repeat(64),mime:'application/pdf',context:'UPLOAD-CONTEXT-EXPIRED',ack:true,scan:'clean',committed:'REV-LIVE',expires:'2026-10-26T08:00:00+08:00'},
  legacy:{id:'TRANSFER-LEGACY',version:'7',status:'verified',name:'历史未采用文件.pdf',size:'1024',hash:'e'.repeat(64),mime:'application/pdf',context:null,ack:true,scan:null,committed:null,expires:'2026-10-26T12:00:00+08:00'},
 };

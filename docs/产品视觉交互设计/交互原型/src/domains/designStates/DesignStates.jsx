@@ -13,7 +13,7 @@ const rows=[
  {id:'s5',no:'CG-2026-018',object:'采购明细批量导入 · 12 行',state:'部分成功',tone:'warning',owner:'采购员 赵鹏',scope:'本厂 · 采购明细',due:'11-15 09:00',duty:'修正 3 行失败内容',qty:'12 行',sub:'失败行清单',
   note:'9 行成功不等于整单提交；失败行单独修正，成功行不重复生成。',action:'打开采购单',href:'#purchase-order'},
  {id:'s6',no:'BG-2026-112',object:'报工回执 · 提交结果待核',state:'结果未知',tone:'danger',owner:'生产主管 郑浩',scope:'本班报工',due:'11-14 20:00',duty:'查看原回执再决定',qty:'1 笔',sub:'原提交回执',
-  note:'结果未知时先查回执，不重复提交，也不按已成功计算当班产量。',action:'查看生产任务样例',href:'#production'},
+  note:'结果未知时先查回执，不重复提交，也不按已成功计算当班产量。',action:'查看生产任务案例',href:'#production'},
  {id:'s7',no:'WJ-2026-008',object:'检验标准附件 · 来料检验标准.pdf',state:'失败后恢复',tone:'success',owner:'文控员 孙倩',scope:'文控 · 现行版本',due:'11-16 11:00',duty:'核对版本与用途后提交审阅',qty:'680 KB',sub:'附件版本记录',
   note:'重试沿用原文件名与用途，不重复建档；上传未完成前不替换已发布版本。',action:'打开文件审阅',href:'#document-review'},
  {id:'s8',no:'BJ-2026-014',object:'报价单 · 华辰制造 12 吨',state:'超时重新登录',tone:'warning',owner:'销售业务员 林悦',scope:'本人草稿',due:'11-15 14:00',duty:'登录后确认未保存内容',qty:'12 吨',sub:'未保存内容记录',

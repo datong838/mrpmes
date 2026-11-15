@@ -3,7 +3,7 @@ import '../improvementJourney/improvementSurface.css';
 import './fundPlanCompareDemo.css';
 
 const plans = [
-  {id:'original',label:'原计划',income:'¥ 300,000',payment:'¥ 240,000',difference:'¥ 60,000',status:'原计划 · 样例',detail:'原计划预计收款 300,000 元、付款 240,000 元。'},
+  {id:'original',label:'原计划',income:'¥ 300,000',payment:'¥ 240,000',difference:'¥ 60,000',status:'原计划 · 案例',detail:'原计划预计收款 300,000 元、付款 240,000 元。'},
   {id:'draft',label:'调整草稿',income:'¥ 280,000',payment:'¥ 250,000',difference:'¥ 30,000',status:'待确认 · 未提交',detail:'拟调整预计收款和付款安排，具体金额及日期仍待核对。'},
 ];
 

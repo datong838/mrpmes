@@ -25,7 +25,7 @@ export const domainKnowledgeBases = {
       { code: 'D02-ART-001', title: '工程包发布与修订边界', category: 'policy', owner: '工艺负责人', version: 'v1', status: 'approved', sourcePage: '#engineering-bundle',
         points: ['发布 ≠ 已生效：正式发布仍需核当前客户条件及全部依据，之后才交计划等岗位使用。', '修订 ≠ 原单作废：修改保留原版记录，改内容须新组包；原单不因修订而作废。', '路线、用料、规格和质量要求各自有原版，整包审核通过后才能另行发布。'] },
       { code: 'D02-ART-002', title: '规格草稿与图纸对照', category: 'term', owner: '产品工程师', version: 'v1', status: 'draft', sourcePage: '#engineering-change',
-        points: ['评审样例 · 与当前规格草稿无自动关联，查看不代表批准。', '已有合法主档可直接编规格，不强制先把所有基础资料重新建立；技术草稿后续仍需ENG02整包发布。'] },
+        points: ['评审案例 · 与当前规格草稿无自动关联，查看不代表批准。', '已有合法主档可直接编规格，不强制先把所有基础资料重新建立；技术草稿后续仍需ENG02整包发布。'] },
       { code: 'D02-ART-003', title: '工程变更步骤效力', category: 'sop', owner: '工艺负责人', version: 'v1', status: 'approved', sourcePage: '#engineering-change',
         points: ['预览、应用、规则出版和实际消费不是一个按钮；每一步的权源和效力分别核。', '三份独立本地实际字节档；不是把今天来源重拼成旧批准。'] },
     ],

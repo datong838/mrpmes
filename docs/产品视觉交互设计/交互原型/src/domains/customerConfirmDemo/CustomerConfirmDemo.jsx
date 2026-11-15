@@ -23,7 +23,7 @@ export default function CustomerConfirmDemo() {
         href:'#drawing-spec-demo',roleName:'产品工程',title:'核对客户图纸',document:current.drawing,
         status:current.status,sourceLabel:'客户工程资料',returnHref:'#customer-confirm-demo',returnLabel:'返回客户工程资料',
       })}>打开第 3 版图纸 →</a>}
-      <a href="#customer-engineering">查看工程工作区样例 →</a>
-      <small>{current.id==='v4'?'第 4 版仍为草稿，当前资料可在上方对照。':'工程工作区样例用于查看办理方式。'}</small></div></section></div>
+      <a href="#customer-engineering">查看工程工作区案例 →</a>
+      <small>{current.id==='v4'?'第 4 版仍为草稿，当前资料可在上方对照。':'工程工作区案例用于查看办理方式。'}</small></div></section></div>
   </main>;
 }

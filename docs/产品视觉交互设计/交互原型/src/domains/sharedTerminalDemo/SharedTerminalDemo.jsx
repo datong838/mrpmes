@@ -23,7 +23,7 @@ export default function SharedTerminalDemo() {
     rows={tasks[crew]} doc={ [['终端','WK-07 · 共享工位'],['当前班组',crews[crew]]] }>
     <section className="st-panel st-review-switch" aria-label="共享工位换人">
       <h2>当前操作人 · {crews[crew]}</h2>
-      <p>本地交接演示。交班备注随原班组保留。</p>
+      <p>本地交接情形。交班备注随原班组保留。</p>
       <label>本班交接备注<textarea rows="2" value={drafts[crew]} onChange={event=>{
         const value=event.target.value;
         setDrafts(previous=>previous.map((draft,index)=>index===crew?value:draft));

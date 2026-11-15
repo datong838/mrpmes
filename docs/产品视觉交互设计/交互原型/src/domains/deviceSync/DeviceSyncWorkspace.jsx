@@ -24,9 +24,9 @@ export default function DeviceSyncWorkspace(){
       <p role="status">{offline?'网络离线 · 3 条记录暂存本机':checked?'网络在线 · 已核对 3 条回执': '网络已恢复 · 等待核对回执'}</p>
       <ul>{receipts.map(([id,label,status])=><li key={id}><div><strong>{label}</strong><small>{id}</small></div><span>{checked?status:'本机暂存 · 待回执'}</span></li>)}</ul>
       <div className="qj-actions">
-        {offline&&<button type="button" onClick={()=>setPhase('online')}>演示网络恢复</button>}
-        {!offline&&!checked&&<button type="button" onClick={()=>setPhase('checked')}>核对示例回执</button>}
-        {!offline&&<button type="button" onClick={()=>setPhase('offline')}>重置演示</button>}
+        {offline&&<button type="button" onClick={()=>setPhase('online')}>网络恢复情形</button>}
+        {!offline&&!checked&&<button type="button" onClick={()=>setPhase('checked')}>核对案例回执</button>}
+        {!offline&&<button type="button" onClick={()=>setPhase('offline')}>重新查看</button>}
       </div>
     </section>
   </TodoTable>;
