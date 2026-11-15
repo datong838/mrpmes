@@ -1,5 +1,9 @@
 // 全局业务链路：链名、节点顺序与交接含义取自本项目已登记的业务全链路数据，
 // 与「产品可视化原型」同源；本文件只做 4178 交互原型的一级域定位映射，不新增业务结论。
+import { pageIdFor, representativeTabByPageId } from './workspacePageMap.js';
+import { navigation } from './workspaceFlowData.js';
+
+const domainShort=id=>navigation.find(item=>item.id===id)?.short||id;
 export const flowDefinitions=[
  {id:'main',name:'订单兑现与生产经营主干',desc:'从客户需求到交付、结算和期间；采购供应与支持链独立衔接。',pages:['SAL-01','SAL-02','SAL-05','ENG-02','SAL-03','PLN-01','PLN-02','SHOP-01','SHOP-02','QLT-03','WH-04','WH-05','FIN-01','FIN-03','FIN-06'],kinds:['业务交接','引用','客户决定 / 条件引用','工程依据','需求分配','正式工单与完整输入来源','现场交接','执行事实','质量用途','放行用途 / 可用范围','责任交接','商业来源','资金分配','期间检查'],support:['BUY-01','BUY-03','BUY-04','MOLD-03','EQ-02','ENE-02','HR-02','DOC-01','ADM-01']},
  {id:'sales',name:'需求、报价与订单承诺',desc:'预测、授权需求、草稿、商业承诺、客户工程确认和变更分别产生效力。',pages:['SAL-01','SAL-02','SAL-05','SAL-03','SAL-04','SAL-06'],support:['ENG-01','FIN-04']},
@@ -131,38 +135,54 @@ export const domainForWorkspace=pageId=>({
 export const chainById=Object.fromEntries(flowDefinitions.map(c=>[c.id,c]));
 export const mainChain=chainById.main;
 
-// 少数页面属于更细的专门链：按本原型既有页签归属切换，不改链本身的定义。
+// 统一定位规则（全部一级域一致）：当前页 → 所属工作区段 → 包含该段的业务链。
+// 专门链（委外、能源、平台）由段号自动命中，不再按域写正则特判；未登记页签沿用域默认段。
 export function chainForRoute(domainId,route){
   const base=domainChains[domainId]||domainChains.workbench;
-  if(domainId==='equipment'&&/energy|allocation|metering/.test(route))return ['energy','ENE-01'];
-  if(domainId==='procurement'&&/subcontract|material-conversion/.test(route))return ['subcontract','BUY-03'];
-  if(domainId==='warehouse'&&/shipping|transport/.test(route))return ['warehouse','WH-04'];
-  return base;
+  const pageId=pageIdFor(domainId,route);
+  if(!pageId)return [base[0],base[1],'domain'];
+  if((chainById[base[0]]||mainChain).pages.includes(pageId))return [base[0],pageId,'page'];
+  const alt=flowDefinitions.find(c=>c.id!=='main'&&c.id!==base[0]&&c.pages.includes(pageId));
+  if(alt)return [alt.id,pageId,'page'];
+  if(mainChain.pages.includes(pageId))return ['main',pageId,'page'];
+  return [base[0],base[1],'domain'];
 }
 
-function nodesOf(chain,anchor){
+// 每个链节点都落到它代表的真实页面：有页签的工作区段进该段代表页，其余进所属工作区。
+function nodesOf(chain,anchor,domainId){
   const at=chain.pages.indexOf(anchor);
-  return chain.pages.map((id,i)=>({
-    pageId:id,position:i+1,title:workspaceShortTitles[id]||id,
-    href:'#'+domainForWorkspace(id),
-    handoff:chain.kinds?.[i]||'',
-    relation:i<at?'前序':i===at?'本域':'后续'
-  }));
+  return chain.pages.map((id,i)=>{
+    const targetDomain=domainForWorkspace(id);
+    const tab=representativeTabByPageId[id];
+    return {
+      pageId:id,position:i+1,title:workspaceShortTitles[id]||id,
+      domain:targetDomain,domainShort:domainShort(targetDomain),
+      href:tab?'#'+tab:'#'+targetDomain,
+      scope:targetDomain===domainId?'本域页签':'跨工作区',
+      handoff:chain.kinds?.[i]||'',
+      relation:i<at?'前序':i===at?'本段':'后续'
+    };
+  });
 }
 
-// 链路定位：全局主干 + 本域所在业务链 + 前后交接。
+// 链路定位：本页所在业务链 + 全局主干 + 前后交接；两视图共用同一个工作区段锚点。
 export function chainLocator(domainId,route){
-  const [chainId,anchor]=chainForRoute(domainId,route);
+  const [chainId,anchor,anchorKind]=chainForRoute(domainId,route);
   const chain=chainById[chainId]||mainChain;
-  const nodes=nodesOf(chain,anchor);
+  const nodes=nodesOf(chain,anchor,domainId);
   const at=chain.pages.indexOf(anchor);
   const trunkAt=mainChain.pages.indexOf(anchor);
-  const trunkNodes=nodesOf(mainChain,anchor);
+  // 主干视图始终有高亮段：本页段在骨干上就高亮本页段，否则高亮本域在骨干上的段。
+  const trunkAnchor=trunkAt>=0?anchor:(mainChain.pages.find(p=>domainForWorkspace(p)===domainId)||null);
+  const trunkAnchorAt=mainChain.pages.indexOf(trunkAnchor);
+  const trunkNodes=nodesOf(mainChain,trunkAnchor||anchor,domainId);
   return {
-    domainId,chain,anchor,nodes,position:`${at+1} / ${chain.pages.length}`,
+    domainId,chain,anchor,anchorKind,nodes,position:`${at+1} / ${chain.pages.length}`,
     previous:at>0?nodes[at-1]:null,
     next:at>=0&&at<nodes.length-1?nodes[at+1]:null,
-    trunk:{nodes:trunkNodes,inTrunk:trunkAt>=0,position:trunkAt>=0?`${trunkAt+1} / ${mainChain.pages.length}`:'横向衔接',handoff:trunkAt>=0?mainChain.kinds?.[trunkAt]||'':''},
+    trunk:{nodes:trunkNodes,anchor:trunkAnchor,inTrunk:trunkAt>=0,
+      position:trunkAnchorAt>=0?`${trunkAnchorAt+1} / ${mainChain.pages.length}`:'横向衔接',
+      handoff:trunkAnchorAt>=0?mainChain.kinds?.[trunkAnchorAt]||'':''},
     related:flowDefinitions.filter(c=>c.id!=='main'&&c.id!==chainId&&c.pages.includes(anchor)).map(c=>c.name)
   };
 }
