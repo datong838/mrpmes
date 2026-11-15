@@ -101,6 +101,14 @@ export default function MesAssistantChat({route=''}) {
     setMentionOpen(false);
   },[route]);
   useEffect(()=>{if(open&&messagesArea.current) messagesArea.current.scrollTop=messagesArea.current.scrollHeight;},[open,group,messages]);
+  // 面板贴合视口高度后，窗口尺寸变化会改变可视区，保持在最新一条消息贴底。
+  useEffect(()=>{
+    if(!open)return;
+    const stick=()=>{const area=messagesArea.current;if(area)area.scrollTop=area.scrollHeight;};
+    stick();
+    window.addEventListener('resize',stick);
+    return ()=>window.removeEventListener('resize',stick);
+  },[open]);
   const send=()=>{
     const value=text.trim();
     if(!value)return;
