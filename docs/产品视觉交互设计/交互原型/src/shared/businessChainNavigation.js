@@ -67,21 +67,22 @@ export function buildChainNavigation(route, parentRoute) {
     state: index < currentIndex ? '前序已办' : index === currentIndex ? '本页办理' : '后续待办'
   }));
 
-  // 事件 → 业务三段式：触发/办理/结果，均取现行说明原文或其首句。
+  // 事件 → 业务 → 结果三段式只属于 A 本域办理流程：前序 / 本步 / 后续都取自本域步骤，
+  // 不引用跨域链路定位的节点或交接词，避免 A 的互动把用户带到 B 的跨工作区节点上。
   const trigger = {
-    title: before ? `前序 · ${before.title}` : locator.previous ? `上游 · ${locator.previous.title}` : `${domain.name} · 起点`,
-    detail: before ? firstSentence(before.detail) : locator.previous?.handoff || firstSentence(domain.description),
-    boundary: before?.handoff || locator.previous?.handoff || locator.chain.desc
+    title: before ? `前序 · ${before.title}` : `${domain.name} · 起点`,
+    detail: before ? firstSentence(before.detail) : firstSentence(domain.description),
+    boundary: before ? (before.boundary || firstSentence(before.detail)) : firstSentence(domain.description)
   };
   const action = {
     title: current ? current.title : `${domain.name} · 当前办理`,
-    detail: current ? firstSentence(current.detail) : domain.description,
-    boundary: current ? (current.boundary || current.detail) : locator.chain.desc
+    detail: current ? firstSentence(current.detail) : firstSentence(domain.description),
+    boundary: current ? (current.boundary || current.detail) : firstSentence(domain.description)
   };
   const outcome = {
-    title: after ? `下一环节 · ${after.title}` : locator.next ? `交出 · ${locator.next.title}` : `${locator.chain.name} · 链末`,
-    detail: after ? firstSentence(after.detail) : locator.next?.handoff || locator.chain.desc,
-    boundary: after?.handoff || locator.next?.handoff || locator.chain.desc
+    title: after ? `下一环节 · ${after.title}` : `${pathDef?.label || locator.chain.name} · 链末`,
+    detail: after ? firstSentence(after.detail) : firstSentence(domain.description),
+    boundary: after ? (after.boundary || firstSentence(after.detail)) : firstSentence(domain.description)
   };
 
   return {
