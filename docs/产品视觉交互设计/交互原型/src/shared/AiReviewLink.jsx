@@ -1,6 +1,16 @@
 import React, {useState} from 'react';
 import './aiReviewLink.css';
-import { roleReviewScripts } from './roleReviewScripts.js';
+import { roleReviewScripts, parseSuggestion } from './roleReviewScripts.js';
+
+// 结构化渲染：结论一行、要点逐条、建议独立一段，避免整段文字挤成一块。
+export function SuggestionBody({text, dense = false}) {
+  const {conclusion, points, advice} = parseSuggestion(text);
+  return <div className={`ai-sug${dense ? ' is-dense' : ''}`}>
+    {conclusion && <p className="ai-sug-head">{conclusion}</p>}
+    {points.length > 0 && <ul className="ai-sug-list">{points.map((point, index) => <li key={index}>{point}</li>)}</ul>}
+    {advice && <p className="ai-sug-advice"><span>建议</span>{advice}</p>}
+  </div>;
+}
 
 // AI 辅助核对 · 岗位办理要点（方向 B 深化版，2026-11-16）。
 // 结构三段：
@@ -43,7 +53,7 @@ export function AiRoleReview({roleId, role, group = 'production', compact = fals
     setBusy(true);
     setTimeout(() => {
       setResult(dirty
-        ? `已按您修改后的核对指令完成核对：${prompt.replace(/^核对/, '').slice(0, 24)}… 结论：核对范围内各要素与台账一致（单据号、数量、版本、时限四要素齐），2 项边界提示：①跨期事项按发生制归当期；②临界值以复测记录为准。下一步：请对照下方原文逐项确认后采纳。`
+        ? `已按您修改后的核对指令完成核对：${prompt.replace(/^核对/, '').slice(0, 22)}…。①范围：本次核对覆盖单据号、数量、版本、时限四要素，取数与工作区台账同源；②一致性：原文与台账逐项一致，无未闭环差异；③边界：跨期事项按发生制归当期，临界值以复测记录为准。建议：对照下方单据原文逐项确认后采纳。`
         : script.suggestion);
       setBusy(false);
     }, 1400);
@@ -60,12 +70,11 @@ export function AiRoleReview({roleId, role, group = 'production', compact = fals
     </div>
     {(result || !compact) && <details className="rhom-ai-sample ai-review-result" open={!!result}>
       <summary>{result ? '本次核对结果' : '查看最近一次核对记录'}</summary>
-      {result ? <p className="ai-review-answer">{result}</p> : <p className="ai-review-answer ai-review-prev">{script.suggestion}</p>}
-      <dl>
-        <div><dt>单据原文</dt><dd>{script.source}</dd></div>
-        <div><dt>核对建议</dt><dd>{result || script.suggestion}</dd></div>
-        <div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div>
-      </dl>
+      <SuggestionBody text={result || script.suggestion}/>
+      <div className="ai-review-meta">
+        <div><span>单据原文</span>{script.source}</div>
+        <div><span>处理状态</span><b>AI 已生成 · 待责任岗采纳</b></div>
+      </div>
       <AiReviewChoice group={group} title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}/>
     </details>}
   </details>;

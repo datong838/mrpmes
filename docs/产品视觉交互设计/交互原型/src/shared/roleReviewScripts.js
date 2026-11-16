@@ -146,3 +146,21 @@ export const domainReviewScripts = {
     suggestion: '核对完成：三模板映射一致，1 处历史引用需提示。①客户/物料/价格三模板均为 v5，字段映射与数据字典 147 一致 ✓；②价格模板历史版本 v4 的"阶梯价"字段在 v5 改为"区间价"，旧导入任务的映射引用需重新绑定（影响 2 个历史任务）；③导入预检 500 条记录：498 条通过，2 条客户简称含特殊字符建议清洗后重传。建议：重绑 2 个历史任务映射后执行导入。',
   },
 };
+
+// 把「结论 + ①②③要点 + 建议」的一段话解析成结构化，供渲染层做分层换行（不重复、不挤成一块）。
+export function parseSuggestion(text = '') {
+  const marks = '①②③④⑤⑥⑦⑧⑨⑩';
+  const firstMark = [...text].findIndex(ch => marks.includes(ch));
+  const adviceAt = text.indexOf('建议：');
+  const conclusionEnd = firstMark >= 0 ? firstMark : (adviceAt >= 0 ? adviceAt : text.length);
+  const conclusion = text.slice(0, conclusionEnd).trim();
+  let body = text.slice(conclusionEnd);
+  let advice = '';
+  const ai = body.indexOf('建议：');
+  if (ai >= 0) { advice = body.slice(ai + 3).trim(); body = body.slice(0, ai); }
+  const points = body
+    .split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/)
+    .map(part => part.replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, '').replace(/[；;。]\s*$/, '').trim())
+    .filter(Boolean);
+  return {conclusion, points, advice};
+}
