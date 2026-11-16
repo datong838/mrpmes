@@ -16,10 +16,7 @@ import {useTaskJourney} from '../../shared/TaskJourney';
 import Hint from '../../shared/ContextHint';
 import { roleProfiles } from './roleProfiles';
 import './roleTaskHome.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
-function RhomAiHint({role}){
- return <details className="rhom-ai"><summary>AI 辅助核对 · 岗位办理要点</summary><p>按{role.name}岗位查看下列事项。</p><p>岗位职责：{role.goal}。</p><ol><li><strong>确认资料范围：</strong>核对本次岗位、任务状态和范围。</li><li><strong>查看依据：</strong>对照单据原文和办理建议；来源不足时先补齐，不按未核资料继续办理。</li><li><strong>人工决定：</strong>由当前责任岗核对并决定是否打开入口；具体办理和交接另行完成。</li></ol><details className="rhom-ai-sample"><summary>查看最近一条核对记录</summary><p>岗位核对对照</p><dl><div><dt>单据原文</dt><dd>本岗位事项尚未在本次核对中办理</dd></div><div><dt>核对建议</dt><dd>先核岗位职责、来源与当前状态，再决定下一步</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="production" title="RoleTaskHome" role="班组长" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details></details>;
-}
+import {AiReviewChoice, AiRoleReview} from '../../shared/AiReviewLink.jsx';
 const entryFor=p=>businessEntries[p.href.replace(/^#/, '')];
 const modes=[['tasks','工作台'],['objects','接续事项'],['workspaces','专业工作区']];
 export default function RoleTaskHome(){
@@ -59,7 +56,7 @@ export default function RoleTaskHome(){
  <div className="role-home-id-main"><small>{role.name} · {role.id}</small><strong>{profile.tagline}</strong>{profile.entryNote&&<p>{profile.entryNote}</p>}</div>
  <div className="role-home-id-metrics">{profile.metrics.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
 </section>
-<RhomAiHint key={role.id} role={role}/>
+<AiRoleReview key={role.id} roleId={role.id} role={role.name} group={"production"}/>
  {['ROLE-01','ROLE-02','ROLE-03'].includes(role.id)&&<section className="surface"><h2>需求与报价路线</h2><p>进入各自工作区核对需求与报价。</p><a className="button primary" href="#sales-task-route">打开需求与报价路线</a> <a className="button" href="#order-journey">查看订单跟进</a> <a className="button" href="#sales-risk-overview">查看履约风险与交接</a></section>}
  {['ROLE-13','ROLE-14'].includes(role.id)&&<section className="surface"><h2>采购办理路线</h2><p>查看采购需求、采购单与收货环节。</p><a className="button primary" href="#purchase-task-route">打开采购办理路线</a> <a className="button" href="#purchase-journey">查看采购到货跟进</a> <a className="button" href="#subcontract-journey">查看委外加工跟进</a></section>}
  {['ROLE-17','ROLE-18','ROLE-19'].includes(role.id)&&<section className="surface"><h2>结算与收付款路线</h2><p>查看结算、发票、收付款及核销环节。</p><a className="button primary" href="#finance-task-route">打开财务办理路线</a> <a className="button" href="#settlement-journey">查看结算收款跟进</a> <a className="button" href="#expense-preview">查看费用申请</a> <a className="button" href="#receivable-preview">查看收款跟进</a> <a className="button" href="#cost-comparison">查看成本方案对比</a></section>}

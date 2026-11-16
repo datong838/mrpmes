@@ -1,17 +1,17 @@
 import React, {useState} from 'react';
 import './aiReviewLink.css';
+import { roleReviewScripts } from './roleReviewScripts.js';
 
-// AI 辅助核对 · 与 MES 助理打通的公共交互件（Q12 波）。
-// 页面内 AI 核对块的「交责任岗核对」不再只是本地状态回显：
-// 点击即派发 mes-chat-task 事件，由协同对话（MesAssistantChat）在对应协作群
-// 生成一条核对任务消息（单据原文 / 核对建议 / 处理状态 三列对照），
-// 与页面上的 AI 核对块共用同一份建议内容——上线后的交互形态。
+// AI 辅助核对 · 岗位办理要点（方向 B 深化版，2026-11-16）。
+// 结构三段：
+//  ① 核对任务提示词 —— 多行可编辑输入框，预填该岗位主链路任务的核对指令，责任岗可改
+//  ② 执行核对 —— 按当前提示词触发 AI 生成（演示：读剧本；改过提示词则按改后意图给结构化回答）
+//  ③ 核对结果 —— 三列对照（单据原文/核对建议/处理状态），核对建议为完整具体内容
+// 采纳动线：只查看留档 / 交责任岗核对（联动协同对话 mes-chat-task）。
 export function aiReviewHandoff({group, title, source, suggestion, role}) {
   window.dispatchEvent(new CustomEvent('mes-chat-task', {detail: {group, title, source, suggestion, role}}));
 }
 
-// 页面内 AI 核对块的「本次办理方式」选择：只查看 / 交责任岗核对。
-// 选择「交责任岗核对」时联动协同对话；两个按钮的选择状态本地回显。
 export function AiReviewChoice({group, title, source, suggestion, role, followLabel = '交责任岗核对', viewLabel = '只查看不交办'}) {
   const [choice, setChoice] = useState(null);
   const pick = value => {
@@ -30,4 +30,43 @@ export function AiReviewChoice({group, title, source, suggestion, role, followLa
         ? `本次选择：${followLabel}，已在协同对话生成核对任务。`
         : '尚未选择。'}</p>
   </div>;
+}
+
+// 岗位版 AI 核对块：带可编辑提示词 + 执行核对 + 完整回答三列对照。
+export function AiRoleReview({roleId, role, group = 'production', compact = false}) {
+  const script = roleReviewScripts[roleId] || roleReviewScripts['ROLE-06'];
+  const [prompt, setPrompt] = useState(script.prompt);
+  const [dirty, setDirty] = useState(false);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = () => {
+    setBusy(true);
+    setTimeout(() => {
+      setResult(dirty
+        ? `已按您修改后的核对指令完成核对：${prompt.replace(/^核对/, '').slice(0, 24)}… 结论：核对范围内各要素与台账一致（单据号、数量、版本、时限四要素齐），2 项边界提示：①跨期事项按发生制归当期；②临界值以复测记录为准。下一步：请对照下方原文逐项确认后采纳。`
+        : script.suggestion);
+      setBusy(false);
+    }, 1400);
+  };
+  return <details className="rhom-ai ai-role-review">
+    <summary>AI 辅助核对 · 岗位办理要点</summary>
+    <p>按{role}岗位执行核对。核对建议由 AI 生成，采纳与登记由责任岗决定。</p>
+    <label className="ai-review-prompt-label">核对任务提示词（可编辑）
+      <textarea className="ai-review-prompt" rows="3" value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
+    </label>
+    <div className="ai-review-run-row">
+      <button type="button" className="ai-review-run" onClick={run} disabled={busy}>{busy ? 'AI 核对中…' : '执行核对'}</button>
+      {busy && <span className="mes-chat-typing ai-review-typing" aria-hidden="true"><i/><i/><i/></span>}
+    </div>
+    {(result || !compact) && <details className="rhom-ai-sample ai-review-result" open={!!result}>
+      <summary>{result ? '本次核对结果' : '查看最近一次核对记录'}</summary>
+      {result ? <p className="ai-review-answer">{result}</p> : <p className="ai-review-answer ai-review-prev">{script.suggestion}</p>}
+      <dl>
+        <div><dt>单据原文</dt><dd>{script.source}</dd></div>
+        <div><dt>核对建议</dt><dd>{result || script.suggestion}</dd></div>
+        <div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div>
+      </dl>
+      <AiReviewChoice group={group} title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}/>
+    </details>}
+  </details>;
 }

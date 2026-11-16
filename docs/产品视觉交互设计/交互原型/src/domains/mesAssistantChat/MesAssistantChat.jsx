@@ -34,6 +34,14 @@ const assistantScripts={
   drawing:{m1:'收到，我按工程包边界先核对图纸版本与变更段，再预填升版申请。',research:'正在核对图纸 A-01-03 版本记录与工程包 KB-D02 边界……',resultKind:'card',card:'drawing'},
   delivery:{m1:'收到，我按知识库 KB-D01 的分批交付边界核对第二批安排，并预填发货通知。',research:'正在核对订单分批边界与第二批计划 8 吨……',resultKind:'card',card:'delivery'},
 };
+// 方向A · REAL 案例小微功能剧本：@MES助理 触发关键词即执行的现场小功能（完整产出）。
+const microFunctions=[
+  {key:'reconDiff',pattern:/(对账|差异).*(列|表|梳理)|把.*对账/,title:'对账差异列表',m1:'收到，我来把双方账目拉出来对差异：先取我方台账，再对照对方回执，输出差异清单。',research:'正在比对 11 月双方台账……',resultKind:'file',result:'对账完成：共 34 笔，一致 31 笔，差异 3 笔——①FP-2026-0778 金额差 252.72 元（我方按实发 12 吨、对方按发票 11.988 吨，磅差）；②委外费 2,790 元对方未挂（发票未开，挂待开票）；③退货 -1,540 元双方科目挂反（对方挂收入冲、我方挂销售退回）。差异明细整理成了文件：',resultFiles:['11月对账差异清单_34笔.xlsx']},
+  {key:'changeImpact',pattern:/变更.*影响|改单.*影响|影响.*梳理/,title:'变更影响梳理',m1:'收到，我来梳理这次变更的上下游影响：订单→工程→排产→交付→结算五段全查。',research:'正在沿业务链追踪变更影响……',resultKind:'text',result:'影响梳理完成：XS-2026-018 第二批改期 11-28→12-05，共影响 4 处——①排产：W48 台班 2 个顺延至 W49（1# 线产能不冲突，模具窗口仍可用）；②拣配：PJ-2026-118 放行单需重开（有效期 7 天将过期）；③运输：安通物流提货窗需改约（原 11-28，改约费 0，提前 72h 通知即可）；④结算：预计开票顺延 7 天，价税金额不变。建议：今日内完成②③，排产我在计划群同步。'},
+  {key:'batchTrace',pattern:/追溯|批次.*链|查.*批次/,title:'批次追溯链',m1:'收到，我沿批次链查：来料→生产→检验→出库→签收，把这条链完整拉出来。',research:'正在拉取批次 FG-2026-031 全链路记录……',resultKind:'text',result:'追溯完成：FG-2026-031（60 支）全链 5 段齐——①来料：铝棒批 L-1107-01/02（供方华东铝业，炉号与材质单一致）；②生产：1# 挤压线 W47 周三班，班组 B-2，模具 M-A01-02；③检验：首件+抽检合格（QS-11-15-08），氧化膜厚 11.9-12.4μm；④出库：CK-11-12-07 十托 60 支；⑤签收：客户 11-14 回签 8 托，短少 2 托已立案追承运（SP-11-15-01）。链路无断点，质量与数量凭证齐。'},
+  {key:'exposure',pattern:/敞口|铝价.*快照|风险敞口/,title:'铝价敞口快照',m1:'收到，我按当前在手订单与采购锁价算敞口快照。',research:'正在归集在手订单与锁价采购……',resultKind:'text',result:'敞口快照（11-16）：在手未结算销售 46 吨，其中锁价 38 吨（按报价期铝价 19,850），未锁 8 吨（XS-2026-018 第二批按交货月定价）；对应采购锁价 35 吨。净敞口 = 46-38 + 8 未锁采购缺口 ≈ +3 吨多头（铝价涨有利）。按今日长江现货 19,920（+70），浮动盈亏约 +210 元。建议：8 吨交货月定价部分若担心下跌可做均价约束采购，反之持有。'},
+  {key:'stocktakeReview',pattern:/盘点.*复盘|差异.*复盘/,title:'盘点差异复盘',m1:'收到，我把本次盘点差异按类归因，给出处理建议。',research:'正在归因盘点差异……',resultKind:'text',result:'复盘完成：差异 6 项 0.9 吨——①双记账 0.4 吨（DB-1107-03，已红冲闭环）；②待检仓归属 0.2 吨（质检未判，应挂待检而非合格库，已调整）；③车间在制盘点口径 0.15 吨（报工滞后，补录后平）；④破损待核 0.1 吨（HY-11-14-08 审批中）；⑤磅差 ±0.05 吨（正常范围）。结论：无真实盘亏，5 项已闭环/处理中，账实一致率 99.8%。'},
+];
 // 非预设：按群给一条反问 + 随答后的产出。
 const fallbackByGroup={
   finance:{question:'这个问题我想先确认一下：您指的是哪张订单或哪笔收付款？提供单号或金额我就去查。',resultKind:'text',result:'明白了，已按您提供的线索核对完台账：该笔记录状态正常、金额与单据一致，无需进一步处理。详细分录我放在了工作区，您可随时点开核对。'},
@@ -205,13 +213,14 @@ export default function MesAssistantChat({route=''}) {
     setAttachments(previous=>({...previous,[group]:[]}));
     if(!isAssistant)return;
     if(deliveryIssue){appendMessage(group,{id:`${stamp}-reply`,sender:'MES助理',kind:'assistant',deliveryIssue,text:deliveryIssue});return;}
-    const scriptKey=taskCard?taskCard:refund?'refund':orderDelivery?'orderDelivery':qualityStatus?'qualityStatus':purchaseDelivery?'purchaseDelivery':warehouseDelivery?'warehouseDelivery':null;
+    const micro=isAssistant?microFunctions.find(fn=>fn.pattern.test(value)):null;
+    const scriptKey=micro?'micro':taskCard?taskCard:refund?'refund':orderDelivery?'orderDelivery':qualityStatus?'qualityStatus':purchaseDelivery?'purchaseDelivery':warehouseDelivery?'warehouseDelivery':null;
     const mkResult=(script,extra={})=>({id:`${stamp}-result-${Math.random().toString(36).slice(2,7)}`,sender:'MES助理',kind:'assistant',...(script.resultKind==='card'?{taskCard:script.card,requestedTons}:{taskCard:null}),...extra,
       text:script.resultKind==='card'?`已按「理解 → 查清 → 办理 → 协同 → 写回」完成核对，任务卡草稿已生成，请确认转待办：`:script.result,
       ...(script.resultKind==='file'?{resultFiles:script.resultFiles}:{}),
       ...(script.resultKind==='folder'?{resultFolder:script.resultFolder}:{})});
     if(scriptKey){
-      const script=assistantScripts[scriptKey];
+      const script=scriptKey==='micro'?micro:assistantScripts[scriptKey];
       // M1 理解承接
       appendMessage(group,{id:`${stamp}-m1`,sender:'MES助理',kind:'assistant',text:script.m1});
       // 2s 后调研指示（打字状态）
