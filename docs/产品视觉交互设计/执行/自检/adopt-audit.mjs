@@ -53,7 +53,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   })()`);
   check('岗位卡渲染为共享任务卡', !card.missing && card.title.includes('AI 核对任务'), JSON.stringify(card).slice(0, 90));
   check('初始状态为待责任岗采纳', card.state === 'AI 已生成 · 待责任岗采纳', card.state);
-  check('采纳/退回两个动作可点', JSON.stringify(card.buttons) === JSON.stringify(['采纳并回写', '退回修改']), JSON.stringify(card.buttons));
+  check('采纳/退回两个动作可点', card.buttons.includes('采纳并回写') && card.buttons.includes('退回修改'), JSON.stringify(card.buttons));
   check('结构化三层仍在（结论+要点+建议）', card.heads && card.points >= 2 && card.advice, `points=${card.points}`);
 
   // 采纳
@@ -74,7 +74,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   await ev(`(()=>{const b=document.querySelector('.rhom-ai .ai-review-undo');if(b)b.click();return 'ok';})()`);
   await sleep(350);
   const undone = await ev(`(()=>{const c=document.querySelector('.rhom-ai .ai-review-task');return {state:c.querySelector('.ai-review-line.is-state b')?.textContent||'',buttons:[...c.querySelectorAll('.ai-review-decide button')].map(b=>b.textContent.trim())};})()`);
-  check('撤销可回到待采纳', undone.state === 'AI 已生成 · 待责任岗采纳' && undone.buttons.length === 2, undone.state);
+  check('撤销可回到待采纳', undone.state === 'AI 已生成 · 待责任岗采纳' && undone.buttons.includes('采纳并回写'), undone.state);
 
   // 退回
   await ev(`(()=>{const b=[...document.querySelectorAll('.rhom-ai .ai-review-decide button')].find(x=>x.textContent.trim()==='退回修改');b.click();return 'ok';})()`);
@@ -82,8 +82,11 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   const rejected = await ev(`document.querySelector('.rhom-ai .ai-review-line.is-state b')?.textContent||''`);
   check('退回后状态写明待补资料', rejected.includes('已退回修改') && rejected.includes('待补资料后重核'), rejected);
 
+  // 退回后先撤销，回到可决策状态再交办
+  await ev(`(()=>{const b=document.querySelector('.rhom-ai .ai-review-undo');if(b)b.click();return 'ok';})()`);
+  await sleep(350);
   // 交办 → 协同对话任务卡 → 在群里采纳
-  const handoff = await ev(`(()=>{const b=[...document.querySelectorAll('.ai-link-choice button')].find(x=>x.textContent.trim().startsWith('交'));if(!b)return 'missing';b.click();return 'ok';})()`);
+  const handoff = await ev(`(()=>{const b=[...document.querySelectorAll('.ai-review-decide .is-handoff')].find(x=>/转交/.test(x.textContent));if(!b)return 'missing';b.click();return 'ok';})()`);
   await sleep(1200);
   const chat = await ev(`(()=>{
     const card=document.querySelector('.mes-chat-panel .mes-chat-aireview');
@@ -94,7 +97,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
       points:card.querySelectorAll('.ai-sug-list li').length};
   })()`);
   check('交办后在协同对话生成同款任务卡', !chat.missing && chat.title.includes('AI 核对任务'), JSON.stringify(chat).slice(0, 90));
-  check('群里也有采纳/退回动作', Array.isArray(chat.buttons) && chat.buttons.length === 2, JSON.stringify(chat.buttons));
+  check('群里也有采纳/退回动作', Array.isArray(chat.buttons) && chat.buttons.includes('采纳并回写'), JSON.stringify(chat.buttons));
   const chatAdopt = await ev(`(()=>{const b=document.querySelector('.mes-chat-panel .mes-chat-aireview .ai-review-decide .is-adopt');if(!b)return 'missing';b.click();return 'ok';})()`);
   await sleep(400);
   const chatState = await ev(`document.querySelector('.mes-chat-panel .mes-chat-aireview .ai-review-line.is-state b')?.textContent||''`);

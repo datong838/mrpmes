@@ -26,7 +26,7 @@
 | `cdp-groups-check.mjs` | 顶部导航分组：两卡独立、A/B 高亮对齐、视图切换联动、跨段跳转、窄屏 | 17 项 | 9334 |
 | `ai-order-probe.mjs` | 版式探针：逐个页面测 AI 核对块与 h1 的先后顺序（只输出，不判定） | 19 路由 | 9383 |
 | `login-audit.mjs` | 登录与账号：首访进登录页、默认张工/旭德智造、无评审字样、岗位分组、进工作台、刷新保持、顶栏切换、专项页返回不重复、我的工作页无专项卡 | 19 项 | 9395 |
-| `tone-audit.mjs` | **全站色调**：逐路由扫真实渲染元素，任何青绿/薄荷上色（浅底、描边、正文）都算跑调；语义成功绿（`--success` #16835b 状态小字）单独计数不判失败 | 347 路由，约 10 分钟 | 9396 |
+| `full-audit.mjs` | **全量体检**：逐路由量真实渲染——青绿跑调、正文对比度 <3.35、空`surface`、无名称按钮、界面自称禁词、AI 块标题缺范围、断链、横向溢出、`undefined/NaN` 残留 | 347 路由，约 10 分钟；`WIDTH=390` 跑窄屏 | 9405 / 9409 |
 
 `routes.json` / `parent-route-map.json` 是静态核对用的路由清单，由 `App.jsx` 解析生成。**路由有增减时必须重生成**，否则静态核对会漏页：
 
@@ -48,6 +48,12 @@ node regen-routes.mjs
 - **唯一允许的 404** 是 `/favicon.ico`；其余 `Log.entryAdded` error / `Runtime.exceptionThrown` 一律算失败。
 - **色调判定用 HSL 不用固定色值**：色相 95–200 且饱和度 ≥9% 视为青绿跑调（`#f0f6f8` 这类近视白底也会被抓到）；
   只认固定色值会漏掉 118 个域样式里上千种手写色值。语义成功绿 `--success`(#16835b) 是产品既有状态色，单独计数。
+- **`color(srgb …)` 是 0–1 浮点**：`color-mix()` 计算值会以这个形式出现，按 rgb 直接除 255 会把浅底当深底，
+  对比度/色调全判错。解析时要按前缀判断并乘回 255。
+- **`innerText` 为空不代表块是空的**：带 `content-visibility`/离屏渲染时 innerText 返回空串；
+  判空块要用 `textContent` + 子节点数 + 有无控件。
+- **禁用态豁免对比度**：`.button.primary:disabled` 是 `#9aacdf` 白字（2.25），属设计预期，不算问题；
+  背景是图片/渐变时也算不出底色，要跳过。
 - **量之前要等样式落地**：Vite 按模块注入 CSS，`main` 有文字不代表样式已生效，直接量会全 0（假绿）。
   脚本里先等正文 >160 字，再固定等 700ms。
 - **截图必须看**：数值全绿但视觉可能错位（AI 块跑到页面标题之前、消息卡被压成窄条，都是数值没覆盖到的）。
@@ -66,6 +72,9 @@ node login-audit.mjs
 
 # 改协同对话后
 node chat-side-audit.mjs && node chat-staged-audit.mjs && node narrow-chat-audit.mjs && node dirA-audit.mjs
+
+# 改配色/主题/文案后（全量体检，10 分钟）
+node full-audit.mjs && WIDTH=390 HEIGHT=844 PORT=9409 node full-audit.mjs
 
 # 改数据/文案后（数据字典校验 + 生产构建）
 cd ../../交互原型 && npm run build

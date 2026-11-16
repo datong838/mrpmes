@@ -38,7 +38,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   const status = await ev(`[...document.querySelectorAll('.rhom-ai .ai-review-line>span, .rhom-ai .ai-review-line b')].map(x=>x.textContent.trim()).join('|')`);
   check('结构化含 AI 已生成状态', status.includes('AI 已生成'), status.slice(0, 60));
   // 点「交责任岗核对」
-  const clicked = await ev(`(()=>{const b=[...document.querySelectorAll('.ai-link-choice button')].find(x=>x.textContent.trim().startsWith('交'));if(b){b.click();return 'ok';}return 'missing';})()`);
+  const clicked = await ev(`(()=>{const b=[...document.querySelectorAll('.ai-review-decide .is-handoff')].find(x=>/转交/.test(x.textContent));if(b){b.click();return 'ok';}return 'missing';})()`);
   await sleep(1000);
   check('交办按钮存在', clicked === 'ok', clicked);
   const chat = await ev(`(()=>{
@@ -50,7 +50,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
       hasReview:!!review,
       title:review?.querySelector('header strong')?.textContent,
       cols:review?[...review.querySelectorAll('.ai-review-line>span')].map(x=>x.textContent):[],
-      choice:document.querySelector('.ai-link-choice p')?.textContent};
+      choice:document.querySelector('.ai-review-decide small')?.textContent};
   })()`);
   check('协同对话自动打开并切到生产群', chat.open && chat.group && chat.group.includes('生产'), String(chat.group));
   check('群里生成 AI 核对任务（结构化）', chat.hasReview && chat.cols.join(',') === '单据原文,处理状态', JSON.stringify({t: chat.title, c: chat.cols}));
@@ -62,7 +62,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
     await sleep(3000);
     await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('恢复设计资料查阅条件'));if(b)b.click();return 'ok';})()`);
     await sleep(700);
-    const has = await ev(`!!document.querySelector('.ai-link-choice')`);
+    const has = await ev(`!!document.querySelector('.ai-review-task')`);
     check(`${marker} 含联动选择件`, has === true, route);
   }
 

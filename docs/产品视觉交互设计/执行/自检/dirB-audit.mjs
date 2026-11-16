@@ -59,7 +59,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   // 4) 交办联动仍通
   await ev(`document.querySelector('.ai-review-run')?.click()`);
   await sleep(1800);
-  await ev(`(()=>{const b=[...document.querySelectorAll('.ai-link-choice button')].find(x=>x.textContent.trim().startsWith('交'));if(b)b.click();return 'ok'})()`);
+  await ev(`(()=>{const b=[...document.querySelectorAll('.ai-review-decide .is-handoff')].find(x=>/转交/.test(x.textContent));if(b)b.click();return 'ok'})()`);
   await sleep(900);
   const chat = await ev(`({open:!!document.querySelector('.mes-chat-panel'),review:!!document.querySelector('.mes-chat-aireview'),sug:document.querySelector('.mes-chat-aireview .ai-sug-list li')?.textContent||''})`);
   check('交办后群里核对任务含具体建议', chat.open && chat.review && chat.sug.length > 8 && !chat.sug.includes('尚未'), chat.sug.slice(0, 46));

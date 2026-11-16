@@ -82,7 +82,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   check('执行核对结果同样结构化', r2.head.length > 10 && r2.points >= 3, JSON.stringify({p: r2.points}));
 
   // 交办 → 群里卡片也是结构化
-  await ev(`(()=>{const b=[...document.querySelectorAll('.ai-link-choice button')].find(x=>x.textContent.trim().startsWith('交'));if(b)b.click();return 'ok'})()`);
+  await ev(`(()=>{const b=[...document.querySelectorAll('.ai-review-decide .is-handoff')].find(x=>/转交/.test(x.textContent));if(b)b.click();return 'ok'})()`);
   await sleep(900);
   const card = await ev(`(()=>{const c=document.querySelector('.mes-chat-aireview');if(!c)return {found:false};return {found:true,points:c.querySelectorAll('.ai-sug-list li').length,hasAdvice:!!c.querySelector('.ai-sug-advice'),state:c.querySelector('.mes-chat-aireview .ai-review-line b')?.textContent}})()`);
   check('群卡片同样结构化', card.found && card.points >= 3 && card.state?.includes('AI 已生成'), JSON.stringify(card));
