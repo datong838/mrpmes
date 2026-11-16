@@ -22,6 +22,37 @@ export function aiReviewHandoff({group, title, source, suggestion, role}) {
   window.dispatchEvent(new CustomEvent('mes-chat-task', {detail: {group, title, source, suggestion, role}}));
 }
 
+// 核对任务卡：岗位页与协同对话共用同一实现，含「AI 建议 → 责任岗采纳」的完整闭环。
+// 采纳前状态为「AI 已生成 · 待责任岗采纳」，采纳后写明采纳人、时刻并声明已回写业务记录；
+// 退回则保留原文与建议，标记待补资料后重核。两条路径都可撤销，不把门关死。
+export function AiReviewTaskCard({title, role = '责任岗', source, suggestion, dense = false, className = ''}) {
+  const [decision, setDecision] = useState(null);
+  const decide = kind => setDecision({
+    kind,
+    at: new Date().toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false})
+  });
+  const stateText = !decision
+    ? 'AI 已生成 · 待责任岗采纳'
+    : decision.kind === 'adopt'
+      ? `已采纳 · ${role} · ${decision.at} · 已回写业务记录`
+      : `已退回修改 · ${role} · ${decision.at} · 待补资料后重核`;
+  return <div className={`ai-review-task${className ? ' ' + className : ''}`}>
+    <header><strong>AI 核对任务 · {title}</strong><small>{role}核对</small></header>
+    <SuggestionBody text={suggestion} dense={dense}/>
+    <p className="ai-review-line"><span>单据原文</span>{source}</p>
+    <p className={`ai-review-line is-state${decision ? ' is-done' : ''}`} role="status">
+      <span>处理状态</span><b>{stateText}</b>
+    </p>
+    {decision
+      ? <button type="button" className="ai-review-undo" onClick={() => setDecision(null)}>撤销本次{decision.kind === 'adopt' ? '采纳' : '退回'}</button>
+      : <div className="ai-review-decide">
+        <button type="button" className="is-adopt" onClick={() => decide('adopt')}>采纳并回写</button>
+        <button type="button" className="is-reject" onClick={() => decide('reject')}>退回修改</button>
+        <small>AI 只给建议；采纳后才写入业务记录并留痕</small>
+      </div>}
+  </div>;
+}
+
 export function AiReviewChoice({group, title, source, suggestion, role, followLabel = '交责任岗核对', viewLabel = '只查看不交办'}) {
   const [choice, setChoice] = useState(null);
   const pick = value => {
@@ -70,11 +101,7 @@ export function AiRoleReview({roleId, role, group = 'production', compact = fals
     </div>
     {(result || !compact) && <details className="rhom-ai-sample ai-review-result" open={!!result}>
       <summary>{result ? '本次核对结果' : '查看最近一次核对记录'}</summary>
-      <SuggestionBody text={result || script.suggestion}/>
-      <div className="ai-review-meta">
-        <div><span>单据原文</span>{script.source}</div>
-        <div><span>处理状态</span><b>AI 已生成 · 待责任岗采纳</b></div>
-      </div>
+      <AiReviewTaskCard title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}/>
       <AiReviewChoice group={group} title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}/>
     </details>}
   </details>;
