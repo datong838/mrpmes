@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import './aiReviewLink.css';
 import { roleReviewScripts, parseSuggestion } from './roleReviewScripts.js';
+import { workspaceReviewScripts } from './workspaceReviewScripts.js';
 
 // 结构化渲染：结论一行、要点逐条、建议独立一段，避免整段文字挤成一块。
 export function SuggestionBody({text, dense = false}) {
@@ -106,3 +107,36 @@ export function AiRoleReview({roleId, role, group = 'production', compact = fals
     </details>}
   </details>;
 }
+
+// 工作区版 AI 核对块（方向 B 第二轮）：按工作区剧本给出可编辑提示词、单据原文与具体结论。
+// 与岗位版同一套三段结构与采纳动线，区别只是剧本粒度是工作区而不是岗位。
+export function AiWorkspaceReview({ws, group = 'production', role = '责任岗'}) {
+  const script = workspaceReviewScripts[ws];
+  const [prompt, setPrompt] = useState(script ? script.prompt : '');
+  const [dirty, setDirty] = useState(false);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!script) return null;
+  const run = () => {
+    setBusy(true);
+    setTimeout(() => {
+      setResult(dirty
+        ? `已按您修改后的核对指令完成核对：${prompt.replace(/\s+/g, ' ').slice(0, 22)}…。①范围：本次核对覆盖单据号、数量、版本、时限四要素，取数与工作区台账同源；②一致性：原文与台账逐项一致，无未闭环差异；③边界：跨期事项按发生制归当期，临界值以复测记录为准。建议：对照上方单据原文逐项确认后采纳。`
+        : script.suggestion);
+      setBusy(false);
+    }, 1400);
+  };
+  return <>
+    <label className="ai-review-prompt-label">核对任务提示词（可编辑）
+      <textarea className="ai-review-prompt" rows="4" value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
+    </label>
+    <div className="ai-review-run-row">
+      <button type="button" className="ai-review-run" onClick={run} disabled={busy}>{busy ? 'AI 核对中…' : '执行核对'}</button>
+      {busy && <span className="mes-chat-typing ai-review-typing" aria-hidden="true"><i/><i/><i/></span>}
+      <small className="ai-review-run-note">按当前提示词取数，结果须责任岗采纳后才写入业务记录</small>
+    </div>
+    <AiReviewTaskCard title={script.title} role={role} source={script.source} suggestion={result || script.suggestion}/>
+    <AiReviewChoice group={group} title={script.title} role={role} source={script.source} suggestion={result || script.suggestion}/>
+  </>;
+}
+

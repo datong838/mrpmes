@@ -3,9 +3,10 @@ import React,{useState} from 'react';
 import {useWorkspaceReducer,useWorkspaceSnapshot,useWorkspaceState} from '../../shared/WorkspaceSession';
 import {initialSameOrderReturn,readSameOrderReturn,returnConditions,sameOrderReturnReducer} from './sameOrderReturnModel';
 import './sameOrderReturn.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
+import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ReturnAiHint(){
- return <details className="sret-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于库存服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由仓管核对退料量和退料原因。</p><ol><li><strong>确认资料范围：</strong>核对本次退料量、退料原因和隔离位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；原报工未到时不把对照写成已经退库。</li><li><strong>人工决定：</strong>由仓管选择是否登记；原报工和质量处置分别办理。</li></ol><details className="sret-ai-sample"><summary>查看最近一条核对记录</summary><p>取自最近一条核对记录，随与当前退料更新。</p><dl><div><dt>对照原文</dt><dd>两根余料尚未登记退入隔离位</dd></div><div><dt>对照候选</dt><dd>先核原受领和退料量后再决定</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="warehouse" title="SameOrderMaterialReturn" role="仓管" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
+ return <details className="sret-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于库存服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由仓管核对退料量和退料原因。</p><ol><li><strong>确认资料范围：</strong>核对本次退料量、退料原因和隔离位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；原报工未到时不把对照写成已经退库。</li><li><strong>人工决定：</strong>由仓管选择是否登记；原报工和质量处置分别办理。</li></ol>
+<AiWorkspaceReview ws="materialReturn" group="warehouse" role="仓管"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SameOrderMaterialReturn({order}){
  const reportState=useWorkspaceSnapshot('pln07-actual-report:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order),ctx={reportState,issueState};

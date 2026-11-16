@@ -9,13 +9,14 @@ import RouteDraftSession from '../engineeringBundle/RouteDraftSession.jsx';
 import {initialRouteSessionFromSpec} from '../engineeringBundle/routeSessionModel.js';
 import {createSpecEngineeringReader} from './specDraftSessionModel.js';
 import EngineeringSourceInventoryView from '../engineeringBundle/EngineeringSourceInventoryView.jsx';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
+import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 
 const builtins=[['alloyGrade','合金牌号','text'],['temper','材料状态','text'],['surfaceCode','表面处理代码','text'],['colorCode','颜色代码','text'],['lengthMm','成品长度（毫米）','decimal'],['lengthToleranceMm','长度公差绝对值（毫米）','decimal'],['linearMassKgM','候选米重（千克/米）','decimal'],['pieceMassKg','候选单件重（千克）','decimal'],['coatingUm','涂层厚度（微米）','decimal'],['hardnessRequirement','硬度要求','text'],['piecesPerPack','每包件数','integer']];
 function drawingDisplayName(drawing){return drawing.name==='本案例图纸说明'?'产品图纸说明（主尺寸）':drawing.name;}
 function Field({name,children}){return <label className="spec-full-field"><span>{name}</span>{children}</label>;}
 function SpecFullAiHint(){
- return <details className="spec-full-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于客户图纸与单据原文生成核对建议，采纳与登记由责任岗决定。当前由工程岗填写并核对。</p><ol><li><strong>确认资料范围：</strong>核对本次规格身份、图纸说明、参数定义和单位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前规格。</li><li><strong>人工决定：</strong>由编制岗选择是否修改草稿；保存、整包校验和发布分别办理。</li></ol><details className="spec-full-ai-sample"><summary>查看最近一条核对记录</summary><p>本地对照，与当前产品规格无关，取自最近一条核对记录。</p><dl><div><dt>对照原文</dt><dd>图纸说明尚未核对</dd></div><div><dt>对照候选</dt><dd>先核图纸版本后再填写技术要求</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="engineering" title="SpecDraftSession" role="产品工程师" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
+ return <details className="spec-full-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于客户图纸与单据原文生成核对建议，采纳与登记由责任岗决定。当前由工程岗填写并核对。</p><ol><li><strong>确认资料范围：</strong>核对本次规格身份、图纸说明、参数定义和单位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前规格。</li><li><strong>人工决定：</strong>由编制岗选择是否修改草稿；保存、整包校验和发布分别办理。</li></ol>
+<AiWorkspaceReview ws="specDraft" group="engineering" role="产品工程师"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SpecDraftSession({profileReader=null,sessionPrefix='engineering.spec.full'}){const [kind,setKind]=useState('metal');return <CaseSession key={sessionPrefix+'.'+kind} kind={kind} onChoose={setKind} profileReader={profileReader} sessionPrefix={sessionPrefix}/>;}
 function CaseSession({kind,onChoose,profileReader,sessionPrefix}){

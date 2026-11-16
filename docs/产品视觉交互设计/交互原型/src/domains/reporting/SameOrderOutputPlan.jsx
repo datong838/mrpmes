@@ -5,9 +5,10 @@ import {useWorkspaceSnapshot,useWorkspaceReducer,useWorkspaceState} from '../../
 import {readProductionPlanIntake} from '../productionSources/productionPlanIntake';
 import {initialOutputPlan,outputPlanReducer,outputPlanConditions,readSameOrderOutputPlan,confirmedOutputPlan} from './outputPlanModel';
 import './outputPlan.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
+import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ReportPrepAiHint(){
- return <details className="report-prep-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于报工服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由责任岗核对本单来源与产出要求。</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、工序、产出要求和实际执行。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前产量。</li><li><strong>人工决定：</strong>由工程岗核本单产出要求；实际报工、质量和工资分别办理。</li></ol><details className="report-prep-ai-sample"><summary>查看最近一条核对记录</summary><p>取自最近一条核对记录，随与当前报工更新。</p><dl><div><dt>对照原文</dt><dd>产出要求尚未与实际执行对应</dd></div><div><dt>对照候选</dt><dd>先核原要求和批准后再决定</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="production" title="SameOrderOutputPlan" role="班组长" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
+ return <details className="report-prep-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于报工服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由责任岗核对本单来源与产出要求。</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、工序、产出要求和实际执行。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前产量。</li><li><strong>人工决定：</strong>由工程岗核本单产出要求；实际报工、质量和工资分别办理。</li></ol>
+<AiWorkspaceReview ws="outputPlan" group="production" role="班组长"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SameOrderOutputPlan(){
  const production=useWorkspaceSnapshot('pln01-production-sources-v1'),intake=readProductionPlanIntake(production),order=intake.productionOrderId||'unavailable';
@@ -19,7 +20,7 @@ function OutputPlanTask({production,intake,order}){
  const start=useWorkspaceSnapshot('pln04-execution:'+order),life=useWorkspaceSnapshot('pln05-execution-lifecycle:'+order);
  const[area,setArea]=useWorkspaceState('pln07-report-area:'+order,'definition');
  const[s,dispatch]=useWorkspaceReducer('pln06-output-plan:'+order,outputPlanReducer,initialOutputPlan),send=a=>dispatch({...a,production,start,life}),view=readSameOrderOutputPlan(production,start,life,s),receipt=confirmedOutputPlan(s),locked=!!s.pending||s.receipts.length>0;
- return <main className="report-workspace output-plan-workspace"><header className="report-heading"><div><small>生产单报工 · 产出要求</small><h1>{area==='report'?'本单挤压报工':'挤压产出要求'}</h1></div><a className="button" href="#workbench">返回岗位工作台</a><DesignTool title="本单产出要求设计来源"><p>沿本会话原生产来源、执行与独立工程批准；本地合成，不连接正式MES。</p></DesignTool></header>
+ return <main className="report-workspace output-plan-workspace"><ReportPrepAiHint/><header className="report-heading"><div><small>生产单报工 · 产出要求</small><h1>{area==='report'?'本单挤压报工':'挤压产出要求'}</h1></div><a className="button" href="#workbench">返回岗位工作台</a><DesignTool title="本单产出要求设计来源"><p>沿本会话原生产来源、执行与独立工程批准；本地合成，不连接正式MES。</p></DesignTool></header>
  <nav className="business-work-areas" aria-label="本单报工办理"><button type="button" aria-pressed={area==='definition'} onClick={()=>setArea('definition')}>产出要求</button><button type="button" aria-pressed={area==='report'} disabled={!receipt} onClick={()=>setArea('report')}>实际报工</button></nav>
  <section hidden={area!=='definition'}><div className="ui-panel"><div className="ui-panel-head"><h2>输出要求与报工全程</h2><span>办理前 · 要求版 ≠ 实际产量</span></div><p className="ui-hint">工程岗核同工序完整产出槽、单位、完成算法、当前影响及独立批准，再发布要求版。现场岗沿真实执行、实测产出和在手材料报工。发布要求只定义“应产什么”，没有实际产出、耗料或劳动；质量、计划完成和工资分别办理。</p></div>
  <section className="surface report-section"><header><h2>本单挤压工序</h2><span>{s.pending?'原发布待核':receipt?'输出要求初版已发布':'待核输出要求'}</span></header><dl className="output-plan-facts"><div><dt>生产单</dt><dd>{intake.productionOrderId}</dd></div><div><dt>生产工序</dt><dd>挤压 · 原计划100支</dd></div><div><dt>来源生产回执</dt><dd>{intake.receiptId}</dd></div><div><dt>本次发布内容</dt><dd>主产要求与完成依据，不是实际产量</dd></div></dl>

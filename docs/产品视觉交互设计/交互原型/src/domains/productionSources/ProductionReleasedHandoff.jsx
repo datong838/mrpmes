@@ -8,11 +8,12 @@ import {readReleasedProduction,handoffActors,initialReleasedHandoff,releasedHand
 import './productionSources.css';
 import './productionPlanIntake.css';
 import './productionReleasedHandoff.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
+import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 const at=x=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(x));
 const messages={missing:'尚未取得本会话的原排程释放',unreleased:'本会话尚无已确认排程释放',pending:'原排程释放仍待核，请先查原释放回执',restricted:'当前无权读取本单安排和原交接范围',incomplete:'原释放、批准或安排预约预留未准确对应，请交计划岗核清'};
 function HandoffAiHint(){
- return <details className="handoff-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于派工服务与单据原文生成核对建议，采纳由责任岗决定。当前仍由本岗核对原释放回执。</p><ol><li><strong>确认资料范围：</strong>核对本次释放回执、工序安排和材料预留范围。</li><li><strong>查看候选与依据：</strong>对照单据原文和建议；来源不足时不把案例写成当前待办。</li><li><strong>人工决定：</strong>由接单岗选择是否接收待办；领料和开工分别办理。</li></ol><details className="handoff-ai-sample"><summary>查看最近一条核对记录</summary><p>独立模拟，与当前派工无关，取自最近一条核对记录。</p><dl><div><dt>单据原文</dt><dd>释放回执尚未与工序安排对应</dd></div><div><dt>核对建议</dt><dd>先核原释放后再接收待办</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="production" title="ProductionReleasedHandoff" role="班组长" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
+ return <details className="handoff-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于派工服务与单据原文生成核对建议，采纳由责任岗决定。当前仍由本岗核对原释放回执。</p><ol><li><strong>确认资料范围：</strong>核对本次释放回执、工序安排和材料预留范围。</li><li><strong>查看候选与依据：</strong>对照单据原文和建议；来源不足时不把案例写成当前待办。</li><li><strong>人工决定：</strong>由接单岗选择是否接收待办；领料和开工分别办理。</li></ol>
+<AiWorkspaceReview ws="releasedHandoff" group="production" role="班组长"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function ProductionReleasedHandoff({productionSource,releaseLedger,order}){
  const inputState=useWorkspaceSnapshot(`pln02-inputs:${order}`),simulationState=useWorkspaceSnapshot(`pln02-simulation:${order}`),reviewState=useWorkspaceSnapshot(`pln02-review:${order}`),read=readReleasedProduction({productionSource,releaseLedger,inputState,simulationState,reviewState});
