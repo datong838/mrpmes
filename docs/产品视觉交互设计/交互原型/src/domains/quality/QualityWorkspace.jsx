@@ -7,7 +7,6 @@ import { scenarios, personas, dispositions, route, createScenario, qualityReduce
 import './quality.css';
 import NonconformanceWorkspace from './NonconformanceWorkspace';
 import { useWorkspaceReducer, useWorkspaceState } from '../../shared/WorkspaceSession';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 function QHint({text,children,className=""}){return <ContextHint text={text} className={`qlt-hint ${className}`} tabIndex={children.props.disabled?0:undefined}>{children}</ContextHint>;}
 

@@ -8,7 +8,6 @@ import './assignmentCase.css';
 import './peopleFlow.css';
 import './peoplePresentation.css';
 import {focusPeopleSection} from './peoplePresentation.mjs';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const stateLabel={known:'当前已知',unknown:'原结果待核',incomplete:'来源未齐',unobserved:'尚未读取此案例',unavailable:'当前不可读',observed:'已读取'},fieldLabel={departmentId:'实际任职部门',positionId:'岗位',siteId:'厂区',assignmentKind:'主岗／兼岗／临岗类别',validFrom:'真实生效时刻',legalEntityId:'真实雇主',employeeControl:'当前任职控制或确证缺行',bootstrapAuthority:'首次登记授权',assignmentPolicy:'当前任职政策原件',completePriorAssignmentSet:'完整旧任职集合',impactSnapshotId:'完整影响快照'};
 export default function PeopleFlowPanel({onBusyChange=()=>{},onRestrictedChange=()=>{},onOpenCase=()=>{}}){
  useSyncExternalStore(subscribePeopleCases,peopleCasesRevision,peopleCasesRevision);

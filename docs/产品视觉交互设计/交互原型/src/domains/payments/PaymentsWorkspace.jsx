@@ -9,7 +9,6 @@ import './moneyPresentation.css';
 import BillsPanel from './BillsPanel';
 import PlansPanel from './PlansPanel';
 import AccountsPanel from './AccountsPanel';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const groups=[['money','实际收付与更正','登记已发生的资金，再从原款保真纠正。',2],['bills','承兑票据','收票、背书、换开、到期观察与独立准入。',8],['plans','资金计划','预测、批准、发布、真实匹配和净余关闭重开。',14],['accounts','账户与现金保管','安全登记核验、资格控制、现金期初和双方交接。',7]];
 const groupTasks={money:'收款登记 · 付款登记 · 原款更正',bills:'收票 · 背书 · 换开 · 到期核对',plans:'编制 · 审批 · 匹配 · 余量管理',accounts:'银行账户 · 现金保管交接'};

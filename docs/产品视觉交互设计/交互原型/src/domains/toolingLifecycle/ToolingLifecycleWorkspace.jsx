@@ -4,7 +4,6 @@ import { ArrowRight, ArrowLeft, Info, Warning, X, Wrench, ShieldCheck, Check, Ma
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { tasks, roles, actions, workflow, initialLifecycleState, lifecycleReducer, currentCase, queueStatus, assetLabel, resultLabel, issue } from "./lifecycleModel";
 import "./lifecycle.css";
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeLifecycleTip = null;
 function Hint({ text, children, className = "" }) {
   const [open, setOpen] = useState(false);

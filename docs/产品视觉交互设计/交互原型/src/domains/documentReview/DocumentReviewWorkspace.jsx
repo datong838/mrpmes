@@ -6,7 +6,6 @@ import {DesignTool} from '../../shared/DesignReviewTools';
 import UploadStageNotice from './UploadStageNotice';
 import{PlatformTodo,PlatformExceptions}from'../documentJourney/platformSurface';
 import './document.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function ReadableFileDetails(){
  const [show,setShow]=useState(false);
  return <div className="docrev-file-view"><table><thead><tr><th>文件</th><th>修订</th><th>类型与大小</th></tr></thead><tbody><tr><td>岗位操作规程</td><td>第2次修订 · 已发布</td><td>PDF · 1024字节</td></tr></tbody></table><button type="button" className="docrev-file-detail-toggle" aria-expanded={show} onClick={()=>setShow(v=>!v)}>{show?'收起文件信息':'查看文件信息'}</button>{show&&<section className="docrev-file-detail" aria-label="岗位操作规程文件信息"><h3>岗位操作规程</h3><dl><div><dt>文件版本</dt><dd>第2次修订 · 已发布</dd></div><div><dt>文件格式</dt><dd>PDF · 1024字节</dd></div></dl><p>当前显示文件信息。文件正文须在读取许可登记并确认送达后查阅；此处尚未接入文件送达。</p></section>}</div>;

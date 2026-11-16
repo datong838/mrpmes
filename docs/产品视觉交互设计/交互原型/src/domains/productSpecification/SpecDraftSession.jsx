@@ -15,7 +15,7 @@ const builtins=[['alloyGrade','合金牌号','text'],['temper','材料状态','t
 function drawingDisplayName(drawing){return drawing.name==='本案例图纸说明'?'产品图纸说明（主尺寸）':drawing.name;}
 function Field({name,children}){return <label className="spec-full-field"><span>{name}</span>{children}</label>;}
 function SpecFullAiHint(){
- return <details className="spec-full-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于客户图纸与单据原文生成核对建议，采纳与登记由责任岗决定。当前由工程岗填写并核对。</p><ol><li><strong>确认资料范围：</strong>核对本次规格身份、图纸说明、参数定义和单位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前规格。</li><li><strong>人工决定：</strong>由编制岗选择是否修改草稿；保存、整包校验和发布分别办理。</li></ol>
+ return <details className="spec-full-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于客户图纸与单据原文生成核对建议，采纳与登记由责任岗决定。当前由工程岗填写并核对。</p><ol><li><strong>确认资料范围：</strong>核对本次规格身份、图纸说明、参数定义和单位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前规格。</li><li><strong>人工决定：</strong>由编制岗选择是否修改草稿；保存、整包校验和发布分别办理。</li></ol>
 <AiWorkspaceReview ws="specDraft" group="engineering" role="产品工程师"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SpecDraftSession({profileReader=null,sessionPrefix='engineering.spec.full'}){const [kind,setKind]=useState('metal');return <CaseSession key={sessionPrefix+'.'+kind} kind={kind} onChoose={setKind} profileReader={profileReader} sessionPrefix={sessionPrefix}/>;}

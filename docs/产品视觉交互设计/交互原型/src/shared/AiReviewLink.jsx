@@ -26,8 +26,9 @@ export function aiReviewHandoff({group, title, source, suggestion, role}) {
 // 核对任务卡：岗位页与协同对话共用同一实现，含「AI 建议 → 责任岗采纳」的完整闭环。
 // 采纳前状态为「AI 已生成 · 待责任岗采纳」，采纳后写明采纳人、时刻并声明已回写业务记录；
 // 退回则保留原文与建议，标记待补资料后重核。两条路径都可撤销，不把门关死。
-export function AiReviewTaskCard({title, role = '责任岗', source, suggestion, dense = false, className = ''}) {
+export function AiReviewTaskCard({title, role = '责任岗', source, suggestion, dense = false, className = '', onHandoff}) {
   const [decision, setDecision] = useState(null);
+  const [handed, setHanded] = useState(false);
   const decide = kind => setDecision({
     kind,
     at: new Date().toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false})
@@ -41,7 +42,7 @@ export function AiReviewTaskCard({title, role = '责任岗', source, suggestion,
     <header><strong>AI 核对任务 · {title}</strong><small>{role}核对</small></header>
     <SuggestionBody text={suggestion} dense={dense}/>
     <p className="ai-review-line"><span>单据原文</span>{source}</p>
-    <p className={`ai-review-line is-state${decision ? ' is-done' : ''}`} role="status">
+    <p className={`ai-review-line is-state${decision ? (decision.kind === 'adopt' ? ' is-done' : ' is-rejected') : ''}`} role="status">
       <span>处理状态</span><b>{stateText}</b>
     </p>
     {decision
@@ -49,30 +50,12 @@ export function AiReviewTaskCard({title, role = '责任岗', source, suggestion,
       : <div className="ai-review-decide">
         <button type="button" className="is-adopt" onClick={() => decide('adopt')}>采纳并回写</button>
         <button type="button" className="is-reject" onClick={() => decide('reject')}>退回修改</button>
-        <small>AI 只给建议；采纳后才写入业务记录并留痕</small>
+        {onHandoff && <button type="button" className="is-handoff" onClick={() => {setHanded(true); onHandoff();}}>{handed ? '已转交责任岗' : '转交责任岗'}</button>}
+        <small>{handed ? '已在协同对话生成核对任务，等待责任岗处理。' : 'AI 只给建议；采纳后才写入业务记录并留痕'}</small>
       </div>}
   </div>;
 }
 
-export function AiReviewChoice({group, title, source, suggestion, role, followLabel = '交责任岗核对', viewLabel = '只查看不交办'}) {
-  const [choice, setChoice] = useState(null);
-  const pick = value => {
-    setChoice(value);
-    if (value === 'followup') aiReviewHandoff({group, title, source, suggestion, role});
-  };
-  return <div className="ai-link-choice">
-    <strong>本次办理方式</strong>
-    <div role="group" aria-label="AI 核对办理方式">
-      <button type="button" aria-pressed={choice === 'reference'} onClick={() => pick('reference')}>{viewLabel}</button>
-      <button type="button" aria-pressed={choice === 'followup'} onClick={() => pick('followup')}>{followLabel}</button>
-    </div>
-    <p role="status">{choice === 'reference'
-      ? '本次选择：只查看，建议已留档。'
-      : choice === 'followup'
-        ? `本次选择：${followLabel}，已在协同对话生成核对任务。`
-        : '尚未选择。'}</p>
-  </div>;
-}
 
 // 岗位版 AI 核对块：带可编辑提示词 + 执行核对 + 完整回答三列对照。
 export function AiRoleReview({roleId, role, group = 'production', compact = false}) {
@@ -90,11 +73,11 @@ export function AiRoleReview({roleId, role, group = 'production', compact = fals
       setBusy(false);
     }, 1400);
   };
-  return <details className="rhom-ai ai-role-review">
+  return <details className="rhom-ai ai-block ai-role-review">
     <summary>AI 辅助核对 · 岗位办理要点</summary>
     <p>按{role}岗位执行核对。核对建议由 AI 生成，采纳与登记由责任岗决定。</p>
     <label className="ai-review-prompt-label">核对任务提示词（可编辑）
-      <textarea className="ai-review-prompt" rows="3" value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
+      <textarea className="ai-review-prompt" rows={Math.min(8, Math.max(3, (prompt.match(/\n/g) || []).length + 1))} value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
     </label>
     <div className="ai-review-run-row">
       <button type="button" className="ai-review-run" onClick={run} disabled={busy}>{busy ? 'AI 核对中…' : '执行核对'}</button>
@@ -102,8 +85,8 @@ export function AiRoleReview({roleId, role, group = 'production', compact = fals
     </div>
     {(result || !compact) && <details className="rhom-ai-sample ai-review-result" open={!!result}>
       <summary>{result ? '本次核对结果' : '查看最近一次核对记录'}</summary>
-      <AiReviewTaskCard title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}/>
-      <AiReviewChoice group={group} title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}/>
+      <AiReviewTaskCard title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}
+        onHandoff={()=>aiReviewHandoff({group, title:`${role}岗位核对`, source:script.source, suggestion:result || script.suggestion, role})}/>
     </details>}
   </details>;
 }
@@ -128,15 +111,15 @@ export function AiWorkspaceReview({ws, group = 'production', role = '责任岗'}
   };
   return <>
     <label className="ai-review-prompt-label">核对任务提示词（可编辑）
-      <textarea className="ai-review-prompt" rows="4" value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
+      <textarea className="ai-review-prompt" rows={Math.min(8, Math.max(3, (prompt.match(/\n/g) || []).length + 1))} value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
     </label>
     <div className="ai-review-run-row">
       <button type="button" className="ai-review-run" onClick={run} disabled={busy}>{busy ? 'AI 核对中…' : '执行核对'}</button>
       {busy && <span className="mes-chat-typing ai-review-typing" aria-hidden="true"><i/><i/><i/></span>}
       <small className="ai-review-run-note">按当前提示词取数，结果须责任岗采纳后才写入业务记录</small>
     </div>
-    <AiReviewTaskCard title={script.title} role={role} source={script.source} suggestion={result || script.suggestion}/>
-    <AiReviewChoice group={group} title={script.title} role={role} source={script.source} suggestion={result || script.suggestion}/>
+    <AiReviewTaskCard title={script.title} role={role} source={script.source} suggestion={result || script.suggestion}
+      onHandoff={()=>aiReviewHandoff({group, title:script.title, source:script.source, suggestion:result || script.suggestion, role})}/>
   </>;
 }
 

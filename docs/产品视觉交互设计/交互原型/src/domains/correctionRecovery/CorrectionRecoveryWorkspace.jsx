@@ -6,8 +6,8 @@ import{F,S,copy,familyNames,modes,initial,reducer,business,nativeBody,approvalMa
 import'./correctionRecovery.css';
 
 function CrecAiHint(){
- return <details className="crec-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于恢复服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由恢复岗核受准更正。</p><ol><li><strong>确认资料范围：</strong>核对本次更正计划、业务日期和分配分钟。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经执行。</li><li><strong>人工决定：</strong>由恢复岗选择是否执行；批准另办。</li></ol>
-<AiWorkspaceReview ws="recovery" group="production" role="班组长"/><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不执行、不改写当前计划。</p></details>;
+ return <details className="crec-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于恢复服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由恢复岗核受准更正。</p><ol><li><strong>确认资料范围：</strong>核对本次更正计划、业务日期和分配分钟。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经执行。</li><li><strong>人工决定：</strong>由恢复岗选择是否执行；批准另办。</li></ol>
+<AiWorkspaceReview ws="recovery" group="production" role="班组长"/><p>来源变化或读取权限变化时需重新核对；建议随原文更新，采纳前不写入业务记录。</p></details>;
 }
 function Tip({text}){const[off,setOff]=useState(false);return <span className={`recovery-tip${off?' off':''}`} tabIndex="0" aria-label={text} onMouseEnter={()=>setOff(false)} onFocus={()=>setOff(false)} onKeyDown={e=>{if(e.key==='Escape'){setOff(true);e.stopPropagation();}}}>ⓘ<span role="tooltip">{text}</span></span>;}
 function Original({value,label='展开原字段与技术标识'}){return <details className="recovery-original"><summary>{label}</summary><pre>{JSON.stringify(value,null,2)}</pre></details>;}

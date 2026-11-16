@@ -9,7 +9,6 @@ import {profileNextResponsibility} from './profileNextResponsibility.js';
 import {useWorkspaceReducer,useWorkspaceState} from '../../shared/WorkspaceSession';
 import {tasks,actors,canRead,definitions,policies,initialProfileState,profileReducer,current,taskOf,policyOf,bodyIssues,policyIssues,validate,preview,frame} from './profileModel.js';
 import './parameterProfiles.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const PHASE={create:'新建清单草稿',revise:'修订清单草稿',publish:'发布固定清单'};
 const STATE={draft:'可编辑草稿',approved:'独立审核已齐',submitted:'送审中，尚未全部通过',converted:'已转换为正式清单'};
 const WHEN=s=>s?.replace('T',' ').replace('+08:00','（东八区）');

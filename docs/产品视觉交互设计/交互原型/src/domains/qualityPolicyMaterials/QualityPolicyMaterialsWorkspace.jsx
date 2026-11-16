@@ -1,5 +1,4 @@
 import React,{useEffect,useState,useLayoutEffect,useRef}from'react';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 import{DesignTool}from'../../shared/DesignReviewTools';
 import{useWorkspaceReducer}from'../../shared/WorkspaceSession';
 import{initialMaterialState,materialReducer,current,FAMILIES,NAMES,readAccess,sourceView,prepareSources,validation,requestFor,readSavedMaterial}from'./materialModel.js';

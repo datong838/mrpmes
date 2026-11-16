@@ -9,7 +9,6 @@ import { ArrowRight, ArrowLeft, Info, Warning, X, BookOpen, ShieldCheck, Clock, 
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { cases, resourceDefinitions, roles, route, initialStandardsState, standardsReducer, currentCase, currentStatus, referencePlan, issue } from "./standardsModel";
 import "./standards.css";
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const stdAiScopes={draft:{title:'标准草稿',focus:'逐条核对来源、判据、样本和允许方法。',boundary:'保存草稿不等于发布标准。'},plan:{title:'工序标准集',focus:'核对工序、来源义务、判据、样本和方法。',boundary:'发布新版不替换历史检验的固定采用。'},inspection:{title:'检验准备',focus:'核对批次、用途、正式标准版本和计划检验信息。',boundary:'开立待检不等于采样、测量或放行。'},method:{title:'采样方法',focus:'核对方法、操作规程、仪器以及破坏性和共享条件。',boundary:'方法发布与现场使用条件分别核对。'},availability:{title:'方法可用性',focus:'核对指定方法版本、当前状态、本次动作和原因。',boundary:'改变当前可用状态不改历史固定版本。'},characteristic:{title:'特性定义',focus:'核对指标、值型、单位及受控方法定义。',boundary:'特性字典是另授权限的独立子任务。'}};
 function Hint({text,children,className=""}){return <ContextHint text={text} className={`standard-hint ${className}`} tabIndex={children.props.disabled?0:undefined}>{children}</ContextHint>;}
 

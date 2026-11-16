@@ -9,7 +9,6 @@ import {actions,initial,reducer,validate,confirmed,text,scopeQuantity,currentPri
 import './receiving.css';
 import './purchaseArrivalPresentation.css';
 import './receivingHistoryPresentation.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const recvAiScopes={temporary:{title:'计划采购暂收',focus:'核对采购来源、实际交接、到货件数和重量观察。',boundary:'未称重不能按零重量处理；暂收不等实收确认或质量放行。'},unplanned:{title:'无计划到货',focus:'核对限定例外、货权、实物数量和交接资料。',boundary:'缺少来源不能自动套用无计划例外；价格与质量另核。'},bind:{title:'补认采购来源',focus:'核对原收货、采购行以及双方可绑定数量。',boundary:'补认来源不增加原实物，原无计划履历保留。'},confirm:{title:'实收数量确认',focus:'核对原收货、已绑定量、本次确认分量与计价继承依据。',boundary:'确认分量不重复收货，质量与价格仍分别办理。'},price:{title:'收货范围计价',focus:'核对所选范围、覆盖量、原价版本与获准价税依据。',boundary:'核价不等质量放行、应付或付款。'}};
 const receiptUnit=value=>value==='piece'?'件':value;
 const receiptActionNames={temporary:'登记计划采购暂收',unplanned:'登记无计划到货',bind:'为原收货补认采购来源',confirm:'确认本次实收数量',price:'确认本范围收货价格'};

@@ -4,7 +4,6 @@ import { ArrowRight, ArrowLeft, Info, Warning, X, Wrench, ShieldCheck, Check, Ma
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { caseDefinitions, roles, route, initialToolingState, toolingReducer, currentCase, basis, taskStatus, issue } from "./toolingModel";
 import "./tooling.css";
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeToolingTip = null;
 function Hint({ text, children, className = "" }) {
   const [open, setOpen] = useState(false);

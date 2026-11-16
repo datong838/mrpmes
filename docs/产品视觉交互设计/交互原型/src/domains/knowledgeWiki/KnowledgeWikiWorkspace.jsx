@@ -9,7 +9,6 @@ import KnowledgeReadingBasis from './KnowledgeReadingBasis';
 import { roleKnowledgeBases } from './roleKnowledgeBases';
 import { domainKnowledgeBases } from './domainKnowledgeBases';
 import './wiki.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 /* ===== 知识库目录（KB-D01~D11 / KB-R01~25 / KB-C03）=====
  字段兼容 W-L1 重组：文章可能只有 {title,points}，也可能带 code/category/owner/version/status/sourcePage。
  兜底：无 category 归 policy；无 status 归 approved；无 version 归 v1；无 sourcePage 不渲染链接。 */

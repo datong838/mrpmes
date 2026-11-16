@@ -6,7 +6,6 @@ import ProductionPlanningPreparation from './ProductionPlanningPreparation';
 import {cases as dispatchExamples} from '../dispatchCommitments/dispatchFixtures';
 import './productionSources.css';
 import './productionPlanIntake.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const messages = {
   missing: ['尚未取得本会话的生产来源', '请从生产来源工作区核实已确认的发布结果。本页不会自行生成生产单。'],
   restricted: ['当前不能读取生产来源', '请联系权限责任岗恢复本次读取范围；原生产单和发布记录继续保留。'],

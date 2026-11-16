@@ -5,7 +5,6 @@ import {initial,packets,draftPlans,paymentPlans,selected,worker,money,fmt,availa
 import {Hint,Field,Button,Receipt} from './SettlementUI';
 import './settlement.css';
 import '../peopleTaskRoute/peopleShell.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const routes=[['先核目的与原义务','员工≠账号≠partner；同员工同月可有真实不同薪酬流。先核当前worker或本人/有限代办白名单。'],['读原版、草算及批准','完整run/贡献/原任职/规则/水位；个案批准不代整run结果批准。缺源不补0。'],['分草稿与正式责任','adjust只登记完整目标或差额草稿；独立publish才切换当前basis，已付保持原事实。'],['核真实款项与清偿','银行成功员工分量或现金签收、款项共享预算及原估值齐；匹配/反向/新incoming退款各有边界。'],['签收、申诉与后继','原键查原结果；工资成功不自动关联案件/结案，资金域保原款，受准本人看已发布白名单。']];
 export default function PayrollSettlementWorkspace(){
  const[s,set]=useWorkspaceState('hr03-settlement-v1',initial),trigger=useRef(null),detail=useRef(null),stable=useRef(null),last=useRef(s.message),[showEmployeeDetail,setShowEmployeeDetail]=useState(false);

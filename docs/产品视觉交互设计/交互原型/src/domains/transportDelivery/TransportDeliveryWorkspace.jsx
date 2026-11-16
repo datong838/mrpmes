@@ -9,7 +9,6 @@ import FinanceReturnTasks from './FinanceReturnTasks';
 import {localArtifact} from './localArtifact';
 import './transportDelivery.css';
 import './transportPresentation.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function RouteStops(){const [selected,setSelected]=React.useState('load');const stops=[['load','一厂装货','装货站 LOAD-A，原运输分量100件。'],['leg','运输区段','A-B区段，车辆能力与实际重量仍待核对。'],['unload','客户卸货','卸货站 UNLOAD-B，客户签收另行核验。']];return <section className="transport-route-stops"><h3>运输路线</h3><div className="transport-stop-list" role="group" aria-label="查看路线站点">{stops.map(([id,label])=><button type="button" key={id} aria-pressed={selected===id} onClick={()=>setSelected(id)}>{label}</button>)}</div><p role="status">{stops.find(([id])=>id===selected)?.[2]} 路线为计划，实际发生另核。</p></section>;}
 const eventNames={load:'装载',unload:'卸载',receipt:'客户回单',accepted_good:'接受完好',accepted_damaged:'接受受损',refused:'拒收',shortage:'原段短少'};
 const businessLabels={register:'接收已发货运输单',routeCreate:'编制运输路线',routeRevise:'修改未发布路线',routePublish:'批准并发布路线',record:'登记装卸或客户回单',admit:'核验并采用本份原件',revoke:'撤回原件核验采用',cancel:'取消尚未启运车次',close:'结束车次并保留未结事项',returnApprove:'批准客户退回数量',returnReceive:'登记实际退回并隔离入库',returnDispose:'办理退回货物质量处置',freightCreate:'编制运费核定单',freightRevise:'修改未批准运费单',freightApprove:'批准运费核定单',expenseCreate:'编制运输费用单',expenseRevise:'修改未批准费用单',expensePost:'批准并登记运输费用',applyExpense:'登记运费与费用的分摊',reverseExpense:'冲回原运费分摊'};

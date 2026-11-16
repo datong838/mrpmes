@@ -5,7 +5,6 @@ import { useWorkspaceState } from '../../shared/WorkspaceSession';
 import InvoicePeriodPanel, { periodInitial } from './InvoicePeriodPanel';
 import { InvoiceHint as Hint, InvoiceField as Field, decimal as u, money as f, rounded } from './InvoiceUI';
 import './invoicing.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const templates={normal_quantity:{number:'TAX-2026-NQ-026',net:'400.0000',tax:'52.0000',quantity:'160.000000',sourceKey:'TAX-2026-SOURCE-NQ-026'},normal_amount_only:{number:'TAX-2026-NA-026',net:'500.0000',tax:'65.0000',sourceKey:'TAX-2026-SOURCE-NA-026'},credit_quantity:{number:'TAX-2026-CQ-026',net:'200.0000',tax:'26.0000',quantity:'80.000000',sourceKey:'TAX-2026-SOURCE-CQ-026'},credit_amount_only:{number:'TAX-2026-CA-026',net:'200.0000',tax:'26.0000',sourceKey:'TAX-2026-SOURCE-CA-026'}};
 const initial={tab:'register',scene:'ready',unknownOp:'register',kind:'normal',mode:'quantity',direction:'sales',issued:'2026-10-26',issuer:'一厂税票开具主体规范身份',sourceSystem:'TAX-2026-EVIDENCE',evidence:'TAX-2026-EVID-026',reason:'登记已经开具的真实外部税票及其债务分量',forms:templates,read:false,voidRead:false,voidTarget:'TAX-2026-VOID-BASE',voidOn:'2026-10-26',voidEvidence:'VOID-2026-EXTERNAL-EVID',records:[],voided:[],history:[],result:null};
 const identities={register:['invoice.registerIssued','AV458-b39c7d61c37938449b93'],void:['invoice.recordVoid','AV458-ce8354588b16bae2b56e'],close:['period.close','AV458-c80d81afc26b0406c71c'],reopen:['period.reopenApproved','AV458-5735782dfc2d54bb495e']};

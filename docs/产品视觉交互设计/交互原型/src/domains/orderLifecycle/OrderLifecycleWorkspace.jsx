@@ -1,6 +1,5 @@
 import React,{useCallback,useEffect,useId,useLayoutEffect,useRef,useState}from'react';import{createPortal}from'react-dom';
 import Hint from'../../shared/ContextHint';import{useWorkspaceReducer,useWorkspaceState}from'../../shared/WorkspaceSession';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 import{roles,route,clone}from'./lifecycleFixtures';
 import{tasks,labels,commands,initialLifecycleState,lifecycleReducer,current,taskOf,validate,approvalIssue,approvalDocuments,requestBody,payload,intent,balance,totals,canonical,status}from'./lifecycleModel';
 import'./orderLifecycle.css';

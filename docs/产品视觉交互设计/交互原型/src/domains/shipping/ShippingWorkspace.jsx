@@ -7,7 +7,6 @@ import actionList from './actions.json';
 import {initial,reducer,labels,codes,units,text,notice,shipped,closed,remaining,contractShipped,closureRemaining,validate,draftBody} from './shippingModel';
 import './shipping.css';
 import './shippingPresentation.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const businessLabels={create:'编制发货通知',revise:'修改未批准通知',approve:'批准发货通知',ship:'登记实际出库',close:'关闭通知未发量',reopen:'由已关闭量另办新通知',change:'更换未发量的通知',piece:'计件发货（待完整来源）',prepare:'编制发货原量归属方案',apply:'采用已批准原量归属方案'};
 const route=[['备妥真实通知草稿','销售跟单 / 通知作者','原客户/订单行、数量单位、地址版、交期、允差和pick scope。','有身份完整草稿，不扣合同或库存；已批行不可回写。'],['批准通知执行许可','有权信用/交付批准岗','原冻结T与完整摘要/校验、真实客户信用和当前可交范围。','生成不可变notice line与转换；批准不等实发。'],['核真实拣配与物量','仓储发运 / 质量责任岗','实际库存/受领在手来源（stock/custody）、预约、测量、当前客户/质量用途及真实出门证据。','拣配核对是执行准备，本轮不造新pick命令或库存效力。'],['按原通知实际发运','获权发运岗','原通知及当前版本、稳定真实发运事件、正原生量（native）与完整来源。','本次发货单一次库存扣减（stock）/预约履行；不是签收、结算或收款。'],['处理未发与后续通知','跟单 / 源通知与新目标批准岗','待发B=批准量−有效实发−关闭量；手动关闭（manual）与替代关闭（replacement）分清。','旧关闭不回开；新T与新批准生成后续notice，不能同一关闭再用两遍。'],['交运输与商业责任','物流 / 客户核验 / 财务','原delivery/分量、真实承运/签收原件及接受/拒/短，费用与回款另域。','后继签收不再扣库存；没有完整投影则未知，不填0。']];
 function Tip({text,children}){return <ContextHint className="shipping-tip" text={text} pointerThrough>{children}</ContextHint>;}

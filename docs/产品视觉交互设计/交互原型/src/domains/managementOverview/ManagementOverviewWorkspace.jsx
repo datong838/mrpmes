@@ -1,7 +1,6 @@
 import{DesignTool}from'../../shared/DesignReviewTools';
 import OutstandingExplanation from './OutstandingExplanation';
 import React,{useLayoutEffect,useRef,useState} from 'react';import {useWorkspaceState} from '../../shared/WorkspaceSession';import {Hint,Field,Button} from './OverviewUI';import {initial,view,metrics,axes,comparison,catalogFor,reportCatalog} from './overviewModel';import './managementOverview.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const stateText={known:'已知来源',unknown:'来源待齐',stale:'原读取已过时'},kindText={actual:'实际业务',calculated:'未发布草算',analysis:'风险分析'};
 const currencyText={CNY:'人民币',USD:'美元'};
 const metricDefinition=m=>({outstanding:'按每项订单承诺分别扣除净发货量和已批准关闭量；未结量不小于零，超出部分另列。',production:'按报工分配量扣除已确认的更正反向数量，避免重复计算产出。',quality:'从实际物料中扣除受限制及本用途可用部分，重叠部分不重复计算。',inventory:'按货权区分自有库存与客户、供应商代管库存。',overdue:'按到期日核对未结债务，扣除核销和适用抵扣；不同币种分别计算。',cost:'相同成本来源只计算一次；草算、正式发布和财务入账分别查看。',energy:'按已确认的实际用能时段查看，物理用量与费用分摊不重复合计。',downtime:'同一设备在同一时段的停机，重叠时间只计算一次。',risk:'按风险来源及可比较的品级、期限分组，不将不同组别相互抵销。'}[m.id]||m.source.definition);

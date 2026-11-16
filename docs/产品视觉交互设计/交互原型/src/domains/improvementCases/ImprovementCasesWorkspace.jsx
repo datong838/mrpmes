@@ -7,7 +7,7 @@ import {initialState,runAction,resolveOriginal,readiness,nextStep,visibleCase,ac
 import './improvementCases.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ImpcAiHint(){
- return <details className="impc-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于改进服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由改进岗核固定计划。</p><ol><li><strong>确认资料范围：</strong>核对本次目标、期限和车次主体。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经保存。</li><li><strong>人工决定：</strong>由改进岗选择是否保存或发布；批准另办。</li></ol>
+ return <details className="impc-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于改进服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由改进岗核固定计划。</p><ol><li><strong>确认资料范围：</strong>核对本次目标、期限和车次主体。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经保存。</li><li><strong>人工决定：</strong>由改进岗选择是否保存或发布；批准另办。</li></ol>
 <AiWorkspaceReview ws="improvement" group="management" role="经营负责人"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 const TABS=[['plan','固定计划','完整目标、边界、判定标准、三类措施和期限，先草稿、后独立批准与发布。'],['responsibility','责任接收','先提出邀约，由具名员工本人接受或拒绝。交接期间旧责任保持，接收才切换。'],['measures','措施与证据','分别记录实际措施、准确已发生领域结果和同口径指标；申报不替领域办理。'],['verification','独立验证','先核全部必需结果再送验；真实独立人员给通过、未通过或暂不能判断的结论。'],['ending','关闭与新周期','关闭、取消和重开分别需要本意图批准；原周期、未完义务及原领域事实保留。'],['history','结果与历史','查看本事项办理的原结果、周期和创建记录；未知尝试始终保留原键。']];

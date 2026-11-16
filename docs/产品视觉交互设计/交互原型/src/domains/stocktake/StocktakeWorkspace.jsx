@@ -7,7 +7,6 @@ import actionList from './actions.json';
 import {initial,reducer,labels,codes,validate,compare,text,units} from './stocktakeModel';
 import './stocktake.css';
 import './stocktakePresentation.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const countActionNames={create:'编制盘点单草稿',revise:'修订盘点范围',open:'开始盘点并固定账面截点',observe:'登记初盘数量',discover:'登记盘点新发现的存货',recount:'追加复盘记录',approve:'独立批准实盘结果',post:'整批过账盘点差额'};
 const countActionName=id=>countActionNames[id] || labels[id];
 const route=[['准备完整范围','盘点筹备岗','仓库/库位、计划时刻、真实团队与count政策；保存有身份草稿。','范围修订完整替代；不碰库存。'],['开盘固定基线','有权开盘岗','采用原草稿版/摘要与完整baseline捕获，不接客户端新cutoff。','真实count/revision/cutoff及完整维度范围固定，未调账。'],['实盘、发现与复盘','实际测量员工 / 代录岗分开','逐行测量数/单位/员工/时点/原证与measurementContext；复盘指原previous。','追加不可变观察；未决可留证，空白不当0，发现不等盘盈。'],['折回三基准','查看解释，无新增写命令','C0=Cm−M0m；D=C0−B0；今天拟after=current+D。','真实移动去重，预约不是移动；未知测量基准不能比较。'],['独立批准整份选择','有权独立审核岗','必要每行恰一最终母观察/完整子集；原证和规则适用。','review不调库存；后来新观察不能套旧review。'],['当前重核再整批过账','有权过账岗','同cutoff/review/观察，当前targets/hold/质量/期间与全部移动重核。','实际差额才调整；no_change不造库存分录；估值/质量另办。']];

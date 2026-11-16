@@ -2,7 +2,7 @@ import {DesignTool}from '../../shared/DesignReviewTools';
 import React,{useCallback,useLayoutEffect,useRef,useState}from'react';import{useWorkspaceReducer}from'../../shared/WorkspaceSession';import{F,actions,names,groups,taskRoutes,initial,reducer,command,caseKey,payload,frame,approvalMatches,errors,receiverNotices,clone}from'./governanceModel';import{PlatformTodo,PlatformExceptions}from'../documentJourney/platformSurface';import'./terminalGovernance.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function TgovAiHint(){
- return <details className="tgov-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于终端服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由配置岗核终端登记。</p><ol><li><strong>确认资料范围：</strong>核对本次申请内容、原件完整性和批准状态。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经登记。</li><li><strong>人工决定：</strong>由配置岗选择是否登记；批准另办。</li></ol>
+ return <details className="tgov-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于终端服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由配置岗核终端登记。</p><ol><li><strong>确认资料范围：</strong>核对本次申请内容、原件完整性和批准状态。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经登记。</li><li><strong>人工决定：</strong>由配置岗选择是否登记；批准另办。</li></ol>
 <AiWorkspaceReview ws="terminal" group="document" role="文控员"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 function Tip({text}){const[off,setOff]=useState(false);return <span tabIndex="0" className={`terminal-tip${off?' terminal-tip-off':''}`} aria-label={text} onFocus={()=>setOff(false)} onMouseEnter={()=>setOff(false)} onKeyDown={e=>{if(e.key==='Escape'&&!off){setOff(true);e.stopPropagation();}}}>ⓘ<span role="tooltip">{text}</span></span>;}

@@ -5,7 +5,6 @@ import {Hint,Field,Button} from './ServiceUI';
 import {ACTORS,FAMILY,COMMERCIAL,UNKNOWN_POLICY,MODULES,SERVICES,QUOTES,DELIVERIES,ACCOUNTS,TRANSACTIONS,CUT} from './serviceFixtures';
 import {initialState,view,updateForm,localAction,readOriginal,filteredUsage,money,route,detailAllowed} from './serviceModel';
 import './customerService.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const USAGE_STATE={final:'已确认计费',estimate:'估算，非已扣费',unknown:'原请求待核'};
 function Panel({title,note,children}){return <section className="surface custsvc-panel"><h3>{title}</h3>{note&&<p className="custsvc-muted">{note}</p>}{children}</section>}
 export default function CustomerServiceWorkspace(){const[s,set]=useWorkspaceState('OPS-customer-service-v1',initialState),[checked,confirm]=useState(false),[acceptChecked,acceptConfirm]=useState(false),[checks,mark]=useState([]),[detail,show]=useState(null);const v=view(s),actor=ACTORS[s.actor]||ACTORS.revoked,family=FAMILY.find(x=>x.id===s.family)||FAMILY[0],focus=useRef(null),dialog=useRef(null),fallback=useRef(null);

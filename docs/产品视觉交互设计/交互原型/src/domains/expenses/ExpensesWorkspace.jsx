@@ -7,7 +7,6 @@ import {Hint,Field,Receipt} from './ExpenseUI';
 import './expenses.css';
 import './expenseMainPresentation.css';
 import './expenseChildPresentation.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const actionNames={'expense.createDraft':'保存费用草稿','expense.reviseDraft':'保存新修订','expense.approvePost':'依原批准登记费用','expense.restrict':'限制未来新用途','expense.restoreApproved':'恢复未来资格','expense.reverseApproved':'冲销原费用','expense.replaceApproved':'以获准新费用替代','mold.recordMaintenanceExpense':'办理模具费用','interest.calculateDaily':'保存逐日利息草算'};
 const basisName=v=>({unknown:'金额待核',no_charge:'有据免费',estimated:'估算费用',actual_source:'实际费用归属'}[v]||v);
 const purposeName=v=>v==='management'?'管理观察':'合同费用草算';

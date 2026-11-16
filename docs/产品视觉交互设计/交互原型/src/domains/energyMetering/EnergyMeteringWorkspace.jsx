@@ -4,7 +4,6 @@ import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSe
 import { actions, roles, tasks, route, initialMeteringState, meteringReducer, current, preview, queueStatus, issue, decimal, text } from "./meteringModel";
 import { Queue, Notices } from "../maintenanceJourney/equipmentSurface";
 import "./energyMetering.css";
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const meterTodoMeta = { normal:["100 → 110","倍率 2 · 20 kWh","计量复核 赵工","待确认","info"], newChannel:["读数待核","回路 unknown","计量配置 周工","待登记","info"], configuration:["倍率 2","08:00 起至撤销","计量配置 周工","待发布","info"], epoch:["初值 0","物理表 BC-2026-B","计量配置 周工","待登记","info"], replacement:["110 / 5","两表分段","计量配置 周工","待登记","warn"], reset:["110 → 0","同表新纪元","计量配置 周工","待登记","info"], rollover:["990 → 10","回卷 1 次 · 模数 1000","计量配置 周工","待登记","warn"], zero:["0 → 0","真实 0 kWh","计量复核 赵工","待确认","info"], gap:["100 / 110 / 120","倍率 2 → 3","计量复核 赵工","待补观察","warn"], estimate:["估算 110","方法 R2 + 独立批准","计量复核 赵工","待确认","warn"], consumed:["原量 20 · 净占 15","修订影响待核","计量复核 赵工","待限制","danger"], capture:["承接已捕获事件","不重复 capture","原值采集 李师傅","待观察","info"], late:["读于 9 月","创建 10 月","原值采集 李师傅","期间已关","warn"], missing:["原值缺失","非空列不补 0","原值采集 李师傅","待补齐","danger"], unknown:["待查回执 1 件","用量键待核","计量复核 赵工","结果待核","warn"] };
 const meterTodoRows = tasks.map((t) => { const m = meterTodoMeta[t.id] || ["读数待核","数量待核","责任岗待核","待核","info"]; return { id: t.id, no: t.code, name: t.title, note: t.note, amount: m[0], amountNote: m[1], owner: m[2], status: m[3], tone: m[4] }; });

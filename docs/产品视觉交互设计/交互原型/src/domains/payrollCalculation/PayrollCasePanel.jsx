@@ -4,7 +4,6 @@ import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import * as m from './payrollCase.mjs';
 import './payrollCase.css';
 import '../peopleTaskRoute/peopleShell.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const names={FIXED:'固定项目',HOURS:'实际工时与共享分摊',PIECE:'独立计件',MANUAL:'受准手工项',DEDUCT:'非负扣项',STAT:'不入净额的统计项目'},value=x=>x??'来源未齐，当前未知';
 export default function PayrollCasePanel({onScopeChange=()=>{}}){
  const[s,set]=useWorkspaceState('hr02-payroll-native.1',m.createPayrollCase),[input,setInput]=useWorkspaceState('hr02-payroll-native-form.1',()=>null),[p,setPrepared]=useState(null),[original,setOriginal]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[lose,setLose]=useState(true),[employeeFilter,setEmployeeFilter]=useState('all');

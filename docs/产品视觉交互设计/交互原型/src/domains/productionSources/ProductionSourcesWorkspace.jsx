@@ -2,7 +2,6 @@ import {DesignTool} from '../../shared/DesignReviewTools';
 import OnDemandOriginal from './OnDemandOriginal';
 import PlanningSessionSourceCheck from './PlanningSessionSourceCheck.jsx';
 import React,{useCallback,useLayoutEffect,useEffect,useRef,useState}from'react';import{useWorkspaceReducer}from'../../shared/WorkspaceSession';import{F,actions,routes,initial,reducer,selectedDraft,sourceErrors,approvalMatches,approvalIssues,validate,payload,bodyForHash,frame,clone,quantity,decimal}from'./sourcesModel';import { productionRouteErrors } from './productionRouteFacts';import ContextHint from '../../shared/ContextHint';import'./productionSources.css';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function Tip({text}){return <ContextHint text={text} className="sources-tip" tabIndex={0}><span aria-hidden="true">ⓘ</span></ContextHint>;}
 
 function Original({value,label='查看原记录和技术标识'}){return <OnDemandOriginal label={label} value={value}><p>以下保留原字段、版本和合成标识，供核对来源。它们不是真实服务回执。</p></OnDemandOriginal>;}

@@ -5,7 +5,7 @@ import {initialSameOrderReturn,readSameOrderReturn,returnConditions,sameOrderRet
 import './sameOrderReturn.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ReturnAiHint(){
- return <details className="sret-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于库存服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由仓管核对退料量和退料原因。</p><ol><li><strong>确认资料范围：</strong>核对本次退料量、退料原因和隔离位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；原报工未到时不把对照写成已经退库。</li><li><strong>人工决定：</strong>由仓管选择是否登记；原报工和质量处置分别办理。</li></ol>
+ return <details className="sret-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于库存服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由仓管核对退料量和退料原因。</p><ol><li><strong>确认资料范围：</strong>核对本次退料量、退料原因和隔离位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；原报工未到时不把对照写成已经退库。</li><li><strong>人工决定：</strong>由仓管选择是否登记；原报工和质量处置分别办理。</li></ol>
 <AiWorkspaceReview ws="materialReturn" group="warehouse" role="仓管"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SameOrderMaterialReturn({order}){

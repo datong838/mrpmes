@@ -5,7 +5,7 @@ import { initialObservation, recordObservation, clearHold, identities } from './
 import './observation.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ObservationAiHint(){
- return <details className="observation-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于现场服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由现场观察岗核对原占用和观察时刻。</p><ol><li><strong>确认资料范围：</strong>核对本次设备、现场版本、原占用和观察时刻。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前现场。</li><li><strong>人工决定：</strong>由现场观察岗选择是否登记；开工条件另交现场执行核对。</li></ol>
+ return <details className="observation-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于现场服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由现场观察岗核对原占用和观察时刻。</p><ol><li><strong>确认资料范围：</strong>核对本次设备、现场版本、原占用和观察时刻。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前现场。</li><li><strong>人工决定：</strong>由现场观察岗选择是否登记；开工条件另交现场执行核对。</li></ol>
 <AiWorkspaceReview ws="observation" group="production" role="班组长"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 const names={occupied:'现场有占用',unknown:'整体尚未确认',idle:'观察确认空闲'};

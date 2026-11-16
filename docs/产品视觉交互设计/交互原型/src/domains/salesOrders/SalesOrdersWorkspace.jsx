@@ -12,7 +12,6 @@ import { approvalDocuments } from "./orderApprovals";
 import { uiText, commandLabel, orderName, batchName, readableRoute as route, actionExplanation } from "./orderPresentation";
 import { OriginalOrderRecord, OrderResultSummary } from "./orderResultPresentation";
 import "./salesOrders.css";
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeOrderTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);

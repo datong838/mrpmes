@@ -7,7 +7,6 @@ import { X, ArrowRight, Info, ListChecks, Warning, Check } from "@phosphor-icons
 import { useWorkspaceReducer, useWorkspaceState, useWorkspaceNavigationState } from "../../shared/WorkspaceSession";
 import { actions, roles, tasks, route, initialQuotationState, quotationReducer, current, capacity, lineContent, netAcceptance, priceSnapshot, businessError, status } from "./quotationModel";
 import "./quotation.css";
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeQuotationTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);

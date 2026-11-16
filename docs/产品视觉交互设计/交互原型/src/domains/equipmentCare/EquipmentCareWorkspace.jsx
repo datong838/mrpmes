@@ -4,7 +4,6 @@ import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSe
 import { tasks, roles, actions, workflow, initialEquipmentCareState, equipmentCareReducer, currentCase, queueStatus, issue } from "./equipmentCareModel";
 import { Queue, Notices } from "../maintenanceJourney/equipmentSurface";
 import "./equipmentCare.css";
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const careTodoMeta = { new:["设备 1 台","产能 800 kg/h · 棒长 6,000 mm","设备岗 周敏","待编制","info"], capacity:["容量 12 料框位","工作 8 · 预留 4","计划岗 林安","待发布","info"], restriction:["限制 1 项","Scope 温控检修 · 安全观察待填","设备主管 陈工","待登记","warn"], missing:["缺证 1 项","影响集合未读齐","设备岗 周敏","待补齐","danger"], changed:["版本已变 1 处","依赖与批准需重核","设备岗 周敏","待重核","warn"], unknown:["待查回执 1 件","原日历键保留","计划岗 林安","结果待核","warn"] };
 const careTodoRows = tasks.map((t) => { const m = careTodoMeta[t.id] || ["数量待核","读数待核","责任岗待核","待核","info"]; return { id: t.id, no: t.code, name: t.title, note: t.note, amount: m[0], amountNote: m[1], owner: m[2], status: m[3], tone: m[4] }; });

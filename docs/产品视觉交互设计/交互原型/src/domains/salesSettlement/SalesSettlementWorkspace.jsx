@@ -10,7 +10,6 @@ import FixedTotalCasePanel from './FixedTotalCasePanel';
 import AcceptanceCasePanel from './AcceptanceCasePanel';
 import ServiceCasePanel from './ServiceCasePanel';
 import AcceptedQuoteCasePanel from './AcceptedQuoteCasePanel';
-import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const initial={tab:'sources',scene:'ready',source:'delivery_qty',quantity:'200.000000',fixedAmount:'1200.0000',origin:'source_policy',kind:'settlement',issued:'2026-10-26',due:'2026-11-25',effective:'2026-10-26',dateBasis:'source_value_date',reason:'核对本次真实交付及获准价税来源',read:false,prepared:null,confirmed:null,bindTarget:'order',releaseTarget:'order',bindings:{order:null,service_debt:null},releaseLedgers:{order:{used:'0',count:0,result:null},service_debt:{used:'0',count:0,result:null}},bindQuantity:'200.000000',serviceAmount:'200.0000',releaseQuantity:'50.000000',releaseService:'100.0000',resolution:'DEMO-RESOLVE-01',allowance:'500.0000',customerEvidence:'DEMO-CUSTOMER-EVID-01',allowanceDecision:null,result:null,history:[]};
 function u(s,d=4){if(!new RegExp('^(?:0|[1-9][0-9]{0,'+(d===6?13:15)+'})(?:\\.[0-9]{1,'+d+'})?$').test(s))return null;const[a,b='']=s.split('.');return BigInt(a)*10n**BigInt(d)+BigInt(b.padEnd(d,'0'));}
 function f(n,d=4){const scale=10n**BigInt(d);const a=n<0n?-n:n;return `${n<0n?'-':''}${(a/scale).toLocaleString('en-US')}.${String(a%scale).padStart(d,'0')}`;}

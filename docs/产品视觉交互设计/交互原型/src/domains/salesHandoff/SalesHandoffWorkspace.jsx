@@ -7,7 +7,7 @@ import './salesHandoff.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ShofAiHint({snapshot}){
  const step=snapshot.unknownAttempt?'原尝试结果未知，保留原键并交责任岗核原回执，不重复执行。':!snapshot.complete?'来源未齐或量纲不一致，先核完整原件，不推定整单余量。':snapshot.sources.some(x=>x.permission==='safe_summary')?'当前仅可查看获权摘要，受限原件交相应责任岗核对。':snapshot.physical.shipped!==null&&snapshot.physical.posted!==null&&snapshot.physical.shipped>snapshot.physical.posted?'已有实物发出但入账未齐，沿原案件核账，不重复发货。':'核当前订单与承诺批次，再按各域原来源和责任分别跟进。';
- return <details className="shof-ai"><summary><span className="shof-ai-icon" aria-hidden="true">✦</span><span className="shof-ai-title"><strong>AI 履约接力助手</strong><small>梳理批次与责任跟进</small></span><span className="shof-ai-badge">交互案例</span></summary><div className="shof-ai-body"><p className="shof-ai-context"><strong>本次关注</strong><span>{step}</span></p><ol><li><strong>确认资料范围：</strong>核对本次订单、截点和完整性。</li><li><strong>查看候选与依据：</strong>对照单据原文和建议；来源不足时不把案例写成已经交接。</li><li><strong>人工决定：</strong>由跟单选择是否打开工作区；各责任域另办。</li></ol>
+ return <details className="shof-ai ai-block"><summary><span className="shof-ai-title"><strong>AI 辅助核对</strong><small>履约接力 · 批次与责任跟进</small></span></summary><div className="shof-ai-body"><p className="shof-ai-context"><strong>本次关注</strong><span>{step}</span></p><ol><li><strong>确认资料范围：</strong>核对本次订单、截点和完整性。</li><li><strong>查看候选与依据：</strong>对照单据原文和建议；来源不足时不把案例写成已经交接。</li><li><strong>人工决定：</strong>由跟单选择是否打开工作区；各责任域另办。</li></ol>
 <AiWorkspaceReview ws="handoff" group="production" role="班组长"/><p className="shof-ai-foot">来源或读取权限变化时，请重新核对。</p></div></details>;
 }
 const when=v=>v?v.replace('T',' ').replace('+08:00','（东八区）'):'未知时点';
