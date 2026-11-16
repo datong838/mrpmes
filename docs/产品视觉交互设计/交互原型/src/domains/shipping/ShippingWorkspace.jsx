@@ -7,14 +7,7 @@ import actionList from './actions.json';
 import {initial,reducer,labels,codes,units,text,notice,shipped,closed,remaining,contractShipped,closureRemaining,validate,draftBody} from './shippingModel';
 import './shipping.css';
 import './shippingPresentation.css';
-function ShipAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="ship-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前通知，也不代表已保存草稿。</p><div role="group" aria-label="发货对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交发运岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交发运岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。通知草稿仍按原按钮办理。</small></div>;
-}
-function ShipAiHint({action,mode}){
- const focus=mode==='unknown'?'独立核对的原结果待核；保留原尝试并查询，不重复办理。':mode!=='normal'?'独立核对的来源未齐，保留输入并核对缺项。':({create:'核对客户、订单、通知数量、交期和地址。',revise:'对照原通知草稿及本次变更，重新核对批准。',approve:'核对冻结草稿、信用及完整交付范围；批准不等于实发。',ship:'核对原批准通知、库存来源、实际重量和发运凭据；出库不等于签收。',close:'核对原通知、实发和未发范围；关闭不代表客户已收。',reopen:'核对原关闭记录与新通知范围，不重复承接关闭量。',change:'核对原通知未发范围和新通知批准，原发货历史保留。',piece:'核对完整计件来源，缺项保持待核。',prepare:'核对原量来源和完整成员后准备归属方案。',apply:'核对独立批准和原量范围后办理归属。'})[action];
- return <details className="ship-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前事项：{businessLabels[action]}。</p><ol><li><strong>本步核对重点：</strong>{focus}</li><li><strong>查看依据：</strong>对照当前事项的原始资料；下方仅是独立对照，不能替代原件。</li><li><strong>人工决定：</strong>由当前责任岗核对并决定；通知批准、实际出库与运输签收分别办理。</li></ol><details className="ship-ai-sample"><summary>查看一条合成对照</summary><p>独立核对，与当前通知无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>通知数量尚未保存为有身份草稿</dd></div><div><dt>对照候选</dt><dd>先核交期和地址后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><ShipAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前通知。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const businessLabels={create:'编制发货通知',revise:'修改未批准通知',approve:'批准发货通知',ship:'登记实际出库',close:'关闭通知未发量',reopen:'由已关闭量另办新通知',change:'更换未发量的通知',piece:'计件发货（待完整来源）',prepare:'编制发货原量归属方案',apply:'采用已批准原量归属方案'};
 const route=[['备妥真实通知草稿','销售跟单 / 通知作者','原客户/订单行、数量单位、地址版、交期、允差和pick scope。','有身份完整草稿，不扣合同或库存；已批行不可回写。'],['批准通知执行许可','有权信用/交付批准岗','原冻结T与完整摘要/校验、真实客户信用和当前可交范围。','生成不可变notice line与转换；批准不等实发。'],['核真实拣配与物量','仓储发运 / 质量责任岗','实际库存/受领在手来源（stock/custody）、预约、测量、当前客户/质量用途及真实出门证据。','拣配核对是执行准备，本轮不造新pick命令或库存效力。'],['按原通知实际发运','获权发运岗','原通知及当前版本、稳定真实发运事件、正原生量（native）与完整来源。','本次发货单一次库存扣减（stock）/预约履行；不是签收、结算或收款。'],['处理未发与后续通知','跟单 / 源通知与新目标批准岗','待发B=批准量−有效实发−关闭量；手动关闭（manual）与替代关闭（replacement）分清。','旧关闭不回开；新T与新批准生成后续notice，不能同一关闭再用两遍。'],['交运输与商业责任','物流 / 客户核验 / 财务','原delivery/分量、真实承运/签收原件及接受/拒/短，费用与回款另域。','后继签收不再扣库存；没有完整投影则未知，不填0。']];
 function Tip({text,children}){return <ContextHint className="shipping-tip" text={text} pointerThrough>{children}</ContextHint>;}

@@ -6,13 +6,10 @@ import {DesignTool} from '../../shared/DesignReviewTools';
 import './engineeringBundle.css';
 import RouteDraftSession from './RouteDraftSession';
 import OperationTypeDraftSession from './OperationTypeDraftSession';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function Field({name,children}){return <label className="eb-field"><span>{name}</span>{children}</label>}
-function RouteAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="eb-route-ai-choice"><strong>人工选择</strong><p>以下选择只改变本次显示，不采纳建议、不修改当前路线，也不代表已保存。</p><div role="group" aria-label="路线用料对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交工程岗核对</button></div><p role="status">{choice==='reference'?'本次选择：仅作参考。':choice==='followup'?'本次选择：交工程岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际路线仍按原按钮办理。</small></div>;
-}
 function RouteAiHint(){
- return <details className="eb-route-ai"><summary>AI 辅助核对</summary><p>合成示意：尚未连接 AI 或工艺文件，不能生成、采纳或保存建议。当前仍由工程岗填写并核对。</p><ol><li><strong>确认资料范围：</strong>核对本次路线编码、规格依据、工序先后和用料基准。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前工序。</li><li><strong>人工决定：</strong>由编制岗选择是否修改草稿；保存、组包和发布分别办理。</li></ol><details className="eb-route-ai-sample"><summary>查看一条对照</summary><p>对照资料，与当前路线和用料无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>后道工序尚未标明前道</dd></div><div><dt>对照候选</dt><dd>先核工序先后后再填写前道</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><RouteAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前路线。</p></details>;
+ return <details className="eb-route-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于工艺文件与单据原文生成核对建议，采纳与登记由责任岗决定。当前由工程岗填写并核对。</p><ol><li><strong>确认资料范围：</strong>核对本次路线编码、规格依据、工序先后和用料基准。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前工序。</li><li><strong>人工决定：</strong>由编制岗选择是否修改草稿；保存、组包和发布分别办理。</li></ol><details className="eb-route-ai-sample"><summary>查看一条对照</summary><p>对照资料，与当前路线和用料无关，取自最近一条核对记录。</p><dl><div><dt>对照原文</dt><dd>后道工序尚未标明前道</dd></div><div><dt>对照候选</dt><dd>先核工序先后后再填写前道</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="engineering" title="EngineeringBundle" role="产品工程师" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function EngineeringBundleWorkspace(){
  const [s,set]=useWorkspaceState('engineering.bundle.drafts.v1',initialDrafts),[technical,setTechnical]=useState(false);
@@ -20,7 +17,8 @@ export default function EngineeringBundleWorkspace(){
  const materialRefs=useRef({}), materialSummaryRef=useRef(null), stepRefs=useRef({}), stepPreviewRef=useRef(null);
  useEffect(()=>{set(x=>({...x,read:false,busy:false}));},[]);
  const edit=patch=>set(x=>({...x,...patch,read:false,error:'',message:''})),changeStep=(i,p)=>edit({steps:s.steps.map((x,j)=>j===i?{...x,...p}:x)}),changeLine=(i,p)=>edit({lines:s.lines.map((x,j)=>j===i?{...x,...p}:x)});
- if(s.tab==='route-complete')return <section className="eb-workspace"><button onClick={()=>edit({tab:'route'})}>返回路线与用料工作区</button><RouteDraftSession/></section>;
+ if(s.tab==='route-complete')return <section className="eb-workspace">
+<RouteAiHint/><button onClick={()=>edit({tab:'route'})}>返回路线与用料工作区</button><RouteDraftSession/></section>;
  if(s.tab==='operation-type')return <section className="eb-workspace"><button onClick={()=>edit({tab:'route'})}>返回路线与用料工作区</button><OperationTypeDraftSession/></section>;
  const locked=s.busy||s.access!=='allowed',kind=s.tab==='bom'?'bom':'route';
  const save=async revise=>{if(s.busy)return;set(x=>({...x,busy:true}));try{const next=await saveDraft(s,kind,revise);set({...next,busy:false});}catch{set(x=>({...x,busy:false,error:'本次保存尚未完成，请保留输入并检查本地计算结果。没有产生正式工程版本。'}));}};

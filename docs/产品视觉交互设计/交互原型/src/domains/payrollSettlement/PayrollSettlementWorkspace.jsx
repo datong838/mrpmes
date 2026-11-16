@@ -5,14 +5,7 @@ import {initial,packets,draftPlans,paymentPlans,selected,worker,money,fmt,availa
 import {Hint,Field,Button,Receipt} from './SettlementUI';
 import './settlement.css';
 import '../peopleTaskRoute/peopleShell.css';
-function PsetAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="pset-ai-choice"><strong>人工复核选择</strong><p>以下选择只改变显示，不采纳建议、不读回原源，也不代表已完成当前办理。</p><div role="group" aria-label="工资发布处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交工资岗核对</button></div><p role="status">{choice==='reference'?'选择：仅作参考。':choice==='followup'?'选择：交工资岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。读回原源及各任务办理仍按原按钮操作。</small></div>;
-}
-function PsetAiHint({task,pending,sourceState,evidenceState}){
- const step=pending?'原尝试回执仍待核，请保留原键并按原入口查询。':sourceState!=='complete'?'当前来源缺失或不可读，先由责任岗核对来源。':task==='payment'&&evidenceState!=='success'?'当前款项证据尚不能作为成功清偿依据，先核原观察。':task==='adjustment'?'核更正来源与草稿；草稿须交独立复核和发布。':task==='payment'?'核成功款项、受益人及原分配；清偿核实不发送付款。':'核工资原版和独立批准；责任发布不等于已付款。';
- return <details className="pset-ai"><summary>AI 辅助核对</summary><p>尚未连接 AI 或工资服务，不能生成、采纳或提交建议。当前提示只供人工核对。</p><p>{step}</p><ol><li><strong>确认资料范围：</strong>核对本次资料、业务日和办理原因。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把原文写成已经读回。</li><li><strong>人工决定：</strong>由相应责任岗核对原源和后继；申诉另办。</li></ol><details className="pset-ai-sample"><summary>查看一条对照</summary><p>与当前任务无关，不是已生成的分析结果。</p><dl><div><dt>原文</dt><dd>原版尚未读回</dd></div><div><dt>候选</dt><dd>先核原版后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><PsetAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前任务。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const routes=[['先核目的与原义务','员工≠账号≠partner；同员工同月可有真实不同薪酬流。先核当前worker或本人/有限代办白名单。'],['读原版、草算及批准','完整run/贡献/原任职/规则/水位；个案批准不代整run结果批准。缺源不补0。'],['分草稿与正式责任','adjust只登记完整目标或差额草稿；独立publish才切换当前basis，已付保持原事实。'],['核真实款项与清偿','银行成功员工分量或现金签收、款项共享预算及原估值齐；匹配/反向/新incoming退款各有边界。'],['签收、申诉与后继','原键查原结果；工资成功不自动关联案件/结案，资金域保原款，受准本人看已发布白名单。']];
 export default function PayrollSettlementWorkspace(){
  const[s,set]=useWorkspaceState('hr03-settlement-v1',initial),trigger=useRef(null),detail=useRef(null),stable=useRef(null),last=useRef(s.message),[showEmployeeDetail,setShowEmployeeDetail]=useState(false);

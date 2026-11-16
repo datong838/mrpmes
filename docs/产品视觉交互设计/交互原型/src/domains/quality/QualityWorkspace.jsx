@@ -5,17 +5,9 @@ import React, { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { ArrowRight, ArrowLeft, Check, CheckCircle, Info, Warning, X, ShieldCheck, MagnifyingGlass, Users, Cube } from '@phosphor-icons/react';
 import { scenarios, personas, dispositions, route, createScenario, qualityReducer, draftIssue, scenarioIssue, approvalIssue, releaseIssue } from './qualityModel';
 import './quality.css';
-function QdispAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="qdisp-ai-choice"><strong>人工选择</strong><p>以下选择只改变本页显示，不采纳建议、不修改当前处置意见，也不代表已交审阅。</p><div role="group" aria-label="处置处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交质量岗核对</button></div><p role="status">{choice==='reference'?'当前选择：仅作参考。':choice==='followup'?'当前选择：交质量岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。整理意见和用途放行仍按原按钮办理。</small></div>;
-}
-function QdispAiHint({area,context}){
- const roles={compiler:'意见编制',reviewer:'独立处置审阅',releaser:'用途放行'};
- const message=area==='source'?'当前为独立不合格来源登记：核对原检验事实、物理范围及登记责任；不以登记代替处置决定或用途放行。':context.unknown?'原用途放行回执待核：保留原尝试，只查原回执，不换键重放。':context.scenario==='missing'?'来源不完整：先核原检验及完整实物范围，缺证不当可放行。':context.scenario==='changed'?'处置依据已变化：保留原记录，重新准备并核当前批准。':context.scenario==='scope'?'当前用途资料待核：不能以其他用途或客户范围替代。':context.released?'本地用途放行已有结果；分别核原判定、已放行范围和剩余隔离责任。':context.approved?'已有处置决定；用途放行由有权责任岗另行办理，原检验判定不变。':context.proposed?'已整理处置意见；独立审阅与用途放行分别办理。':'核原检验、批次及拟处置范围，整理意见不等已批准或已放行。';
- return <details className="qdisp-ai"><summary>AI 辅助核对 · 核对示意</summary><p>{area==='source'?'当前工作：不合格来源登记。':`当前工作：处置与用途放行；责任视图：${roles[context.persona]||'待核'}。`}未连接 AI 或质量服务，不能生成、采纳或提交建议。</p><p role="status">{message}</p><p>由相应责任岗核对当前有权原件；不同办理区使用独立案例，不自动传递原判定或结果。</p>{area==='disposition'&&context.persona==='compiler'&&context.scenario==='normal'&&!context.proposed&&!context.approved&&!context.released&&!context.unknown&&<details className="qdisp-ai-sample"><summary>查看一条对照样本</summary><p>独立样本，与当前处置意见无关，不是已生成的分析结果。</p><dl><div><dt>样本原文</dt><dd>处置意见尚未整理</dd></div><div><dt>样本候选</dt><dd>先核批次和本次范围后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><QdispAiExampleChoice/></details>}<p>来源或读取权限变化时需重新核对。本示意不读取、不保存、不改写质量资料。</p></details>;
-}
 import NonconformanceWorkspace from './NonconformanceWorkspace';
 import { useWorkspaceReducer, useWorkspaceState } from '../../shared/WorkspaceSession';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 function QHint({text,children,className=""}){return <ContextHint text={text} className={`qlt-hint ${className}`} tabIndex={children.props.disabled?0:undefined}>{children}</ContextHint>;}
 

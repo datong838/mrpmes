@@ -9,14 +9,7 @@ import './moneyPresentation.css';
 import BillsPanel from './BillsPanel';
 import PlansPanel from './PlansPanel';
 import AccountsPanel from './AccountsPanel';
-function PaymAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="paym-ai-choice"><strong>辅助核对中的人工选择</strong><p>以下选择只改变本页显示，不采纳建议、不修改当前收付登记，也不代表已登记。</p><div role="group" aria-label="收付办理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交出纳岗核对</button></div><p role="status">{choice==='reference'?'当前选择：仅作参考。':choice==='followup'?'当前选择：交出纳岗核对。':'当前尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。登记收付款仍按原按钮办理。</small></div>;
-}
-function PaymAiHint({mode,scene}){
- const focus=scene==='unknown'?'原结果待核，保留原尝试并查询，不重复办理。':scene==='missing'?'证据未齐，先核原件，不能推断资金已发生。':scene==='conflict'?'来源已变化，保留输入并重核原记录。':scene==='masked'||scene==='unavailable'?'账户资料受限或不可用，按当前可见范围核对，不推断账号。':mode==='register'?'核实际发生的方向、币种、金额、时点及外部凭据；登记不等核销。':'核原款、原金额、已用分量及纠正依据；登记信息修订与真实反向资金分别处理。';
- return <details className="paym-ai"><summary>AI 辅助核对</summary><p>当前工作：{mode==='register'?'实际收付登记':'原款纠正'}。{focus}</p><ol><li><strong>确认资料范围：</strong>核对原款或实际资金的方向、金额、币种和外部来源。</li><li><strong>查看候选与依据：</strong>对照参考原文和建议；来源不足时不把候选写成已经登记。</li><li><strong>人工决定：</strong>由出纳核对并决定；原款纠正、资金登记和核销分别办理。</li></ol><details className="paym-ai-sample"><summary>查看一条合成对照</summary><p>独立对照，与当前收付登记无关，不是已生成的分析结果。</p><dl><div><dt>参考原文</dt><dd>本次收付尚未登记</dd></div><div><dt>参考候选</dt><dd>先核金额和外部源键后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><PaymAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前收付登记。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const groups=[['money','实际收付与更正','登记已发生的资金，再从原款保真纠正。',2],['bills','承兑票据','收票、背书、换开、到期观察与独立准入。',8],['plans','资金计划','预测、批准、发布、真实匹配和净余关闭重开。',14],['accounts','账户与现金保管','安全登记核验、资格控制、现金期初和双方交接。',7]];
 const groupTasks={money:'收款登记 · 付款登记 · 原款更正',bills:'收票 · 背书 · 换开 · 到期核对',plans:'编制 · 审批 · 匹配 · 余量管理',accounts:'银行账户 · 现金保管交接'};

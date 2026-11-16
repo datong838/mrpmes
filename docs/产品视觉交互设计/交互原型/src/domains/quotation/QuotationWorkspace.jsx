@@ -7,13 +7,7 @@ import { X, ArrowRight, Info, ListChecks, Warning, Check } from "@phosphor-icons
 import { useWorkspaceReducer, useWorkspaceState, useWorkspaceNavigationState } from "../../shared/WorkspaceSession";
 import { actions, roles, tasks, route, initialQuotationState, quotationReducer, current, capacity, lineContent, netAcceptance, priceSnapshot, businessError, status } from "./quotationModel";
 import "./quotation.css";
-function QotAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="qot-ai-choice"><strong>案例中的人工选择</strong><p>以下选择只改变案例显示，不采纳建议、不登记接受，也不代表报价已经发布。</p><div role="group" aria-label="报价案例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交报价岗核对</button></div><p role="status">{choice==='reference'?'案例选择：仅作参考。':choice==='followup'?'案例选择：交报价岗核对。':'案例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。登记接受仍按原按钮办理。</small></div>;
-}
-function QotAiHint(){
- return <details className="qot-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或报价服务，不能生成、采纳或提交建议。当前仍由报价编制核客户接受。</p><ol><li><strong>确认资料范围：</strong>核对本次任务、接受量和原接受目标。</li><li><strong>查看候选与依据：</strong>对照案例原文和建议；来源不足时不把案例写成已经接受。</li><li><strong>人工决定：</strong>由报价编制选择是否登记；订单确认另办。</li></ol><details className="qot-ai-sample"><summary>查看一条合成对照案例</summary><p>独立预览，与当前报价无关，不是已生成的分析结果。</p><dl><div><dt>案例原文</dt><dd>当前客户接受尚未在本示意中办理</dd></div><div><dt>案例候选</dt><dd>先核原响应后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><QotAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不登记、不改写当前报价。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeQuotationTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);

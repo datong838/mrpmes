@@ -5,18 +5,11 @@ import {DesignTool} from '../../shared/DesignReviewTools';
 import {actionIds,initial,reducer,validate,decimal,lineKg,transactionQuantity,micros} from './orderModel';
 import './purchaseOrder.css';
 import './purchaseOrderPresentation.css';
-function PordAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="pord-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前采购单，也不代表已创建草稿。</p><div role="group" aria-label="采购单对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交采购编制岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交采购编制岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际采购任务请按当前单据状态办理。</small></div>;
-}
-function PordAiHint({mode,saved,released,dirty}){
- const message=mode==='unknown'?'原结果待核：沿原操作查询，不把正常案例草稿当原尝试，也不重复签发。':mode==='missing'?'来源不完整：先核需求与可承接范围，缺源不当零。':released?'本地采购承诺已签发；核原结果并分别交采购、仓储、质量和财务跟进。':dirty?'当前编辑尚未保存；旧草稿及旧复核不覆盖本次修改。':saved?'已保存草稿；逐行核对需求、数量、交期及当前复核范围。':'当前为草稿准备；逐行核对需求分配、数量与交期。';
- return <details className="pord-ai"><summary><span className="pord-ai-icon" aria-hidden="true">✦</span><span className="pord-ai-title"><strong>AI 采购助手</strong><small>梳理来源与采购条件</small></span><span className="pord-ai-badge">交互对照</span></summary><div className="pord-ai-body"><p className="pord-ai-context" role="status"><strong>本次关注</strong><span>{message}</span></p><ol><li><strong>确认资料范围：</strong>按本事项核对来源和适用范围。</li><li><strong>查看候选与依据：</strong>来源不足时保留待核，不把独立对照当已签发采购。</li><li><strong>人工决定：</strong>由责任岗按当前单据状态办理，复核、签发及跨岗交接分别负责。</li></ol>{mode==='normal'&&!saved&&!released&&<details className="pord-ai-sample"><summary>查看采购核对对照</summary><p>独立对照，与当前采购单无关。</p><dl><div><dt>对照原文</dt><dd>草稿尚未保存</dd></div><div><dt>对照候选</dt><dd>先核 L01 数量和交期后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><PordAiExampleChoice/></details>}<p className="pord-ai-foot">来源或读取权限变化时，请重新核对原件。</p></div></details>;
-}
 import ContextHint from '../../shared/ContextHint';
 import OrderIntentWorkspace from './OrderIntentWorkspace';
 import PurchaseTaskGuide from '../procurement/PurchaseTaskGuide';
 import PurchaseHandoffWorkspace from './PurchaseHandoffWorkspace';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const purchasePurposeLabel=value=>value==='production'?'生产用料':value==='maintenance'?'维修用料':value||'用途待核';
 const route=[
  ['确认可承接需求','采购员','核原核准行、用途、当前版本和已承接余额；同物料不等可任意合并。','原需求与每份可承接数量完整；缺源不当0。'],

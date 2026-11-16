@@ -12,14 +12,7 @@ import { approvalDocuments } from "./orderApprovals";
 import { uiText, commandLabel, orderName, batchName, readableRoute as route, actionExplanation } from "./orderPresentation";
 import { OriginalOrderRecord, OrderResultSummary } from "./orderResultPresentation";
 import "./salesOrders.css";
-function SordAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="sord-ai-choice"><strong>人工选择</strong><p>以下选择只改变本页显示，不采纳建议、不确认批次，也不代表订单已经形成。</p><div role="group" aria-label="订单处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交订单岗核对</button></div><p role="status">{choice==='reference'?'当前选择：仅作参考。':choice==='followup'?'当前选择：交订单岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。确认批次仍按原按钮办理。</small></div>;
-}
-function SordAiHint({kind,unknown,complete,role,order,confirmed}){
- const step=unknown?'原批次确认结果待核，请查询原记录，不重复提交。':!complete?'当前客户、条款或履约来源未齐，先核完整原件，不推算剩余。':role==='reader'?'当前为只读岗位，查原记录并交相应责任岗办理。':confirmed?'本次批次承诺已记录，请查看两批原结果；生产、出库、发货和结算由相应岗位另办。':kind==='draft'?'核订单草稿、客户原件与完整内容；保存不形成正式订单。':kind==='materialize'?'核同稿独立批准及当前来源；形成订单不等批次确认。':kind==='terms'?'核原订单行、条款及独立批准；新条款不覆盖历史。':kind==='history'?'核原承诺、履约和关闭记录；退回不自动恢复承诺。':order?'核原订单、各批数量、交期和独立批准；确认不等生产或发货。':'先核当前订单原件，不能凭候选确认批次。';
- return <details className="sord-ai"><summary><span className="sord-ai-icon" aria-hidden="true">✦</span><span className="sord-ai-title"><strong>AI 订单助手</strong><small>梳理订单来源与交付条件</small></span><span className="sord-ai-badge">辅助核对</span></summary><div className="sord-ai-body"><p className="sord-ai-context"><strong>本次关注</strong><span>{step}</span></p><ol><li><strong>确认资料范围：</strong>核对本次订单、来源、数量和交期。</li><li><strong>查看候选与依据：</strong>对照订单原文和建议；来源不足时不把候选写成已经确认。</li><li><strong>人工决定：</strong>由对应责任岗核对原件；生产与发货另办。</li></ol><details className="sord-ai-sample"><summary>查看批次核对样本</summary><p>独立样本，与当前订单无关。</p><dl><div><dt>样本原文</dt><dd>样本批次承诺尚未办理</dd></div><div><dt>样本候选</dt><dd>先核原批准后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><SordAiExampleChoice/></details><p className="sord-ai-foot">来源或读取权限变化时，请重新核对原件。</p></div></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeOrderTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);

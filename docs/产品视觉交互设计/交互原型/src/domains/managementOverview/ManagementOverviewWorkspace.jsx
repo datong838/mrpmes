@@ -1,13 +1,7 @@
 import{DesignTool}from'../../shared/DesignReviewTools';
 import OutstandingExplanation from './OutstandingExplanation';
 import React,{useLayoutEffect,useRef,useState} from 'react';import {useWorkspaceState} from '../../shared/WorkspaceSession';import {Hint,Field,Button} from './OverviewUI';import {initial,view,metrics,axes,comparison,catalogFor,reportCatalog} from './overviewModel';import './managementOverview.css';
-function MgovAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="mgov-ai-choice"><strong>人工复核选择</strong><p>以下选择只改变显示，不采纳建议、不打开明细，也不代表指标已经解释完成。</p><div role="group" aria-label="经营处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交经营岗核对</button></div><p role="status">{choice==='reference'?'选择：仅作参考。':choice==='followup'?'选择：交经营岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。打开明细仍按原指标办理。</small></div>;
-}
-function MgovAiHint({canOpenOutstanding,onOpenOutstanding}){
- return <details className="mgov-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或经营服务，不能生成、采纳或提交建议。当前仍由经营岗核全部指标。</p><ol><li><strong>确认资料范围：</strong>核对本次统计范围、原币和指标分组。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把原文写成已经打开明细。</li><li><strong>人工决定：</strong>由经营岗选择是否打开指标；正式处理回原工作区。</li></ol><details className="mgov-ai-sample"><summary>查看一条合成对照</summary><p>与当前指标无关，不是已生成的分析结果。</p><dl><div><dt>原文</dt><dd>当前指标按原单位分别保留</dd></div><div><dt>候选</dt><dd>先核口径后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><MgovAiExampleChoice/></details>{canOpenOutstanding?<div className="mgov-ai-task-entry"><strong>从当前订单未结开始</strong><p>查看当前范围的承诺、发货与关闭组成，并在详情中核对辅助解释和沟通草稿。</p><button type="button" className="button" onClick={onOpenOutstanding}>查看订单未结与辅助解释 →</button></div>:<p>当前筛选或读取状态下没有可打开的订单未结指标；请先核对范围及来源。</p>}<p>来源变化或读取权限变化时，需重新核对。本示意不读取、不打开、不改写当前指标。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const stateText={known:'已知来源',unknown:'来源待齐',stale:'原读取已过时'},kindText={actual:'实际业务',calculated:'未发布草算',analysis:'风险分析'};
 const currencyText={CNY:'人民币',USD:'美元'};
 const metricDefinition=m=>({outstanding:'按每项订单承诺分别扣除净发货量和已批准关闭量；未结量不小于零，超出部分另列。',production:'按报工分配量扣除已确认的更正反向数量，避免重复计算产出。',quality:'从实际物料中扣除受限制及本用途可用部分，重叠部分不重复计算。',inventory:'按货权区分自有库存与客户、供应商代管库存。',overdue:'按到期日核对未结债务，扣除核销和适用抵扣；不同币种分别计算。',cost:'相同成本来源只计算一次；草算、正式发布和财务入账分别查看。',energy:'按已确认的实际用能时段查看，物理用量与费用分摊不重复合计。',downtime:'同一设备在同一时段的停机，重叠时间只计算一次。',risk:'按风险来源及可比较的品级、期限分组，不将不同组别相互抵销。'}[m.id]||m.source.definition);

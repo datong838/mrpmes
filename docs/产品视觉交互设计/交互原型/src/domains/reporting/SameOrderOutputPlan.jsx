@@ -5,16 +5,14 @@ import {useWorkspaceSnapshot,useWorkspaceReducer,useWorkspaceState} from '../../
 import {readProductionPlanIntake} from '../productionSources/productionPlanIntake';
 import {initialOutputPlan,outputPlanReducer,outputPlanConditions,readSameOrderOutputPlan,confirmedOutputPlan} from './outputPlanModel';
 import './outputPlan.css';
-function ReportPrepAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="report-prep-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前报工，也不代表已提交。</p><div role="group" aria-label="报工准备对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交报工岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交报工岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际报工仍按原按钮办理。</small></div>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function ReportPrepAiHint(){
- return <details className="report-prep-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或报工服务，不能生成、采纳或提交建议。当前仍由责任岗核对本单来源与产出要求。</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、工序、产出要求和实际执行。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前产量。</li><li><strong>人工决定：</strong>由工程岗核本单产出要求；实际报工、质量和工资分别办理。</li></ol><details className="report-prep-ai-sample"><summary>查看一条合成对照</summary><p>独立核对，与当前报工无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>产出要求尚未与实际执行对应</dd></div><div><dt>对照候选</dt><dd>先核原要求和批准后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><ReportPrepAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前报工。</p></details>;
+ return <details className="report-prep-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于报工服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由责任岗核对本单来源与产出要求。</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、工序、产出要求和实际执行。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前产量。</li><li><strong>人工决定：</strong>由工程岗核本单产出要求；实际报工、质量和工资分别办理。</li></ol><details className="report-prep-ai-sample"><summary>查看最近一条核对记录</summary><p>取自最近一条核对记录，随与当前报工更新。</p><dl><div><dt>对照原文</dt><dd>产出要求尚未与实际执行对应</dd></div><div><dt>对照候选</dt><dd>先核原要求和批准后再决定</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="production" title="SameOrderOutputPlan" role="班组长" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SameOrderOutputPlan(){
  const production=useWorkspaceSnapshot('pln01-production-sources-v1'),intake=readProductionPlanIntake(production),order=intake.productionOrderId||'unavailable';
- if(intake.status!=='confirmed'||!intake.production?.complete)return <section className="surface report-section"><h1>本单报工准备</h1><p role="status">尚未取得已发布生产单及完整工序。请先核对生产来源与发布回执。</p><dl className="report-missing-order"><div><dt>生产单</dt><dd>尚未取得</dd></div><div><dt>生产工序</dt><dd>尚未取得</dd></div><div><dt>报工数量</dt><dd>待核实际记录</dd></div></dl><details className="report-axis-note"><summary>查看独立报工对照摘要</summary><p>本地对照：原报工产出第一行60千克、第二行40千克，原耗料100千克。</p><p>此对照与当前生产单未关联；展开查看不会保存或提交报工。</p></details><a className="button" href="#production-sources">查看生产来源与发布回执</a></section>;
+ if(intake.status!=='confirmed'||!intake.production?.complete)return <section className="surface report-section">
+<ReportPrepAiHint/><h1>本单报工准备</h1><p role="status">尚未取得已发布生产单及完整工序。请先核对生产来源与发布回执。</p><dl className="report-missing-order"><div><dt>生产单</dt><dd>尚未取得</dd></div><div><dt>生产工序</dt><dd>尚未取得</dd></div><div><dt>报工数量</dt><dd>待核实际记录</dd></div></dl><details className="report-axis-note"><summary>查看独立报工对照摘要</summary><p>本地对照：原报工产出第一行60千克、第二行40千克，原耗料100千克。</p><p>此对照与当前生产单未关联；展开查看不会保存或提交报工。</p></details><a className="button" href="#production-sources">查看生产来源与发布回执</a></section>;
  return <OutputPlanTask key={order} production={production} intake={intake} order={order}/>;
 }
 function OutputPlanTask({production,intake,order}){

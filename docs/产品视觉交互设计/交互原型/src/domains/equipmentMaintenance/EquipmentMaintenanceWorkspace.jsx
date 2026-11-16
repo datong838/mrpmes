@@ -6,6 +6,7 @@ import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSe
 import { roles, actions, tasks, route, initialMaintenanceState, maintenanceReducer, current, status, issue, signature } from "./maintenanceModel";
 import { Queue, Notices } from "../maintenanceJourney/equipmentSurface";
 import "./equipmentMaintenance.css";
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const maintTodoMeta = { direct:["停机 4.5 h","领料 0 行","维修员 周敏","待接责","info"], draft:["停机 4.5 h","草稿 1 份","维修员 周敏","待登记","info"], offer:["停机 4.5 h","邀约 1 份","设备主管 陈工","待本人答复","warn"], partial:["在手 40 kg","已领 100 kg","维修员 周敏","作业中","info"], correction:["误记 10 kg","待反记 10 kg","质量 何工","待纠正","warn"], accepted:["验收 1 份","备件 2 支","设备主管 陈工","待结案","info"], missing:["缺页 1 页","领料 0 行","仓储 林安","待补齐","danger"], unknown:["待查回执 1 件","停机 6.0 h","维修员 周敏","结果待核","warn"] };
 const maintTodoRows = tasks.map((t) => { const m = maintTodoMeta[t.id] || ["数量待核","读数待核","责任岗待核","待核","info"]; return { id: t.id, no: t.code, name: t.title, note: t.note, amount: m[0], amountNote: m[1], owner: m[2], status: m[3], tone: m[4] }; });
@@ -73,15 +74,6 @@ function MaintenanceHistoryInput({record: h}) {
   }[h.command] || [];
   const observation = h.observedTime;
   return <><dl className="maint-source">{fields.map(([label,value])=><React.Fragment key={label}><dt>{label}</dt><dd>{value ?? "尚未提供"}</dd></React.Fragment>)}{observation && <><dt>报障时的现场观察</dt><dd>{observation.precision === "instant" ? observation.observedAt : observation.precision === "local_date" ? `${observation.localDate}（当地日期）` : `起点未知：${observation.reason}`}；{({isolated:"已隔离",stopped:"已停止",running:"仍在运行",unknown:"现场状态未知"})[f.physicalState] || f.physicalState}</dd></>}</dl><p>这里只展示本动作对应的资料。其它步骤尚未办理时，表单预填值不代表已用料、已完工或已通过试机。</p></>;
-}
-function MaintAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="maint-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前报障，也不代表已登记。</p><div role="group" aria-label="报障对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交报修岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交报修岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。草稿和正式报障仍按原按钮办理。</small></div>;
-}
-function MaintAiHint({tab,role,sourceComplete,locked,showExample}){
- const areas={report:['报障与草稿','核故障现象、观察时刻及可用原件。'],responsibility:['邀约与本人承责','核邀约范围与本人答复；邀约不等实际承责。'],work:['实际作业与材料','分别核实际措施、人时和材料来源。'],completion:['完工与停止','核实际结果、试机记录与独立验收责任。'],correction:['纠正与结案','核原事件、纠正依据及未结事项。'],history:['原结果与历史','核原事件、回执及其对应版本。']};
- const responsibility={reporter:'报修人',supervisor:'设备主管',repairer:'本人维修责任',reviewer:'完工审阅人'};
- return <details className="maint-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前工作：{areas[tab][0]}；责任视图：{responsibility[role]||'待核'}。本示意未连接 AI 或维修服务，不能生成、采纳或提交建议。</p>{locked?<p>原完工提交结果待核，请沿原提交编号查询回执，不重复报完工。</p>:!sourceComplete?<p>当前来源不完整，先由责任岗补核原件，不能据缺页推断无材料或已完成。</p>:<ol><li><strong>核对范围：</strong>{areas[tab][1]}</li><li><strong>查看依据：</strong>核对当前工作面的原记录与责任；欠缺时保留待核。</li><li><strong>人工决定：</strong>由相应责任岗办理；完工、独立验收与恢复分别处理。</li></ol>}{showExample&&<details className="maint-ai-sample"><summary>查看一条合成对照</summary><p>独立核对，与当前报障无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>故障现象尚未与正式报障对应</dd></div><div><dt>对照候选</dt><dd>先核现象和时刻后再登记</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><MaintAiExampleChoice/></details>}<p>来源或权限变化时需重新核对。本示意不读取、不保存、不改写维修资料，也不决定设备恢复。</p></details>;
 }
 export default function EquipmentMaintenanceWorkspace() {
   const [state, dispatch] = useWorkspaceReducer("equipment.maintenance.workspace.v1", maintenanceReducer, initialMaintenanceState), [tab, setTab] = useWorkspaceState("equipment.maintenance.tab.v1", "report");

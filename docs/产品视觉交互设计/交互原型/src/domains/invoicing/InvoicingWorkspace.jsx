@@ -5,14 +5,7 @@ import { useWorkspaceState } from '../../shared/WorkspaceSession';
 import InvoicePeriodPanel, { periodInitial } from './InvoicePeriodPanel';
 import { InvoiceHint as Hint, InvoiceField as Field, decimal as u, money as f, rounded } from './InvoiceUI';
 import './invoicing.css';
-function InvAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="inv-ai-choice"><strong>人工选择</strong><p>以下选择只改变本次显示，不采纳建议、不修改当前税票登记，也不代表已登记。</p><div role="group" aria-label="税票对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交发票岗核对</button></div><p role="status">{choice==='reference'?'本次选择：仅作参考。':choice==='followup'?'本次选择：交发票岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。登记已开具税票仍按原按钮办理。</small></div>;
-}
-function InvAiHint({tab,scene,periodTask}){
- const titles={register:'外部税票登记',void:'原票作废证据',period:'期间范围审核'}; const focus=scene==='unknown'?'原结果待核，保留原尝试并查询，不重复办理。':scene==='missing'?'原票、证据或来源未齐，先核缺项。':scene==='changed'?'来源或额度已变化，保留输入并重核差异。':scene==='blockers'?'期间存在未决来源，先核具体阻断。':tab==='register'?'核原票、债务分量、数量与价税；登记不等开票或收款。':tab==='void'?'核原票与外部作废证据；作废不等退款或减债。':periodTask==='reopen'?'核关闭原记录、范围、批准及限定用途；重开不等所有事项放行。':'核期间范围、未决来源与关闭依据；各责任岗独立确认。';
- return <details className="inv-ai"><summary>AI 辅助核对</summary><p>当前工作：{titles[tab]}。{focus}</p><ol><li><strong>确认资料范围：</strong>核对本工作面的原件、范围及当前依据。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经登记。</li><li><strong>人工决定：</strong>由对应责任岗核对并决定；登记、作废和期间审核分别办理。</li></ol><details className="inv-ai-sample"><summary>查看一条对照</summary><p>对照资料，与当前税票登记无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>本次税票尚未登记</dd></div><div><dt>对照候选</dt><dd>先核票号和价税后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><InvAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本核对不读取、不保存、不改写当前税票登记。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const templates={normal_quantity:{number:'TAX-2026-NQ-026',net:'400.0000',tax:'52.0000',quantity:'160.000000',sourceKey:'TAX-2026-SOURCE-NQ-026'},normal_amount_only:{number:'TAX-2026-NA-026',net:'500.0000',tax:'65.0000',sourceKey:'TAX-2026-SOURCE-NA-026'},credit_quantity:{number:'TAX-2026-CQ-026',net:'200.0000',tax:'26.0000',quantity:'80.000000',sourceKey:'TAX-2026-SOURCE-CQ-026'},credit_amount_only:{number:'TAX-2026-CA-026',net:'200.0000',tax:'26.0000',sourceKey:'TAX-2026-SOURCE-CA-026'}};
 const initial={tab:'register',scene:'ready',unknownOp:'register',kind:'normal',mode:'quantity',direction:'sales',issued:'2026-10-26',issuer:'一厂税票开具主体规范身份',sourceSystem:'TAX-2026-EVIDENCE',evidence:'TAX-2026-EVID-026',reason:'登记已经开具的真实外部税票及其债务分量',forms:templates,read:false,voidRead:false,voidTarget:'TAX-2026-VOID-BASE',voidOn:'2026-10-26',voidEvidence:'VOID-2026-EXTERNAL-EVID',records:[],voided:[],history:[],result:null};
 const identities={register:['invoice.registerIssued','AV458-b39c7d61c37938449b93'],void:['invoice.recordVoid','AV458-ce8354588b16bae2b56e'],close:['period.close','AV458-c80d81afc26b0406c71c'],reopen:['period.reopenApproved','AV458-5735782dfc2d54bb495e']};

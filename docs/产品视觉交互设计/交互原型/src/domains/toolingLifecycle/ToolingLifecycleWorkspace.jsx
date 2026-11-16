@@ -4,6 +4,7 @@ import { ArrowRight, ArrowLeft, Info, Warning, X, Wrench, ShieldCheck, Check, Ma
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { tasks, roles, actions, workflow, initialLifecycleState, lifecycleReducer, currentCase, queueStatus, assetLabel, resultLabel, issue } from "./lifecycleModel";
 import "./lifecycle.css";
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeLifecycleTip = null;
 function Hint({ text, children, className = "" }) {
   const [open, setOpen] = useState(false);
@@ -87,14 +88,6 @@ const grouped = { maintenance: ["create", "revise", "approve", "start", "complet
 const evidence = { create: "body：maintenanceKind、kindDefinition、计划窗、supplierId=NULL（本例内部作业）、legalEntityId及原requestDocument。原sourceEvent namespace/key与政策独立。", revise: "同原request/version的replacementBody；保存新原件/摘要，未批准修订不沿用旧批准。", approve: "同原request/version、完整requestContentDigest；批准原计划，不产生execution。", start: "同request/已准planApprovalBinding、actualStartedAt、实际worker/原作业证据、expectedCustody control/head。厂内真实到位；不从在途补接收。", complete: "同maintenance/current event、actualFinishedAt、executionResult succeeded/failed/incomplete；work.statement action=completed，实际人员/时点、全部材料/保管声明保原范围。", cancel: "同原未开工request/version与cancellationEvidence；execution必须仍NULL。", stop: "原已开始执行/current event、actualStoppedAt；stop.statement保剩余风险/实际已接受责任证据或NULL，actualWork action=stopped；不补责任已转交。", correct: "同maintenance/current head和supersedesEventId；更正完整startedAt/finishedAt/afterState及原证据，本例只更正已结束终点，不变open重开。", use: "workOperation、原originEventKey、new_use；metric_only，geometryEvidence=NULL，billetCount=NULL，逐lifeMeasurement metric/observed或estimated/原证据；不是自动计算次数。", restore: "同maintenance/current head、reinspection+acceptance、恢复政策/证据、expectedCustody及当前无冲突条件；真实独立责任，不从完工直接授资格。", retire: "原mold/version、retiredAt、disposalEvidenceRevisionIds、真实原因原件/政策；残余责任独立保留。", reinstate: "原native_retirement回执/原Schema原件、身份/实况/保管/权属及请求Scope和评估政策；错误模式另有原错误证据，R仅待资格。", expense: "本例仅set_basis：maintenance/version、policy、legalEntity/costCurrency及unknown=NULL/no_charge=0/estimated真实金额；不是allocate或reverse、不付款。" };
 const titles = { source: "原模具、五轴与准确来源", journey: "办理前先看完整路线", step: "步骤责任与完成证据", evidence: "本动作原资料", execute: "确认本步独立效力", unknown: "核同一原完工回执", boundary: "准确范围与未覆盖" };
 const lifecycleAiScopes={maintenance:{title:'维修申请与作业',focus:'核对模具、计划、位置和实际作业；批准不等开工，完工后仍需复验。'},use:{title:'使用与寿命',focus:'核对实际使用来源、指标、单位和测量性质；期初或累计未知不补零。'},qualification:{title:'恢复、退役与再评估',focus:'核对同次维修复验、保管位置和当前占用；恢复资格不自动解除占用。'},expense:{title:'费用依据',focus:'核对费用来源，区分未知、有据不收费和估计金额；费用依据不等付款。'},history:{title:'原记录与后继',focus:'按原记录核开始、结束和更正，分别交复验、保管和现场责任岗。'}};
-function LifecycleAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="lifecycle-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变独立对照显示，不采纳建议、不修改当前任务，也不代表已交接。</p><div role="group" aria-label="模具对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交责任岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交责任岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留；实际办理仍按原工作面操作。</small></div>;
-}
-function LifecycleAiHint({tab,pending}){
- const scope=lifecycleAiScopes[tab];
- return <details className="lifecycle-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或维修服务，不能生成、采纳或提交建议。</p><p role="status">当前工作面：{scope.title}。{pending?'原完工结果待核，保留原记录并查询原回执，不重复完工。':scope.focus}</p><ol><li><strong>确认资料范围：</strong>核对本任务的模具、原记录、位置和当前条件。</li><li><strong>查看候选与依据：</strong>对照独立案例，来源不足时不把对照写成当前结果。</li><li><strong>人工决定：</strong>由相应责任岗核对；维修、复验、恢复和费用分别办理。</li></ol><details className="lifecycle-ai-sample"><summary>查看一条合成对照</summary><p>独立的维修申请核对，与当前任务及其记录无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>维修申请尚未与实际开工对应</dd></div><div><dt>对照候选</dt><dd>先核原位置后再登记申请</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><LifecycleAiExampleChoice/></details><p>来源或权限变化时，以当前任务提示为准。本示意不读取、不保存、不改写当前模具资料。</p></details>;
-}
 export default function ToolingLifecycleWorkspace() {
   const [state, dispatch] = useWorkspaceReducer("mold.lifecycle.workspace.v1", lifecycleReducer, initialLifecycleState);
   const [tab, setTab] = useWorkspaceState("mold.lifecycle.tab.v1", "maintenance");

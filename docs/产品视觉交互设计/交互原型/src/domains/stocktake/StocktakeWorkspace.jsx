@@ -7,14 +7,7 @@ import actionList from './actions.json';
 import {initial,reducer,labels,codes,validate,compare,text,units} from './stocktakeModel';
 import './stocktake.css';
 import './stocktakePresentation.css';
-function CountAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="stk-ai-choice"><strong>人工复核选择</strong><p>以下选择只改变显示，不采纳建议、不修改当前盘点，也不代表已编制草稿。</p><div role="group" aria-label="盘点处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交盘点岗核对</button></div><p role="status">{choice==='reference'?'选择：仅作参考。':choice==='followup'?'选择：交盘点岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。草稿仍按原按钮办理。</small></div>;
-}
-function CountAiHint({action,mode}){
- const focus=mode==='unknown'?'当前情境的原结果待核；保留原尝试并查询，不重复办理。':mode!=='normal'?'当前情境来源不完整，保留输入与原观察并核对缺项。':({create:'核对仓库、范围、计划时间及盘点政策；草稿不等于开盘。',revise:'对照原草稿与完整修改；变更后重新核对。',open:'核对获准范围及固定账面截点；开盘不调整库存。',observe:'核对实测数量、测量人、时间和依据；观察不等于批准。',discover:'核对真实发现及来源；发现不等于自动盘盈。',recount:'沿原观察追加复盘，保留原测量和原因。',approve:'核对完整观察与依据，由独立审核岗决定；批准不调库存。',post:'核对原批准、观察、当前库存与预约；差额过账和质量估值分别办理。'})[action];
- return <details className="stk-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前任务：{countActionName(action)}。</p><ol><li><strong>本步核对重点：</strong>{focus}</li><li><strong>查看依据：</strong>对照当前任务的原始资料；下方仅作对照，不能替代原件。</li><li><strong>人工决定：</strong>由对应责任岗核对并决定；实测、独立批准和差额过账分别办理。</li></ol><details className="stk-ai-sample"><summary>查看一条合成对照</summary><p>与当前盘点无关，不是已生成的分析结果。</p><dl><div><dt>原文</dt><dd>计划范围尚未保存为有身份草稿</dd></div><div><dt>候选</dt><dd>先核计划时间和库位后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><CountAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前盘点。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const countActionNames={create:'编制盘点单草稿',revise:'修订盘点范围',open:'开始盘点并固定账面截点',observe:'登记初盘数量',discover:'登记盘点新发现的存货',recount:'追加复盘记录',approve:'独立批准实盘结果',post:'整批过账盘点差额'};
 const countActionName=id=>countActionNames[id] || labels[id];
 const route=[['准备完整范围','盘点筹备岗','仓库/库位、计划时刻、真实团队与count政策；保存有身份草稿。','范围修订完整替代；不碰库存。'],['开盘固定基线','有权开盘岗','采用原草稿版/摘要与完整baseline捕获，不接客户端新cutoff。','真实count/revision/cutoff及完整维度范围固定，未调账。'],['实盘、发现与复盘','实际测量员工 / 代录岗分开','逐行测量数/单位/员工/时点/原证与measurementContext；复盘指原previous。','追加不可变观察；未决可留证，空白不当0，发现不等盘盈。'],['折回三基准','查看解释，无新增写命令','C0=Cm−M0m；D=C0−B0；今天拟after=current+D。','真实移动去重，预约不是移动；未知测量基准不能比较。'],['独立批准整份选择','有权独立审核岗','必要每行恰一最终母观察/完整子集；原证和规则适用。','review不调库存；后来新观察不能套旧review。'],['当前重核再整批过账','有权过账岗','同cutoff/review/观察，当前targets/hold/质量/期间与全部移动重核。','实际差额才调整；no_change不造库存分录；估值/质量另办。']];

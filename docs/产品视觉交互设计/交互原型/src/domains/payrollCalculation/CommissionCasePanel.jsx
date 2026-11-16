@@ -3,14 +3,7 @@ import React,{useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import * as m from './commissionCase.mjs';
 import './commissionCase.css';
-function CcomAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="ccom-ai-choice"><strong>人工选择</strong><p>以下选择只改变本次显示，不采纳建议、不开始任务，也不代表提成已经草算。</p><div role="group" aria-label="提成对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交提成岗核对</button></div><p role="status">{choice==='reference'?'本次选择：仅作参考。':choice==='followup'?'本次选择：交提成岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。开始任务仍按原按钮办理。</small></div>;
-}
-function CcomAiHint({started,sourceRead,canWrite,pending,hasInput}){
- const message=!started?'这是一项本地任务；开始前先核适用范围，开始不等草算或复核。':pending?'原草算结果待核，保留原输入与编号，按原键查询，不重复提交。':!sourceRead?'来源原文当前不可读；已有结果按当前读取权限保留，重新草算须先恢复来源与办理职责。':!canWrite?'当前仅按获权范围读取，办理职责另行确认。':hasInput?'核对成交、退回、费用和本次估算依据；草算、独立复核、工资责任与付款分别办理。':'按当前权限核对原成交、退回、费用及适用范围，预计兑现仍是估算。';
- return <details className="ccom-ai"><summary>AI 辅助核对</summary><p>未连接 AI 或提成服务，不能生成、采纳或提交建议。</p><p role="status">{message}</p><p>来源或读取权限变化时需重新核对。本提示不读取、不保存、不改写提成资料。</p>{!started&&<details className="ccom-ai-sample"><summary>查看一条对照</summary><p>与当前提成任务无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>这笔提成任务尚未在本核对中开始</dd></div><div><dt>对照候选</dt><dd>先核成交、退货和费用后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><CcomAiExampleChoice/></details>}</details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const display=x=>x??'来源未齐';
 export default function CommissionCasePanel(){
  const [s,set]=useWorkspaceState('hr02-commission-native.1',()=>null),[input,setInput]=useWorkspaceState('hr02-commission-input.1',()=>null),[prepared,setPrepared]=useState(null),[original,setOriginal]=useState(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[lose,setLose]=useState(true);

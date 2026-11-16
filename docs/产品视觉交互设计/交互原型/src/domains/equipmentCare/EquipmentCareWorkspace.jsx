@@ -4,6 +4,7 @@ import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSe
 import { tasks, roles, actions, workflow, initialEquipmentCareState, equipmentCareReducer, currentCase, queueStatus, issue } from "./equipmentCareModel";
 import { Queue, Notices } from "../maintenanceJourney/equipmentSurface";
 import "./equipmentCare.css";
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const careTodoMeta = { new:["设备 1 台","产能 800 kg/h · 棒长 6,000 mm","设备岗 周敏","待编制","info"], capacity:["容量 12 料框位","工作 8 · 预留 4","计划岗 林安","待发布","info"], restriction:["限制 1 项","Scope 温控检修 · 安全观察待填","设备主管 陈工","待登记","warn"], missing:["缺证 1 项","影响集合未读齐","设备岗 周敏","待补齐","danger"], changed:["版本已变 1 处","依赖与批准需重核","设备岗 周敏","待重核","warn"], unknown:["待查回执 1 件","原日历键保留","计划岗 林安","结果待核","warn"] };
 const careTodoRows = tasks.map((t) => { const m = careTodoMeta[t.id] || ["数量待核","读数待核","责任岗待核","待核","info"]; return { id: t.id, no: t.code, name: t.title, note: t.note, amount: m[0], amountNote: m[1], owner: m[2], status: m[3], tone: m[4] }; });
@@ -79,13 +80,6 @@ const tabs = [["definition", "设备身份与定义"], ["resource", "资源与�
 const groups = { definition: ["create", "revise", "publish"], resource: ["resource", "pool"], capacity: ["capacity"], calendar: ["calendar"], technical: ["commission", "restrict"] };
 const evidence = { create: "target=NULL、真实site/department；fields code/name/kind、capacityPerHour与capacityUomId成对NULL/原量、maxBilletLengthMm可NULL；原证据与policy。", revise: "同原draft/version、完整fields与来源摘要，保存新修订，不覆盖已发布内容。", publish: "同原draft/contentDigest/dependencySnapshot/effectiveAt/validationReport；publishedRevisionId必须等真实sourceDraftRevisionId，不新造equipment_revision。", resource: "kind=equipment，sourceRef指真实equipment/id+version，site/原政策/证据另核。resourceId不同于equipmentId，新actualState=unknown。", pool: "真实site/code/name/uomId/note、原政策/证据；池登记只产生poolId，不自动生产资源/成员能力。", capacity: "resourceRef、shared_quantity正量/原UOM、effectiveFrom/validUntil、policy/evidence；每小时产能与同时容量分开。exclusive原Schema闭合性待核，不静默修正。", calendar: "准确父capacityRevisionId/shared_quantity/timezone Asia/Shanghai、coversFrom/Until、working+holdAllowed=true一段、work/hold量同父UOM、原SHIFT-08/v3来源。manual/非working/独占分支疑点另交协调者。", commission: "真实设备+独立投用冻结输入 TY-2026-012（非设备定义 T），实际kind=new_install/actualAt/Scope/原crew/actualEvidence/sourceNamespace/key，historicalObservation=NULL。", restrict: "qualification.kind=uninitialized或current真实control/版；actualRestriction desiredState=restricted、原限制依据/typed Scope/实际安全观察；未初始化须服务锁设备父核absence，不补假版本。" };
 const titles = { source: "原设备、资源与完整来源", journey: "办理前先看完整路线", step: "步骤责任与完成证据", evidence: "本动作同版资料", execute: "确认本步独立效力", unknown: "核原日历发布回执", schema: "原契约分支待核", boundary: "准确范围与未覆盖" };
-function CareAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="care-ai-choice"><strong>人工复核选择</strong><p>以下选择只改变显示，不采纳建议、不修改当前设备，也不代表已登记。</p><div role="group" aria-label="设备准备处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交设备岗核对</button></div><p role="status">{choice==='reference'?'选择：仅作参考。':choice==='followup'?'选择：交设备岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。定义草稿和投用仍按原按钮办理。</small></div>;
-}
-function CareAiHint(){
- return <details className="care-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或设备服务，不能生成、采纳或提交建议。当前仍由设备岗核对原设备码和名称。</p><ol><li><strong>确认资料范围：</strong>核对本次设备码、名称、类别和登记原因。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把原文写成已经投用。</li><li><strong>人工决定：</strong>由设备岗选择是否登记；发布和投用分别办理。</li></ol><details className="care-ai-sample"><summary>查看一条合成对照</summary><p>与当前设备无关，不是已生成的分析结果。</p><dl><div><dt>原文</dt><dd>设备码尚未与正式定义对应</dd></div><div><dt>候选</dt><dd>先核名称和类别后再登记草稿</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><CareAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前设备。</p></details>;
-}
 function calendarDisplay(value){
  if(!value)return '时间待核';
  const match=String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:\d{2})$/);

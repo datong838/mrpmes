@@ -1,16 +1,9 @@
 import React,{useCallback,useEffect,useId,useLayoutEffect,useRef,useState}from'react';import{createPortal}from'react-dom';
 import Hint from'../../shared/ContextHint';import{useWorkspaceReducer,useWorkspaceState}from'../../shared/WorkspaceSession';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 import{roles,route,clone}from'./lifecycleFixtures';
 import{tasks,labels,commands,initialLifecycleState,lifecycleReducer,current,taskOf,validate,approvalIssue,approvalDocuments,requestBody,payload,intent,balance,totals,canonical,status}from'./lifecycleModel';
 import'./orderLifecycle.css';
-function OlifAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="olif-ai-choice"><strong>人工选择</strong><p>以下选择只改变本页显示，不采纳建议、不应用变更，也不代表余量已经关闭。</p><div role="group" aria-label="变更处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交变更岗核对</button></div><p role="status">{choice==='reference'?'当前选择：仅作参考。':choice==='followup'?'当前选择：交变更岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。应用变更仍按原按钮办理。</small></div>;
-}
-function OlifAiHint({action,role,taskRole,unknown,complete,completed}){
- const step=unknown?'原应用结果待核，请按原提交编号查询，不能换键重复应用。':!complete?'完整影响来源未齐，先核原件，不能推定无影响。':role==='reader'?'当前为只读岗位，查阅原记录并交责任岗办理。':completed?'本步已记录，请核原结果及下一责任，不重复办理。':role!==taskRole?'当前岗位不承担本步，请由任务列明责任岗办理。':({request:'订单跟单核拟改内容和影响；提交申请不改变现行承诺。',apply:'变更执行岗核原批准、当前影响和实际处置；应用不代实际发货。',pause:'生命周期责任岗核指定范围；暂停不撤销已有业务事实。',close:'生命周期责任岗核原未履约余量；部分关闭不等于整单关闭。',reopen:'生命周期责任岗核原关闭及剩余分量；重开不自动恢复其他资格。'})[action];
- return <details className="olif-ai"><summary>AI 辅助核对 · 核对示意</summary><p>尚未连接 AI 或变更服务，不能生成、采纳或提交建议。当前仍由对应责任岗位核原件。</p><p>{step}</p><ol><li><strong>确认资料范围：</strong>核对本次岗位、业务日期和办理原因。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把候选写成已经应用。</li><li><strong>人工决定：</strong>由本任务责任岗核原件并决定；各后续责任另办。</li></ol><details className="olif-ai-sample"><summary>查看一条对照样本</summary><p>独立样本，与当前变更无关，不是已生成的分析结果。</p><dl><div><dt>样本原文</dt><dd>当前已批变更尚未在本示意中办理</dd></div><div><dt>样本候选</dt><dd>先核原审查后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><OlifAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不应用、不改写当前变更。</p></details>;
-}
 function Fact({label,children}){return <div className="olife-fact"><small>{label}</small><strong>{children}</strong></div>;}
 function Field({label,note,children}){return <label className="olife-field"><span>{label}</span>{children}{note&&<small>{note}</small>}</label>;}
 function Original({data,title='查看原始编号与完整记录'}){return <details className="olife-original"><summary>{title}</summary><p>原记录中的技术字段供核对，不替代上方业务说明。</p><dl><dt>changeRequest / approvedRequestContent / contentDigest</dt><dd>原变更申请 / 原已批内容归档 / 完整内容校验摘要</dd><dt>impactSnapshotId / impactContent / targetLineVersions</dt><dd>实际影响报告 / 固定影响内容 / 本次目标行版本</dd><dt>commitmentClosureSelection / originalClosureMovements</dt><dd>本次关闭的明确分量 / 本次恢复所引用的原关闭分量</dd><dt>observedRemainingQuantity / afterRemainingQuantity</dt><dd>动作前观察未交量 / 本步完成后的未交量</dd></dl><pre>{JSON.stringify(data,null,2)}</pre></details>;}

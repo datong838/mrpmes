@@ -9,15 +9,8 @@ import {actions,initial,reducer,validate,confirmed,text,scopeQuantity,currentPri
 import './receiving.css';
 import './purchaseArrivalPresentation.css';
 import './receivingHistoryPresentation.css';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const recvAiScopes={temporary:{title:'计划采购暂收',focus:'核对采购来源、实际交接、到货件数和重量观察。',boundary:'未称重不能按零重量处理；暂收不等实收确认或质量放行。'},unplanned:{title:'无计划到货',focus:'核对限定例外、货权、实物数量和交接资料。',boundary:'缺少来源不能自动套用无计划例外；价格与质量另核。'},bind:{title:'补认采购来源',focus:'核对原收货、采购行以及双方可绑定数量。',boundary:'补认来源不增加原实物，原无计划履历保留。'},confirm:{title:'实收数量确认',focus:'核对原收货、已绑定量、本次确认分量与计价继承依据。',boundary:'确认分量不重复收货，质量与价格仍分别办理。'},price:{title:'收货范围计价',focus:'核对所选范围、覆盖量、原价版本与获准价税依据。',boundary:'核价不等质量放行、应付或付款。'}};
-function RecvAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="recv-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变独立对照显示，不采纳建议、不修改当前收货，也不代表已交接。</p><div role="group" aria-label="收货对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交责任岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交责任岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留；实际办理仍按原任务操作。</small></div>;
-}
-function RecvAiHint({action,mode}){
- const scope=recvAiScopes[action];
- return <details className="recv-ai"><summary><span className="recv-ai-icon" aria-hidden="true">✦</span><span className="recv-ai-title"><strong>AI 收货助手</strong><small>梳理来源、数量与责任</small></span><span className="recv-ai-badge">交互对照</span></summary><div className="recv-ai-body"><p className="recv-ai-context" role="status"><strong>当前任务：{scope.title}</strong><span>{mode==='unknown'?'当前场景结果未知，只查询原尝试，不重复办理。':mode==='missing'?'当前来源不完整，先核原来源，不按零或例外通过。':scope.focus} {scope.boundary}</span></p><ol><li><strong>确认资料范围：</strong>按当前任务核对来源、数量范围及职责。</li><li><strong>查看候选与依据：</strong>对照独立记录；来源不足时不把对照当实际结果。</li><li><strong>人工决定：</strong>由相应责任岗核对；实收、计价和质量分别办理。</li></ol><details className="recv-ai-sample"><summary>查看一条合成对照记录</summary><p>独立的暂收对照，与当前任务及其记录无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>到货件数尚未登记为暂收</dd></div><div><dt>对照候选</dt><dd>先核交接时刻和未测原因后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><RecvAiExampleChoice/></details><p className="recv-ai-foot">来源或权限变化时，以当前任务的提示为准。本示意不读取、不保存、不改写当前收货。</p></div></details>;
-}
 const receiptUnit=value=>value==='piece'?'件':value;
 const receiptActionNames={temporary:'登记计划采购暂收',unplanned:'登记无计划到货',bind:'为原收货补认采购来源',confirm:'确认本次实收数量',price:'确认本范围收货价格'};
 const receiptActionName=id=>receiptActionNames[id] || actions[id].name;

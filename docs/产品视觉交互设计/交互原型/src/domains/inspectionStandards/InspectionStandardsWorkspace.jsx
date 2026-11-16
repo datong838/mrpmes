@@ -9,15 +9,8 @@ import { ArrowRight, ArrowLeft, Info, Warning, X, BookOpen, ShieldCheck, Clock, 
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { cases, resourceDefinitions, roles, route, initialStandardsState, standardsReducer, currentCase, currentStatus, referencePlan, issue } from "./standardsModel";
 import "./standards.css";
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const stdAiScopes={draft:{title:'标准草稿',focus:'逐条核对来源、判据、样本和允许方法。',boundary:'保存草稿不等于发布标准。'},plan:{title:'工序标准集',focus:'核对工序、来源义务、判据、样本和方法。',boundary:'发布新版不替换历史检验的固定采用。'},inspection:{title:'检验准备',focus:'核对批次、用途、正式标准版本和计划检验信息。',boundary:'开立待检不等于采样、测量或放行。'},method:{title:'采样方法',focus:'核对方法、操作规程、仪器以及破坏性和共享条件。',boundary:'方法发布与现场使用条件分别核对。'},availability:{title:'方法可用性',focus:'核对指定方法版本、当前状态、本次动作和原因。',boundary:'改变当前可用状态不改历史固定版本。'},characteristic:{title:'特性定义',focus:'核对指标、值型、单位及受控方法定义。',boundary:'特性字典是另授权限的独立子任务。'}};
-function StdAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="qstd-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变独立对照显示，不采纳建议、不修改当前工作面，也不代表已经交接。</p><div role="group" aria-label="标准对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交责任岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交责任岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留；实际办理仍按原工作面操作。</small></div>;
-}
-function StdAiHint({area,resource,unknown,missing}){
- const scope=stdAiScopes[area==='draft'?'draft':resource];
- return <details className="qstd-ai"><summary><span className="qstd-ai-icon" aria-hidden="true">✦</span><span className="qstd-ai-title"><strong>AI 标准助手</strong><small>梳理标准依据与检验准备</small></span><span className="qstd-ai-badge">交互对照</span></summary><div className="qstd-ai-body"><p className="qstd-ai-context" role="status"><strong>{scope.title} · 本次关注</strong><span>{unknown ? "原开立结果尚未确认，请保留原记录并由责任岗核对，不重复开立。" : missing ? "客户标准原证据访问待核，请先核来源，再按职责办理。" : <>{scope.focus} {scope.boundary}</>}</span></p><ol><li><strong>确认资料范围：</strong>按当前工作面核对来源、版本和适用条件。</li><li><strong>查看候选与依据：</strong>对照独立对照；来源不足时不把对照写成当前结果。</li><li><strong>人工决定：</strong>由具备相应职责的人员核对；不同岗位的办理分别进行。</li></ol><details className="qstd-ai-sample"><summary>查看标准核对照</summary><p>独立对照，与当前工作面及记录无关。</p><dl><div><dt>对照原文</dt><dd>草稿尚未保存</dd></div><div><dt>对照候选</dt><dd>先核来源、判据和样本要求后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><StdAiExampleChoice/></details><p className="qstd-ai-foot">来源、权限或原结果变化时，请重新核对。</p></div></details>;
-}
 function Hint({text,children,className=""}){return <ContextHint text={text} className={`standard-hint ${className}`} tabIndex={children.props.disabled?0:undefined}>{children}</ContextHint>;}
 
 function Detail({ title, close, children }) {

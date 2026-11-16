@@ -8,14 +8,7 @@ import './assignmentCase.css';
 import './peopleFlow.css';
 import './peoplePresentation.css';
 import {focusPeopleSection} from './peoplePresentation.mjs';
-function PplAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="ppl-ai-choice"><strong>人工选择对照</strong><p>以下选择只改变对照显示，不采纳建议、不读取员工档案，也不代表已交接。</p><div role="group" aria-label="人事对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交人事岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交人事岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。读取员工档案仍按原按钮办理。</small></div>;
-}
-function PplAiHint({kind,context,stage}){
- const message=kind==='professional'?(context==='desktop'?(stage==='ready'?'先核已发布身份原结果，再交任职准备；交出不等受领。':stage==='intake'?'身份已有受领记录；请在有权范围内核当前任职资料和下一责任。':stage==='packet'?'身份已交出；由 Web 协同岗位核原件并受领，交出不等受领。':'先核已发布员工身份，再按原流程交任职准备。'):'请按受领目的核对可读原件、雇主和任职资料；受领不等批准或生效。'):kind==='personal'?'仅按当前本人或有限受托目的核获权资格历史；历史登记不等当前获准开工。':kind==='touch'?'先核当前本人和现场任务，再由有权岗位核资格；可见不等获准开工。':kind==='management'?'按当前获权范围阅读人事任务状态；汇总观察不代实际任职或资格决定。':'先核当前连接和原任务；收到同步信息不等任职或资格业务成功，不自动重放。';
- return <details className="ppl-ai"><summary>AI 辅助核对</summary><p>未连接 AI 或人事服务，不能生成、采纳或提交建议。</p><p role="status">{message}</p><p>来源或读取权限变化时需重新核对；本提示不读取、不保存、不改写人员资料。</p>{kind==='professional'&&context==='desktop'&&stage==='initial'&&<details className="ppl-ai-sample"><summary>查看一条对照记录</summary><p>与当前待办无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>员工来源尚未核对</dd></div><div><dt>对照候选</dt><dd>先核身份原件再交接</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><PplAiExampleChoice/></details>}</details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const stateLabel={known:'当前已知',unknown:'原结果待核',incomplete:'来源未齐',unobserved:'尚未读取此案例',unavailable:'当前不可读',observed:'已读取'},fieldLabel={departmentId:'实际任职部门',positionId:'岗位',siteId:'厂区',assignmentKind:'主岗／兼岗／临岗类别',validFrom:'真实生效时刻',legalEntityId:'真实雇主',employeeControl:'当前任职控制或确证缺行',bootstrapAuthority:'首次登记授权',assignmentPolicy:'当前任职政策原件',completePriorAssignmentSet:'完整旧任职集合',impactSnapshotId:'完整影响快照'};
 export default function PeopleFlowPanel({onBusyChange=()=>{},onRestrictedChange=()=>{},onOpenCase=()=>{}}){
  useSyncExternalStore(subscribePeopleCases,peopleCasesRevision,peopleCasesRevision);

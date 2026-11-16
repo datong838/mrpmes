@@ -4,14 +4,7 @@ import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {allocateBusiness,reverseBusiness,createCase,current,executeLocal,lookupOriginal,visibleAttempt,units,decimal,modelVersion,transitionCase,canReadCase} from './allocationCase.mjs';
 import './allocationCase.css';
 import './allocationPresentation.css';
-function FallAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="fall-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不准备核销，也不代表债务已经核销。</p><div role="group" aria-label="核销对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交结算岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交结算岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。准备核销仍按原按钮办理。</small></div>;
-}
-function FallAiHint({pageState}){
- const stateText=({loading:'当前款项资料正在读取。',restricted:'当前款项不可读，先核查阅权限。',offline:'当前离线，原结果待核；恢复后沿原键查询，不重复提交。',pending:'本次原结果待核；只查询原记录，不重复提交。',incomplete:'当前来源未齐，余额与用途须继续核对。',readable:'本页款项资料可读，能否办理仍须核当前条件。'})[pageState];
- return <details className="fall-ai"><summary>AI 辅助核对</summary><p>尚未连接 AI 或核销服务，不能生成、采纳或提交建议。当前仍由结算会计核当前余额。</p><p role="status">{stateText}</p><ol><li><strong>确认资料范围：</strong>核对本次类别、原款余额和已占金额。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经核销。</li><li><strong>人工决定：</strong>由结算会计选择是否准备；银行流水另办。</li></ol><details className="fall-ai-sample"><summary>查看一条对照</summary><p>与当前核销无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>当前核销尚未在本示意中办理</dd></div><div><dt>对照候选</dt><dd>先核原款余额后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><FallAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不准备、不改写当前核销。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const gateLabels={ready:'其它条件正常',missing:'成功行缺源',expired:'政策 / 期间过期',offline:'离线保留草案'};
 const ends={desktop:'专业桌面 · 结算会计',web:'Web · 获权审阅',touch:'触摸现场 · 责任摘要',mobile:'移动 · 本人交接',management:'管理 · 获权摘要',device:'设备观察 · 无财务任务'};

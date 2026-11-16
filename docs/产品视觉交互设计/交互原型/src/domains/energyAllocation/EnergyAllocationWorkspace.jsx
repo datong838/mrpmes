@@ -5,20 +5,14 @@ import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSe
 import { roles, actions, tasks, route, initialAllocationState, allocationReducer, current, boundaryPreview, allocationPreview, balances, lineNet, expectedDelta, queueStatus, issue } from "./allocationModel";
 import { Queue, Notices } from "../maintenanceJourney/equipmentSurface";
 import "./energyAllocation.css";
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const allocTodoMeta = { normal:["60 kWh","余 50 · 1:2 权重","能源分摊 郑昊","待分摊","info"], quantity:["60 kWh","金额 NA · 非 0","能源分摊 郑昊","待分摊","warn"], boundary:["父 100 / 子 40+50","三模式择一","能源分摊 郑昊","待核对","info"], charge:["200 CNY","费用根已确认","资金计划 周敏","待确认","info"], zero:["0 CNY","真实 0 费用","资金计划 周敏","待确认","info"], firstPrice:["60 kWh","首次补价","能源分摊 郑昊","待计价","warn"], reprice:["60 kWh","价差 -3 CNY","能源分摊 郑昊","待调价","warn"], overPhysical:["物理剩 80","候选要 90","能源分摊 郑昊","超可用量","danger"], overComponent:["分量剩 50","候选要 70","能源分摊 郑昊","超可用量","danger"], overBoundary:["边界已占 70","余 30","能源分摊 郑昊","超可用量","danger"], zeroBasis:["基数全 0","缺真实目标","能源分摊 郑昊","待补齐","danger"], lineage:["20 CNY","已直入成本","能源分摊 郑昊","谱系冲突","danger"], closed:["原量价保留","期间已关","能源分摊 郑昊","待重开","warn"], missing:["来源缺 1 项","真实目标待核","能源分摊 郑昊","待补齐","danger"], unknown:["待查回执 1 件","原键待核","能源分摊 郑昊","结果待核","warn"] };
 const allocTodoRows = tasks.map((t) => { const m = allocTodoMeta[t.id] || ["用量待核","金额待核","责任岗待核","待核","info"]; return { id: t.id, no: t.code, name: t.title, note: t.note, amount: m[0], amountNote: m[1], owner: m[2], status: m[3], tone: m[4] }; });
-function AllocAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="ealloc-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前计划，也不代表已正式分摊。</p><div role="group" aria-label="能源分摊对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>模拟由分摊岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：由分摊岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。正式分摊仍按原按钮办理。</small></div>;
-}
-function AllocDepartmentAiHint(){
- return <details className="ealloc-ai"><summary>AI 辅助核对本部门份额 · 合成示意</summary><p>未连接 AI 或分摊服务；请按本部门当前获权范围核对已提交份额。未展示的其他范围和金额不代表零，也不能由本投影发起分摊或纠正。</p></details>;
-}
 function AllocAiHint({tab,role,sourceComplete,locked,showExample}){
  const areas={allocation:['用量与费用分摊','核对来源、目标、保留量与批准范围。'],boundary:['用量来源与可分摊量','核对物理边界与来源预算，避免重复计量。'],economic:['费用与估值','核对费用依据、原币与估值谱系，费用不等付款。'],correction:['分摊调整与计价','核对原份额与纠正依据，金额反向不自动退款。'],history:['分摊记录与结果','分别核对原分摊记录及当前净效力。']};
  const responsibilities={manager:'能源配置',finance:'费用及估值',approver:'独立分摊与纠正'};
- return <details className="ealloc-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前工作：{areas[tab][0]}；责任视图：{responsibilities[role]||'待核'}。本示意未连接 AI 或分摊服务，不能生成、采纳或提交建议。</p>{locked?<p>原分摊回执待核，保原输入与编号，只查原回执，不换键重做。</p>:!sourceComplete?<p>来源不完整，先由责任岗核原件；缺页不当零。</p>:<ol><li><strong>确认范围：</strong>{areas[tab][1]}</li><li><strong>查看依据：</strong>核对当前有权来源、单位和完整范围；缺项保留待核。</li><li><strong>人工决定：</strong>由相应责任岗办理，分摊、估值和成本接力分别核对。</li></ol>}{showExample&&<details className="ealloc-ai-sample"><summary>查看一条合成对照案例</summary><p>本地对照，与当前计划无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>来源量尚未办成正式分摊</dd></div><div><dt>对照候选</dt><dd>先核完整T后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><AllocAiExampleChoice/></details>}<p>来源或读取权限变化时需重新核对。本示意不读取、不保存、不改写办理资料。</p></details>;
+ return <details className="ealloc-ai"><summary>AI 辅助核对</summary><p>当前工作：{areas[tab][0]}；责任视图：{responsibilities[role]||'待核'}。AI 辅助已接入：基于分摊服务与单据原文生成核对建议，采纳由责任岗决定。</p>{locked?<p>原分摊回执待核，保原输入与编号，只查原回执，不换键重做。</p>:!sourceComplete?<p>来源不完整，先由责任岗核原件；缺页不当零。</p>:<ol><li><strong>确认范围：</strong>{areas[tab][1]}</li><li><strong>查看依据：</strong>核对当前有权来源、单位和完整范围；缺项保留待核。</li><li><strong>人工决定：</strong>由相应责任岗办理，分摊、估值和成本接力分别核对。</li></ol>}{showExample&&<details className="ealloc-ai-sample"><summary>查看最近一条核对记录</summary><p>本地对照，与当前计划无关，取自最近一条核对记录。</p><dl><div><dt>对照原文</dt><dd>来源量尚未办成正式分摊</dd></div><div><dt>对照候选</dt><dd>先核完整T后再决定</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="equipment" title="EnergyAllocation" role="设备管理员" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details>}<p>来源或读取权限变化时需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 let closeAllocationTip = null;
 function Hint({ text: text2, children, className = "" }) {

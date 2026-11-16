@@ -6,19 +6,12 @@ import {DesignTool} from '../../shared/DesignReviewTools';
 import UploadStageNotice from './UploadStageNotice';
 import{PlatformTodo,PlatformExceptions}from'../documentJourney/platformSurface';
 import './document.css';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function ReadableFileDetails(){
  const [show,setShow]=useState(false);
  return <div className="docrev-file-view"><table><thead><tr><th>文件</th><th>修订</th><th>类型与大小</th></tr></thead><tbody><tr><td>岗位操作规程</td><td>第2次修订 · 已发布</td><td>PDF · 1024字节</td></tr></tbody></table><button type="button" className="docrev-file-detail-toggle" aria-expanded={show} onClick={()=>setShow(v=>!v)}>{show?'收起文件信息':'查看文件信息'}</button>{show&&<section className="docrev-file-detail" aria-label="岗位操作规程文件信息"><h3>岗位操作规程</h3><dl><div><dt>文件版本</dt><dd>第2次修订 · 已发布</dd></div><div><dt>文件格式</dt><dd>PDF · 1024字节</dd></div></dl><p>当前显示文件信息。文件正文须在读取许可登记并确认送达后查阅；此处尚未接入文件送达。</p></section>}</div>;
 }
-function DocrAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="docr-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不核对办理资料，也不代表已建立上传任务。</p><div role="group" aria-label="文件审阅对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交责任岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交责任岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。当前工作面仍由责任岗按原按钮办理。</small></div>;
-}
 const docAiFocus={upload:"核文件接收及安全检查；保存修订和独立审阅分别办理。",publication:"核发布申请、固定修订和独立审阅；批准与发布分别办理。",access:"核阅读范围、用途及批准；权限变更不代替本人授权。",reading:"核当前用途、修订和完整读取条件；票据不等文件已送达。"};
-function DocrAiHint({tab,restricted,pending}){
- const focus=restricted?"当前读取受限，仅显示安全说明；恢复后重新核当前用途和权限。":pending?"原办理结果待核，请查询原尝试，不重复办理。":docAiFocus[tab];
- return <details className="docr-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或文件服务，不能生成、采纳或提交建议。{focus}</p><ol><li><strong>确认资料范围：</strong>核对本次文件、状态和办理原因。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经核对。</li><li><strong>人工决定：</strong>由相应责任岗核对并决定；上传、独立审阅、发布与读取分别办理。</li></ol><details className="docr-ai-sample"><summary>查看一条合成对照记录</summary><p>独立对照，与当前文件无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>对照资料尚待责任岗核对</dd></div><div><dt>对照候选</dt><dd>先核职责、用途和当前条件后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><DocrAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前文件。</p></details>;
-}
 const visibleStage={staged:'上传暂存',verified:'字节已校核',committed:'已形成正式修订',failed:'暂存已终止',expired:'暂存窗口到期',clean:'检疫通过',quarantined:'已隔离',incomplete:'检疫证据未齐',bytes_verified_scan_queued:'字节齐全，待检疫',revision_committed:'修订已提交，待审阅发布',published:'已发布',ticket_issued:'读取票据已发放'};
 const routes=[['选具体修订和用途','先核本次阅读用途、文件修订与本人权限；文件名或旧回执不能代替当前读取授权。'],['隔离上传与真实检疫','核上传人、上传会话、文件摘要与分段签收；字节齐全后还要检疫，通过后才能形成正式修订。'],['完整草稿与独立审阅','固定正文、受众、时窗、依赖和批准；上传/修订完成不代独立审阅。'],['发布与完整权限路径','发布不自动授予阅读权；身份、文件、内容、来源和用途必须在同一条完整授权中同时满足。'],['受控读与原键恢复','读取票据不代表文件已送达；续读、AI引用和历史回放都重新核权。结果未知查原尝试，撤权后先阻止新读取。']];
 const tasks={upload:[['file.beginUpload','建立上传任务','核对所选文件名称、大小及校验摘要，建立上传任务'],['file.completeUpload','确认文件接收完成','核对当前文件的实际接收记录；接收完成后仍须安全检查'],['file.abortUpload','取消当前上传','取消本次上传，保留取消记录及已有文档修订'],['file.commitCleanRevision','保存通过检查的文件修订','核检疫通过的固定文件，登记正式修订与转交记录；仍待独立审阅'] ],publication:[['document.publication.createDraft','新建文档发布申请','具体revision、受众/窗/依赖/适用/固定成员计划齐'],['document.publication.reviseDraft','修改当前发布申请','真实draft CAS，旧版保留，不换已批准冻结原稿'],['document.publishRevision','发布已批准文档修订','固定validation/依赖快照/独立审阅，真实控制CAS'],['document.withdrawRevision','撤回文档发布','原reason/impact，先阻新读，离线清理待真实ACK']],access:[['content.access.createDraft','新建文档阅读权限申请','document唯一owner，完整对象/字段/用途/角色/人/窗'],['content.access.reviseDraft','修改文档阅读权限申请','真实draft CAS；不是直接扩权'],['content.access.publish','采用已批准阅读权限','固定grantable上限与冻结正文批准，不自授权'],['content.access.restrict','收紧文档阅读范围','allow只能缩、deny不能弱、时窗不能延'],['content.access.retire','停用文档阅读权限','阻新准入，不擦除历史或伪清理ACK']],reading:[['file.requestReadGrant','申请读取当前文件','既存context/CAS只观察，ticket归档，不发送文件/不授业务执行权']]};

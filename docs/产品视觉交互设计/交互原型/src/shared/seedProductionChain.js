@@ -51,11 +51,12 @@ import { sha256 } from './localDigest';
 
 const digest = x => sha256(canonicalInput(x));
 
-export function seedProductionChain(store) {
+export function seedProductionChain(store, { startBeforeScheduling = false } = {}) {
   const put = (key, value) => { if (!store.has(key)) store.set(key, value); };
 
   // pln01: released production source (upstream handoff already accomplished).
   put('pln01-production-sources-v1', sourcesInitial());
+  if (startBeforeScheduling) return;
   const production = sourcesInitial();
   const intake = readProductionPlanIntake(production);
   if (intake.status !== 'confirmed' || !intake.production?.complete) return;

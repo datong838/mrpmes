@@ -9,16 +9,9 @@ import {readReleasedProduction} from './productionReleasedHandoffModel';
 import {initialSameOrderStart,sameOrderStartReducer,readSameOrderStart,sameOrderStartFrame} from './sameOrderStartModel';
 import './productionSources.css';
 import './sameOrderStart.css';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const at=x=>x?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(x)):'时点未核齐';
 const scenes=[['normal','当前现场依据完整'],['missing','完整现场来源未齐'],['qualification','实际员工资格失效'],['shift','实际员工不在当班'],['mold','实体模具未到位'],['placement','材料现场到位未知'],['quality','材料生产用途受限'],['customer','客户开工用途受限'],['period','业务期间关闭'],['occupied','资源有其他活跃占用'],['unobserved','当前现场认知未知'],['incompleteHolds','完整占用集合未齐'],['stale','现场观察已过期'],['changed','读取后现场版本变化']];
-function StartAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="start-ai-choice"><strong>案例中的人工选择</strong><p>以下选择只改变案例显示，不采纳建议、不修改当前开工，也不代表已登记。</p><div role="group" aria-label="现场开工案例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交现场岗核对</button></div><p role="status">{choice==='reference'?'案例选择：仅作参考。':choice==='followup'?'案例选择：交现场岗核对。':'案例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际开工仍按原按钮办理。</small></div>;
-}
-function StartAiHint({status,canStart,fresh}){
- const step=status==='pending'?'原开工回执待核，请按原编号查询，不能重复开工。':status==='started'?'本单已有原开工记录；阶段、结束、占用清空与报工分别办理。':status!=='ready'?'本单安排或现场原件尚未核齐，先交对应责任岗处理。':!canStart?'当前无开工登记权，先核记录岗职责。':!fresh?'先读取并核对本单当前现场原件，再决定是否登记。':'已读取当前现场原件；仍由记录岗核对后决定是否登记。';
- return <details className="start-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或现场设备，不能生成、采纳或提交开工建议。当前仍由现场岗核对原安排。</p><p>{step}</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、现场接单、班次资格和材料到位。</li><li><strong>查看候选与依据：</strong>对照案例原文和建议；来源不足时不把案例写成当前开工。</li><li><strong>人工决定：</strong>由记录岗核对原件及后继；报工和耗用分别办理。</li></ol><details className="start-ai-sample"><summary>查看一条合成对照案例</summary><p>独立模拟，与当前现场开工无关，不是已生成的分析结果。</p><dl><div><dt>案例原文</dt><dd>案例现场接单尚未与实际安排对应</dd></div><div><dt>案例候选</dt><dd>先核原安排后再登记准备开工</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><StartAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前开工。</p></details>;
-}
 export default function SameOrderStart({productionSource,order,releaseLedger}){
  const inputState=useWorkspaceSnapshot('pln02-inputs:'+order),simulationState=useWorkspaceSnapshot('pln02-simulation:'+order),reviewState=useWorkspaceSnapshot('pln02-review:'+order),handoff=useWorkspaceSnapshot('pln03-released-handoffs:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order);
  const released=readReleasedProduction({productionSource,releaseLedger,inputState,simulationState,reviewState}),context={released,handoff,issueState};

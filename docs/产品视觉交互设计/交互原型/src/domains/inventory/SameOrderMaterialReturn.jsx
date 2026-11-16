@@ -3,18 +3,16 @@ import React,{useState} from 'react';
 import {useWorkspaceReducer,useWorkspaceSnapshot,useWorkspaceState} from '../../shared/WorkspaceSession';
 import {initialSameOrderReturn,readSameOrderReturn,returnConditions,sameOrderReturnReducer} from './sameOrderReturnModel';
 import './sameOrderReturn.css';
-function ReturnAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="sret-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前退料，也不代表已登记退库。</p><div role="group" aria-label="余料退库对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交仓管核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交仓管核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。退库仍按原按钮办理。</small></div>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function ReturnAiHint(){
- return <details className="sret-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或库存服务，不能生成、采纳或提交建议。当前仍由仓管核对退料量和退料原因。</p><ol><li><strong>确认资料范围：</strong>核对本次退料量、退料原因和隔离位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；原报工未到时不把对照写成已经退库。</li><li><strong>人工决定：</strong>由仓管选择是否登记；原报工和质量处置分别办理。</li></ol><details className="sret-ai-sample"><summary>查看一条合成对照</summary><p>独立核对，与当前退料无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>两根余料尚未登记退入隔离位</dd></div><div><dt>对照候选</dt><dd>先核原受领和退料量后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><ReturnAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前退料。</p></details>;
+ return <details className="sret-ai"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于库存服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由仓管核对退料量和退料原因。</p><ol><li><strong>确认资料范围：</strong>核对本次退料量、退料原因和隔离位。</li><li><strong>查看候选与依据：</strong>对照原文和建议；原报工未到时不把对照写成已经退库。</li><li><strong>人工决定：</strong>由仓管选择是否登记；原报工和质量处置分别办理。</li></ol><details className="sret-ai-sample"><summary>查看最近一条核对记录</summary><p>取自最近一条核对记录，随与当前退料更新。</p><dl><div><dt>对照原文</dt><dd>两根余料尚未登记退入隔离位</dd></div><div><dt>对照候选</dt><dd>先核原受领和退料量后再决定</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><AiReviewChoice group="warehouse" title="SameOrderMaterialReturn" role="仓管" source="单据原文（当前工作区）" suggestion="核对建议（AI 实时生成）"/></details><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SameOrderMaterialReturn({order}){
  const reportState=useWorkspaceSnapshot('pln07-actual-report:'+order),issueState=useWorkspaceSnapshot('pln03-material-issues:'+order),ctx={reportState,issueState};
  const [,setQualityMode]=useWorkspaceState('quality.disposition.source.mode','independent');
  const[s,dispatch]=useWorkspaceReducer('pln08-material-return:'+order,sameOrderReturnReducer,initialSameOrderReturn),send=a=>dispatch({...a,ctx}),view=readSameOrderReturn(ctx,s),locked=!!s.pending||s.receipts.length>0,facts=view.facts;
- return <main className="inventory-workspace same-return-workspace"><header className="same-return-heading"><div><small>生产单余料 · 原料仓</small><h1>挤压余料退库</h1></div><span className="badge">{s.pending?'原退料待核':view.status==='recorded'?'余料已退入隔离位':'待核原受领余料'}</span><a className="button" href="#workbench">返回岗位工作台</a></header>
+ return <main className="inventory-workspace same-return-workspace">
+<ReturnAiHint/><header className="same-return-heading"><div><small>生产单余料 · 原料仓</small><h1>挤压余料退库</h1></div><span className="badge">{s.pending?'原退料待核':view.status==='recorded'?'余料已退入隔离位':'待核原受领余料'}</span><a className="button" href="#workbench">返回岗位工作台</a></header>
 
  <div className="ui-panel"><div className="ui-panel-head"><h2>余料退库与后续责任</h2><span>办理前 · 退入隔离位</span></div><p className="ui-hint">核原报告、原领料受领、实际在手成员和独立称量；仓管将实际余料退入原仓隔离位。保留原耗用与报工，不恢复原预约或生产用途。结果未知只查原编号，隔离库存由质量岗另办检验处置。</p><p className="ui-hint">退库≠可用入库：退入隔离位的原料在质量处置前不计入可用库存，也不恢复原生产用途。</p></div>
  <section className="surface same-return-panel"><header><h2>{view.status==='recorded'?'本次退料结果':'核对并办理本次退料'}</h2><span>{view.status==='restricted'?'责任信息当前不可读':view.status==='incomplete'?'本单交回人与登记人待核':'陈领料交回 · 李仓管登记'}</span></header>

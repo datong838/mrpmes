@@ -2,6 +2,7 @@ import {DesignTool} from '../../shared/DesignReviewTools';
 import OnDemandOriginal from './OnDemandOriginal';
 import PlanningSessionSourceCheck from './PlanningSessionSourceCheck.jsx';
 import React,{useCallback,useLayoutEffect,useEffect,useRef,useState}from'react';import{useWorkspaceReducer}from'../../shared/WorkspaceSession';import{F,actions,routes,initial,reducer,selectedDraft,sourceErrors,approvalMatches,approvalIssues,validate,payload,bodyForHash,frame,clone,quantity,decimal}from'./sourcesModel';import { productionRouteErrors } from './productionRouteFacts';import ContextHint from '../../shared/ContextHint';import'./productionSources.css';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 function Tip({text}){return <ContextHint text={text} className="sources-tip" tabIndex={0}><span aria-hidden="true">ⓘ</span></ContextHint>;}
 
 function Original({value,label='查看原记录和技术标识'}){return <OnDemandOriginal label={label} value={value}><p>以下保留原字段、版本和合成标识，供核对来源。它们不是真实服务回执。</p></OnDemandOriginal>;}
@@ -9,13 +10,6 @@ function Panel({title,close,children}){const ref=useRef(null),restore=useRef(nul
 async function digest(body){const bytes=new TextEncoder().encode(JSON.stringify(body));const hash=await crypto.subtle.digest('SHA-256',bytes);return[...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 const cnKind=x=>x==='sales_order'?'客户订单':x==='stock'?'备库':'未识别来源';
 const scenarioLabels={normal:'原件完整，批准有效',missing:'订单剩余来源未取得',changed:'规格原版本已变化',short:'同订单剩余额度降至70支',customer:'客户当前受限',report:'原报告仍不完整',revoked:'独立批准已撤销',expired:'已超出批准有效时段'};
-function SourceAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="sources-ai-choice"><strong>案例中的人工选择</strong><p>以下选择只改变案例显示，不采纳建议、不修改当前来源，也不代表已发布。</p><div role="group" aria-label="生产来源案例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交计划岗核对</button></div><p role="status">{choice==='reference'?'案例选择：仅作参考。':choice==='followup'?'案例选择：交计划岗核对。':'案例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际来源仍按原按钮办理。</small></div>;
-}
-function SourceAiHint({readable,pending,released}){
- return <details className="sources-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或来源服务，不能生成、采纳或发布建议。</p><p role="status">{!readable?"当前不能读取办理依据，请先核准本岗位读取范围。":pending?"原尝试结果待核，请保留原输入并查询原回执，不重复提交。":released?"本例来源已发布，请查看原回执；排程、仓储和现场分别办理。":"计划岗逐行核对来源，草稿、独立批准和发布分别办理。"}</p><ol><li><strong>确认资料范围：</strong>核对本次订单分配、备库目的和工程版本。</li><li><strong>查看候选与依据：</strong>对照案例原文和建议；来源不足时不把案例写成当前来源行。</li><li><strong>人工决定：</strong>由编制岗选择是否保存草稿；独立批准和整单发布分别办理。</li></ol><details className="sources-ai-sample"><summary>查看一条合成对照案例</summary><p>独立模拟，与当前生产来源无关，不是已生成的分析结果。</p><dl><div><dt>案例原文</dt><dd>备库原因尚未与订单分配分开</dd></div><div><dt>案例候选</dt><dd>先核订单行后再填写备库目的</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><SourceAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前来源。</p></details>;
-}
 function DemandOverview({openDraft,disabled}){
  const [selected,setSelected]=useState('order');
  const rows=[{id:'order',source:'客户订单 XS-2026-018',product:'6063 型材',quantity:'80 支',date:'2026-11-20',status:'待编制',next:'核对订单与工程资料'}, {id:'stock',source:'成品备库需求',product:'6063 型材',quantity:'20 支',date:'2026-11-25',status:'待核对',next:'核对备库目的和库存'}];

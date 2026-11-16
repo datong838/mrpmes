@@ -5,14 +5,7 @@ import {Hint,Field,Button} from './ServiceUI';
 import {ACTORS,FAMILY,COMMERCIAL,UNKNOWN_POLICY,MODULES,SERVICES,QUOTES,DELIVERIES,ACCOUNTS,TRANSACTIONS,CUT} from './serviceFixtures';
 import {initialState,view,updateForm,localAction,readOriginal,filteredUsage,money,route,detailAllowed} from './serviceModel';
 import './customerService.css';
-function CsvcAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="csvc-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不切换分组，也不代表服务已经生效。</p><div role="group" aria-label="企业服务对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交服务岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交服务岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。分组和筛选仍按原控件办理。</small></div>;
-}
-function CsvcAiHint({family}){
- const sample=({enterprise:{topic:'企业服务',scope:'服务范围和维护期间',original:'对照服务范围仍待逐项核对',suggestion:'先核合同范围与维护起算依据',next:'后续维护另行办理'},upgrade:{topic:'升级需求',scope:'需求、报价版本和交付范围',original:'对照升级范围尚待确认',suggestion:'先核当前报价版本与交付范围',next:'报价确认和交付验收分别办理'},ai:{topic:'模型额度',scope:'账户归属、余额截止和原交易',original:'对照交易到账状态待核',suggestion:'先查原交易并核余额快照截止',next:'到账未知不得重复充值'}})[family]||{topic:'客户服务',scope:'查阅范围和相关原件',original:'对照资料待核',suggestion:'先核原件再决定',next:'后续办理另行确认'};
- return <details className="csvc-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或企业服务，不能生成、采纳或提交建议。当前页面为{sample.topic}，仍由获权责任岗核对。</p><ol><li><strong>确认资料范围：</strong>核对查阅用途及{sample.scope}。</li><li><strong>查看候选与依据：</strong>对照独立对照原文与建议，来源不足时保留待核。</li><li><strong>人工决定：</strong>由获权责任岗选择是否继续查阅；{sample.next}。</li></ol><details className="csvc-ai-sample"><summary>查看一条合成对照</summary><p>独立核对，与当前业务无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>{sample.original}</dd></div><div><dt>对照候选</dt><dd>{sample.suggestion}</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><CsvcAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不筛选、不改写当前服务。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const USAGE_STATE={final:'已确认计费',estimate:'估算，非已扣费',unknown:'原请求待核'};
 function Panel({title,note,children}){return <section className="surface custsvc-panel"><h3>{title}</h3>{note&&<p className="custsvc-muted">{note}</p>}{children}</section>}
 export default function CustomerServiceWorkspace(){const[s,set]=useWorkspaceState('OPS-customer-service-v1',initialState),[checked,confirm]=useState(false),[acceptChecked,acceptConfirm]=useState(false),[checks,mark]=useState([]),[detail,show]=useState(null);const v=view(s),actor=ACTORS[s.actor]||ACTORS.revoked,family=FAMILY.find(x=>x.id===s.family)||FAMILY[0],focus=useRef(null),dialog=useRef(null),fallback=useRef(null);

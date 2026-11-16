@@ -4,6 +4,7 @@ import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSe
 import { actions, roles, tasks, route, initialMeteringState, meteringReducer, current, preview, queueStatus, issue, decimal, text } from "./meteringModel";
 import { Queue, Notices } from "../maintenanceJourney/equipmentSurface";
 import "./energyMetering.css";
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 
 const meterTodoMeta = { normal:["100 → 110","倍率 2 · 20 kWh","计量复核 赵工","待确认","info"], newChannel:["读数待核","回路 unknown","计量配置 周工","待登记","info"], configuration:["倍率 2","08:00 起至撤销","计量配置 周工","待发布","info"], epoch:["初值 0","物理表 BC-2026-B","计量配置 周工","待登记","info"], replacement:["110 / 5","两表分段","计量配置 周工","待登记","warn"], reset:["110 → 0","同表新纪元","计量配置 周工","待登记","info"], rollover:["990 → 10","回卷 1 次 · 模数 1000","计量配置 周工","待登记","warn"], zero:["0 → 0","真实 0 kWh","计量复核 赵工","待确认","info"], gap:["100 / 110 / 120","倍率 2 → 3","计量复核 赵工","待补观察","warn"], estimate:["估算 110","方法 R2 + 独立批准","计量复核 赵工","待确认","warn"], consumed:["原量 20 · 净占 15","修订影响待核","计量复核 赵工","待限制","danger"], capture:["承接已捕获事件","不重复 capture","原值采集 李师傅","待观察","info"], late:["读于 9 月","创建 10 月","原值采集 李师傅","期间已关","warn"], missing:["原值缺失","非空列不补 0","原值采集 李师傅","待补齐","danger"], unknown:["待查回执 1 件","用量键待核","计量复核 赵工","结果待核","warn"] };
 const meterTodoRows = tasks.map((t) => { const m = meterTodoMeta[t.id] || ["读数待核","数量待核","责任岗待核","待核","info"]; return { id: t.id, no: t.code, name: t.title, note: t.note, amount: m[0], amountNote: m[1], owner: m[2], status: m[3], tone: m[4] }; });
@@ -11,15 +12,6 @@ function displayReadingTime(value){
  if(!value)return '待填写';
  const match=String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:\d{2})?$/);
  return match?`${match[1]}年${match[2]}月${match[3]}日 ${match[4]}${match[5]?':'+match[5]:''}${match[6]?' '+match[6]:''}`:value;
-}
-function MeterAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="emeter-ai-choice"><strong>人工选择</strong><p>以下选择只改变本次显示，不采纳建议、不修改当前读数，也不代表已登记。</p><div role="group" aria-label="表计读数对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交采集岗核对</button></div><p role="status">{choice==='reference'?'本次选择：仅作参考。':choice==='followup'?'本次选择：交采集岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。原观察和用量确认仍按原按钮办理。</small></div>;
-}
-function MeterAiHint({tab,role,sourceComplete,sourceChanged,locked,showExample}){
- const areas={reading:['原观察与独立确认','分别核现场原观察、确认依据与责任人。'],configuration:['边界与完整配置','核物理表、计量边界及倍率有效范围。'],transition:['计数初值与实际换表','核回卷与换表两端真实记录，不直接相减不同表读数。'],usage:['分段标准用量','核同一区间读数、边界与倍率；缺读不插值。'],history:['原结果与后继','区分原结果、当前净效力及后续费用责任。']};
- const responsibilities={collector:'原值采集',reviewer:'独立读数及用量复核',manager:'计量配置与实际变换'};
- return <details className="emeter-ai"><summary><span className="emeter-ai-icon" aria-hidden="true">✦</span><span className="emeter-ai-title"><strong>AI 计量助手</strong><small>梳理读数依据与用量条件</small></span><span className="emeter-ai-badge">辅助核对</span></summary><div className="emeter-ai-body"><p className="emeter-ai-context"><strong>当前工作</strong><span>{areas[tab][0]} · {responsibilities[role]||'待核'}</span></p>{locked?<p>原用量提交结果待核，保留原输入与编号，只查原回执，不换键重做。</p>:sourceChanged?<p>来源已经变化，保原记录并重新核对当前依据，不能沿旧结果继续办理。</p>:!sourceComplete?<p>必要来源不完整，先核原件；缺读不填零。</p>:<ol><li><strong>确认范围：</strong>{areas[tab][1]}</li><li><strong>查看依据：</strong>按当前责任核对可读原件及适用范围，缺项保留待核。</li><li><strong>人工决定：</strong>采集、确认、用量及后续分摊分别办理。</li></ol>}{showExample&&<details className="emeter-ai-sample"><summary>查看读数对照</summary><p>对照资料，与当前读数无关。</p><dl><div><dt>对照原文</dt><dd>原累计示数尚未与确认用量对应</dd></div><div><dt>对照候选</dt><dd>先核测量时刻后再登记观察</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><MeterAiExampleChoice/></details>}<p className="emeter-ai-foot">来源或读取权限变化时，请重新核对。</p></div></details>;
 }
 let closeMeteringTip = null;
 function Hint({ text: text2, children, className = "" }) {

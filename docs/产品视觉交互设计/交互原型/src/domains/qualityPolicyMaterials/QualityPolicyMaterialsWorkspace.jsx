@@ -1,17 +1,10 @@
 import React,{useEffect,useState,useLayoutEffect,useRef}from'react';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 import{DesignTool}from'../../shared/DesignReviewTools';
 import{useWorkspaceReducer}from'../../shared/WorkspaceSession';
 import{initialMaterialState,materialReducer,current,FAMILIES,NAMES,readAccess,sourceView,prepareSources,validation,requestFor,readSavedMaterial}from'./materialModel.js';
 import{clone,canonical}from'./qpolCodec.js';
 import'./qualityPolicyMaterials.css';
-function QmatAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="qmat-ai-choice"><strong>人工复核选择</strong><p>以下选择只改变显示，不采纳建议、不核对保存，也不代表材料已经通过。</p><div role="group" aria-label="质量材料处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交配置岗核对</button></div><p role="status">{choice==='reference'?'选择：仅作参考。':choice==='followup'?'选择：交配置岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。核对保存仍按原按钮办理。</small></div>;
-}
-function QmatAiHint({family,pending,sourceStatus}){
- const focus=pending?'原保存结果待核，先核原尝试，不重复保存。':sourceStatus!=='ok'?'本族来源尚未具齐，先核缺项。':family==='qualityObligation'?'核适用义务、依据与不可豁免边界。':'核免检范围、额度与原质量义务，不能替代质量放行。';
- return <details className="qmat-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或质量材料服务，不能生成、采纳或提交建议。当前仍由配置岗核本次材料。</p><p className="qpm-notice"><strong>本次关注：</strong>{focus}</p><ol><li><strong>确认资料范围：</strong>核对本次材料类型、范围、依据和原因。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把原文写成已经保存。</li><li><strong>人工决定：</strong>由配置岗选择是否核对保存；检查和审核另办。</li></ol><details className="qmat-ai-sample"><summary>查看一条合成对照</summary><p>与当前材料无关，不是已生成的分析结果。</p><dl><div><dt>原文</dt><dd>当前质量材料尚未保存</dd></div><div><dt>候选</dt><dd>先核义务范围后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><QmatAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前材料。</p></details>;
-}
 const purposes=[['production','生产用途'],['specified_customer','指定客户用途'],['specified_operation','指定工序用途']],kinds=[['regulatory','法规义务'],['customer','客户义务'],['product','产品义务'],['company','企业制度义务'],['operation','工序义务']],name=x=>x.displayLabel||x.name||x.title||x.code||('具名原件 · 第'+(x.revision_no||1)+'版');
 function PickMany({label,value,options,onChange,empty='原件尚未取得'}){return<fieldset className="qpm-choices"><legend>{label}</legend>{options.map(([id,text])=><label key={id}><input type="checkbox" checked={value.includes(id)} onChange={()=>onChange(value.includes(id)?value.filter(x=>x!==id):[...value,id])}/>{text}</label>)}{!options.length&&<p>{empty}</p>}</fieldset>;}
 function SelectRef({label,value,rows,onChange,nullable=false}){return<label>{label}<select value={value===null?'@null':value} onChange={e=>onChange(e.target.value==='@null'?null:e.target.value)}>{nullable&&<option value="@null">明确不限定（须本范围获权）</option>}{!nullable&&!value&&<option value="">原身份尚未取得</option>}{rows.map(r=><option key={r.id} value={r.id}>{name(r)}</option>)}</select></label>;}

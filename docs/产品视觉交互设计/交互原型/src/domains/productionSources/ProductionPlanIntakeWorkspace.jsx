@@ -6,6 +6,7 @@ import ProductionPlanningPreparation from './ProductionPlanningPreparation';
 import {cases as dispatchExamples} from '../dispatchCommitments/dispatchFixtures';
 import './productionSources.css';
 import './productionPlanIntake.css';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const messages = {
   missing: ['尚未取得本会话的生产来源', '请从生产来源工作区核实已确认的发布结果。本页不会自行生成生产单。'],
   restricted: ['当前不能读取生产来源', '请联系权限责任岗恢复本次读取范围；原生产单和发布记录继续保留。'],
@@ -14,14 +15,6 @@ const messages = {
   incomplete: ['原发布结果与来源明细尚未核齐', '原回执、生产单或逐行来源未能准确对应。请交计划责任岗核清原件，不用其他工单补齐。'],
 };
 const unitName = unit => unit === 'DEMO-PLN01-UOM-PIECE' ? '支' : unit === 'DEMO-PLN01-UOM-KG' ? '千克' : '原单位记录';
-function IntakeAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="intake-ai-choice"><strong>案例中的人工选择</strong><p>以下选择只改变案例显示，不采纳建议、不修改当前生产单，也不代表已排程。</p><div role="group" aria-label="排程接收案例处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交计划岗核对</button></div><p role="status">{choice==='reference'?'案例选择：仅作参考。':choice==='followup'?'案例选择：交计划岗核对。':'案例尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际排程仍按原入口办理。</small></div>;
-}
-function IntakeAiHint({status,operationsComplete}){
- const step=status==='confirmed'?(operationsComplete?'已取得原发布来源与工序；排程冻结、审核和释放仍分别办理。':'已取得原发布来源，但完整工序尚未核齐；先交责任岗核原件。'):status==='pending'?'发布结果未知，返回生产来源按原尝试查回执，不重复发布。':status==='unreleased'?'来源草稿尚无确认发布，先核独立批准和原回执。':status==='incomplete'?'原发布与来源明细尚未核齐，先核同一原件。':'尚未取得本会话生产来源，先返回来源工作区核对。';
- return <details className="intake-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或排程服务，不能生成、采纳或冻结建议。当前仍由计划岗核对原来源。</p><p>{step}</p><ol><li><strong>确认资料范围：</strong>核对本次发布回执、来源分量和未齐条件。</li><li><strong>查看候选与依据：</strong>对照案例原文和建议；来源不足时不把案例写成当前生产单。</li><li><strong>人工决定：</strong>由计划岗核对原件与后继；冻结、审核和释放分别办理。</li></ol><details className="intake-ai-sample"><summary>查看一条合成对照案例</summary><p>独立模拟，与当前生产单无关，不是已生成的分析结果。</p><dl><div><dt>案例原文</dt><dd>案例发布回执尚未与来源行对应</dd></div><div><dt>案例候选</dt><dd>先核原回执后再接收排程</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><IntakeAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前生产单。</p></details>;
-}
 export default function ProductionPlanIntakeWorkspace({planning=false}) {
   const productionSource=useWorkspaceSnapshot('pln01-production-sources-v1');
   const [selectedRowKey,setSelectedRowKey]=useState(null);
@@ -29,7 +22,7 @@ export default function ProductionPlanIntakeWorkspace({planning=false}) {
   const [selectedExampleId,setSelectedExampleId]=useState(null);
   const read = readProductionPlanIntake(productionSource);
   return <main className="sources-workspace intake-workspace">
-    <header className="sources-heading"><div><p className="sources-eyebrow">计划排程岗 · 生产单交接</p><h1>{planning?'生产单排程':'生产单排程接收'}</h1><p className="ui-hint">沿本会话原发布回执核对生产单、来源分量和排程未齐条件。</p></div><DesignTool title="生产单排程接续来源"><p>沿本会话生产来源发布回执读取；冻结、仿真、独立审核、释放共用原账本，不连接正式MES服务。</p></DesignTool></header>
+    <header className="sources-heading"><div><p className="sources-eyebrow">计划排程岗 · 生产单交接</p><h1>{planning?'生产单排程':'生产单排程接收'}</h1><p className="ui-hint">沿本会话原发布回执核对生产单、来源分量和排程未齐条件。</p></div><DesignTool title="生产单排程接续来源"><p>沿本会话生产来源发布回执读取；冻结、仿真、独立审核、释放共用原账本，不连接正式MES服务。</p><a className="button" href="?designReview=1&amp;planningReview=start#production-plan-intake" target="_blank" rel="noopener">从冻结前开始演示排程（新窗口）</a></DesignTool></header>
     {read.status==='missing'&&<section className="surface intake-order" aria-label="排程任务明细"><h2>{planning?'排程任务明细':'生产工序案例'}</h2><p>评审案例 · 与本会话生产单无关联，尚未确认或下发。</p><div className="sources-table-scroll"><table><thead><tr><th>工序</th><th>计划数量</th><th>计划时间</th><th>案例设备或资源</th></tr></thead><tbody>{dispatchExamples.normal.assignments.rows.map(task=><tr key={task.id}><td><button type="button" className="intake-operation-button" aria-pressed={(selectedExampleId||dispatchExamples.normal.assignments.rows[0]?.id)===task.id} onClick={()=>setSelectedExampleId(task.id)}>{task.operation}</button></td><td>{task.planned_qty} {task.uom}</td><td>{task.starts_at.replace('T',' ').slice(0,16)} — {task.ends_at.replace('T',' ').slice(11,16)}</td><td>{dispatchExamples.normal.assignmentResources.rows.filter(row=>row.assignment_id===task.id).map(row=>dispatchExamples.normal.resources.rows.find(resource=>resource.id===row.resource_id)?.name||'待核').join('、')||'待核'}</td></tr>)}</tbody></table></div>{(()=>{const task=dispatchExamples.normal.assignments.rows.find(row=>row.id===selectedExampleId)||dispatchExamples.normal.assignments.rows[0];if(!task)return null;const resources=dispatchExamples.normal.assignmentResources.rows.filter(row=>row.assignment_id===task.id).map(row=>dispatchExamples.normal.resources.rows.find(resource=>resource.id===row.resource_id)?.name||"待核");return <section className="intake-operation-detail" aria-live="polite"><div><small>所选工序</small><h3>{task.operation}</h3></div><dl><div><dt>计划数量</dt><dd>{task.planned_qty} {task.uom}</dd></div><div><dt>计划时间</dt><dd>{task.starts_at.replace("T"," ").slice(0,16)} — {task.ends_at.replace("T"," ").slice(0,16)}</dd></div><div><dt>计划资源</dt><dd>{resources.join("、")||"待核"}</dd></div></dl><p>资源实际状态仍需核对。</p></section>;})()}<p>状态：案例待核对。查看不会创建排程或资源预约；实际方案须在本单来源齐备后办理。</p></section>}
     {read.status !== 'confirmed' ? <section className="surface" role="status"><h2>{messages[read.status][0]}</h2><p>{messages[read.status][1]}</p><a className="button" href="#production-sources">返回生产来源</a></section> : <>
       <section className="surface intake-order"><div className="sources-section-heading"><h2>已发布来源的生产单</h2><span className="sources-state">沿原生产来源回执接收</span></div><dl className="facts sources-facts"><div><dt>生产单号</dt><dd>{read.productionOrderId}</dd></div><div><dt>原发布回执</dt><dd>{read.receiptId}</dd></div><div><dt>原发布时刻</dt><dd>{read.releasedAt}</dd></div><div><dt>原来源行数</dt><dd>{read.rows.length} 行</dd></div></dl>

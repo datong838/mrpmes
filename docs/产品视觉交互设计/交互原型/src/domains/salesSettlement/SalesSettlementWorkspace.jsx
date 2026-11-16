@@ -10,13 +10,7 @@ import FixedTotalCasePanel from './FixedTotalCasePanel';
 import AcceptanceCasePanel from './AcceptanceCasePanel';
 import ServiceCasePanel from './ServiceCasePanel';
 import AcceptedQuoteCasePanel from './AcceptedQuoteCasePanel';
-function SstAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="sst-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前结算来源，也不代表已准备核对清单。</p><div role="group" aria-label="销售结算对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交结算岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交结算岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。准备核对清单仍按原按钮办理。</small></div>;
-}
-function SstAiHint(){
- return <details className="sst-ai"><summary>AI 辅助核对 · 合成示意</summary><p>合成示意：尚未连接 AI 或结算服务，不能生成、采纳或提交建议。当前仍由结算岗核对交付来源、源量和价税。</p><ol><li><strong>确认资料范围：</strong>核对本次来源行、源量和确认类型。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经确认。</li><li><strong>人工决定：</strong>由结算岗选择是否准备核对清单；开票、收款和核销分别办理。</li></ol><details className="sst-ai-sample"><summary>查看一条合成对照</summary><p>独立核对，与当前结算来源无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>本次核对清单尚未准备</dd></div><div><dt>对照候选</dt><dd>先核源量和价税后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><SstAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前结算来源。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const initial={tab:'sources',scene:'ready',source:'delivery_qty',quantity:'200.000000',fixedAmount:'1200.0000',origin:'source_policy',kind:'settlement',issued:'2026-10-26',due:'2026-11-25',effective:'2026-10-26',dateBasis:'source_value_date',reason:'核对本次真实交付及获准价税来源',read:false,prepared:null,confirmed:null,bindTarget:'order',releaseTarget:'order',bindings:{order:null,service_debt:null},releaseLedgers:{order:{used:'0',count:0,result:null},service_debt:{used:'0',count:0,result:null}},bindQuantity:'200.000000',serviceAmount:'200.0000',releaseQuantity:'50.000000',releaseService:'100.0000',resolution:'DEMO-RESOLVE-01',allowance:'500.0000',customerEvidence:'DEMO-CUSTOMER-EVID-01',allowanceDecision:null,result:null,history:[]};
 function u(s,d=4){if(!new RegExp('^(?:0|[1-9][0-9]{0,'+(d===6?13:15)+'})(?:\\.[0-9]{1,'+d+'})?$').test(s))return null;const[a,b='']=s.split('.');return BigInt(a)*10n**BigInt(d)+BigInt(b.padEnd(d,'0'));}
 function f(n,d=4){const scale=10n**BigInt(d);const a=n<0n?-n:n;return `${n<0n?'-':''}${(a/scale).toLocaleString('en-US')}.${String(a%scale).padStart(d,'0')}`;}

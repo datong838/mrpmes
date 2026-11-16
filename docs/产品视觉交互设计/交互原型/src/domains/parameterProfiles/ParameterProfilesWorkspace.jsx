@@ -9,6 +9,7 @@ import {profileNextResponsibility} from './profileNextResponsibility.js';
 import {useWorkspaceReducer,useWorkspaceState} from '../../shared/WorkspaceSession';
 import {tasks,actors,canRead,definitions,policies,initialProfileState,profileReducer,current,taskOf,policyOf,bodyIssues,policyIssues,validate,preview,frame} from './profileModel.js';
 import './parameterProfiles.css';
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const PHASE={create:'新建清单草稿',revise:'修订清单草稿',publish:'发布固定清单'};
 const STATE={draft:'可编辑草稿',approved:'独立审核已齐',submitted:'送审中，尚未全部通过',converted:'已转换为正式清单'};
 const WHEN=s=>s?.replace('T',' ').replace('+08:00','（东八区）');
@@ -20,10 +21,6 @@ function Dialog({title,close,children}){
  return <div className="ppr-backdrop"><section className="ppr-dialog" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} tabIndex={-1} onKeyDown={key}><header><h2 id={id}>{title}</h2><button className="button" onClick={close} aria-label="关闭对话框，返回工序参数清单">返回</button></header>{children}</section></div>;
 }
 const ROUTE=[['选准用途与原版','明确工序、清单码、初版或确切基版及当前必填政策。'],['编制完整成员','逐个选择固定定义修订、必填/可选与显示顺序；不在这里填写实际工序数值。'],['保存草稿新修订','每次修订保存完整正文和全部新源行，原稿不覆盖。'],['专用校验与独立审查','专用检查器通过才可送审；降低默认必填须完整限定审核。普通本稿由工艺与工程两岗分别审查；降低默认必填仍需限定批准。'],['核当前来源后发布','仅消费本稿原报告、依赖与准确批准；并发新基版必须重核。'],['后续工程另行采用','正式清单成员不可编辑；既有路线保原引用，新用途另核资格。']];
-function ParameterAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="ppr-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前清单，也不代表审核通过。</p><div role="group" aria-label="工序参数对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交工艺岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交工艺岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。实际清单仍按原按钮办理。</small></div>;
-}
 export default function ParameterProfilesWorkspace(){
  const [state,dispatch]=useWorkspaceReducer('eng02-parameter-profile-v1',profileReducer,initialProfileState);
  useEffect(()=>{dispatch({type:'mount'});},[dispatch]);

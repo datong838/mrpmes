@@ -4,6 +4,7 @@ import { ArrowRight, ArrowLeft, Info, Warning, X, ArrowsLeftRight, ShieldCheck, 
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { tasks, roles, directions, workflow, initialCustodyState, custodyReducer, currentCase, queueStatus, positionText, issue } from "./custodyModel";
 import "./custody.css";
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 let closeCustodyTip = null;
 function Hint({ text, children, className = "" }) {
   const [open, setOpen] = useState(false);
@@ -89,14 +90,7 @@ const historyEventText = {custody_dispatched:"实际发出",custody_received:"�
 const tabs = [["transfer", "交接任务与实际两腿"], ["records", "原记录纠正与位置核对"], ["history", "原结果与后继责任"]];
 const labels = { prepare: "筹备交接", dispatch: "登记实际发出", receive: "本人实际受领", cancel: "取消未发出任务", correct: "追加原保管记录更正", reconcile: "核对既有保管位置" };
 const titles = { source: "原位置、版本与责任来源", journey: "办理前先看完整路线", step: "步骤责任与完成证据", evidence: "本动作原资料核对", execute: "确认本步独立效力", unknown: "只查同一原接收回执", boundary: "准确范围与终端本人边界" };
-function CustodyAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="custody-ai-choice"><strong>人工选择</strong><p>以下选择只改变本次显示，不采纳建议、不修改当前交接，也不代表已筹备。</p><div role="group" aria-label="保管交接对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交保管岗核对</button></div><p role="status">{choice==='reference'?'本次选择：仅作参考。':choice==='followup'?'本次选择：交保管岗核对。':'尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。筹备、发出和受领仍按原按钮办理。</small></div>;
-}
 const custodyAiScopes={transfer:{title:"交接任务与实际两腿",focus:"核对原位置、方向和接收责任；筹备、发出与本人受领分别办理。"},records:{title:"原记录纠正与位置核对",focus:"核对原记录、现场位置和证据；纠正追加记录，不重演运输。"},history:{title:"原结果与后继责任",focus:"查看原发出与受领记录，归还、使用和资格分别由责任岗核对。"}};
-function CustodyAiHint({tab,pending}){
- return <details className="custody-ai"><summary><span className="custody-ai-icon" aria-hidden="true">✦</span><span className="custody-ai-title"><strong>AI 保管助手</strong><small>梳理交接资料与责任</small></span><span className="custody-ai-badge">辅助核对</span></summary><div className="custody-ai-body"><p className="custody-ai-context" role="status"><strong>本次关注</strong><span>当前工作面：{custodyAiScopes[tab].title}。{pending?"原接收结果待核，保留原记录并查询原回执，不重复签收。":custodyAiScopes[tab].focus}</span></p><ol><li><strong>确认资料范围：</strong>核对本任务模具、原记录、实际位置和当前条件。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前结果。</li><li><strong>人工决定：</strong>由相应责任岗核对；发出、受领和原记录纠正分别办理。</li></ol><details className="custody-ai-sample"><summary>查看交接对照</summary><p>对照资料，与当前交接无关。</p><dl><div><dt>对照原文</dt><dd>交接方向尚未与实际发出对应</dd></div><div><dt>对照候选</dt><dd>先核原位置后再筹备</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><CustodyAiExampleChoice/></details><p className="custody-ai-foot">来源或读取权限变化时，请重新核对原件。</p></div></details>;
-}
 export default function ToolingCustodyWorkspace() {
   const [state, dispatch] = useWorkspaceReducer("mold.custody.workspace.v1", custodyReducer, initialCustodyState);
   const [tab, setTab] = useWorkspaceState("mold.custody.tab.v1", "transfer");

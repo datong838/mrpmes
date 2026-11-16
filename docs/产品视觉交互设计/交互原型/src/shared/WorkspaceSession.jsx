@@ -7,7 +7,10 @@ export function WorkspaceSessionProvider({ children }) {
   const values = useRef(null);
   if (values.current === null) {
     values.current = new Map();
-    seedProductionChain(values.current);
+    const params = new URLSearchParams(window.location.search);
+    seedProductionChain(values.current, {
+      startBeforeScheduling: params.get('designReview') === '1' && params.get('planningReview') === 'start',
+    });
   }
   return <WorkspaceSession.Provider value={values.current}>{children}</WorkspaceSession.Provider>;
 }

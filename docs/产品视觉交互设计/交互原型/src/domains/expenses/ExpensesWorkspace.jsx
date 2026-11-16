@@ -7,14 +7,7 @@ import {Hint,Field,Receipt} from './ExpenseUI';
 import './expenses.css';
 import './expenseMainPresentation.css';
 import './expenseChildPresentation.css';
-function ExpnAiExampleChoice(){
- const [choice,setChoice]=useState(null);
- return <div className="expn-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前费用草稿，也不代表已保存。</p><div role="group" aria-label="费用对照处理方式"><button type="button" aria-pressed={choice==='reference'} onClick={()=>setChoice('reference')}>仅作参考</button><button type="button" aria-pressed={choice==='followup'} onClick={()=>setChoice('followup')}>交费用岗核对</button></div><p role="status">{choice==='reference'?'对照选择：仅作参考。':choice==='followup'?'对照选择：交费用岗核对。':'对照尚未选择。'}</p><small>仅保留在当前页面内存，重新载入后不保留。保存费用草稿仍按原按钮办理。</small></div>;
-}
-function ExpnAiHint({tab,source,pending}){
- const titles={expense:'费用编制与控制',mold:'模具费用归属',interest:'客户逐日利息'}; const focus=pending?'原回执待核，保留原尝试并查询，不重复办理。':source==='noRight'?'当前用途读取权待核，不展示或推断受限资料。':source==='missing'?'原来源未读齐，先核缺项，不将缺失当作零。':source==='closed'?'实际影响期间关闭，先核原期间与办理条件。':({expense:'核对费用性质、金额、日期及批准依据。',mold:'核对原维修、费用基准及同币归属；费用归属不代表付款。',interest:'核对客户、期间、本金、利率和币种；逐日草算不代表已收费。'})[tab];
- return <details className="expn-ai"><summary>AI 辅助核对 · 合成示意</summary><p>当前工作：{titles[tab]}。{focus}</p><ol><li><strong>确认资料范围：</strong>核对本工作面的对象、范围、原币和依据。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经保存。</li><li><strong>人工决定：</strong>由对应责任岗核对并决定；费用登记、成本归属和付款分别办理。</li></ol><details className="expn-ai-sample"><summary>查看一条合成对照</summary><p>独立核对，与当前费用草稿无关，不是已生成的分析结果。</p><dl><div><dt>对照原文</dt><dd>本次费用草稿尚未保存</dd></div><div><dt>对照候选</dt><dd>先核金额和证据后再决定</dd></div><div><dt>处理状态</dt><dd>待人工核对，未采纳</dd></div></dl><ExpnAiExampleChoice/></details><p>来源变化或读取权限变化时，需重新核对。本示意不读取、不保存、不改写当前费用草稿。</p></details>;
-}
+import {AiReviewChoice} from '../../shared/AiReviewLink.jsx';
 const actionNames={'expense.createDraft':'保存费用草稿','expense.reviseDraft':'保存新修订','expense.approvePost':'依原批准登记费用','expense.restrict':'限制未来新用途','expense.restoreApproved':'恢复未来资格','expense.reverseApproved':'冲销原费用','expense.replaceApproved':'以获准新费用替代','mold.recordMaintenanceExpense':'办理模具费用','interest.calculateDaily':'保存逐日利息草算'};
 const basisName=v=>({unknown:'金额待核',no_charge:'有据免费',estimated:'估算费用',actual_source:'实际费用归属'}[v]||v);
 const purposeName=v=>v==='management'?'管理观察':'合同费用草算';
