@@ -25,6 +25,7 @@
 | `chat-staged-audit.mjs` | 助理分阶段应答：M1 承接→调研指示→结果 / 反问→随答→产出 | 7 项 | 9357 |
 | `cdp-groups-check.mjs` | 顶部导航分组：两卡独立、A/B 高亮对齐、视图切换联动、跨段跳转、窄屏 | 17 项 | 9334 |
 | `ai-order-probe.mjs` | 版式探针：逐个页面测 AI 核对块与 h1 的先后顺序（只输出，不判定） | 19 路由 | 9383 |
+| `login-audit.mjs` | 登录与账号：首访进登录页、默认张工/旭德智造、无评审字样、岗位分组、进工作台、刷新保持、顶栏切换、专项页返回不重复、我的工作页无专项卡 | 19 项 | 9395 |
 
 `routes.json` / `parent-route-map.json` 是静态核对用的路由清单，由 `App.jsx` 解析生成。**路由有增减时必须重生成**，否则静态核对会漏页：
 
@@ -54,6 +55,9 @@ node ui-audit-static2.mjs && node cdp-groups-check.mjs && node adopt-audit.mjs
 
 # 改 AI 核对块/剧本后
 node wsreview-audit.mjs && node dirB-audit.mjs && node rhom-link-audit.mjs && node sug-audit.mjs
+
+# 改登录/顶栏/岗位下拉后
+node login-audit.mjs
 
 # 改协同对话后
 node chat-side-audit.mjs && node chat-staged-audit.mjs && node narrow-chat-audit.mjs && node dirA-audit.mjs

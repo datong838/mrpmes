@@ -53,6 +53,18 @@ function ChainTrack({ nodes, currentAnchor, flagText, isLink }) {
 }
 
 export function BusinessChainNavigation({ route, parentRoute }) {
+  // 页面自身已有「返回我的工作」时，卡内不再重复提供；没有时由卡补入口。
+  const [pageOwnsBack,setPageOwnsBack]=useState(true);
+  useEffect(()=>{
+    // 页面可能懒加载后才有内容：首次扫描 + 稍后再扫一次，以最后一次为准。
+    const scan=()=>{
+      const controls=[...document.querySelectorAll('main a, main button')];
+      setPageOwnsBack(controls.some(node=>/^返回我的工作\s*→?$/.test((node.textContent||'').trim())));
+    };
+    scan();
+    const later=setTimeout(scan,420);
+    return ()=>clearTimeout(later);
+  },[route,parentRoute]);
   const nav = useMemo(() => buildChainNavigation(route, parentRoute), [route, parentRoute]);
   const [trackView, setTrackView] = useState('chain');
   const stepsRef = useRef(null);
@@ -168,15 +180,15 @@ export function BusinessChainNavigation({ route, parentRoute }) {
           })}
         </div>
       </div>
-    </section> : <section className="bcn-special-card" aria-label="专项办理页定位">
+    </section> : route==='workbench' ? null : <section className="bcn-special-card" aria-label="专项办理页定位">
       <span className="bcn-group-tag is-plain">专项办理页</span>
       <div className="bcn-special-body">
         <strong>{standalone ? '独立办理事项' : nav.domain.name}</strong>
         <span>本页按专项事项办理，不占用本域页签顺序；下方业务链节点可直接进入对应工作区段。</span>
       </div>
-      <a className="bcn-nav-btn is-primary" href={nav.entryHref} title={standalone ? '返回我的工作' : `进入${nav.domain.name}办理流程`}>
-        {standalone ? '返回我的工作 →' : `进入${nav.domain.name}办理流程 →`}
-      </a>
+      {standalone
+        ? (!pageOwnsBack&&<a className="bcn-nav-btn is-primary" href={nav.entryHref} title="返回我的工作">返回我的工作 →</a>)
+        : <a className="bcn-nav-btn is-primary" href={nav.entryHref} title={`进入${nav.domain.name}办理流程`}>{`进入${nav.domain.name}办理流程 →`}</a>}
     </section>}
 
     <section className="bcn-locator-card" aria-label="业务链定位 · 工作区段">

@@ -9,6 +9,7 @@ import TaskJourneyWorkspace, {TaskContextBar} from './shared/TaskJourneyView';
 import {TaskUnavailable} from './shared/TaskJourney';
 import { readTaskRoute } from './shared/taskRoute';
 import {BusinessChainNavigation} from './shared/ChainNavigationPanel.jsx';
+import {readLogin} from './shared/loginSession.js';
 import {domainPaths} from './shared/workspaceFlowData.js';
 const SalesReviewOverview = lazy(() => import('./domains/salesReviewOverview/SalesReviewOverview'));
 const SalesDemandDemo = lazy(() => import('./domains/salesDemandDemo/SalesDemandDemo'));
@@ -405,6 +406,18 @@ function Drawer({ panel,close,children }) {
 export function App() {
   const location=useHash();
   const route=location.route;
+  // 登录态：首次打开（无记录）先到登录页；已登录直接进工作台，右上角可切换。
+  const isLoginPage=route==='session-preview';
+  const [login,setLogin]=useState(readLogin);
+  useEffect(()=>{
+    const sync=()=>setLogin(readLogin());
+    window.addEventListener('hashchange',sync);
+    return()=>window.removeEventListener('hashchange',sync);
+  },[]);
+  useEffect(()=>{
+    // 只拦「直接打开站点」（无 hash）：首次进入走登录页；带具体 hash 的深链保持直达，便于演示与自检。
+    if(!readLogin()&&!window.location.hash)window.location.replace('#session-preview');
+  },[]);
   const roleTaskHandoff=useWorkspaceSnapshot('role-task-handoff');
   const setNavigationState=useWorkspaceNavigationState();
   const showRoleTaskHandoff=roleTaskHandoff?.href===`#${route}`;
@@ -638,8 +651,8 @@ export function App() {
       {documentJourneyReturn===route&&<aside className="task-context" aria-label="文件与岗位知识跟进"><div><small>文件、知识、阅读与输出</small><strong>继续查看当前环节</strong><span>返回后可选择其他文件与知识环节。</span></div><a className="button secondary" href="#document-journey" onClick={()=>setDocumentJourneyReturn(null)}>回到文件知识跟进</a></aside>}
       {complaintJourneyReturn===route&&<aside className="task-context" aria-label="客户问题与整改跟进"><div><small>客户反馈、质量调查与整改</small><strong>继续查看当前环节</strong><span>返回后可选择其他客户问题跟进环节。</span></div><a className="button secondary" href="#complaint-journey" onClick={()=>setComplaintJourneyReturn(null)}>回到客户问题跟进</a></aside>}
       {location.navigationNotice&&(route!=='warehouse'||location.taskUnavailable)&&<div className="inline-note warning" role="status" aria-live="polite">{location.navigationNotice}</div>}
-      <header className="topbar"><div className="breadcrumbs"><a href="#workbench">我的工作</a>{activeDomainId!=='workbench'&&<><span>/</span><a href={`#${activeDomainId}`}>{isPlanning?'计划':navigation.find(x=>x.id===activeDomainId)?.name}</a></>}{isPlanning&&<><span>/</span><strong>候选评审</strong></>}{!isPlanning&&currentNav.id!==activeDomainId&&<><span>/</span><strong>{currentNav.name}</strong></>}</div><div className="account-area"><a className="topbar-search" href="#task-search" aria-label="查找工作区与任务"><MagnifyingGlass size={17}/><span>查找</span></a><Hint text="当前工作范围：一厂。"><span className="site-label">一厂 <CaretDown size={14}/></span></Hint><span className="account-divider"/><span className="avatar">张</span><div><strong>张工</strong><small>{parentRoute==='configuration'?'平台管理':DomainView?currentNav.name:'生产计划'}</small></div></div></header>
-      <BusinessChainNavigation route={route} parentRoute={parentRoute}/>
+      {!isLoginPage&&<header className="topbar"><div className="breadcrumbs"><a href="#workbench">我的工作</a>{activeDomainId!=='workbench'&&<><span>/</span><a href={`#${activeDomainId}`}>{isPlanning?'计划':navigation.find(x=>x.id===activeDomainId)?.name}</a></>}{isPlanning&&<><span>/</span><strong>候选评审</strong></>}{!isPlanning&&currentNav.id!==activeDomainId&&<><span>/</span><strong>{currentNav.name}</strong></>}</div><div className="account-area"><a className="topbar-search" href="#task-search" aria-label="查找工作区与任务"><MagnifyingGlass size={17}/><span>查找</span></a><Hint text="当前工作范围：一厂。"><span className="site-label">一厂 <CaretDown size={14}/></span></Hint><span className="account-divider"/><button type="button" className="account-button" onClick={()=>{window.location.hash='#session-preview';}} title="切换人员与工作范围"><span className="avatar">{login?.person?login.person.slice(0,1):'张'}</span><span className="account-text"><strong>{login?.person||'张工'}</strong><small>{login?.roleName||'我的工作'}</small></span><CaretDown size={13}/></button></div></header>}
+      {!isLoginPage&&<BusinessChainNavigation route={route} parentRoute={parentRoute}/>}
       {parentRoute==='planning'&&!chainTabsCovered&&<nav className="workspace-sections" aria-label="计划工作区"><Hint text="逐行说明订单和备库来源，完整编制后交独立审核；正式发布才登记生产来源，不自动派工、预约或领料。"><a href="#production-sources" aria-current={route==='production-sources'?'page':undefined}>需求齐套与生产来源</a></Hint><Hint text="接收本会话已发布生产单的原回执与来源分量；未齐排程依据逐项补齐，不套用另一候选。"><a href="#production-plan-intake" aria-current={route==='production-plan-intake'?'page':undefined}>生产单排程接收</a></Hint><Hint text="核冻结依据和资源约束，比较排程候选；正式安排、派工接受及现场发生分别办理。"><a href="#planning" aria-current={route==='planning'?'page':undefined}>冻结仿真与排程</a></Hint><Hint text="读取已发布的工序安排、资源预约、材料承诺和并行前置，分清责任交接与现场实际；本页不重复派工或再次预留材料。"><a href="#dispatch-commitments" aria-current={route==='dispatch-commitments'?'page':undefined}>派工分解与资源材料承诺</a></Hint><Hint text="核已完成、关闭、移出与原可处理量后，只处理尚未发生的余量；重开产生新意图，旧预约、实际占用及物料事实分别保留。"><a href="#production-remainder" aria-current={route==='production-remainder'?'page':undefined}>余量重排、关闭与重开</a></Hint><DesignTool title="计划工作区接续边界"><a href="#planning-legacy-preview" aria-current={route==='planning-legacy-preview'?'page':undefined}>打开历史固定布局预览（不接业务账本）</a><p>各独立案例只核本任务职责；同对象跨岗接续须走具名任务来源，不借另一候选。</p></DesignTool></nav>}
       {isPlanning ? <>
         <section className="page-heading"><p role="status" className="inline-note warning">历史固定布局预览：以下勾选与结果仅保留界面案例，不产生生产单排程、独立批准或释放回执。正常办理请进入“冻结仿真与排程”。</p><div className="title-row"><h1>历史排程布局预览</h1><Hint text="本地案例切换；不是原业务的重置、撤销或重试。"><button className="candidate-selector" onClick={()=>open('candidate','本次候选与场景')}>{scenario==='incomplete'?'准备草案（未形成候选）':'A 候选方案（已选中）'}<CaretDown size={15}/></button></Hint></div><div className="status-line"><span><i className="dot blue"/>输入{scenario==='incomplete'?'待补齐':'已冻结'}</span><span><i className={`dot ${scenario==='feasible'?'green':'amber'}`}/>{current.status}</span><span><i className="dot amber"/>{released?'正式排程已登记 · 待现场核实':scenario==='unknown'?'原释放结果待核':'尚未正式释放'}</span></div><div className="metadata"><span><CalendarBlank/>{scenario==='incomplete'?'输入准备':'冻结时间'} <strong>{scenario==='incomplete'?'未形成完整冻结':'2026-10-25 10:20'}</strong></span><b/><span><Clock/>计划时段 <strong>2026-10-26 周一 08:00 — 16:00</strong></span><b/><span><Buildings/>组织 <strong>一厂</strong></span></div></section>
