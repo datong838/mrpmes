@@ -213,17 +213,17 @@ export default function MesAssistantChat({route=''}) {
           <div className="mes-chat-compose">
             {mentionOpen&&<div className="mes-chat-mention" role="group" aria-label="选择当前群成员">{mentionMembers.map(member=><button key={member} type="button" onClick={()=>insertMention(member)}>{member}</button>)}{mentionMembers.length===0&&<p role="status">当前群没有匹配的成员</p>}</div>}
             <div className="mes-chat-compose-label"><label htmlFor="mes-chat-input">输入消息</label><span className="mes-chat-compose-chips"><button type="button" onClick={()=>{setText(previous=>/@\S*$/.test(previous)?previous:`${previous}${previous&&!/\s$/.test(previous)?' ':''}@`);setMentionOpen(true);document.getElementById('mes-chat-input')?.focus();}} title="输入 @ 提及成员或 MES 助理">@ 成员</button><button type="button" onClick={()=>setText(group==='finance'?'@MES助理 退款了吗？':group==='engineering'?'@MES助理 图纸版本是什么？':'@MES助理 ')} title="一键 @MES 助理提问">@MES助理</button></span></div>
-            <textarea id="mes-chat-input" rows="3" value={text} onChange={event=>{const value=event.target.value;setText(value);setMentionOpen(/@[^\s@]*$/.test(value));}} onKeyDown={event=>{if(event.key==='Escape'&&mentionOpen){event.stopPropagation();setMentionOpen(false);}else if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();if(mentionOpen){if(mentionMembers.length)insertMention(mentionMembers[0]);}else send();}}} placeholder="输入消息，或 @MES助理 提问"/>
-            {(attachments[group]||[]).length>0&&<div className="mes-chat-attachment-row">{attachments[group].map((file,index)=><span className="mes-chat-attachment-chip" key={`${file.name}-${index}`}>{String(file.type||'').startsWith('image/')?<ImageIcon size={14}/>:<Paperclip size={14}/>}{file.name}<button type="button" aria-label={`移除 ${file.name}`} onClick={()=>setAttachments(previous=>({...previous,[group]:previous[group].filter((_,i)=>i!==index)}))}>×</button></span>)}</div>}
-            <div className="mes-chat-actions">
-              <span className="mes-chat-tool-icons">
+            <div className="mes-chat-input-shell">
+              <textarea id="mes-chat-input" rows="3" value={text} onChange={event=>{const value=event.target.value;setText(value);setMentionOpen(/@[^\s@]*$/.test(value));}} onKeyDown={event=>{if(event.key==='Escape'&&mentionOpen){event.stopPropagation();setMentionOpen(false);}else if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();if(mentionOpen){if(mentionMembers.length)insertMention(mentionMembers[0]);}else send();}}} placeholder="输入消息，或 @MES助理 提问"/>
+              <span className="mes-chat-inline-tools">
                 <input ref={attachInput} id="mes-chat-attachment-input" type="file" multiple className="mes-chat-file-input" onChange={event=>pickFiles('file',event.target.files)}/>
                 <button type="button" title="发送文件" aria-label="发送文件" onClick={()=>attachInput.current?.click()}><Paperclip size={17}/></button>
                 <button type="button" title="发送图片" aria-label="发送图片" onClick={()=>{const input=document.getElementById('mes-chat-image-input');input?.click();}}><ImageIcon size={17}/></button>
                 <input id="mes-chat-image-input" type="file" accept="image/*" multiple className="mes-chat-file-input" onChange={event=>{pickFiles('image',event.target.files);event.target.value='';}}/>
+                <button type="button" className="mes-chat-inline-send" disabled={!text.trim()&&!(attachments[group]||[]).length} onClick={send} title="发送（Enter）" aria-label="发送"><PaperPlaneTilt size={16}/></button>
               </span>
-              <button type="button" className="mes-chat-send" disabled={!text.trim()&&!(attachments[group]||[]).length} onClick={send} title="发送（Enter）" aria-label="发送"><PaperPlaneTilt size={17} weight="fill"/></button>
             </div>
+            {(attachments[group]||[]).length>0&&<div className="mes-chat-attachment-row">{attachments[group].map((file,index)=><span className="mes-chat-attachment-chip" key={`${file.name}-${index}`}>{String(file.type||'').startsWith('image/')?<ImageIcon size={14}/>:<Paperclip size={14}/>}{file.name}<button type="button" aria-label={`移除 ${file.name}`} onClick={()=>setAttachments(previous=>({...previous,[group]:previous[group].filter((_,i)=>i!==index)}))}>×</button></span>)}</div>}
           </div>
         </div>
       </div>
