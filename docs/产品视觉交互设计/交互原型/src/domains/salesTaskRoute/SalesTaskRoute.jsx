@@ -16,7 +16,7 @@ export default function SalesTaskRoute({onOpen, onBack}) {
   const detail=routeDetails[focus] || routeDetails['customer-demand'];
   const readyCount=items.filter(([id])=>ready[id]).length;
   return <main className="sales-route" aria-labelledby="sales-route-title">
-    <header className="sales-route-header"><div><p className="sales-route-kicker">销售工作台 / 需求与报价</p><h1 id="sales-route-title">从客户需求到销售订单</h1><p>评审案例 · 选择事项，进入工作区核对资料。</p></div>{onBack&&<button type="button" className="sales-route-back" onClick={onBack}>返回我的工作</button>}</header>
+    <header className="sales-route-header"><div><p className="sales-route-kicker">销售工作台 / 需求与报价</p><h1 id="sales-route-title">从客户需求到销售订单</h1><p>本次案例 · 选择事项，进入工作区核对资料。</p></div>{onBack&&<button type="button" className="sales-route-back" onClick={onBack}>返回我的工作</button>}</header>
     <details className="sales-route-prepare"><summary><span><strong>办理前准备</strong><small>客户、产品和交货资料</small></span><b>{readyCount} / {items.length} 项已勾选</b></summary><div><p>根据手头资料勾选，方便进入工作区前检查。</p><ul>{items.map(([id,label])=><li key={id}><label><input type="checkbox" checked={!!ready[id]} onChange={event=>setReady(previous=>({...previous,[id]:event.target.checked}))}/><span>{label}</span></label></li>)}</ul><small>勾选用于整理准备情况；进入工作区后仍需选择并核对具体资料。</small></div></details>
     <div className="sales-route-boundary"><strong>分别核对资料</strong><span>进入需求、报价或订单工作区后，请选择并核对相应资料。</span></div>
     <nav className="sales-route-focus" aria-label="选择本次查看环节"><span>本次查看</span>{[['customer-demand','客户需求'],['quotation','报价单'],['customer-engineering','客户确认'],['sales-orders','销售订单']].map(([id,label])=><button key={id} type="button" aria-pressed={focus===id} onClick={()=>setFocus(id)}>{label}</button>)}</nav>

@@ -5,7 +5,7 @@ import{operations,scopeNames,commandNames,reopenWhitelist,correctionWhitelist,fi
 import identities from'./actions.json';import'./periodClose.css';import'./periodPresentation.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function PclAiHint(){
- return <details className="pcl-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于结账服务与单据原文生成核对建议，采纳由责任岗决定。当前仍由结账岗核对期间、范围和办理说明。</p><ol><li><strong>确认资料范围：</strong>核对本次主体、期间和六个业务范围。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经关闭。</li><li><strong>人工决定：</strong>由结账岗选择是否关闭指定范围；有限重开和更正分别办理。</li></ol>
+ return <details className="pcl-ai ai-block"><summary>AI 辅助核对 · 期间结账</summary><p>AI 辅助已接入：基于结账服务与单据原文生成核对建议，采纳由责任岗决定。当前仍由结账岗核对期间、范围和办理说明。</p><ol><li><strong>确认资料范围：</strong>核对本次主体、期间和六个业务范围。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成已经关闭。</li><li><strong>人工决定：</strong>由结账岗选择是否关闭指定范围；有限重开和更正分别办理。</li></ol>
 <AiWorkspaceReview ws="periodClose" group="finance" role="结算会计"/><p>来源变化或读取权限变化时需重新核对；结论以当前结账资料为准，采纳后回写。</p></details>;
 }
 function Tip({text}){const[off,setOff]=useState(false),id=React.useId();return <span className={`period-tip ${off?'period-tip-off':''}`} tabIndex={0} aria-label={text} aria-describedby={id} onMouseEnter={()=>setOff(false)} onFocus={()=>setOff(false)} onKeyDown={e=>{if(e.key==='Escape'&&!off){e.preventDefault();e.stopPropagation();setOff(true);}}}><Info size={15}/><span id={id} className="period-tooltip" role="tooltip">{text}</span></span>;}

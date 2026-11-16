@@ -7,7 +7,7 @@ import {initialOutputPlan,outputPlanReducer,outputPlanConditions,readSameOrderOu
 import './outputPlan.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ReportPrepAiHint(){
- return <details className="report-prep-ai ai-block"><summary>AI 辅助核对</summary><p>AI 辅助已接入：基于报工服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由责任岗核对本单来源与产出要求。</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、工序、产出要求和实际执行。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前产量。</li><li><strong>人工决定：</strong>由工程岗核本单产出要求；实际报工、质量和工资分别办理。</li></ol>
+ return <details className="report-prep-ai ai-block"><summary>AI 辅助核对 · 本单产出与报工</summary><p>AI 辅助已接入：基于报工服务与单据原文生成核对建议，采纳与登记由责任岗决定。当前由责任岗核对本单来源与产出要求。</p><ol><li><strong>确认资料范围：</strong>核对本次生产单、工序、产出要求和实际执行。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前产量。</li><li><strong>人工决定：</strong>由工程岗核本单产出要求；实际报工、质量和工资分别办理。</li></ol>
 <AiWorkspaceReview ws="outputPlan" group="production" role="班组长"/><p>来源变化或读取权限变化时，需重新核对。建议随原文实时更新，采纳前不写入业务记录。</p></details>;
 }
 export default function SameOrderOutputPlan(){

@@ -11,7 +11,7 @@ const reviewPoints={spec:['核对图纸标注与客户要求是否一致。','�
 export default function EngineeringReviewDemo({onBack}){
  const [notes,setNotes]=useState({});const [selected,setSelected]=useState('quality');const [compare,setCompare]=useState(false);const current=items.find(item=>item.id===selected);
  return <main className="engineering-review-demo"><header className="ev-head"><div><p>产品工程 / 工程包审阅</p><h1>A-01 工程包资料查看</h1><span>分别核对规格、工序路线、用料组成与质量依据四类资料，审阅通过后才能整包发布。</span></div><button type="button" onClick={()=>onBack?onBack():(window.location.hash='#engineering-journey')}>返回工程跟进</button></header>
- <section className="ev-summary"><div><span>产品</span><strong>铝型材 A-01</strong><small>A-01 工程包</small></div><div><span>工程包</span><strong>R3 · 待审阅</strong><small>资料分别核对</small></div><div><span>查看范围</span><strong>4 项资料</strong><small>质量依据待补充</small></div></section><p className="ev-note">以下为虚构评审资料。工程包 R3 尚未发布。</p>
+ <section className="ev-summary"><div><span>产品</span><strong>铝型材 A-01</strong><small>A-01 工程包</small></div><div><span>工程包</span><strong>R3 · 待审阅</strong><small>资料分别核对</small></div><div><span>查看范围</span><strong>4 项资料</strong><small>质量依据待补充</small></div></section><p className="ev-note">以下为虚构当前资料。工程包 R3 尚未发布。</p>
  <section className="ev-panel" aria-label="工程包发布条件">
   <h2>待补质量依据</h2>
   <p>质量负责人需补充检验标准和项目，工程包 R3 方可进入整包审阅。</p>
