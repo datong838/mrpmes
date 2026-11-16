@@ -1,0 +1,69 @@
+# 自检脚本（4178 动态交互原型）
+
+> 目的：把「改完怎么证明没坏」固化成可重跑的脚本，不靠记忆和临时命令。
+> 全部脚本为 Node ESM，直接 `node 脚本名.mjs` 运行，不需要装依赖；依赖本机 Google Chrome（无头模式走 CDP）。
+
+## 0. 前置
+
+1. 原型服务在线：`cd docs/产品视觉交互设计/交互原型 && npm run dev -- --port 4178`，浏览器打开 `http://127.0.0.1:4178/#workbench` 能看到页面。
+2. Chrome 路径为 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`（脚本内硬编码，换机器要改这一行）。
+3. 每个脚本自带独立调试端口（9363–9394），互不冲突；跑完会自行关闭 Chrome。若某端口被残留进程占用，脚本会重试 15 秒，仍失败就先 `pkill -f "remote-debugging-port=93"`。
+
+## 1. 脚本清单
+
+| 脚本 | 检查什么 | 量级 | 端口 |
+|---|---|---|---|
+| `ui-audit-static2.mjs` | **静态全量**：347 路由的三类页面规则、页签锚点、上一步/下一步、三段式、链路定位节点唯一性 | 347 路由，秒级 | 无（纯 Node） |
+| `wsreview-audit.mjs` | 17 个专业工作区的 AI 核对块：剧本卡、可编辑提示词、具体结论、执行核对、采纳回写 | 20 项 | 9381 |
+| `adopt-audit.mjs` | 采纳闭环：待采纳→采纳/退回/撤销，岗位页与协同卡同款，交办后群里可采纳，390 不撑破 | 14 项 | 9371 |
+| `rhom-link-audit.mjs` | 「我的工作」AI 块：结构化、交办→协同对话生成任务卡、状态文案 | 9 项 | 9363 |
+| `dirB-audit.mjs` | 岗位剧本方向 B：预填提示词、可编辑、执行核对、三列/结构化、换岗换剧本 | 8 项 | 9368 |
+| `dirA-audit.mjs` | 助理小微功能剧本（对账差异/变更影响/批次追溯/敞口/盘点复盘） | 5 项 | 9369 |
+| `sug-audit.mjs` | 核对建议结构化排版：结论行、要点条数、建议段、无重复整段、群卡片一致 | 10 项 | 9370 |
+| `narrow-chat-audit.mjs` | 390 窄屏协同对话：面板铺满、消息区宽度、侧栏抽屉开合、选群自动收起 | 9 项 | 9373 |
+| `chat-side-audit.mjs` | 协同对话侧栏：双列、图标功能列、身份切换、@ 候选悬浮、字号层级、无绿色��� | 22 项 | 9344 |
+| `chat-staged-audit.mjs` | 助理分阶段应答：M1 承接→调研指示→结果 / 反问→随答→产出 | 7 项 | 9357 |
+| `cdp-groups-check.mjs` | 顶部导航分组：两卡独立、A/B 高亮对齐、视图切换联动、跨段跳转、窄屏 | 17 项 | 9334 |
+| `ai-order-probe.mjs` | 版式探针：逐个页面测 AI 核对块与 h1 的先后顺序（只输出，不判定） | 19 路由 | 9383 |
+
+`routes.json` / `parent-route-map.json` 是静态核对用的路由清单，由 `App.jsx` 解析生成。**路由有增减时必须重生成**，否则静态核对会漏页：
+
+```bash
+# 在 执行/自检 目录执行
+node regen-routes.mjs
+# → routes 347（页签 61 / 一级域 20）｜parentMap 105
+# 静态核对判定的「页签页」为 63，多出的 2 个是域首页别名（configuration / reports）
+```
+
+## 2. 判定口径（踩过的坑）
+
+- **失败一律看具体断言值**，不要只看总数；历史上多次是脚本断言过期而不是产品坏了。
+  - 高亮节点是 `<span>` 不可点，脚本却按 `<a>` 断言 → 误报。
+  - 文本采样 `slice(0, 80)` 截断 → 误判内容为空。
+  - 按钮匹配 `includes('交')` 会同时命中「只查看不交办」→ 用 `startsWith('交')`。
+  - 窄屏面板 `right` 内缩 12–13px → 判定「是否收起」要用 chat-body 右边而不是 `innerWidth`。
+  - 视口高度不是 `window-size`（无头浏览器有 devtools 条），要用 `innerHeight`。
+- **唯一允许的 404** 是 `/favicon.ico`；其余 `Log.entryAdded` error / `Runtime.exceptionThrown` 一律算失败。
+- **截图必须看**：数值全绿但视觉可能错位（AI 块跑到页面标题之前、消息卡被压成窄条，都是数值没覆盖到的）。
+
+## 3. 常用组合
+
+```bash
+# 改导航/页面装配后
+node ui-audit-static2.mjs && node cdp-groups-check.mjs && node adopt-audit.mjs
+
+# 改 AI 核对块/剧本后
+node wsreview-audit.mjs && node dirB-audit.mjs && node rhom-link-audit.mjs && node sug-audit.mjs
+
+# 改协同对话后
+node chat-side-audit.mjs && node chat-staged-audit.mjs && node narrow-chat-audit.mjs && node dirA-audit.mjs
+
+# 改数据/文案后（数据字典校验 + 生产构建）
+cd ../../交互原型 && npm run build
+```
+
+## 4. 未纳入本目录的检查
+
+- **241 个域内 verify/test 脚本**（`src/domains/**/verify-*.mjs`、`*.test.mjs`）：改动数据字典、fixture 或指纹字段时必跑；基线本来就有 34 个失败，判断标准是「新增失败 = 0」。
+- **生产构建**：`npm run build` 会先跑 5 个数据字典 `--check`，再 vite 构建；注意它会清空 `dist/client/assets`，本机有删除保护会拦截，验证编译请用
+  `./node_modules/.bin/vite build --outDir /tmp/build-check --emptyOutDir`。
