@@ -145,6 +145,13 @@ for (const r of list) {
   let d = null;
   for (let i = 0; i < 3; i++) { try { d = await ev(PROBE); if (d) break; } catch (e) { if (process.env.DEBUG) console.log('ERR', r, String(e).slice(0, 160)); } await sleep(250); }
   if (!d) { console.log('SKIP', r); continue; }
+  // 480 档全量跑时偶发「无 h1」：懒加载 chunk 没到位，首探只拿到壳层。
+  // 单页复跑三次都正常，说明是时序不是页面缺标题；这里补等一次再探，避免把误报写进报告。
+  if (!d.h1) {
+    await sleep(1200);
+    const retry = await ev(PROBE).catch(() => null);
+    if (retry && retry.h1) d = retry;
+  }
   const deadLinks = (d.links || []).filter(h => !routeSet.has(h.split('?')[0]) && !h.includes('/'));
   const issues = [];
   if (d.green.total) issues.push(`green=${d.green.total}`);

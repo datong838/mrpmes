@@ -21,12 +21,15 @@
 | `dirA-audit.mjs` | 助理小微功能剧本（对账差异/变更影响/批次追溯/敞口/盘点复盘 + 余量/退料/委外回收），并含换单守卫与同单回归、退款三态（无单号只问／有单号才给结论并标示例／查不到标待核）与追问兜底、结果文件与目录可点并标示例、知识文章深链（含文章不存在时的提示） | 17 项 | 9369 |
 | `sug-audit.mjs` | 核对建议结构化排版：结论行、要点条数、建议段、无重复整段、群卡片一致 | 10 项 | 9370 |
 | `narrow-chat-audit.mjs` | 390 窄屏协同对话：面板铺满、消息区宽度、侧栏抽屉开合、选群自动收起 | 9 项 | 9373 |
-| `chat-side-audit.mjs` | 协同对话侧栏：双列、图标功能列、身份切换、@ 候选悬浮、字号层级、无绿色��� | 22 项 | 9344 |
+| `chat-side-audit.mjs` | 协同对话侧栏：双列、图标功能列、身份切换、演示数据重置、@ 候选悬浮、字号层级、无绿色��� | 23 项 | 9344 |
+| `handoff-audit.mjs` | **三向交接**：@ 姓名即识别、跨群定向落到责任岗协作群、换登录人后提醒仍在、原话题回执、发起方看到回执、无关角色看不到；H3b/H10b/H10c 直接读 `.data/chat.sqlite` 证明真落盘 | 19 项 | 9371 |
 | `chat-staged-audit.mjs` | 助理分阶段应答：M1 承接→调研指示→结果 / 反问→随答→产出 | 7 项 | 9357 |
 | `cdp-groups-check.mjs` | 顶部导航分组：两卡独立、A/B 高亮对齐、视图切换联动、跨段跳转、窄屏 | 17 项 | 9334 |
 | `ai-order-probe.mjs` | 版式探针：逐个页面测 AI 核对块与 h1 的先后顺序（只输出，不判定） | 19 路由 | 9383 |
 | `login-audit.mjs` | 登录与账号：首访进登录页、默认张工/旭德智造、无评审字样、岗位分组、进工作台、刷新保持、顶栏切换、专项页返回不重复、我的工作页无专项卡、**岗位视图跟随登录人**（销售登录不应显示计划员） | 20 项 | 9395 |
 | `full-audit.mjs` | **全量体检**：逐路由量真实渲染——青绿跑调、正文对比度 <3.35、空`surface`、无名称按钮、界面自称禁词、AI 块标题缺范围、断链、横向溢出、`undefined/NaN` 残留 | 347 路由，约 10 分钟；`WIDTH=390`（端口 9409）/`WIDTH=480`（端口 9411）跑窄屏 | 9405 / 9409 / 9411 |
+| `audit-tiers.mjs` | **分档体检一键跑**：默认 1440x900 / 480x900 / 390x844 三档串行，逐档输出「有问题路由」数，任一档非 0 即非零退出。480 从此是常态档位 | 3 档 × 约 11 分钟 | 9450 起 |
+| `audit-tiers.mjs` | **分档体检一键跑**：默认 1440x900 / 480x900 / 390x844 三档串行，逐档输出「有问题路由」数，任一档非 0 即非零退出。480 从此是常态档位 | 3 档 × 约 11 分钟 | 9450 起 |
 | `plain-language-audit.mjs` | **大白话自检**：渲染后扫可见文字里的技术黑话，分「硬黑话」（看不懂必须改，目标归零）与「建议改」（口径/快照/转正，按语境解释即可）两档，另列无动词/抽象小标题；只输出不判定，明细写 `plain-language-report.json` | 347 路由，约 9 分钟 | 9407 |
 | `perf-audit.mjs` | **首屏性能体检**：逐路由量「首屏要下多少 JS、多久出 h1」。开发态与生产态差一个数量级，要量生产就先 `vite build` 再起静态服务用 `BASE=` 指过去；`SLOW=1` 模拟 1.6Mbps 慢网。**必须在网络稳定后统计**（脚本已内置「请求数连续 3 次不变」并关缓存），否则懒加载 chunk 还没下完就报数，同一页两次能差 3 倍 | 默认 4 路由，约 1 分钟 | 9418 |
 
@@ -73,10 +76,13 @@ node wsreview-audit.mjs && node dirB-audit.mjs && node rhom-link-audit.mjs && no
 node login-audit.mjs
 
 # 改协同对话后
-node chat-side-audit.mjs && node chat-staged-audit.mjs && node narrow-chat-audit.mjs && node dirA-audit.mjs
+node chat-side-audit.mjs && node chat-staged-audit.mjs && node narrow-chat-audit.mjs && node dirA-audit.mjs && node handoff-audit.mjs
 
 # 改配色/主题/文案后（全量体检，10 分钟）
 node full-audit.mjs && WIDTH=390 HEIGHT=844 PORT=9409 node full-audit.mjs
+
+# 窄档一次跑齐（480 + 390，各约 11 分钟；480 已是常态档位，不再靠人工抽测）
+TIERS=480x900,390x844 node audit-tiers.mjs
 
 # 改数据/文案后（数据字典校验 + 生产构建）
 cd ../../交互原型 && npm run build
