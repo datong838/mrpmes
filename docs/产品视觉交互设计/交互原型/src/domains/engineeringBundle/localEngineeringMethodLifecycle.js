@@ -12,7 +12,8 @@ import {engineeringCanonical as canonical,engineeringDigest as digest} from './l
 import {encodeLocalEngineeringMethodRow as encode} from './localEngineeringMethodRows.js';
 import {localEngineeringSchemaErrors as errors} from './localEngineeringSchema.js';
 import {prepareEngineeringSubject,canCommitEngineeringSubjects,commitEngineeringSubjects} from './localEngineeringSubjectRegistry.js';
-import implementation from './localEngineeringMethodCheckerImplementation.json' with {type:'json'};
+// 校验器实现快照约 1.3MB（37 个文件的源码与 sha256），只在真正创建方法责任人时才需要。
+// 改为在 createLocalEngineeringMethodOwner 里按需 import，避免凡是用到方法任务的页面都先下它。
 // Private LOCAL producer. JSON archives expose historical bytes, never ownership.
 const owners=new WeakMap(),readers=new WeakMap(),namespaces=new Map(),commandKeys=new Map(),methodCodes=new Map(),materializedDrafts=new Map(),copy=x=>structuredClone(x),uid=()=>crypto.randomUUID(),same=(a,b)=>canonical(a)===canonical(b);
 const frozen=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(frozen);Object.freeze(x);}return x;},fail=(state,issues)=>({ok:false,state,...(issues?{issues}:{})});
@@ -21,8 +22,9 @@ function observe(p){const material=readLocalEngineeringIssuedMaterials(p.materia
 function current(p,o){return !!o.material?.current&&!!o.authority?.sourceCurrent&&!!o.registry?.current&&same(identity(o.authority),p.identity);}
 function frame(p,o){return {observation:o,sequence:p.sequence,view:p.view};}
 function schema(p,id){return p.registry.schemas.find(x=>x.id===id)?.schema_document;}
-export function createLocalEngineeringMethodOwner(authority,materialReader,registryReader,sourceReader){
+export async function createLocalEngineeringMethodOwner(authority,materialReader,registryReader,sourceReader){
  const p={authority,materialReader,registryReader,sourceReader,sequence:0,view:0,inflight:false,heads:new Map(),records:new Map(),received:new Set(),pending:null,previousMethodReader:null,lineOrigins:new Map()};
+ const {default:implementation}=await import('./localEngineeringMethodCheckerImplementation.json');
  const before=observe(p),a=before.authority;if(!a||!before.material?.current||!before.registry?.current||!a.sourceCurrent||a.role!=='issuer')return fail('actual_current_method_issuer_required');p.identity=copy(identity(a));const rm=before.registry.registry.manifest;if(!same(p.identity,{tenantId:rm.tenantId,issuerId:rm.issuerId,roles:rm.roles,origin:rm.origin}))return fail('registry_source_identity_mismatch');
  if(new Set(Object.values(a.roles)).size!==3)return fail('independent_role_seats_required');const ns=canonical([a.tenantId,a.issuerId,rm.profile]);if(namespaces.has(ns))return fail('method_owner_already_exists');p.registry=copy(before.registry.registry);
  p.checker=stageLocalEngineeringMethodChecker({registry:p.registry,actor:{tenantId:a.tenantId,actorId:a.actorId},at:new Date(Date.now()).toISOString(),implementation});

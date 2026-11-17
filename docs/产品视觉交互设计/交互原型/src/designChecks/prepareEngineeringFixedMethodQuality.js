@@ -13,7 +13,7 @@ export async function prepareEngineeringFixedMethodQuality({specSession,routeSes
  try{
  c.task=check(taskApi.createLocalEngineeringMethodTask({specSession,routeSession,bomSession})).task;
  const role=r=>check(taskApi.selectLocalEngineeringMethodTaskRole(c.task,r));
- const act=async(action,input={})=>{await tick('实际方法来源：'+action);return check(taskApi.runLocalEngineeringMethodTask(c.task,action,{businessDate:'2026-11-01',reason:'核本次独立核查完整方法原件与岗位责任',delivery:'known',...input}));};
+ const act=async(action,input={})=>{await tick('实际方法来源：'+action);return check(taskApi.await runLocalEngineeringMethodTask(c.task,action,{businessDate:'2026-11-01',reason:'核本次独立核查完整方法原件与岗位责任',delivery:'known',...input}));};
  for(const item of ['measure','count','characteristic','sop']){role('author');await act('material.draft',{item});role('reviewer');await act('material.review',{item});role('issuer');await act('material.issue',{item});}
  role('issuer');await act('roots');await act('adoption.create');
  for(const target of ['characteristic_revision','sop_document']){role('author');await act('adoption.draft',{target});await act('adoption.submit',{target});role('reviewer');await act('adoption.review',{target});role('issuer');await act('adoption.adopt',{target});}

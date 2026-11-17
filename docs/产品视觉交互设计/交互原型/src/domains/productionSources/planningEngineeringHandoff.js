@@ -1,4 +1,4 @@
-import {inspectLocalEngineeringPublishedBasisForPlanning} from '../engineeringBundle/localEngineeringBundleLifecycle.js';
+import {inspectLocalEngineeringPublishedBasisForPlanning} from '../engineeringBundle/localEngineeringPublishedBasisRead.js';
 
 // This handle only keeps a live recipient reader, never an archive or write grant.
 const handles=new WeakMap();

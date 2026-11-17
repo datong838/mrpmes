@@ -70,5 +70,7 @@ const ev = async e => {
   const heaviest = rows.reduce((a, b) => (b.kb > a.kb ? b : a), rows[0]);
   console.log(`\n最慢 #${worst.route} ${worst.ms}ms ｜ 最重 #${heaviest.route} ${heaviest.kb}KB`);
   console.log('判读：主包（所有页面共同承担的那部分）看 #workbench；某页特别重说明该页自己的依赖没拆开。');
+  console.log('口径：数值是浏览器实际传输字节（transferSize）。本地 python http.server 不压缩，看到的是原始体积；');
+  console.log('      线上带 gzip 后通常只有 1/3～1/5（例：methodTask 2575KB → gzip 398KB）。要对齐线上就先给预览服加压缩再量。');
   ws.close(); chrome.kill(); process.exit(0);
 })();

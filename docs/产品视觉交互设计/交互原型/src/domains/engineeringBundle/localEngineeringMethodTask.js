@@ -13,10 +13,11 @@ import * as policies from './localEngineeringMethodPolicies.js';
 import * as method from './localEngineeringMethodLifecycle.js';
 import {createLocalEngineeringMethodRegistry,LOCAL_METHOD_WINDOW_CODE} from './localEngineeringMethodRegistry.js';
 import {createLocalEngineeringMethodSourceReader} from './localEngineeringMethodSources.js';
+import {tasks} from './localEngineeringMethodTaskState.js';
 
 // A page coordinator retains only actual opaque capabilities. WorkspaceSession
 // preserves this token during this app lifetime; JSON cannot restore it.
-const tasks=new WeakMap(),copy=x=>structuredClone(x),uid=()=>crypto.randomUUID();
+const copy=x=>structuredClone(x),uid=()=>crypto.randomUUID();
 const fail=state=>({ok:false,state});
 export const methodTaskMaterialNames={measure:'测量单位定义',count:'样件计数单位定义',characteristic:'检验特性定义',sop:'方法与SOP原文'};
 export function createLocalEngineeringMethodTask({specSession,routeSession,bomSession}){return createTask({specSession,routeSession,bomSession,rootSession:null});}
@@ -53,7 +54,7 @@ export function localEngineeringMethodMaterialTemplate(task,key){const p=tasks.g
 }
 export function selectLocalEngineeringMethodTaskRole(task,role){const p=tasks.get(task);if(!p||p.inflight)return fail('task_unavailable');const result=material.selectLocalEngineeringMaterialRole(p.materialOwner,role);if(result.ok)p.role=role;return result;}
 export function setLocalEngineeringMethodTaskRead(task,allowed){const p=tasks.get(task);return p&&!p.inflight?material.setLocalEngineeringMaterialAccess(p.materialOwner,'reader',allowed):fail('task_unavailable');}
-export function runLocalEngineeringMethodTask(task,action,input={}){if(tasks.get(task)?.rootOnly)return fail('root_native_materials_only');
+export async function runLocalEngineeringMethodTask(task,action,input={}){if(tasks.get(task)?.rootOnly)return fail('root_native_materials_only');
  const p=tasks.get(task);if(!p||p.inflight)return fail('task_unavailable');if(p.pending)return fail('original_result_pending');p.inflight=true;
  try{demand(p);const {reason,businessDate,delivery='known'}=input;if(!reason?.trim()||!businessDate)return fail('reason_and_business_date_required');let result;
   if(action==='exact.register'){if(p.exactMethodOwner)return {ok:true,state:'already_registered'};const fixed=currentMethod(p)?.head.formal?.method;if(!fixed)return fail('actual_fixed_method_required');const created=exactMethod.createExactSamplingMethodDraftOwner({authority:authority(p),materialReader:p.materialReader,methodReader:p.methodReader,methodId:fixed.id});if(created.ok)p.exactMethodOwner=created.owner;return created.ok?{ok:true,state:'exact_draft_contracts_registered'}:created;}
@@ -69,7 +70,7 @@ export function runLocalEngineeringMethodTask(task,action,input={}){if(tasks.get
   else if(action.startsWith('inventory.')){if(!p.inventoryOwner)return fail('inventory_owner_required');const op=action.slice(10),view=inventory.readLocalEngineeringInstrumentSources(p.inventoryReader),head=view?.draft;if(op==='draft')result=inventory.draftLocalEngineeringInstrumentSources(p.inventoryOwner,input.inventory,reason,uid(),delivery);else if(!head)return fail('actual_inventory_draft_required');else if(op==='review')result=inventory.reviewLocalEngineeringInstrumentSources(p.inventoryOwner,ref(head),'approve',reason,uid(),delivery);else if(op==='publish')result=inventory.publishLocalEngineeringInstrumentSources(p.inventoryOwner,ref(head),reason,uid(),delivery);result=accept(p,'inventory',result,'器具来源 · '+op);}
   else if(action==='registry'){if(p.registryReader&&p.policyOwner)return {ok:true,state:'already_created'};const a=authority(p);if(!p.registryReader){const registered=createLocalEngineeringMethodRegistry(a,p.materialReader);if(!registered.ok)return registered;p.registryReader=registered.reader;}const created=policies.createLocalEngineeringMethodPolicyOwner(a,p.materialReader,p.registryReader);if(!created.ok)return created;p.policyOwner=created.owner;p.policyReader=created.reader;result={ok:true};}
   else if(action.startsWith('policy.')){if(!p.policyOwner)return fail('actual_method_registry_required');const op=action.slice(7),view=policies.readLocalEngineeringMethodPolicies(p.policyReader),latest=view?.history.filter(r=>r.response.result.kind===input.policy).at(-1),body={kind:input.policy,key:uid(),reason,businessDate,delivery};if(op!=='draft'){if(!latest)return fail('actual_policy_revision_required');body.revision=ref(latest.response.result.revision,'row_version');}const call={draft:policies.draftLocalEngineeringMethodPolicy,validate:policies.validateLocalEngineeringMethodPolicy,review:policies.reviewLocalEngineeringMethodPolicy,release:policies.releaseLocalEngineeringMethodPolicy}[op];result=accept(p,'policy',call?.(p.policyOwner,body),'方法规则 · '+op);}
-  else if(action==='method.create'){if(p.methodOwner)return {ok:true,state:'already_created'};const sourceReader=createLocalEngineeringMethodSourceReader({registryReader:p.registryReader,policyReader:p.policyReader,unitReader:p.unitReaders.count,sopReader:p.adoptionReader,instrumentReader:p.inventoryReader});if(!sourceReader)return fail('complete_actual_method_sources_required');const created=method.createLocalEngineeringMethodOwner(authority(p),p.materialReader,p.registryReader,sourceReader);if(!created.ok)return created;p.methodOwner=created.owner;p.methodReader=created.reader;result={ok:true};}
+  else if(action==='method.create'){if(p.methodOwner)return {ok:true,state:'already_created'};const sourceReader=createLocalEngineeringMethodSourceReader({registryReader:p.registryReader,policyReader:p.policyReader,unitReader:p.unitReaders.count,sopReader:p.adoptionReader,instrumentReader:p.inventoryReader});if(!sourceReader)return fail('complete_actual_method_sources_required');const created=await method.createLocalEngineeringMethodOwner(authority(p),p.materialReader,p.registryReader,sourceReader);if(!created.ok)return created;p.methodOwner=created.owner;p.methodReader=created.reader;result={ok:true};}
   else if(action==='method.renewAuthority'){if(!p.methodOwner)return fail('actual_method_owner_required');result=method.renewLocalEngineeringMethodAuthority(p.methodOwner,authority(p));}
   else if(action==='unit.requalify'){const key=input.item,definition=material.readLocalEngineeringMaterial(p.materialOwner,p.materials[key]?.revision);if(!p.unitRows[key]||!definition?.control)return fail('actual_received_unit_and_definition_required');const writer=material.createLocalEngineeringMaterialDomainWriter(p.materialOwner,p.materialReader);result=accept(p,'unit:'+key,units.requalifyLocalEngineeringUnitRoot(p.unitOwners[key],writer,p.unitRows[key].id,definition.control.version,uid(),reason,delivery),'重新核定'+methodTaskMaterialNames[key]);}
   else if(action==='method.nextRevision'){if(!p.methodOwner)return fail('actual_method_owner_required');const value=currentMethod(p),root=value?.head.formal?.method;if(!root)return fail('actual_received_fixed_method_required');const proof=method.readLocalEngineeringMethodProof(p.methodReader,root.id);if(!proof?.current||!proof.latestForCode)return fail('actual_readable_latest_fixed_method_required');const bound=method.bindLocalEngineeringMethodPreviousReader(p.methodOwner,p.methodReader);if(!bound.ok)return bound;p.nextBody={...copy(value.head.revision.payload),previousRevisionId:root.id};p.methodDraftId=null;result={ok:true,state:'actual_previous_reader_bound_for_new_draft'};}
@@ -146,17 +147,10 @@ export function runNativeEngineeringMaterialTask(task,action,{index,body,reason}
  }catch(error){return {ok:false,state:'native_material_action_failed',issues:[String(error.message)]};}finally{p.inflight=false;}
 }
 
-// A read-only handoff of this actual task's issued materials. It grants no writer.
-export function readLocalEngineeringMethodTaskMaterials(task){
- const p=tasks.get(task);if(!p||p.inflight)return null;
- return material.readLocalEngineeringIssuedMaterials(p.materialReader);
-}
+// 两项只读移交（读本任务已签发用料、其有效性证明）在 localEngineeringMethodTaskReads.js，
+// 拆出去是为让材料校验链不必加载方法生命周期与校验器实现；此处只做转出，调用方无需改动。
+export {readLocalEngineeringMethodTaskMaterials,captureLocalEngineeringMethodTaskMaterialFence} from './localEngineeringMethodTaskReads.js';
 
-// Predicates are made by actual private providers and grant no authority.
-export function captureLocalEngineeringMethodTaskMaterialFence(task){
- const p=tasks.get(task);if(!p||p.inflight)return null;const fence=material.captureLocalEngineeringMaterialFence(p.materialReader),pending=p.pending;
- return fence?()=>tasks.get(task)===p&&!p.inflight&&p.pending===pending&&fence():null;
-}
 export function captureLocalEngineeringMethodTaskFixedProofFence(task){
  const p=tasks.get(task);if(!p||p.inflight||!p.methodReader)return null;const fence=method.captureLocalEngineeringMethodProofFence(p.methodReader),draft=p.methodDraftId,pending=p.pending;
  return fence?()=>tasks.get(task)===p&&!p.inflight&&p.pending===pending&&p.methodDraftId===draft&&fence():null;

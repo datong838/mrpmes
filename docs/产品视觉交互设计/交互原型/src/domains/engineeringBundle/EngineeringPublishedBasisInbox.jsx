@@ -3,7 +3,7 @@ import {qualityOriginLabel,qualityCriterionLabel,qualityParticipationLabel,quali
 import EngineeringPublishedParameterDetails from './EngineeringPublishedParameterDetails.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession.jsx';
-import {issueLocalEngineeringPublishedBasisRead,readLocalEngineeringPublishedBasis,confirmLocalEngineeringPublishedBasis} from './localEngineeringBundleLifecycle.js';
+import {issueLocalEngineeringPublishedBasisRead,readLocalEngineeringPublishedBasis,confirmLocalEngineeringPublishedBasis} from './localEngineeringPublishedBasisRead.js';
 const sessionKey='engineering-published-basis-inbox-v1';
 const purposes={planning_basis:{role:'计划岗',title:'生产计划工程依据',href:'#production-sources'},quality_standard:{role:'质量标准岗',title:'工序检验标准',href:'#inspection-standards'}};
 const rootNames={spec:'技术规格',route:'工艺路线',bom:'用料清单',quality:'检验标准集'};
