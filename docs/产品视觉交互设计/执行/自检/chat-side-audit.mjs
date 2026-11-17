@@ -23,7 +23,7 @@ ws = new WebSocket(await connect());
 await new Promise(r => ws.addEventListener('open', r, {once: true}));
 ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const {res, rej} = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); }
   if (m.method === 'Runtime.exceptionThrown') errors.push(String(m.params?.exceptionDetails?.exception?.description || '').slice(0, 120));
-  if (m.method === 'Log.entryAdded' && m.params?.entry?.level === 'error' && !String(m.params.entry.text).includes('favicon')) errors.push('LOG ' + String(m.params.entry.text).slice(0, 120)); });
+  if (m.method === 'Log.entryAdded' && m.params?.entry?.level === 'error' && !String(m.params.entry.text).includes('favicon') && !String(m.params.entry.url || '').endsWith('/favicon.ico')) errors.push('LOG ' + String(m.params.entry.text).slice(0, 120)); });
 await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
 
 const PROBE = `(()=>{

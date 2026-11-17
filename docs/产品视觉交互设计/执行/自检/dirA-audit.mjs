@@ -62,6 +62,45 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   let t4 = await tail();
   check('S4 原预设退款仍正常', t4.some(m => m.text.includes('退款') && (m.text.includes('TK-2026-051') || m.text.includes('已退款'))), t4.map(m => m.text.slice(0, 26)).join(' | '));
 
+  // S5 生产余量（余 40 支，与 workspaceReviewScripts 同源）
+  await input('@MES助理 这张单还有多少余量，怎么处理');
+  await doSend();
+  await sleep(5800);
+  let t5 = await tail();
+  check('S5 余量·计划完成余量齐', t5.some(m => m.text.includes('计划 100 支') && m.text.includes('已完成 60 支') && m.text.includes('余 40 支')), t5.map(m => m.text.slice(0, 26)).join(' | '));
+
+  // S6 同单余料退库（2 根 / 1.02 吨 / 隔离位）
+  await input('@MES助理 这批余料要退料，帮我核一下');
+  await doSend();
+  await sleep(5800);
+  let t6 = await tail();
+  check('S6 退料·数量与去向', t6.some(m => m.text.includes('2 根') && m.text.includes('1.02 吨') && m.text.includes('隔离位')), t6.map(m => m.text.slice(0, 26)).join(' | '));
+
+  // S7 委外分次回收（发出 100 / 已回 60 / 待回 40）
+  await input('@MES助理 委外第二批回收进度怎样');
+  await doSend();
+  await sleep(5800);
+  let t7 = await tail();
+  check('S7 委外回收·三数齐且不预填结论', t7.some(m => m.text.includes('WW-2026-018') && m.text.includes('已回收 60 支') && m.text.includes('待回 40 支') && m.text.includes('待核不等于合格')), t7.map(m => m.text.slice(0, 26)).join(' | '));
+
+  // S8 单号守卫：请求别的订单时不能沿用本页单号出草稿（复审第 1 条）
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#order-journey`});
+  await sleep(3200);
+  await ev(`document.querySelector('.mes-chat-launch')?.click()`);
+  await sleep(600);
+  await input('@MES助理 帮我安排第二批 3 吨发货，订单 XS-2026-022');
+  await doSend();
+  await sleep(1500);
+  const guard = await ev(`(()=>{const cards=[...document.querySelectorAll('.mes-chat-taskcard')].length;const txt=[...document.querySelectorAll('.mes-chat-message')].map(m=>m.textContent).join(' ');return {cards,hit:txt.includes('不是同一张订单'),note:txt.includes('订单核对提示')};})()`);
+  check('S8 换单守卫·不出草稿且有核对提示', guard.cards === 0 && guard.hit && guard.note, JSON.stringify(guard));
+
+  // S9 按本页单号重新发起仍可正常出卡
+  await input('@MES助理 按 XS-2026-018 办理第二批 3 吨');
+  await doSend();
+  await sleep(6000);
+  const ok = await ev(`(()=>{const c=document.querySelector('.mes-chat-taskcard');return {card:!!c,draft:(c?.querySelector('.task-draft')?.textContent||'').slice(0,60)};})()`);
+  check('S9 同单可继续·草稿绑本页单号', ok.card && ok.draft.includes('XS-2026-018'), JSON.stringify(ok));
+
   console.log(`\n结果：${total.length - fails}/${total.length}，异常 ${errors.length}`);
   if (errors.length) console.log(errors.slice(0, 3));
   ws.close(); chrome.kill(); process.exit(fails || errors.length ? 1 : 0);
