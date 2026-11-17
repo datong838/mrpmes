@@ -1,0 +1,123 @@
+// 排程台专项自检（Q38）
+// 覆盖：两个视角的数据一致性、8 张模板、提示词回填与可编辑、执行分阶段、结果四件套、采纳/退回/撤销、窄屏不溢出。
+import {spawn} from 'node:child_process';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PORT = 9388;
+const udd = mkdtempSync(join(tmpdir(), 'chrome-sched-'));
+const chrome = spawn(CH, ['--headless=new', '--no-sandbox', '--disable-setuid-sandbox', '--disable-crash-reporter',
+  '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${PORT}`, `--user-data-dir=${udd}`, '--window-size=1440,1000', 'about:blank'], {stdio: 'ignore'});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ws, id = 0; const pending = new Map(); const errors = [];
+const send = (m, p = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, {res, rej}); ws.send(JSON.stringify({id: i, method: m, params: p})); });
+const ev = async e => { const r = await send('Runtime.evaluate', {expression: e, returnByValue: true, awaitPromise: true}); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails).slice(0, 220)); return r.result?.value; };
+
+(async () => {
+  for (let i = 0; i < 60; i++) {
+    try { const l = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); const p = l.find(t => t.type === 'page'); if (p?.webSocketDebuggerUrl) { ws = new WebSocket(p.webSocketDebuggerUrl); break; } } catch {}
+    await sleep(250);
+  }
+  await new Promise(r => ws.addEventListener('open', r, {once: true}));
+  ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const {res, rej} = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); }
+    if (m.method === 'Runtime.exceptionThrown') errors.push(String(m.params?.exceptionDetails?.exception?.description || '').slice(0, 160)); });
+  await send('Page.enable'); await send('Runtime.enable');
+
+  let fails = 0; const check = (n, ok, d = '') => { if (!ok) { fails++; console.log(`FAIL ${n} ${d}`); } else console.log(`PASS  ${n}${d ? '  ' + d : ''}`); };
+
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#workbench`});
+  await sleep(1800);
+  await ev(`localStorage.setItem('mes-login-v1', JSON.stringify({person:'张工',factory:'一号工厂',role:'ROLE-06',roleName:'计划员'}))`);
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#planning`});
+  await sleep(3600);
+
+  // ── 1. 结构 ──
+  const shell = await ev(`(()=>({has:!!document.querySelector('.sb'),h1:document.querySelector('h1')?.textContent||'',h2:document.querySelector('.sb-head h2')?.textContent||'',rows:document.querySelectorAll('.sb-grow').length,blocks:document.querySelectorAll('.sb-block').length}))()`);
+  check('S1 #planning 有排程台', shell.has, shell.h1);
+  check('S2 标题是「今天怎么排」而不是「排程接收」', shell.h2.includes('今天怎么排'), shell.h2);
+  check('S3 总览三行（三条线）', shell.rows === 3, `rows=${shell.rows}`);
+  check('S4 今日共 11 个任务块（4+3+4）', shell.blocks === 11, `blocks=${shell.blocks}`);
+
+  // ── 2. 甘特位置 ──
+  const geo = await ev(`(()=>{const line=document.querySelector('.sb-nowline');const lr=line?line.getBoundingClientRect():null;const track=document.querySelector('.sb-gtrack')?.getBoundingClientRect();return {left:lr&&track?Math.round((lr.x-track.x)/track.width*1000)/10:null,blocks:[...document.querySelectorAll('.sb-block')].map(b=>{const r=b.getBoundingClientRect();const t=b.parentElement.getBoundingClientRect();return {left:Math.round((r.x-t.x)/t.width*100),w:Math.round(r.width/t.width*100)}})}})()`);
+  check('S5 当前时刻竖线在 37.5%（14:00）', Math.abs(geo.left - 37.5) < 1.5, `left=${geo.left}%`);
+  check('S6 任务块按时间比例落在轨道内', geo.blocks.every(b => b.left >= -1 && b.left + b.w <= 101), JSON.stringify(geo.blocks.slice(0, 3)));
+
+  // ── 3. 按车间视角 ──
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-views button')].find(x=>x.textContent.includes('按车间'));if(b)b.click();return !!b})()`);
+  await sleep(450);
+  const lineView = await ev(`(()=>({head:document.querySelector('.sb-line-pick button[aria-selected=true]')?.textContent||'',rows:document.querySelectorAll('.sb-line-view tbody tr').length,load:document.querySelectorAll('.sb-line-facts strong')[1]?.textContent||''}))()`);
+  check('S7 按车间默认 1# 挤压线', lineView.head.includes('EX-01'), lineView.head);
+  check('S8 明细表 4 行（4 个任务）', lineView.rows === 4, `rows=${lineView.rows}`);
+  check('S9 负荷与数据一致（13 小时 / 两班 16 小时）', lineView.load.includes('13 小时') && lineView.load.includes('16 小时'), lineView.load);
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-line-pick button')].find(x=>x.textContent.includes('EX-03'));if(b)b.click();return !!b})()`);
+  await sleep(400);
+  const line3 = await ev(`(()=>({head:document.querySelector('.sb-line-pick button[aria-selected=true]')?.textContent||'',rows:document.querySelectorAll('.sb-line-view tbody tr').length,waiting:[...document.querySelectorAll('.sb-line-view td')].some(td=>td.textContent.includes('等料'))}))()`);
+  check('S10 切到 3# 线数据跟着变（含等料）', line3.head.includes('EX-03') && line3.waiting, `${line3.head} rows=${line3.rows}`);
+
+  // ── 4. 模板与提示词 ──
+  const cards = await ev(`(()=>({n:document.querySelectorAll('.sb-card').length,titles:[...document.querySelectorAll('.sb-card strong')].map(x=>x.textContent)}))()`);
+  check('S11 8 张场景模板', cards.n === 8, cards.titles.join('、'));
+  check('S12 覆盖请假与交接班', cards.titles.some(t => t.includes('请假')) && cards.titles.some(t => t.includes('交接班')), '');
+  const beforePrompt = await ev(`document.getElementById('schedule-prompt')?.value||''`);
+  check('S13 未选模板时输入框为空', beforePrompt === '', beforePrompt.slice(0, 20));
+  check('S14 未选模板时执行按钮不可点', await ev(`document.querySelector('.sb-run')?.disabled===true`), '');
+
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-card')].find(x=>x.textContent.includes('设备故障'));if(b)b.click();return !!b})()`);
+  await sleep(400);
+  const filled = await ev(`(()=>({v:document.getElementById('schedule-prompt')?.value||'',focus:document.activeElement?.id||''}))()`);
+  check('S15 选中模板后提示词自动填入', filled.v.includes('停机') && filled.v.includes('XS-2026-018'), filled.v.slice(0, 40));
+  check('S16 提示词里保留待补槽位与自动带出的设备', filled.v.includes('[填停机时间]') && filled.v.includes('{设备}'), '');
+  check('S17 选中后焦点落在输入框（可直接改）', filled.focus === 'schedule-prompt', filled.focus);
+
+  // 改提示词（模拟用户补上时间）
+  await ev(`(()=>{const t=document.getElementById('schedule-prompt');const s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(t,t.value.replace('{设备}','EX-01').replace('[填停机时间]','14:00').replace('[填恢复时间]','18:00'));t.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+  await sleep(300);
+  const edited = await ev(`document.getElementById('schedule-prompt')?.value||''`);
+  check('S18 提示词可手改（槽位已被替换）', edited.includes('EX-01') && edited.includes('14:00') && !edited.includes('[填停机时间]'), '');
+
+  // ── 5. 执行与结果 ──
+  await ev(`document.querySelector('.sb-run')?.click()`);
+  await sleep(700);
+  const thinking = await ev(`(()=>({on:!!document.querySelector('.sb-thinking'),disabled:document.querySelector('.sb-run')?.disabled}))()`);
+  check('S19 执行后先出「正在排」过程', thinking.on && thinking.disabled, JSON.stringify(thinking));
+  await sleep(2200);
+  const result = await ev(`(()=>({head:document.querySelector('.sb-headline')?.textContent||'',cols:[...document.querySelectorAll('.sb-result thead th')].map(x=>x.textContent),rows:document.querySelectorAll('.sb-result tbody tr').length,cells:[...document.querySelectorAll('.sb-result tbody tr')].map(tr=>tr.children.length),impact:document.querySelector('.sb-impact')?.textContent||'',based:document.querySelector('.sb-based')?.textContent||'',buttons:[...document.querySelectorAll('.sb-actions button')].map(x=>x.textContent)}))()`);
+  check('S20 结果有结论句', result.head.length > 15, result.head.slice(0, 30));
+  check('S21 表头列数=单元格数', result.cells.every(n => n === result.cols.length) && result.cells.length > 0, `cols=${result.cols.length} cells=${JSON.stringify(result.cells)}`);
+  check('S22 结果含影响面与依据', result.impact.includes('影响面') && result.based.includes('依据'), '');
+  check('S23 三个动作按钮齐全', result.buttons.length === 3 && result.buttons[0].includes('采纳'), result.buttons.join(' / '));
+
+  // ── 6. 采纳 / 撤销 / 退回 ──
+  await ev(`document.querySelector('.sb-adopt')?.click()`);
+  await sleep(400);
+  const adopted = await ev(`(()=>({text:document.querySelector('.sb-adoption.is-adopted')?.textContent||'',hasButtons:!!document.querySelector('.sb-actions')}))()`);
+  check('S24 采纳后写明草案号且不下派工', adopted.text.includes('SC-DRAFT-') && adopted.text.includes('没有下派工'), adopted.text.slice(0, 40));
+  check('S25 采纳后三个动作按钮收起', !adopted.hasButtons, '');
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-adoption button')].find(x=>x.textContent.includes('撤销'));if(b)b.click();return !!b})()`);
+  await sleep(350);
+  check('S26 撤销后回到可采纳状态', await ev(`!!document.querySelector('.sb-actions') && !document.querySelector('.sb-adoption')`), '');
+
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-actions button')].find(x=>x.textContent.includes('退回'));if(b)b.click();return !!b})()`);
+  await sleep(350);
+  const returned = await ev(`document.querySelector('.sb-adoption.is-returned')?.textContent||''`);
+  check('S27 退回后状态明确且未写入记录', returned.includes('已退回') && returned.includes('没有写入'), returned.slice(0, 30));
+
+  // ── 7. 窄屏 ──
+  // 窄屏测甘特前先切回今日总览：前面停在「按车间」时甘特不在 DOM 里。
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-views button')].find(x=>x.textContent.includes('今日总览'));if(b)b.click();return !!b})()`);
+  await sleep(400);
+  await send('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
+  await sleep(900);
+  const narrow = await ev(`(()=>{const el=document.querySelector('.sb');const scroll=document.querySelector('.sb-scroll');return {pageOverflow:document.documentElement.scrollWidth-innerWidth,sbOverflow:el?el.scrollWidth-el.clientWidth:null,canScroll:scroll?scroll.scrollWidth>scroll.clientWidth:false,cards:document.querySelectorAll('.sb-card').length}})()`);
+  check('S28 390 无整页溢出', narrow.pageOverflow <= 1, `overflow=${narrow.pageOverflow}`);
+  check('S29 390 甘特改为容器内横向滚动', narrow.canScroll === true, `scrollable=${narrow.canScroll}`);
+  check('S30 390 模板卡仍在', narrow.cards === 8, `cards=${narrow.cards}`);
+
+  check('S31 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
+  console.log(`\n--- 排程台 ---\n失败项合计 ${fails}`);
+  ws.close(); chrome.kill();
+  process.exit(fails ? 1 : 0);
+})().catch(async error => { console.log('脚本异常', error.message); chrome.kill(); process.exit(2); });

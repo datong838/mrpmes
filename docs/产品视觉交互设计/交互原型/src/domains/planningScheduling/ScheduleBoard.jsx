@@ -1,0 +1,191 @@
+import React,{useState,useRef} from 'react';
+import {scheduleLines,scheduleScenarios,SHIFT,stateLabel,blockGeometry} from './scheduleScenarios';
+import './scheduleBoard.css';
+
+// 排程台：先看今天的实际安排（总览 / 按车间两种看法），
+// 再选一张场景模板，AI 把提示词填好（方括号处自己补），执行后给方案，人点采纳才写草案。
+// 边界：采纳只写「排程草案」，不下派工、不动正式工单——派工仍在 #dispatch-commitments 办理。
+
+const views=[['day','今日总览'],['line','按车间看']];
+const groups=['正常','预先','实时','异常'];
+const hours=[8,10,12,14,16,18,20,22,24];
+
+export default function ScheduleBoard(){
+  const [view,setView]=useState('day');
+  const [lineId,setLine]=useState('EX-01');
+  const [templateId,setTemplateId]=useState('');
+  const [prompt,setPrompt]=useState('');
+  const [phase,setPhase]=useState('idle');
+  const [result,setResult]=useState(null);
+  const [adoption,setAdoption]=useState(null);
+  const [draftId,setDraftId]=useState('');
+  const inputRef=useRef(null);
+  const current=scheduleLines.find(item=>item.id===lineId)||scheduleLines[0];
+  const template=scheduleScenarios.find(item=>item.id===templateId)||null;
+  const totalLoad=scheduleLines.reduce((sum,item)=>sum+item.load,0);
+
+  const pickTemplate=item=>{
+    setTemplateId(item.id);
+    setPrompt(item.prompt);
+    setPhase('idle');
+    setResult(null);
+    setAdoption(null);
+    requestAnimationFrame(()=>inputRef.current?.focus());
+  };
+  const run=()=>{
+    if(!templateId||!prompt.trim()||phase==='thinking')return;
+    setPhase('thinking');
+    setResult(null);
+    setAdoption(null);
+    setTimeout(()=>{
+      const found=scheduleScenarios.find(item=>item.id===templateId);
+      setResult(found?found.result:null);
+      setPhase('done');
+    },2200);
+  };
+  const adopt=()=>{
+    const stamp=new Date();
+    const id=`SC-DRAFT-${stamp.getFullYear()}${String(stamp.getMonth()+1).padStart(2,'0')}${String(stamp.getDate()).padStart(2,'0')}-01`;
+    setDraftId(id);
+    setAdoption({state:'adopted',time:'刚刚',by:'张工(计划)'});
+  };
+  const returnIt=()=>setAdoption({state:'returned',time:'刚刚',by:'张工(计划)'});
+  const undo=()=>{setAdoption(null);setDraftId('');};
+
+  return <section className="sb" aria-label="排程台">
+    <header className="sb-head">
+      <div>
+        <p className="sb-eyebrow">计划与排程 · 排程台</p>
+        <h2>今天怎么排，先看再让 AI 排</h2>
+        <p className="sb-sub">两班制，白班 08:00–16:00、中班 16:00–24:00，没有夜班。以下是 11 月 18 日的实际安排。</p>
+      </div>
+      <div className="sb-summary">
+        <div><span>三条线今日负荷</span><strong>{totalLoad} 小时</strong></div>
+        <div><span>逾期风险</span><strong className="is-warn">1 单</strong></div>
+        <div><span>等料</span><strong className="is-warn">1 单</strong></div>
+      </div>
+    </header>
+
+    <div className="sb-views" role="tablist" aria-label="排程看法">
+      {views.map(([id,name])=><button type="button" key={id} role="tab" aria-selected={view===id} onClick={()=>setView(id)}>{name}</button>)}
+      <span className="sb-now-hint">现在 14:00 · 竖线是当前时刻</span>
+    </div>
+
+    {view==='day'&&<div className="sb-scroll">
+      <div className="sb-gantt">
+        <div className="sb-hours" aria-hidden="true">{hours.map(hour=><span key={hour}>{hour}:00</span>)}</div>
+        {scheduleLines.map(item=><div className="sb-grow" key={item.id}>
+          <div className="sb-gname"><strong>{item.name}</strong><small>{item.workshop} · {item.crew} · {item.load} 小时</small></div>
+          <div className="sb-gtrack">
+            {item.blocks.map(block=>{
+              const geo=blockGeometry(block);
+              // 块窄于 14%（约 2 小时）时，完整订单号会被截成「XS-2026-0…」，
+              // 改成「026 · 2h」这种短标，完整信息仍在 title 里。
+              const narrow=geo.width<14;
+              const span=`${block.end-block.start}h`;
+              return <div key={block.id} className={`sb-block is-${block.state}`} style={{left:`${geo.left}%`,width:`${geo.width}%`}} title={`${block.order} · ${block.task} · ${block.start}:00–${block.end}:00 · ${block.note}`}>
+                <b>{narrow?`${block.order.replace('XS-2026-','')} · ${span}`:block.order}</b>
+                {!narrow&&<small>{block.start}:00–{block.end}:00</small>}
+              </div>;
+            })}
+            <span className="sb-nowline" aria-hidden="true"/>
+          </div>
+        </div>)}
+      </div>
+      <p className="sb-legend">{Object.entries(stateLabel).map(([key,label])=><span key={key} className={`sb-dot is-${key}`}>{label}</span>)}</p>
+    </div>}
+
+    {view==='line'&&<div className="sb-line-view">
+      <div className="sb-line-pick" role="tablist" aria-label="选择产线">
+        {scheduleLines.map(item=><button type="button" key={item.id} role="tab" aria-selected={lineId===item.id} onClick={()=>setLine(item.id)}>{item.name}</button>)}
+      </div>
+      <div className="sb-line-body">
+        <div className="sb-line-facts">
+          <div><span>车间 / 班组</span><strong>{current.workshop} · {current.crew}</strong></div>
+          <div><span>今日负荷</span><strong>{current.load} 小时 / 两班 16 小时</strong></div>
+          <div><span>可用余量</span><strong>{Math.max(0,16-current.load)} 小时</strong></div>
+        </div>
+        <div className="sb-table-scroll">
+          <table>
+            <thead><tr><th>时间</th><th>订单</th><th>任务</th><th>状态</th><th>说明</th></tr></thead>
+            <tbody>{current.blocks.map(block=><tr key={block.id}>
+              <td>{block.start}:00–{block.end}:00</td>
+              <td>{block.order}</td>
+              <td>{block.task}</td>
+              <td><span className={`sb-tag is-${block.state}`}>{stateLabel[block.state]}</span></td>
+              <td>{block.note}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <p className="sb-hint">这里只显示安排，改安排要点下面的场景让 AI 排；AI 排完由你采纳，采纳也只是写草案。</p>
+      </div>
+    </div>}
+
+    <section className="sb-scenarios" aria-label="排程场景模板">
+      <div className="sb-section-head">
+        <h3>选一个场景，AI 帮你排</h3>
+        <span>共 {scheduleScenarios.length} 张 · 点一张就把提示词填到下面，方括号处你自己补</span>
+      </div>
+      {groups.map(group=>{
+        const list=scheduleScenarios.filter(item=>item.group===group);
+        if(!list.length)return null;
+        return <div className="sb-group" key={group}>
+          <span className={`sb-group-name is-${group}`}>{group} · {list.length} 张</span>
+          <div className="sb-cards">{list.map(item=><button type="button" key={item.id} className={`sb-card${templateId===item.id?' is-on':''}`} aria-pressed={templateId===item.id} onClick={()=>pickTemplate(item)}>
+            <strong>{item.title}</strong>
+            <small>{item.when}</small>
+            <em>{item.id}</em>
+          </button>)}</div>
+        </div>;
+      })}
+      <p className="sb-hint">「预先」类只出草案、不动正式排程；「异常」类信息不全会先问你一句再排。</p>
+    </section>
+
+    <section className="sb-compose" aria-label="排程要求">
+      <div className="sb-section-head">
+        <h3>排程要求</h3>
+        <span>{template?`当前模板 ${template.id} · ${template.title}`:'先在上面选一张，或自己写'}</span>
+      </div>
+      <label htmlFor="schedule-prompt">告诉 AI 这次要排什么（可改）</label>
+      <textarea id="schedule-prompt" ref={inputRef} rows={5} value={prompt} onChange={event=>setPrompt(event.target.value)} placeholder="例如：EX-01 今天停 4 小时，帮我把受影响的任务改到其他线，优先保 XS-2026-018 第二批。"/>
+      <div className="sb-compose-foot">
+        <small>方括号 [ ] 是需要你补的信息；花括号 { } 是自动带出的当前设备。</small>
+        <button type="button" className="sb-run" disabled={!prompt.trim()||phase==='thinking'} onClick={run}>{phase==='thinking'?'正在排…':'执行排程'}</button>
+      </div>
+
+      {phase==='thinking'&&<div className="sb-thinking" role="status">
+        <p><i/><span>正在核对三台线的任务池和剩余窗口…</span></p>
+        <p><i/><span>正在按交期排顺序，检查换模次数…</span></p>
+        <p><i/><span>正在算交期影响和缺口…</span></p>
+      </div>}
+
+      {phase==='done'&&result&&<div className="sb-result" aria-live="polite">
+        <h4>{template?template.title:'排程方案'} · 方案</h4>
+        <p className="sb-headline">{result.headline}</p>
+        <div className="sb-table-scroll">
+          <table>
+            <thead><tr>{(template?.columns||['对象','时间 / 项目','安排','说明']).map((name,index)=><th key={name+index}>{name}</th>)}</tr></thead>
+            <tbody>{result.rows.map((row,index)=><tr key={`${row[0]}-${index}`}>{(template?.columns||[0,1,2,3]).map((_,cellIndex)=><td key={cellIndex}>{row[cellIndex]??'—'}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+        <p className="sb-impact"><strong>影响面：</strong>{result.impact}</p>
+        <p className="sb-based">{result.based}</p>
+        {!adoption&&<div className="sb-actions">
+          <button type="button" className="sb-adopt" onClick={adopt}>采纳为排程草案</button>
+          <button type="button" onClick={()=>{setPhase('idle');setResult(null);inputRef.current?.focus();}}>换个目标重排</button>
+          <button type="button" onClick={returnIt}>退回（说明原因）</button>
+        </div>}
+        {adoption&&adoption.state==='adopted'&&<div className="sb-adoption is-adopted" role="status">
+          <strong>已采纳 · {adoption.by} · {adoption.time}</strong>
+          <p>已写入排程草案 {draftId}，没有下派工、没有改动正式工单。派工仍到「派工交接」办理；需要通知车间的话，用协同对话发一次。</p>
+          <button type="button" onClick={undo}>撤销采纳</button>
+        </div>}
+        {adoption&&adoption.state==='returned'&&<div className="sb-adoption is-returned" role="status">
+          <strong>已退回 · {adoption.by} · {adoption.time}</strong>
+          <p>方案没有写入任何记录。可以在上面改提示词，补上缺的条件再排一次。</p>
+          <button type="button" onClick={undo}>重新考虑</button>
+        </div>}
+      </div>}
+    </section>
+  </section>;
+}

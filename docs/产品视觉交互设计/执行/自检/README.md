@@ -23,6 +23,7 @@
 | `narrow-chat-audit.mjs` | 390 窄屏协同对话：面板铺满、消息区宽度、侧栏抽屉开合、选群自动收起 | 9 项 | 9373 |
 | `chat-side-audit.mjs` | 协同对话侧栏：双列、图标功能列、身份切换、演示数据重置、@ 候选悬浮、字号层级、无绿色��� | 23 项 | 9344 |
 | `handoff-audit.mjs` | **三向交接**：@ 姓名即识别、跨群定向落到责任岗协作群、换登录人后提醒仍在、原话题回执、发起方看到回执、无关角色看不到；H3b/H10b/H10c 直接读 `.data/chat.sqlite` 证明真落盘 | 19 项 | 9371 |
+| `sched-audit.mjs` | **排程台**（#planning）：两视角数据一致、11 个任务块按时间比例落位、8 张场景模板、提示词回填与可手改、执行分阶段、结果四件套（结论/表/影响面/依据）、采纳号与「不下派工」、撤销与退回、390 不溢出且甘特容器内滚动 | 31 项 | 9388 |
 | `chat-staged-audit.mjs` | 助理分阶段应答：M1 承接→调研指示→结果 / 反问→随答→产出 | 7 项 | 9357 |
 | `cdp-groups-check.mjs` | 顶部导航分组：两卡独立、A/B 高亮对齐、视图切换联动、跨段跳转、窄屏 | 17 项 | 9334 |
 | `ai-order-probe.mjs` | 版式探针：逐个页面测 AI 核对块与 h1 的先后顺序（只输出，不判定） | 19 路由 | 9383 |
@@ -77,6 +78,9 @@ node login-audit.mjs
 
 # 改协同对话后
 node chat-side-audit.mjs && node chat-staged-audit.mjs && node narrow-chat-audit.mjs && node dirA-audit.mjs && node handoff-audit.mjs
+
+# 改排程台（#planning）后
+node sched-audit.mjs && ROUTE=planning node full-audit.mjs
 
 # 改配色/主题/文案后（全量体检，10 分钟）
 node full-audit.mjs && WIDTH=390 HEIGHT=844 PORT=9409 node full-audit.mjs
