@@ -1,12 +1,12 @@
 import React,{useState,useRef} from 'react';
-import {scheduleLines,scheduleScenarios,SHIFT,stateLabel,blockGeometry} from './scheduleScenarios';
+import {scheduleLines,scheduleScenarios,scheduleCrews,crewLoad,crewState,SHIFT,stateLabel,blockGeometry} from './scheduleScenarios';
 import './scheduleBoard.css';
 
 // 排程台：先看今天的实际安排（总览 / 按车间两种看法），
 // 再选一张场景模板，AI 把提示词填好（方括号处自己补），执行后给方案，人点采纳才写草案。
 // 边界：采纳只写「排程草案」，不下派工、不动正式工单——派工仍在 #dispatch-commitments 办理。
 
-const views=[['day','今日总览'],['line','按车间看']];
+const views=[['day','今日总览'],['line','按车间看'],['crew','按班组师傅']];
 const groups=['正常','预先','实时','异常'];
 const hours=[8,10,12,14,16,18,20,22,24];
 
@@ -34,16 +34,20 @@ function MiniGantt({resources,data}){
 export default function ScheduleBoard(){
   const [view,setView]=useState('day');
   const [lineId,setLine]=useState('EX-01');
+  const [crewId,setCrew]=useState('day-a');
   const [templateId,setTemplateId]=useState('');
   const [prompt,setPrompt]=useState('');
   const [phase,setPhase]=useState('idle');
   const [result,setResult]=useState(null);
   const [adoption,setAdoption]=useState(null);
   const [draftId,setDraftId]=useState('');
+  const [notified,setNotified]=useState(false);
   const inputRef=useRef(null);
   const current=scheduleLines.find(item=>item.id===lineId)||scheduleLines[0];
   const template=scheduleScenarios.find(item=>item.id===templateId)||null;
   const totalLoad=scheduleLines.reduce((sum,item)=>sum+item.load,0);
+  const crew=scheduleCrews.find(item=>item.id===crewId)||scheduleCrews[0];
+  const crewHours=crew.members.reduce((sum,member)=>sum+crewLoad(member),0);
 
   const pickTemplate=item=>{
     setTemplateId(item.id);
@@ -51,6 +55,7 @@ export default function ScheduleBoard(){
     setPhase('idle');
     setResult(null);
     setAdoption(null);
+    setNotified(false);
     requestAnimationFrame(()=>inputRef.current?.focus());
   };
   const run=()=>{
@@ -71,7 +76,19 @@ export default function ScheduleBoard(){
     setAdoption({state:'adopted',time:'刚刚',by:'张工(计划)'});
   };
   const returnIt=()=>setAdoption({state:'returned',time:'刚刚',by:'张工(计划)'});
-  const undo=()=>{setAdoption(null);setDraftId('');};
+  const undo=()=>{setAdoption(null);setDraftId('');setNotified(false);};
+  // 采纳后才通报：执行过程的探索不发群，避免刷屏；通报同时定向交接给班组长（复用三向交接）。
+  const notify=()=>{
+    if(!result)return;
+    window.dispatchEvent(new CustomEvent('mes-chat-schedule',{detail:{
+      group:'production',
+      title:template?template.title:'排程方案',
+      summary:result.headline,
+      draftId,
+      toRole:'ROLE-08'
+    }}));
+    setNotified(true);
+  };
 
   return <section className="sb" aria-label="排程台">
     <header className="sb-head">
@@ -102,10 +119,10 @@ export default function ScheduleBoard(){
               const geo=blockGeometry(block);
               // 块窄于 14%（约 2 小时）时，完整订单号会被截成「XS-2026-0…」，
               // 改成「026 · 2h」这种短标，完整信息仍在 title 里。
-              const narrow=geo.width<14;
+              const narrow=geo.width<18;
               const span=`${block.end-block.start}h`;
               return <div key={block.id} className={`sb-block is-${block.state}`} style={{left:`${geo.left}%`,width:`${geo.width}%`}} title={`${block.order} · ${block.task} · ${block.start}:00–${block.end}:00 · ${block.note}`}>
-                <b>{narrow?`${block.order.replace('XS-2026-','')} · ${span}`:block.order}</b>
+                <b>{narrow?block.order.replace('XS-2026-',''):block.order}</b>
                 {!narrow&&<small>{block.start}:00–{block.end}:00</small>}
               </div>;
             })}
@@ -140,6 +157,49 @@ export default function ScheduleBoard(){
         </div>
         <p className="sb-hint">这里只显示安排，改安排要点下面的场景让 AI 排；AI 排完由你采纳，采纳也只是写草案。</p>
       </div>
+    </div>}
+
+    {view==='crew'&&<div className="sb-crew-view">
+      <div className="sb-line-pick" role="tablist" aria-label="选择班组">
+        {scheduleCrews.map(item=><button type="button" key={item.id} role="tab" aria-selected={crewId===item.id} onClick={()=>setCrew(item.id)}>{item.name}</button>)}
+      </div>
+      <p className="sb-crew-window">当班窗口 {crew.window} · 每人可用 {crew.capability} 小时 · 当班合计 {crewHours} 小时</p>
+      <div className="sb-crew-list">
+        {crew.members.map(member=>{
+          const state=crewState(member,crew.capability);
+          return <div className="sb-crew-row" key={member.id}>
+            <div className="sb-crew-name"><strong>{member.name}</strong><small>{member.role}</small></div>
+            <div className="sb-crew-track">
+              {member.tasks.map((task,index)=>{
+                const geo=blockGeometry({start:task.s,end:task.e});
+                const narrow=geo.width<18;
+                return <div key={`${member.id}-${index}`} className={`sb-block is-${task.k||'planned'}`} style={{left:`${geo.left}%`,width:`${geo.width}%`}} title={`${task.r} · ${task.o} · ${task.s}:00–${task.e}:00`}>
+                  <b>{narrow?`${task.o} · ${task.e-task.s}h`:task.o}</b>
+                  {!narrow&&<small>{task.s}:00–{task.e}:00 · {task.r}</small>}
+                </div>;
+              })}
+              <span className="sb-nowline" aria-hidden="true"/>
+            </div>
+            <div className={`sb-crew-load is-${state.tone}`}>
+              <strong>{state.load} / {crew.capability} 小时</strong>
+              <small>{state.label}</small>
+            </div>
+          </div>;
+        })}
+      </div>
+      <div className="sb-skill">
+        <p className="sb-chart-title"><strong>技能矩阵</strong><span>谁能开哪台机；「需带教」等于不能独立顶岗</span></p>
+        <div className="sb-table-scroll">
+          <table>
+            <thead><tr><th>人员</th>{['EX-01','EX-02','EX-03'].map(id=><th key={id}>{id}</th>)}</tr></thead>
+            <tbody>{crew.members.map(member=><tr key={member.id}>
+              <td>{member.name} · {member.role}</td>
+              {['EX-01','EX-02','EX-03'].map(id=><td key={id}><span className={`sb-skill-tag is-${member.skills[id]==='会'?'yes':member.skills[id]==='需带教'?'assist':'no'}`}>{member.skills[id]}</span></td>)}
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+      <p className="sb-crew-hint"><strong>顶岗提示：</strong>{crew.hint}</p>
     </div>}
 
     <section className="sb-scenarios" aria-label="排程场景模板">
@@ -222,8 +282,13 @@ export default function ScheduleBoard(){
         </div>}
         {adoption&&adoption.state==='adopted'&&<div className="sb-adoption is-adopted" role="status">
           <strong>已采纳 · {adoption.by} · {adoption.time}</strong>
-          <p>已写入排程草案 {draftId}，没有下派工、没有改动正式工单。派工仍到「派工交接」办理；需要通知车间的话，用协同对话发一次。</p>
-          <button type="button" onClick={undo}>撤销采纳</button>
+          <p>已写入排程草案 {draftId}，没有下派工、没有改动正式工单。派工仍到「派工交接」办理。</p>
+          <div className="sb-adoption-actions">
+            {!notified
+              ? <button type="button" className="sb-notify" onClick={notify}>通报到生产协作群</button>
+              : <span className="sb-notified">已通报 · 班组岗会收到「@ 你的交接」提醒</span>}
+            <button type="button" onClick={undo}>撤销采纳</button>
+          </div>
         </div>}
         {adoption&&adoption.state==='returned'&&<div className="sb-adoption is-returned" role="status">
           <strong>已退回 · {adoption.by} · {adoption.time}</strong>

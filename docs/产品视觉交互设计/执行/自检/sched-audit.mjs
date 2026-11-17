@@ -57,6 +57,21 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   const line3 = await ev(`(()=>({head:document.querySelector('.sb-line-pick button[aria-selected=true]')?.textContent||'',rows:document.querySelectorAll('.sb-line-view tbody tr').length,waiting:[...document.querySelectorAll('.sb-line-view td')].some(td=>td.textContent.includes('等料'))}))()`);
   check('S10 切到 3# 线数据跟着变（含等料）', line3.head.includes('EX-03') && line3.waiting, `${line3.head} rows=${line3.rows}`);
 
+  // ── 3.5 按班组师傅（Q39）──
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-views button')].find(x=>x.textContent.includes('班组'));if(b)b.click();return !!b})()`);
+  await sleep(450);
+  const crewA = await ev(`(()=>({rows:document.querySelectorAll('.sb-crew-row').length,loads:[...document.querySelectorAll('.sb-crew-load strong')].map(x=>x.textContent),states:[...document.querySelectorAll('.sb-crew-load small')].map(x=>x.textContent),skills:document.querySelectorAll('.sb-skill-tag').length,hint:document.querySelector('.sb-crew-hint')?.textContent||'',win:document.querySelector('.sb-crew-window')?.textContent||''}))()`);
+  check('S10a 按班组视角列出 3 名在岗人员', crewA.rows === 3, `rows=${crewA.rows}`);
+  check('S10b 每人显示「已排 / 当班可用」工时', crewA.loads.length === 3 && crewA.loads.every(t => t.includes('/ 8 小时')), JSON.stringify(crewA.loads));
+  check('S10c 负荷状态分档（正常 / 满负荷 / 有余量）', crewA.states.every(t => ['正常','满负荷','有余量','超载'].includes(t)), JSON.stringify(crewA.states));
+  check('S10d 技能矩阵 3 人 × 3 台机 = 9 格', crewA.skills === 9, `cells=${crewA.skills}`);
+  check('S10e 给出顶岗提示（谁请假谁顶不了）', crewA.hint.includes('顶岗提示') && crewA.hint.includes('请假'), crewA.hint.slice(0, 26));
+  check('S10f 标明当班窗口与每人可用工时', crewA.win.includes('08:00–16:00') && crewA.win.includes('8 小时'), crewA.win);
+  await ev(`(()=>{const b=[...document.querySelectorAll('.sb-line-pick button')].find(x=>x.textContent.includes('乙班'));if(b)b.click();return !!b})()`);
+  await sleep(420);
+  const crewB = await ev(`(()=>({win:document.querySelector('.sb-crew-window')?.textContent||'',loads:[...document.querySelectorAll('.sb-crew-load strong')].map(x=>x.textContent)}))()`);
+  check('S10g 切班组后窗口与负荷一起变', crewB.win.includes('16:00–24:00') && JSON.stringify(crewB.loads) !== JSON.stringify(crewA.loads), `${crewB.win.slice(0, 22)} ${JSON.stringify(crewB.loads)}`);
+
   // ── 4. 模板与提示词 ──
   const cards = await ev(`(()=>({n:document.querySelectorAll('.sb-card').length,titles:[...document.querySelectorAll('.sb-card strong')].map(x=>x.textContent)}))()`);
   check('S11 8 张场景模板', cards.n === 8, cards.titles.join('、'));
@@ -121,6 +136,23 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
     if (!ok) { badTemplates++; templateDetail.push(`${titles[i]}(指标${shape.metrics}/图${shape.charts}/块${JSON.stringify(shape.blocks)}/列${shape.cols}行${shape.rows}/对齐${shape.aligned}/责任岗${shape.owner})`); }
   }
   check('S31 8 张模板都出指标 + 双甘特 + 对齐明细 + 责任岗', badTemplates === 0, badTemplates ? templateDetail.join(' ') : `8 张全通过`);
+
+  // ── 6.6 采纳后通报到协作群（Q39）：通报带草案号，并定向交接给班组长 ──
+  await ev(`(()=>{const c=[...document.querySelectorAll('.sb-card')].find(x=>x.textContent.includes('设备故障'));if(c)c.click();return !!c})()`);
+  await sleep(300);
+  await ev(`document.querySelector('.sb-run')?.click()`);
+  await sleep(2600);
+  await ev(`document.querySelector('.sb-adopt')?.click()`);
+  await sleep(450);
+  check('S31a 采纳后出现「通报到生产协作群」', await ev(`!!document.querySelector('.sb-notify')`), '');
+  await ev(`document.querySelector('.sb-notify')?.click()`);
+  await sleep(1000);
+  const chat = await ev(`(()=>({panel:!!document.querySelector('.mes-chat-panel'),head:document.querySelector('.mes-chat-head strong')?.textContent||'',text:[...document.querySelectorAll('.mes-chat-bubble p')].map(p=>p.textContent).join(' '),notified:document.querySelector('.sb-notified')?.textContent||''}))()`);
+  check('S31b 通报打开生产协作群且带草案号', chat.panel && chat.head.includes('生产协作群') && chat.text.includes('排程通报') && chat.text.includes('SC-DRAFT-'), chat.head);
+  check('S31c 通报同时定向给班组长并留回执入口', chat.text.includes('已定向给') && chat.text.includes('回执'), '');
+  check('S31d 采纳区显示已通报', chat.notified.includes('已通报'), chat.notified.slice(0, 22));
+  await ev(`(()=>{const b=[...document.querySelectorAll('.mes-chat-head button')].pop();if(b)b.click();return !!b})()`);
+  await sleep(400);
 
   // ── 7. 窄屏 ──
   // 窄屏测甘特前先切回今日总览：前面停在「按车间」时甘特不在 DOM 里。

@@ -359,3 +359,49 @@ export const blockGeometry = block => ({
   left: ((block.start - SHIFT.start) / (SHIFT.end - SHIFT.start)) * 100,
   width: ((block.end - block.start) / (SHIFT.end - SHIFT.start)) * 100
 });
+
+// ── 人员视角（Q39）：同一个任务池，换成「谁在做」的看法 ──
+// 两班制：甲班白班 08:00–16:00，乙班中班 16:00–24:00；cap 是当班可用工时，满 8 小时。
+// skills 用三档：会 / 需带教 / 不会——只写「会不会」看不出顶岗缺口，所以必须带「需带教」。
+export const scheduleCrews = [
+  {
+    id:'day-a',
+    name:'甲班 · 白班',
+    window:'08:00–16:00',
+    capability:8,
+    hint:'若吴涛临时请假，EX-02 当天只有周敏会开，但他已排 EX-01；需要从乙班借调或把 031 顺延。',
+    members:[
+      {id:'p1',name:'周敏',role:'班组长',skills:{'EX-01':'会','EX-02':'会','EX-03':'需带教'},
+       tasks:[{s:8,e:12,o:'018',r:'EX-01'},{s:13,e:15,o:'026',r:'EX-01'}]},
+      {id:'p2',name:'吴涛',role:'操作工',skills:{'EX-01':'会','EX-02':'会','EX-03':'不会'},
+       tasks:[{s:8,e:14,o:'031',r:'EX-02'}]},
+      {id:'p3',name:'李海',role:'操作工',skills:{'EX-01':'需带教','EX-02':'不会','EX-03':'会'},
+       tasks:[{s:8,e:12,o:'保养配合',r:'EX-03',k:'blocked'}]}
+    ]
+  },
+  {
+    id:'mid-b',
+    name:'乙班 · 中班',
+    window:'16:00–24:00',
+    capability:8,
+    hint:'马涛满负荷 8 小时，没有余量；如果中班要点检或试模，必须从刘杰的 3 小时空闲里挤。',
+    members:[
+      {id:'p4',name:'马涛',role:'班组长',skills:{'EX-01':'会','EX-02':'会','EX-03':'会'},
+       tasks:[{s:16,e:18,o:'027',r:'EX-01'},{s:18,e:22,o:'028',r:'EX-01'},{s:22,e:24,o:'034',r:'EX-02'}]},
+      {id:'p5',name:'王强',role:'操作工',skills:{'EX-01':'会','EX-02':'不会','EX-03':'会'},
+       tasks:[{s:16,e:20,o:'033',r:'EX-02'},{s:20,e:24,o:'036',r:'EX-03'}]},
+      {id:'p6',name:'刘杰',role:'操作工',skills:{'EX-01':'不会','EX-02':'会','EX-03':'会'},
+       tasks:[{s:17,e:22,o:'035',r:'EX-03'}]}
+    ]
+  }
+];
+
+// 人员负荷：任务时长合计 / 当班可用工时。
+export const crewLoad = member => member.tasks.reduce((sum, task) => sum + (task.e - task.s), 0);
+export const crewState = (member, capability) => {
+  const load = crewLoad(member);
+  if (load > capability) return {tone:'over', label:'超载', load};
+  if (load >= capability) return {tone:'full', label:'满负荷', load};
+  if (load >= capability * 0.6) return {tone:'ok', label:'正常', load};
+  return {tone:'idle', label:'有余量', load};
+};
