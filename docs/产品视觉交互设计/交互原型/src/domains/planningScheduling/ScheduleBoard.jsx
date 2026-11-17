@@ -256,13 +256,14 @@ export default function ScheduleBoard(){
 
         {result.chart&&<div className="sb-chart" aria-label="调整前后对比">
           <div className="sb-chart-block">
-            <p className="sb-chart-title"><strong>调整前</strong><span>今天现有安排</span></p>
+            <p className="sb-chart-title"><strong>{result.chart.beforeLabel||'调整前'}</strong><span>{result.chart.beforeHint||'今天现有安排'}</span></p>
             <MiniGantt resources={result.chart.resources} data={result.chart.before}/>
           </div>
           <div className="sb-chart-block">
-            <p className="sb-chart-title"><strong>调整后</strong><span>AI 排的方案</span></p>
+            <p className="sb-chart-title"><strong>{result.chart.afterLabel||'调整后'}</strong><span>{result.chart.afterHint||'AI 排的方案'}</span></p>
             <MiniGantt resources={result.chart.resources} data={result.chart.after}/>
           </div>
+          {result.chart.caption&&<p className="sb-chart-caption">{result.chart.caption}</p>}
           <p className="sb-chart-legend"><span className="sb-dot is-changed">本次调整</span><span className="sb-dot is-blocked">停机 / 点检</span><span className="sb-dot is-late">逾期</span><span className="sb-dot is-waiting">等料</span></p>
         </div>}
 
