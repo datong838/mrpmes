@@ -1,5 +1,5 @@
 import{directLocalDigest as digest}from'./subcontractDirectCreditLedger.js';
-// Fixed LOCAL recipe from checker与原键reader语义闭包.json. These pure
+// Fixed LOCAL recipe from checker与原请求号reader语义闭包.json. These pure
 // formatters issue nothing and do not establish source truth or authority.
 const copy=x=>structuredClone(x);
 export function auxReturnPreflightMaterial(input){

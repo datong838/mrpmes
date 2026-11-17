@@ -12,10 +12,10 @@ export default function PayrollReportDefinitionTaskGuide({view}) {
  const candidates=readable?view.candidates:[],unknown=readable&&view.attempts.some(a=>a.status==='unknown');
  const dataset=candidates.some(c=>c.kind==='dataset'),template=candidates.some(c=>c.kind==='template');
  return <section aria-label="工资核对完整任务路线"><h3>这件事怎样办成</h3><p>最终目标是按获权范围取得可核对的工资结果与合规出具材料。本页先办理本地定义候选，后继步骤仍需各自真实结果。</p>
-  <p role="status">{!readable?'当前不读取本会话候选进度。':unknown?'当前保存结果未知：先在保存记录按原键查询。':template?'本会话已保存模板候选；正式登记及后继尚未完成。':dataset?'本会话已保存数据集候选，下一步核对模板材料。':'本会话尚未保存候选，从完整声明核对开始。'}</p>
+  <p role="status">{!readable?'当前不读取本会话候选进度。':unknown?'当前保存结果未知：先在保存记录按原请求号查询。':template?'本会话已保存模板候选；正式登记及后继尚未完成。':dataset?'本会话已保存数据集候选，下一步核对模板材料。':'本会话尚未保存候选，从完整声明核对开始。'}</p>
   <div className="definition-controls" aria-label="查看路线步骤">{stages.map(([name],i)=><button key={name} aria-pressed={step===i} onClick={()=>setStep(i)}>{i+1}. {name}</button>)}</div>
   <div aria-label="所选步骤说明"><h4>{stages[step][0]}</h4><p>责任：{stages[step][1]}</p><p>{stages[step][2]}</p>{step>0&&<p>本页没有该步骤的正式办理入口。请先核对缺项，再交接给对应获权职责；查看路线不会产生批准、发布或业务结果。</p>}</div>
   <details><summary>缺材料时交给谁</summary><ul><li>缺工资原行或历史责任父：交薪资核对岗核原行与归属，欠源保持未知，不填零。</li><li>缺原付款分配：交薪资与资金核对岗核原分配，不能据当前余额补历史已付。</li><li>缺查询、Schema或草稿类型登记：交公共平台维护岗提供实际原件，不能将旧工资列表改名替用。</li></ul></details>
-  <details><summary>跨端与返回原任务</summary><p>桌面、Web、移动、触摸、管理端和设备同步须分别核准确渠道及当前权限。移动或触摸不默认获得完整工资、发布或银行权限；管理端仅获权聚合，不能把可见子集当企业总额。</p><p>接力保原对象、范围、版本、截止与未完责任；接收方重新核读权。结果未知保原键只查原结果，返回时保未提交输入。当前尚未验证跨端接力，不能以缩窄窗口代替。</p></details>
+  <details><summary>跨端与返回原任务</summary><p>桌面、Web、移动、触摸、管理端和设备同步须分别核准确渠道及当前权限。移动或触摸不默认获得完整工资、发布或银行权限；管理端仅获权聚合，不能把可见子集当企业总额。</p><p>接力保原对象、范围、版本、截止与未完责任；接收方重新核读权。结果未知保原请求号只查原结果，返回时保未提交输入。当前尚未验证跨端接力，不能以缩窄窗口代替。</p></details>
  </section>;
 }

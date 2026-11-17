@@ -13,7 +13,7 @@ export default function BankAccountDemo({onBack}){
  const [preview,setPreview]=useState(false);
  const current=accounts.find(item=>item.id===selected)||accounts[0];
  return <main className="rv bank-account-demo">
-  <header className="rv-top"><div><p className="rv-kicker">财务工作台 / 账户资料</p><h1>银行账户与收付用途</h1><p>核对账户用途、开户行与授权口径；账号始终遮蔽，完整账号不在页面展示。</p></div><button type="button" className="rv-back" onClick={()=>onBack?onBack():(window.location.hash='#finance-task-route')}>返回财务工作台</button></header>
+  <header className="rv-top"><div><p className="rv-kicker">财务工作台 / 账户资料</p><h1>银行账户与收付用途</h1><p>核对账户用途、开户行和授权范围；账号始终遮蔽，完整账号不在页面展示。</p></div><button type="button" className="rv-back" onClick={()=>onBack?onBack():(window.location.hash='#finance-task-route')}>返回财务工作台</button></header>
 
   <div className="rv-stats">
    <div className="rv-stat"><span>本期待办</span><strong>3 个账户</strong><small>基本户 1 · 一般户 1 · 外币户 1</small></div>
@@ -43,7 +43,7 @@ export default function BankAccountDemo({onBack}){
      <div><dt>账号</dt><dd>{current.masked}（已遮蔽）</dd></div>
      <div><dt>账户用途</dt><dd>{current.purpose}</dd></div>
      <div><dt>本期余额</dt><dd>{current.amount}</dd></div>
-     <div><dt>授权口径</dt><dd>{current.limit}</dd></div>
+     <div><dt>授权范围</dt><dd>{current.limit}</dd></div>
      <div><dt>账户管理员</dt><dd>{current.manager}</dd></div>
      <div><dt>最近核对</dt><dd>{current.checked}</dd></div>
      <div><dt>当前期间</dt><dd>{current.period}</dd></div>
@@ -51,8 +51,8 @@ export default function BankAccountDemo({onBack}){
      <div><dt>本期事项</dt><dd>{current.pending}</dd></div>
     </dl>
     <div className="rv-exception">
-     <article className={current.tone==='wait'?'':'ok'}><strong>当前状态与责任</strong>{current.status==='使用中'?'本期该账户可直接承接用途相符的收付款单据；单笔超过授权口径时仍须资金主管复核。':'本期该账户仍为待重新核对，开户资料变更未确认前不启用新的付款用途，已在途款项仍按原受准记录处理。'}</article>
-     <article className="warn"><strong>账号遮蔽口径</strong>本页只显示账户别名与尾四位，完整账号不随页面下发；尾号不可读时也不推断账户不存在。</article>
+     <article className={current.tone==='wait'?'':'ok'}><strong>当前状态与责任</strong>{current.status==='使用中'?'本期该账户可直接承接用途相符的收付款单据；单笔超过授权范围时仍须资金主管复核。':'本期该账户仍为待重新核对，开户资料变更未确认前不启用新的付款用途，已在途款项仍按原受准记录处理。'}</article>
+     <article className="warn"><strong>账号遮蔽规则</strong>本页只显示账户别名与尾四位，完整账号不随页面下发；尾号不可读时也不推断账户不存在。</article>
     </div>
     <div className="rv-form">
      <label className="rv-field">本次核对说明

@@ -68,7 +68,7 @@ export function quoteDraftBodyErrors(body,s){
  }
  return errors;
 }
-function saveIssue(s,o){if(!o)return '原拥有者已结束，归档不能恢复。';if(!fresh(s,o))return '此准备帧已由后继替代。';if(!readable(o)||!o.author)return '当前读取或报价编制权限不足。';if(o.pending)return '原保存投递未知，只能沿原键读取，不换键重做。';if(!prepared(o)||!o.confirmed)return '按当前正文、原件与权限重新查阅并确认。';const b=parsed(o);if(b.error)return b.error;const errors=quoteDraftBodyErrors(b.body,s);if(errors.length)return errors[0];if(o.head&&(b.body.customerId!==o.head.body.customerId||b.body.legalEntityId!==o.head.body.legalEntityId))return '修订不能替换原客户或法律主体。';if(o.head&&BigInt(o.head.version)>=MAX)return '草稿版本已到BIGINT上界。';return '';}
+function saveIssue(s,o){if(!o)return '原拥有者已结束，归档不能恢复。';if(!fresh(s,o))return '此准备帧已由后继替代。';if(!readable(o)||!o.author)return '当前读取或报价编制权限不足。';if(o.pending)return '原保存投递未知，只能沿原请求号读取，不换键重做。';if(!prepared(o)||!o.confirmed)return '按当前正文、原件与权限重新查阅并确认。';const b=parsed(o);if(b.error)return b.error;const errors=quoteDraftBodyErrors(b.body,s);if(errors.length)return errors[0];if(o.head&&(b.body.customerId!==o.head.body.customerId||b.body.legalEntityId!==o.head.body.legalEntityId))return '修订不能替换原客户或法律主体。';if(o.head&&BigInt(o.head.version)>=MAX)return '草稿版本已到BIGINT上界。';return '';}
 export function markQuoteSourcesRead(s){const o=own(s);if(!o)return {error:'原拥有者已结束。'};const c=contexts.get(o.context);if(!fresh(s,o)||!readable(o)||c.state!=='current'||o.pending||o.inflight)return state(o,'先核今天完整原件、当前帧与原办理结果。');o.prep++;o.read={rev:o.rev,authority:o.authority,source:observation(c)};o.confirmed=false;return state(o);}
 export function confirmQuoteDraft(s,value){const o=own(s);if(!o)return {error:'原拥有者已结束。'};if(!fresh(s,o))return state(o,'确认帧已过期。');if(value===false){o.prep++;o.confirmed=false;return state(o);}if(value!==true||!prepared(o)||!o.author||o.inflight||o.pending)return state(o,'先按今天完整来源查阅，再由本事项作者确认。');o.prep++;o.confirmed=true;return state(o);}
 export async function submitQuoteDraft(s){
@@ -86,10 +86,10 @@ export async function submitQuoteDraft(s){
   const record=freeze({key,identity:{unit:idn.unit,av:idn.av,command:idn.command},nativeRequest,nativeResponse,pureBusiness,currentLogical,head,priorHead,sourceOriginals:clone(c.source),localCodec:{code:QUOTE_LOCAL_CODEC,requestDigest,formalConformance:false,meaning:'新完整业务内容解释摘要，不是已注册报价codec/五角色签发'},qualification:{published:false,approved:false,customerAccepted:false,orderCreated:false,formal137:false}});
   o.head=head;o.records.set(key,record);invalidate(o);
   if(o.input.delivery==='unknown')o.pending=freeze({key,identity:clone(record.identity),requestDigest});else{o.observed=head;o.received.add(key);}
-  return state(o,'',o.pending?'本地草稿已保存一次，投递未知；保原身份与原键核结果。':'收到报价草稿第'+version+'版；下一步由独立审价与发布负责。');
+  return state(o,'',o.pending?'本地草稿已保存一次，投递未知；保原身份与原请求号核结果。':'收到报价草稿第'+version+'版；下一步由独立审价与发布负责。');
  }finally{o.inflight=false;}
 }
-export function readQuoteOriginal(s,locator){const o=own(s);if(!readable(o))return o?state(o,'今天不可读原结果，保原定位。'):{error:'原拥有者已结束。'};if(!fresh(s,o)||!o.pending||!locator||!eq(locator,o.pending))return state(o,'只能使用本事项当前待核原身份与原键。');const r=o.records.get(o.pending.key);if(!r||r.localCodec.requestDigest!==o.pending.requestDigest)return state(o,'原回执尚未取得，继续保未知。');o.received.add(o.pending.key);o.pending=null;o.observed=o.head;invalidate(o);return state(o,'','已读原结果，没有重新保存或推进版本。');}
+export function readQuoteOriginal(s,locator){const o=own(s);if(!readable(o))return o?state(o,'今天不可读原结果，保原定位。'):{error:'原拥有者已结束。'};if(!fresh(s,o)||!o.pending||!locator||!eq(locator,o.pending))return state(o,'只能使用本事项当前待核原身份与原请求号。');const r=o.records.get(o.pending.key);if(!r||r.localCodec.requestDigest!==o.pending.requestDigest)return state(o,'原回执尚未取得，继续保未知。');o.received.add(o.pending.key);o.pending=null;o.observed=o.head;invalidate(o);return state(o,'','已读原结果，没有重新保存或推进版本。');}
 export function readQuoteFixed(s,key){const o=own(s);return readable(o)&&o.received.has(key)?freeze(clone(o.records.get(key))):null;}
 export function inspectQuoteDraft(s){
  const o=own(s);if(!o)return freeze({state:'owner_ended',input:null,records:[],reason:'归档/clone不能恢复原作者。'});

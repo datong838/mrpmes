@@ -53,7 +53,7 @@ export function productionInputReducer(s,a){
  if(a.type==='CURRENT'){if(s.pending&&Object.keys(a.value).some(k=>!['canRead','canFreeze'].includes(k)))return {...s,error:'原冻结结果未知，只能核对原回执，不能换条件另做。'};return {...s,...a.value,epoch:(BigInt(s.epoch)+1n).toString(),ack:false,error:''};}
  if(a.type==='READ'){if(s.pending)return {...s,error:'请先核清原冻结结果。'};return {...s,read:{frame:productionInputFrame(a.intake,s,a.ledger,a.issueLedger,a.executionLedger,a.lifecycleLedger),body:collectProductionInputs(a.intake,s,a.ledger,a.issueLedger,a.executionLedger,a.lifecycleLedger)},ack:false,error:''};}
  if(a.type==='FREEZE'){
-  if(s.pending)return {...s,error:'原冻结结果未知，请按原键查询。'};
+  if(s.pending)return {...s,error:'原冻结结果未知，请按原请求号查询。'};
   if(!s.canRead||!s.canFreeze)return {...s,error:'当前无权冻结本单排程输入。'};
   if(!s.ack)return {...s,error:'请确认本次仅冻结输入，不生成排程安排或资源材料承诺。'};
   const frame=productionInputFrame(a.intake,s,a.ledger,a.issueLedger,a.executionLedger,a.lifecycleLedger),now=collectProductionInputs(a.intake,s,a.ledger,a.issueLedger,a.executionLedger,a.lifecycleLedger);
@@ -63,6 +63,6 @@ export function productionInputReducer(s,a){
   const seq=s.snapshots.length+1,key=`${a.intake.productionOrderId}-FREEZE-${seq}`,snapshot={id:`${a.intake.productionOrderId}-INPUT-${seq}`,receiptId:`${key}-RECEIPT`,key,frame,inputDigest:a.digest,sources:clone(now),createdAt:s.clock,state:'ready',localOnly:true};
   return {...s,ack:false,error:'',snapshots:[...s.snapshots,snapshot],pending:a.unknown?{key,snapshotId:snapshot.id}:null};
  }
- if(a.type==='QUERY'){if(!s.canRead)return {...s,error:'当前无权读取原冻结回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原冻结仍未取得确定回执，保留原键查询，不重新冻结。'};}
+ if(a.type==='QUERY'){if(!s.canRead)return {...s,error:'当前无权读取原冻结回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原冻结仍未取得确定回执，保留原请求号查询，不重新冻结。'};}
  return s;
 }

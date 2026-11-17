@@ -49,7 +49,7 @@ export function issue(c, a) {
   if (c.id === "missing" && !["create", "revise"].includes(a)) return "当前证据/完整影响来源未齐，不冒正式准入。";
   if (c.id === "changed") return "准备后来源版本已变，回完整准备，保旧事实。";
   if (a === "publish") {
-    if (c.equipment || !c.draft) return "先有可审阅原草稿，不能重复物化。";
+    if (c.equipment || !c.draft) return "先有可审阅原草稿，不能重复转换。";
     if (JSON.stringify(c.draft.content) !== JSON.stringify(definition(c))) return "有未保存定义变化，先保存修订，不沿旧摘要。";
   }
   if (["resource", "commission"].includes(a) && !c.equipment) return "先发布真实设备定义，不把本地编制当正式equipment。";

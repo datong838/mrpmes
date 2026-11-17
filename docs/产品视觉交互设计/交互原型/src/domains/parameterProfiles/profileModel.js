@@ -35,7 +35,7 @@ export const tasks=[
  ['revoked','publish','当前发布权限已撤销','历史审核不代今天执行权限。','inherit'],
  ['expired','publish','本次发布批准窗口已过','保原审核事实，不能拿过去窗口做今天新发布。','inherit'],
  ['wrongBinding','publish','批准绑定另一份稿件','稿件、正文、依赖和目标任一不符都不能借用。','inherit'],
- ['unknown','publish','原发布尝试结果未知','保原键和意图核原回执，不生成新序号或正式对象。','inherit'],
+ ['unknown','publish','原发布尝试结果未知','保原请求号和意图核原回执，不生成新序号或正式对象。','inherit'],
 ].map(([id,action,title,note,policy],i)=>({id,action,title,note,policy,seed:1000+i*100}));
 const clone=x=>JSON.parse(JSON.stringify(x));
 const byteOrder=(a,b)=>{const x=new TextEncoder().encode(a),y=new TextEncoder().encode(b);for(let i=0;i<Math.min(x.length,y.length);i++)if(x[i]!==y[i])return x[i]-y[i];return x.length-y.length;};
@@ -122,7 +122,7 @@ export function policyIssues(c){
 export function preview(c){return{body:c.form.body,scope:{operationType:c.sources.operationType,policy:policyOf(c),base:c.form.body.baseProfileRevisionId},policyIssues:policyIssues(c),formalEffect:c.phase==='publish'?'产生固定清单及全部成员/来源映射；不升级既有路线':'仅追加草稿正文与源行；不产生正式清单或批准'};}
 export function validate(c){
  if(!canRead(c))return '当前没有本任务原件/结果的读取许可；不以写职责代读取授权。';
- if(c.unknown||pendingByCase.has(c.caseInstance))return '原尝试结果未知，请保留原键查原回执；不能再提交新发布。';
+ if(c.unknown||pendingByCase.has(c.caseInstance))return '原尝试结果未知，请保留原请求号查原回执；不能再提交新发布。';
  const originalProblem=originIssues(c);if(originalProblem)return originalProblem;
  if(c.phase==='create'&&createdCases.has(c.caseInstance))return'本独立创建已完成；保当前头并查看原办理记录，不再新建。';
  if(c.phase==='publish'&&publishedRoots.has(scopeKey(c)))return'原草稿已完成永久转换；查看原回执，不能清历史或换键重生。';
@@ -214,11 +214,11 @@ function reduceProfile(s,a){
  if(a.type==='ack'){c.ack=!!a.value;return put();}
  if(a.type==='close')return{...s,panel:null};
  if(a.type==='queryOriginal'){
-  if(!canRead(c)){c.error='今天没有原结果读取许可，保原键待有权岗位核对。';return{...put(),panel:null};}
+  if(!canRead(c)){c.error='今天没有原结果读取许可，保原请求号待有权岗位核对。';return{...put(),panel:null};}
   if(!c.unknown){c.notice='只查本任务已保存原历史，不重新执行。';return put();}
   if(c.unknown.kind!=='sealed_local_attempt'){c.notice='旧原未知没有可信原结果包；保原定位待原服务，不假查到成功或重发。';return put();}
   const packet=executionOriginals.get(c.unknown.token);if(!packet||packet.caseInstance!==c.caseInstance||packet.task!==s.selected||c.task!==s.selected||canonical(c.unknown)!==canonical(packet.pending)||(pendingByCase.has(c.caseInstance)?pendingByCase.get(c.caseInstance)!==packet.token:!resolvedOriginals.has(packet.token))){c.error='原身份、键、actor、输入或独立结果封套不符；保未知，不能自签或重做。';return put();}
-  const existing=c.history.find(h=>h.response?.receipt?.idempotencyKey===packet.pending.key);if(existing&&canonical(existing)!==canonical(packet.entry)){c.error='原键历史关联冲突，保未知待核。';return put();}
+  const existing=c.history.find(h=>h.response?.receipt?.idempotencyKey===packet.pending.key);if(existing&&canonical(existing)!==canonical(packet.entry)){c.error='原请求号历史关联冲突，保未知待核。';return put();}
   const alreadyRead=resolvedOriginals.has(packet.token),unchanged=canonical(businessHead(c))===canonical(packet.before)&&!unresolvedHeads.has(c.caseInstance)&&canonical(currentDraftHeads.get(c.caseInstance))===canonical(alreadyRead?packet.after.draft:packet.before.draft);if(unchanged)applyHead(c,packet.after);else if(!existing)c.history.push(clone(packet.entry));if(!alreadyRead)retainOriginal(packet,unchanged);resolvedOriginals.add(packet.token);if(pendingByCase.get(c.caseInstance)===packet.token)pendingByCase.delete(c.caseInstance);c.unknown=null;c.sourceRead=false;c.ack=false;c.error='';c.notice=unchanged?'只读取冻结原结果一次；没有再执行或另生序号。':'今天头已变化，仅登记原办理历史，保今天版本/正文/状态与来源，不覆盖或重做。';return{...put(),panel:unchanged?{kind:'result'}:null};
  }
 
@@ -228,7 +228,7 @@ function reduceProfile(s,a){
  const before=businessHead(c),done=executeOnce(clone(c)),entry=done.history.at(-1),token='PPR-EXEC-'+(++executionSequence)+'-'+digest({task:c.task,input:entry.input,response:entry.response});entry.executionToken=token;
  const pending={kind:'sealed_local_attempt',token,key:entry.response.receipt.idempotencyKey,task:c.task,phase:entry.phase,identity:clone(identities[entry.phase]),actorId:actors[c.role].id,draftId:c.draft?.id||null,draftRevisionId:c.draft?.revisionId||null,draftDigest:digest(c.form.body),originalRequest:clone(entry.input),packetDigest:digest({entry,before,after:businessHead(done)}),note:'原请求已由本模块有限处理器办理一次；投递结果暂未知，只能按独立封存包读取。'};
  const packet=deepFreeze({token,caseInstance:c.caseInstance,task:c.task,phase:entry.phase,entry:clone(entry),before,after:businessHead(done),pending:clone(pending)});executionOriginals.set(token,packet);
- if(a.type==='submitUnknown'||a.unknown===true){pendingByCase.set(c.caseInstance,token);c.unknown=clone(pending);c.sourceRead=false;c.ack=false;c.error='';c.notice='本次原结果投递未知；保原键原请求，不换键重做。';return{...put(),panel:null};}
+ if(a.type==='submitUnknown'||a.unknown===true){pendingByCase.set(c.caseInstance,token);c.unknown=clone(pending);c.sourceRead=false;c.ack=false;c.error='';c.notice='本次原结果投递未知；保原请求号原请求，不换键重做。';return{...put(),panel:null};}
  applyHead(c,packet.after);retainOriginal(packet);c.sourceRead=false;c.ack=false;c.error='';c.notice=done.notice;return{...put(),panel:{kind:'result'}};
 }
 function executeOnce(c){

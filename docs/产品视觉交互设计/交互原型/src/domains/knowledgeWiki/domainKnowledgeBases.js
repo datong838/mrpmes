@@ -27,7 +27,7 @@ export const domainKnowledgeBases = {
       { code: 'D02-ART-002', title: '规格草稿与图纸对照', category: 'term', owner: '产品工程师', version: 'v1', status: 'draft', sourcePage: '#engineering-change',
         points: ['评审案例 · 与当前规格草稿无自动关联，查看不代表批准。', '已有合法主档可直接编规格，不强制先把所有基础资料重新建立；技术草稿后续仍需ENG02整包发布。'] },
       { code: 'D02-ART-003', title: '工程变更步骤效力', category: 'sop', owner: '工艺负责人', version: 'v1', status: 'approved', sourcePage: '#engineering-change',
-        points: ['预览、应用、规则出版和实际消费不是一个按钮；每一步的权源和效力分别核。', '三份独立本地实际字节档；不是把今天来源重拼成旧批准。'] },
+        points: ['预览、应用、规则出版和实际消费不是一个按钮；每一步的授权和效力分别核。', '三份独立本地实际字节档；不是把今天来源重拼成旧批准。'] },
     ],
   },
   'KB-D03': {

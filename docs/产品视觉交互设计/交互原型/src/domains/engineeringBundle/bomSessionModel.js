@@ -74,7 +74,7 @@ export function bomBodyIssue(body,s,routeSession){
 }
 export function bomSessionIssue(s,routeSession){
  const o=owners.get(s.owner);if(!o)return '用料原作者会话已结束，不能借旧缓存重做。';
- const authority=observeBomAuthority(s);if(!s.reader||!s.author||!authority.reader||!authority.author)return '当前读取或BOM编制权限不足。';if(o.pending||s.unknown)return '用料原保存结果未知，只能按原身份和原键读取。';if(s.source!=='current')return '物料、政策或公式原件已变化，先补当前原件。';if(!s.read||!s.ack)return '请查看完整原件并确认本次全部用料。';
+ const authority=observeBomAuthority(s);if(!s.reader||!s.author||!authority.reader||!authority.author)return '当前读取或BOM编制权限不足。';if(o.pending||s.unknown)return '用料原保存结果未知，只能按原身份和原请求号读取。';if(s.source!=='current')return '物料、政策或公式原件已变化，先补当前原件。';if(!s.read||!s.ack)return '请查看完整原件并确认本次全部用料。';
  const day=new Date(s.businessDate+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(s.businessDate)||!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==s.businessDate)return '业务日期不是有效日历日期。';if(textLength(s.reason)<1||textLength(s.reason)>2000||!s.reason.trim())return '本次原因须1至2000个字符。';
  const parsed=parseBomBody(s);if(parsed.error)return parsed.error;const issue=bomBodyIssue(parsed.body,s,routeSession);if(issue)return issue;
  if(s.mode==='create'&&o.head)return '本事项已有用料草稿，请保存同稿完整修订。';
@@ -90,7 +90,7 @@ export function applyBomChoice(s,lineIndex,choice){
  if(choice==='terminal')l.componentResolution={kind:'terminal_input',terminalPolicyRevisionId:p.terminalPolicy.id};
  return {...s,bodyText:JSON.stringify(b,null,2),read:false,ack:false,error:'',notice:'已切换明确分支，请逐行核对并重新确认全部输入。'};
 }
-export function rebindBomRoute(s,routeSession){const o=owners.get(s.owner);if(!o||!canReadBom(s)||!o.authority.author||!s.author||o.pending||o.inflight)return deny(s,'当前不能变更用料来源，请核权限与原待办。');const route=routeForBom(routeSession),parsed=parseBomBody(s);if(!o||route.error||route.owner!==o.routeOwner||parsed.error)return deny(s,route.error||'没有当前同作者路线或完整用料正文。');if(!Array.isArray(parsed.body.lines)||parsed.body.lines.some(l=>!route.head.body.steps.some(t=>t.clientLineKey===l?.routeStepKey)))return deny(s,'新路线缺原用料工序，请先逐行修正，不能自动删行。');const body={...parsed.body,routeDraft:ref(route.head.id,route.head.version)};o.routeHead=freeze(clone(route.head));return {...s,bodyText:JSON.stringify(body,null,2),read:false,ack:false,error:'',notice:'已明确接续当前路线版本，仍须重核所有工序与用料。'};}
+export function rebindBomRoute(s,routeSession){const o=owners.get(s.owner);if(!o||!canReadBom(s)||!o.authority.author||!s.author||o.pending||o.inflight)return deny(s,'当前不能变更用料来源，请核权限与原待办。');const route=routeForBom(routeSession),parsed=parseBomBody(s);if(!o||route.error||route.owner!==o.routeOwner||parsed.error)return deny(s,route.error||'没有当前同作者路线或完整用料正文。');if(!Array.isArray(parsed.body.lines)||parsed.body.lines.some(l=>!route.head.body.steps.some(t=>t.clientLineKey===l?.routeStepKey)))return deny(s,'新路线缺原用料工序，请先逐行修正，不能自动删行。');const body={...parsed.body,routeDraft:ref(route.head.id,route.head.version)};o.routeHead=freeze(clone(route.head));return {...s,bodyText:JSON.stringify(body,null,2),read:false,ack:false,error:'',notice:'已明确沿用当前路线版本，仍须重核所有工序与用料。'};}
 export async function submitBom(s,routeSession){
  const issue=bomSessionIssue(s,routeSession);if(issue)return deny(s,issue);const o=owners.get(s.owner);if(o.inflight)return deny(s,'用料保存正在办理，请等原结果。');
  const frame=freeze(clone(s)),before=bomFrame(frame),priorHead=clone(o.head),authorityEpoch=o.authority.revision,routeBefore=freeze(routeForBom(routeSession)),routeEpoch=routeAuthority(routeSession).revision;
@@ -105,16 +105,16 @@ export async function submitBom(s,routeSession){
  const response={schemaVersion:'u22-chain436-native.design.1.native464',status:'completed',receipt:{receiptId:uid(),commandCode:identity.command,idempotencyKey:key,resultKind:'draft',completedAt:new Date().toISOString(),replayed:false,affectedObjects:[{objectType:'domain_draft',objectId:id,version}]},result};
  const stagedRows=stageNativeDraftRows({role:'bom',input,head,priorHead,priorRows:o.rowRecord||null,completedAt:response.receipt.completedAt});if(!stagedRows.ok)return deny(s,'本次用料原行准备未完成，原稿未变：'+stagedRows.state);
  const locator=freeze({key,identity:clone(identity),requestDigest}),original=freeze({physicalRows:stagedRows.rows,input:clone(input),nativeResponse:clone(response),priorHead,routeSource:clone(routeBefore.head),head:clone(head),sequence:++o.sequence});o.rowRecord=stagedRows.rows;o.head=freeze(clone(head));o.originals.set(key,original);o.locators.set(key,locator);
- if(frame.delivery==='unknown'){o.pending=key;return {...clone(frame),unknown:clone(locator),read:false,ack:false,error:'',notice:'用料草稿已保存一次，结果投递未知。保原键，不能换键重做。'};}
+ if(frame.delivery==='unknown'){o.pending=key;return {...clone(frame),unknown:clone(locator),read:false,ack:false,error:'',notice:'用料草稿已保存一次，结果投递未知。保原请求号，不能换键重做。'};}
  o.delivered.add(key);return {...clone(frame),draft:clone(head),mode:'revise',selected:key,read:false,ack:false,error:'',notice:'用料草稿第'+version+'版已保存；仍未审核、发布、发料或生产耗用。'};
  }finally{o.inflight=false;}
 }
 export function pendingBomAttempt(s){const o=owners.get(s.owner);return o&&canReadBom(s)&&o.pending?clone(o.locators.get(o.pending)):null;}
 export function readBomOriginal(s){
- const o=owners.get(s.owner);if(!o)return deny(s,'用料原作者会话已结束。');if(!canReadBom(s))return deny(s,'当前无读取权限，保原键和原记录。');
+ const o=owners.get(s.owner);if(!o)return deny(s,'用料原作者会话已结束。');if(!canReadBom(s))return deny(s,'当前无读取权限，保原请求号和原记录。');
  const key=s.unknown?.key,expected=o.locators.get(key);
- if(o.pending&&(key!==o.pending||stable(s.unknown)!==stable(o.locators.get(o.pending))))return {...deny(s,'当前未知定位与私有原尝试不符，保当前真实原键。'),unknown:clone(o.locators.get(o.pending))};
- if(!key||!expected||stable(s.unknown)!==stable(expected)||(!o.pending&&!o.delivered.has(key)))return deny(s,'没有本会话完整原输入匹配的用料未知原键。');
+ if(o.pending&&(key!==o.pending||stable(s.unknown)!==stable(o.locators.get(o.pending))))return {...deny(s,'当前未知定位与私有原尝试不符，保当前真实原请求号。'),unknown:clone(o.locators.get(o.pending))};
+ if(!key||!expected||stable(s.unknown)!==stable(expected)||(!o.pending&&!o.delivered.has(key)))return deny(s,'没有本会话完整原输入匹配的用料未知原请求号。');
  const r=o.originals.get(key);if(!r)return deny(s,'原结果缺失，继续待核不授权重做。');if(o.pending===key)o.pending=null;o.delivered.add(key);const current=stable(o.head)===stable(r.head);
  return {...s,unknown:null,...(current?{draft:clone(r.head),mode:'revise',bodyText:JSON.stringify(r.head.body,null,2)}:{}),selected:key,read:false,ack:false,error:'',notice:current?'已读取用料原结果，未重新保存或推进版本。':'只登记原用料历史，不覆盖今天的当前头。'};
 }

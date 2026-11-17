@@ -1742,7 +1742,7 @@ const records={
     "intent": {
       "command": "customerAuthority.activate",
       "businessDate": "2026-10-26",
-      "reason": "独立启用已核证权源",
+      "reason": "独立启用已核证授权",
       "payload": {
         "control": {
           "id": "DEMO-CONTROL-activate",
@@ -1994,7 +1994,7 @@ const records={
     "intent": {
       "command": "customerAuthority.changeAvailability",
       "businessDate": "2026-10-26",
-      "reason": "暂停代表权源",
+      "reason": "暂停代表授权",
       "payload": {
         "action": "suspend",
         "control": {
@@ -2122,7 +2122,7 @@ const records={
     "intent": {
       "command": "customerAuthority.changeAvailability",
       "businessDate": "2026-10-26",
-      "reason": "解除指定权源冻结",
+      "reason": "解除指定授权冻结",
       "payload": {
         "action": "release_hold",
         "control": {

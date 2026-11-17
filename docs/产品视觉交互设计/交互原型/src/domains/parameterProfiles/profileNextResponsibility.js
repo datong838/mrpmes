@@ -1,6 +1,6 @@
 // A status hint only: this does not grant authority or change a business result.
 export function profileNextResponsibility(c){
- if(c.unknown)return '下一责任：由具备读取权限的原办理岗位按原键核对本次结果；结果未明前不要换键重办。';
+ if(c.unknown)return '下一责任：由具备读取权限的原办理岗位按原请求号核对本次结果；结果未明前不要换键重办。';
  if(c.formal)return '下一责任：路线设计岗按新用途核对并选用本固定清单；已有路线保留原引用。';
  if(c.draft?.state==='submitted'){
   const pending=(c.partialSteps||[]).filter(step=>step.decision==='pending').map(step=>step.reviewer).filter(Boolean);

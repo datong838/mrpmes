@@ -45,7 +45,7 @@ export function productionSimulationReducer(s,a){
  if(a.type==='SELECT'){if(s.pending)return {...s,error:'原仿真结果未知，只能核原回执，不能切换输入另做。'};return {...s,selectedSnapshotId:a.id,error:''};}
  if(a.type==='ERROR')return {...s,error:a.value};
  if(a.type==='COMMIT'){
-  if(s.pending)return {...s,error:'原仿真结果未知，请按原键查询。'};
+  if(s.pending)return {...s,error:'原仿真结果未知，请按原请求号查询。'};
   if(!a.canRead||!s.canSimulate)return {...s,error:'当前无权读取或执行本单仿真。'};
   if(!a.snapshot||a.snapshot.id!==s.selectedSnapshotId||a.snapshot.inputDigest!==a.inputDigest)return {...s,error:'所选固定输入已经变化，请重新核对原快照。'};
   if(s.results.some(x=>x.inputSnapshotId===a.snapshot.id&&x.inputDigest===a.inputDigest))return {...s,error:'本例同份固定输入已有原仿真，请查看原结果，不重复生成。'};
@@ -54,6 +54,6 @@ export function productionSimulationReducer(s,a){
   result.simulationId=id;result.candidateRevisionId=`${id}-REV`;result.terminationCode=result.termination;result.candidateCount=result.assignments.length;result.blockerCount=result.blockers.length;result.candidateRevision={id:result.candidateRevisionId,version:'1',state:'draft',simulationId:id,inputSnapshotId:a.snapshot.id,inputDigest:a.inputDigest,candidateAssignmentIds:result.assignments.map(x=>x.id),createdByCanonical:canonicalInput(result.createdBy),contentCanonical:canonicalInput(result.assignments.map(({id,inputSnapshotId,simulationId,...details})=>details))};
   return {...s,error:'',results:[...s.results,result],pending:a.unknown?{key:result.key,id}:null};
  }
- if(a.type==='QUERY'){if(!a.canRead)return {...s,error:'当前无权读取原仿真回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原仿真仍未取得确定回执，保留原键核对，不重新计算。'};}
+ if(a.type==='QUERY'){if(!a.canRead)return {...s,error:'当前无权读取原仿真回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原仿真仍未取得确定回执，保留原请求号核对，不重新计算。'};}
  return s;
 }

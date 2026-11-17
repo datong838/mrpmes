@@ -15,7 +15,7 @@ export const CASES = [
  ['custody','在手发货与混合来源','在手来源没有新库存扣账，不代表没有发货。'],
  ['legacy','历史发运来源分类为空','保旧版原解释；不把空值猜成未知或在手发货。'],
  ['incomplete','来源晚到与量纲不齐','缺发货分量或混合单位时，不计算总剩余。'],
- ['unknown','原尝试结果未知','保留原键和原案件，只读原回执，不改键重发。'],
+ ['unknown','原尝试结果未知','保留原请求号和原案件，只读原回执，不改键重发。'],
  ['restricted','财务原件受限','只展示已授权阻断摘要，原金额和客户原文不进入本页。'],
 ].map(([id,label,note])=>({id,label,note}));
 export const NODES = [
@@ -109,7 +109,7 @@ function makeSnapshot(id){
   s.records[2].cells[3]={field:FIELD_DEFS[3].id,...vis('pending',200)};
   s.records[3].cells[4]={field:FIELD_DEFS[4].id,...absent('unknown','ORIGINAL_ATTEMPT_RESULT_UNKNOWN')};
   s.records[3].cells[5]={field:FIELD_DEFS[5].id,...absent('unknown','ORIGINAL_ATTEMPT_RESULT_UNKNOWN')};
-  Object.assign(s.sources.find(x=>x.node==='delivery'),{status:'unknown',completeness:'partial',note:'原尝试结果未知；保原键查原回执，不换键重做或判失败。'});
+  Object.assign(s.sources.find(x=>x.node==='delivery'),{status:'unknown',completeness:'partial',note:'原尝试结果未知；保原请求号查原回执，不换键重做或判失败。'});
  }
  if(id==='restricted'){
   Object.assign(s.sources.find(x=>x.node==='settlement'),{status:'restricted',permission:'safe_summary',record:null,note:'当前岗位获准查看：商业条件未齐，需财务接力。金额、底价与原件均不在本次读取范围。'});

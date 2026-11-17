@@ -6,7 +6,7 @@ import {CASES,FIELD_DEFS,NODES,EDGES,GROUPS,STATUS,getSnapshot,initialReading,re
 import './salesHandoff.css';
 import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 function ShofAiHint({snapshot}){
- const step=snapshot.unknownAttempt?'原尝试结果未知，保留原键并交责任岗核原回执，不重复执行。':!snapshot.complete?'来源未齐或量纲不一致，先核完整原件，不推定整单余量。':snapshot.sources.some(x=>x.permission==='safe_summary')?'当前仅可查看获权摘要，受限原件交相应责任岗核对。':snapshot.physical.shipped!==null&&snapshot.physical.posted!==null&&snapshot.physical.shipped>snapshot.physical.posted?'已有实物发出但入账未齐，沿原案件核账，不重复发货。':'核当前订单与承诺批次，再按各域原来源和责任分别跟进。';
+ const step=snapshot.unknownAttempt?'原尝试结果未知，保留原请求号并交责任岗核原回执，不重复执行。':!snapshot.complete?'来源未齐或量纲不一致，先核完整原件，不推定整单余量。':snapshot.sources.some(x=>x.permission==='safe_summary')?'当前仅可查看获权摘要，受限原件交相应责任岗核对。':snapshot.physical.shipped!==null&&snapshot.physical.posted!==null&&snapshot.physical.shipped>snapshot.physical.posted?'已有实物发出但入账未齐，沿原案件核账，不重复发货。':'核当前订单与承诺批次，再按各域原来源和责任分别跟进。';
  return <details className="shof-ai ai-block"><summary><span className="shof-ai-title"><strong>AI 辅助核对</strong><small>履约接力 · 批次与责任跟进</small></span></summary><div className="shof-ai-body"><p className="shof-ai-context"><strong>本次关注</strong><span>{step}</span></p><ol><li><strong>确认资料范围：</strong>核对本次订单、截点和完整性。</li><li><strong>查看候选与依据：</strong>对照单据原文和建议；来源不足时不把案例写成已经交接。</li><li><strong>人工决定：</strong>由跟单选择是否打开工作区；各责任域另办。</li></ol>
 <AiWorkspaceReview ws="handoff" group="production" role="班组长"/><p className="shof-ai-foot">来源或读取权限变化时，请重新核对。</p></div></details>;
 }
@@ -18,7 +18,7 @@ const ROUTE=[
  ['再核各域真实状态','客户确认、工程、计划、资源、质量、实际发运分别读原来源；不以一个绿灯代替全部条件。'],
  ['核分量与差异','按同单位同截点完整集合看承诺、净履约、净关闭及剩余；普通退回不自动恢复承诺。'],
  ['找责任与下一步','查谁已接收、什么尚未完成。进入对应工作区仍须重核承诺批次、履约余量和本人权限，不能一键办完跨岗任务。'],
- ['沿原记录跟进','结果未知保原键查原回执，已发生待入账沿原案件核账；保留原记录，不重复实际出货。'],
+ ['沿原记录跟进','结果未知保原请求号查原回执，已发生待入账沿原案件核账；保留原记录，不重复实际出货。'],
 ];
 export default function SalesHandoffWorkspace(){
  const [reading,dispatch]=useWorkspaceReducer('sal06-reading-v1',readingReducer,initialReading);
@@ -64,7 +64,7 @@ export function SalesHandoffView({reading,dispatch}){
   </section>
   <section className="surface handoff-physical"><h2>实际发出、系统入账与商业认可分开核</h2><div className="handoff-metrics">{[['实物已发出',s.physical.shipped],['系统已形成效果',s.physical.posted],['客户已认可',s.physical.recognized],['具备结算依据',s.physical.billable]].map(([k,v])=><div key={k}><span>{k}</span><strong>{qty(v,s.physical.unit)}</strong></div>)}</div><p>这是四个不同口径，同笔来源可能重叠，不能相加。未全部入账不等于没发货；已核实发生也不等于有事前许可。</p><details><summary>查看原发货来源分类与版本</summary><p>{s.physical.version==='legacy121'?'旧121分类原值为空；仍要求原真实库存事务，不猜填现代分类。':s.physical.version==='unknown'?'来源不齐，分类与原指针均不可推断。':s.physical.classification==='custody_only'?'纯在手来源：引用全部真实保管来源，没有新库存事务。混合原件另行读取。':'库存来源扣减：必须有原真实库存事务；混合来源仅库存部分有事务。'}</p><pre>{JSON.stringify(s.physical,null,2)}</pre></details></section>
   <section className="surface handoff-originals"><header className="handoff-section-heading"><div><h2>逐笔核对余量动作与发运原件</h2><p>有多条余量动作或实际效果时，逐条选择原件；不取第一条当整单状态。</p></div><label>选择原件<select value={selectedRecord.id} onChange={e=>select('record',e.target.value)}>{s.records.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label></header><dl className="handoff-field-list">{selectedRecord.cells.map(cell=>{const f=FIELD_DEFS.find(x=>x.id===cell.field);return <div key={cell.field}><dt>{f.label}</dt><dd>{cell.field===FIELD_DEFS[1].id&&cell.state==='visible'?'已读到该动作的原完成回执（身份见详情）':cellText(cell)}{cell.state==='not_applicable'&&<small>该原件不承担此字段，另选对应原件查看。</small>}</dd></div>;})}</dl><details><summary>查看原字段、真实来源身份与读取状态</summary><p>以下仅保留本次获准返回的读取内容。无权字段没有隐藏原值；原值为空与未知状态分开。</p><pre>{JSON.stringify({root:selectedRecord.root,rootIdentity:selectedRecord.rootIdentity,sourceIdentity:selectedRecord.sourceId,asOf:selectedRecord.asOf,cells:selectedRecord.cells.map(c=>({...c,definition:FIELD_DEFS.find(f=>f.id===c.field)})),executionAuthorized:false},null,2)}</pre></details></section>
-  {s.unknownAttempt&&<section className="surface handoff-unknown"><h2>原尝试结果仍未知</h2><p>{s.unknownAttempt.result}。由{s.unknownAttempt.responsibility}核原回执；本页没有重发、重新执行或改判失败入口。</p><dl><dt>原尝试键</dt><dd>{s.unknownAttempt.key}</dd><dt>原正文摘要</dt><dd>{s.unknownAttempt.bodySummary}</dd></dl><p className="inline-note">当前原型尚未接入此专用案件回执查询服务；保留原键与原件定位，不假显示查询成功。</p></section>}
+  {s.unknownAttempt&&<section className="surface handoff-unknown"><h2>原尝试结果仍未知</h2><p>{s.unknownAttempt.result}。由{s.unknownAttempt.responsibility}核原回执；本页没有重发、重新执行或改判失败入口。</p><dl><dt>原尝试键</dt><dd>{s.unknownAttempt.key}</dd><dt>原正文摘要</dt><dd>{s.unknownAttempt.bodySummary}</dd></dl><p className="inline-note">当前原型尚未接入此专用案件回执查询服务；保留原请求号与原件定位，不假显示查询成功。</p></section>}
   <section className="surface handoff-history"><h2>原历史与后继分责</h2><ol>{s.events.map(e=><li key={`${e.at}-${e.title}`}><time>{when(e.at)}</time><strong>{e.title}</strong><p>{e.detail}</p></li>)}</ol><p className="inline-note">跟单负责发现与定位未完义务；客户工程确认、质量用途、实际发货、结算与资金各自核准。已发出交接、对方接受、实际完成三者不能互相替代。</p></section>
  </div>;
 }

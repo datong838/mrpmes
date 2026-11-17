@@ -11,7 +11,7 @@ const stages = [
    detail:'到期日前 10 个工作日准备提示付款资料，逾期提示需另附说明。',
    facts:[['到期日','2027-02-28'],['提示付款窗口','2027-02-14 起'],['待备资料','票据原件、收款账户确认'],['当前进度','未到窗口期'],['本期事项','窗口期尚未开启，暂无待办']],
    next:'窗口期内提交提示付款资料，回单另行登记。'},
-  {id:'discount',label:'贴现',status:'未办理',tone:'',title:'核对贴现口径',
+  {id:'discount',label:'贴现',status:'未办理',tone:'',title:'核对贴现方式',
    detail:'贴现是提前取得资金的方式，贴现办理成功不等于款项已到账，需以银行回单为准。',
    facts:[['贴现银行','未指定'],['贴现息','未计算'],['预计到账','未确定'],['当前进度','未提交申请'],['本期事项','本期未安排贴现']],
    next:'如需贴现，先取得贴现报价再比较资金成本。'},
@@ -35,7 +35,7 @@ export default function BillTrackingDemo() {
   const current = stages.find(item=>item.id===selected);
   const valid = note.trim().length>1;
   return <main className="rv btd-page">
-    <header className="rv-top"><div><p className="rv-kicker">资金与票据 / 承兑票据</p><h1>承兑票据跟进</h1><p>按环节核对票据状态、办理口径与实际结果；本页只登记跟进意见，不办理贴现、背书或收款。</p></div><a className="rv-back" href="#finance-task-route">返回财务工作台</a></header>
+    <header className="rv-top"><div><p className="rv-kicker">资金与票据 / 承兑票据</p><h1>承兑票据跟进</h1><p>按环节核对票据状态、办理方式和实际结果；本页只登记跟进意见，不办理贴现、背书或收款。</p></div><a className="rv-back" href="#finance-task-route">返回财务工作台</a></header>
 
     <div className="rv-stats">
       <div className="rv-stat"><span>票据编号</span><strong>BILL-2026-010</strong><small>银行承兑汇票 · 城东支行</small></div>
@@ -60,7 +60,7 @@ export default function BillTrackingDemo() {
         <p>{current.detail}</p>
         <dl className="rv-facts">{current.facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         <div className="rv-exception">
-          <article className={current.id==='collection'?'stop':'warn'}><strong>本环节例外口径</strong>{current.id==='discount'?'贴现办理成功不等于款项到账；须以银行受理回单为准，预计到账金额在报价确认前不写入计划。':current.id==='endorse'?'背书完成前票据仍在企业名下；被背书人未确认接收时，不视为已转让，也不减少原债务。':current.id==='collection'?'未取得银行回单前不确认资金到账，也不登记应收核销；本期票据未到期，无到账可登记。':current.id==='maturity'?'到期日与提示付款窗口是两项不同日期；窗口未开启时不提前准备，也不代签逾期说明。':'持有中不等于已可兑付；票面金额不随保管、核对或观察记录而改变。'}</article>
+          <article className={current.id==='collection'?'stop':'warn'}><strong>本环节的例外处理方式</strong>{current.id==='discount'?'贴现办理成功不等于款项到账；须以银行受理回单为准，预计到账金额在报价确认前不写入计划。':current.id==='endorse'?'背书完成前票据仍在企业名下；被背书人未确认接收时，不视为已转让，也不减少原债务。':current.id==='collection'?'未取得银行回单前不确认资金到账，也不登记应收核销；本期票据未到期，无到账可登记。':current.id==='maturity'?'到期日与提示付款窗口是两项不同日期；窗口未开启时不提前准备，也不代签逾期说明。':'持有中不等于已可兑付；票面金额不随保管、核对或观察记录而改变。'}</article>
           <article><strong>下一责任</strong>{current.next}</article>
         </div>
         <div className="rv-form">

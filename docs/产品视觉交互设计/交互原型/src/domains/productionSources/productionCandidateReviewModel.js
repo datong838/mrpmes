@@ -64,6 +64,6 @@ export function candidateReviewReducer(s,a){
   if(s.pending||!request?.approval?.active)return {...s,error:'无可撤销的确定有效批准。'};
   return {...s,error:'',requests:s.requests.map(x=>x.id===request.id?{...x,approval:{...x.approval,active:false,bindingVersion:(BigInt(x.approval.bindingVersion)+1n).toString(),revokedAt:s.clock,revokedBy:clone(actor)}}:x)};
  }
- if(a.type==='QUERY'){if(!a.canRead||!actor?.read||!actorCurrent)return {...s,error:'当前无权读取原审核回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原审核结果仍未取得确定回执，请保原键核对，不能再批准一次。'};}
+ if(a.type==='QUERY'){if(!a.canRead||!actor?.read||!actorCurrent)return {...s,error:'当前无权读取原审核回执。'};if(!s.pending)return s;return a.completed?{...s,pending:null,error:''}:{...s,error:'原审核结果仍未取得确定回执，请保原请求号核对，不能再批准一次。'};}
  return s;
 }

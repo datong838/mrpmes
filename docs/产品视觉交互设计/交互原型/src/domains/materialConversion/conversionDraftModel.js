@@ -22,7 +22,7 @@ export function createConversionAuthor(caseKey='kg') {
   return {ownerId,caseKey,role:'coordinator',body:copy(source.initialBody),history:[],pending:null,notice:'准备完整九字段独立转换正文；尚无本地修订。'};
 }
 export function conversionAuthorAccess(s){const o=owners.get(s.ownerId);return{hasOwner:Boolean(o),matches:cursor(s,o),condition:o?.condition||'missing'};}
-export function setConversionAuthorCondition(s,condition){const o=owners.get(s.ownerId);if(!o||!cursor(s,o))return rejected(s,'当前私有原会话不可核，保原键/原记录，不从旧state重建。');if(!Object.hasOwn(conversionAuthorConditions,condition))return rejected(s,'未登记的读取条件。');if(o.condition!==condition){o.condition=condition;o.generation++;}return rejected(s,conversionAuthorConditions[condition]);}
+export function setConversionAuthorCondition(s,condition){const o=owners.get(s.ownerId);if(!o||!cursor(s,o))return rejected(s,'当前私有原会话不可核，保原请求号/原记录，不从旧state重建。');if(!Object.hasOwn(conversionAuthorConditions,condition))return rejected(s,'未登记的读取条件。');if(o.condition!==condition){o.condition=condition;o.generation++;}return rejected(s,conversionAuthorConditions[condition]);}
 export function conversionAuthorSource(s){const o=owners.get(s.ownerId);if(!o||!cursor(s,o)||!['coordinator','reviewer'].includes(s.role)||!['ready','lost'].includes(o.condition))return null;const original=o.pending||o.history.at(-1);return s.role==='reviewer'?(original?copy(original.material.sourceObservation):null):copy(o.source);}
 export function conversionBodyErrors(body,source) {
   const errors=[];
@@ -55,33 +55,33 @@ export function saveConversionAuthor(s,options={}) {
   const call=stable({kind:'save',input:s,options}),priorCall=cached(s,call,o);if(priorCall)return priorCall;
   if(!cursor(s,o))return rejected(s,'当前头/历史/未决定位已变，保输入，不覆盖新版或重号。');
   if(s.role!=='coordinator')return rejected(s,'当前岗位不编制转换正文，也不代他岗保存。');
-  if(o.pending)return rejected(s,'当前保存回显未知，只查当前原键，不新增修订。');
+  if(o.pending)return rejected(s,'当前保存回显未知，只查当前原请求号，不新增修订。');
   if(!['ready','lost'].includes(o.condition))return rejected(s,'当前读取/保存条件不足，保留原输入。');
   const errors=conversionBodyErrors(s.body,o.source);if(errors.length)return rejected(s,errors.join('\n'));
   const previous=o.history.at(-1),bodyDigest=conversionAuthorDigest(s.body);
   if(previous&&bodyDigest===previous.bodyDigest)return rejected(s,'完整正文及固定条款未变，保原修订，不换键重复保存。');
   if(o.sequence>=maxVersion)return rejected(s,'本地修订序号到BIGINT上界，保原记录，不回绕或转换浮点数。');
-  const key='Q4-CONVERSION-LOCAL-'+(options.nonce||crypto.randomUUID());if(o.archive.has(key))return rejected(s,'此原键已有本地原包，不覆盖或重签。');
+  const key='Q4-CONVERSION-LOCAL-'+(options.nonce||crypto.randomUUID());if(o.archive.has(key))return rejected(s,'此原请求号已有本地原包，不覆盖或重签。');
   const business=businessFor(s,o),material={identity:copy(previous?conversionAuthorIdentities.revise:conversionAuthorIdentities.create),business,sourceObservation:copy(o.source)};
   const record={kind:'local-conversion-author-record-not-477-R',ownerId:s.ownerId,key,version:String(o.sequence+1n),localDraftId:o.draftId,localRevisionId:crypto.randomUUID(),bodyDigest,fullInputDigest:conversionAuthorDigest(material),material,
     savedAt:new Date().toISOString(),effects:{formalConversionOrder:false,inventory:false,qualityRelease:false,payment:false},representation:'sorted-key local UTF8 JSON; not issued T or native digest'};
   o.sequence++;o.archive.set(key,copy(record));o.generation++;
   let result;
-  if(options.lost||o.condition==='lost'){o.pending=copy(record);result={...s,pending:descriptor(record),notice:'本地保存回显未知，冻结当前完整原包与原键；不是正式477命令状态。'};}
+  if(options.lost||o.condition==='lost'){o.pending=copy(record);result={...s,pending:descriptor(record),notice:'本地保存回显未知，冻结当前完整原包与原请求号；不是正式477命令状态。'};}
   else {o.history.push(copy(record));result={...s,history:o.history.map(descriptor),notice:`本地完整九字段v${record.version}已保存，尚无正式转换单或实物流转。`};}
   return remember(s,call,o,result);
 }
 export function readConversionAuthorOriginal(s){
   const o=owners.get(s.ownerId);if(!o)return rejected(s,'私有会话原包不可读，保未知；不能用公开旧记录重建。');
-  if(o.condition!=='ready')return rejected(s,'当前读取条件不足，保原键与原输入，不换键重做。');
+  if(o.condition!=='ready')return rejected(s,'当前读取条件不足，保原请求号与原输入，不换键重做。');
   if(!['coordinator','reviewer'].includes(s.role))return rejected(s,'当前岗位不读取转换条款原包。');
   const call=stable({kind:'read',input:s}),priorCall=cached(s,call,o);if(priorCall)return priorCall;
   if(!cursor(s,o))return rejected(s,'当前头/历史/未决定位不符，只保原尝试。');
   if(!o.pending)return rejected(s,'没有当前待核本地修订。');
   const original=o.archive.get(o.pending.key);
-  if(!original||stable(original)!==stable(o.pending)||conversionAuthorDigest(original.material)!==original.fullInputDigest||stable(s.body)!==stable(original.material.business.body))return rejected(s,'原键/原包/冻结正文不符，保unknown，不清当前未决。');
+  if(!original||stable(original)!==stable(o.pending)||conversionAuthorDigest(original.material)!==original.fullInputDigest||stable(s.body)!==stable(original.material.business.body))return rejected(s,'原请求号/原包/冻结正文不符，保unknown，不清当前未决。');
   o.history.push(copy(original));o.pending=null;o.generation++;
-  return remember(s,call,o,{...s,history:o.history.map(descriptor),pending:null,notice:'已只读回当前原键 '+original.key+'；没有重做保存或签发。'});
+  return remember(s,call,o,{...s,history:o.history.map(descriptor),pending:null,notice:'已只读回当前原请求号 '+original.key+'；没有重做保存或签发。'});
 }
 export function conversionAuthorView(s,selectedKey=null){
   const o=owners.get(s.ownerId),matches=cursor(s,o),condition=o?.condition||'missing';
@@ -103,7 +103,7 @@ export function conversionAuthorReleaseGaps(s){
   const gaps=[];
   if(!access.hasOwner||!access.matches)gaps.push('当前原会话定位不可核。');
   if(access.condition!=='ready')gaps.push('当前读取/来源仍待核。');
-  if(o?.pending)gaps.push('先核当前未知保存原键。');
+  if(o?.pending)gaps.push('先核当前未知保存原请求号。');
   if(!r)gaps.push('尚无完整本地修订。');else if(r.bodyDigest!==conversionAuthorDigest(s.body))gaps.push('正文/条款有未保存变化。');
   if(o?.source.supplierStatus!=='named_local_active_observation')gaps.push('供方当前转换用途未核清。');
   gaps.push('本地条款Schema/文档尚无真实角色解码登记、当前权限与发行依据。','本地修订不是正式domain_draft_revision T、完整477 R或validationReport。','发布还需准确冻结正文、报告/独立批准和467完整十四字段及最终writer；不自行生成这些引用。');

@@ -283,7 +283,7 @@ export const roleKnowledgeBases = {
     domain: 'doc', kind: 'role', status: 'mounted', mountedFrom: ['KB-D11'], version: 'v1',
     articles: [
       { code: 'R23-ART-001', title: '文件修订全程', category: 'sop', owner: '文控员/审阅人', version: 'v1', status: 'approved', sourcePage: '#document-review',
-        points: ['选具体修订和用途 → 隔离上传与真实检疫 → 完整草稿与独立审阅 → 发布与完整权限路径 → 受控读与原键恢复', '各阶段按当前岗位权限分别处理'] }, // DocumentReviewWorkspace 办理全程面板/configurationGovernance 原句
+        points: ['选具体修订和用途 → 隔离上传与真实检疫 → 完整草稿与独立审阅 → 发布与完整权限路径 → 受控读与原请求号恢复', '各阶段按当前岗位权限分别处理'] }, // DocumentReviewWorkspace 办理全程面板/configurationGovernance 原句
       { code: 'R23-ART-002', title: '五段分别核', category: 'faq', owner: '文控员/审阅人', version: 'v1', status: 'approved', sourcePage: '#document-review',
         points: ['上传暂存、检疫通过的修订、独立审阅、发布和当前读取分别核', '本页填写与切换只改本页文件办理草稿，不改设备状态、不改读数、不发布文件、不下发任何业务指标'] }, // DocumentReviewWorkspace ui-hint 原句
       { code: 'R23-ART-003', title: '接续职责', category: 'training', owner: '文控员/审阅人', version: 'v1', status: 'draft', sourcePage: '#workbench',

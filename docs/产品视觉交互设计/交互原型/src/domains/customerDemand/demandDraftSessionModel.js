@@ -23,9 +23,9 @@ function result(o,error='',notice=''){const s=publish(o);return wrap(s,error,not
 function frameIssue(s,o){const f=states.get(s);return !f||f.owner!==o||f.inputRevision!==o.inputRevision||f.preparationRevision!==o.preparationRevision||f.authorityRevision!==o.authority.revision||!same(f.observedDraft,headRef(o.observedHead))?'当前准备状态已被后继替代，请显式重核本事项。':'';}
 export async function initialDemandSourceContext(){
  const tenantId=uid(),actorId=uid(),piece={id:uid(),name:'支',dimension:'count'},kg={id:uid(),name:'千克',dimension:'mass'};
- const evidence={id:uid(),name:'本地独立需求来源样张',content:'本地合成需求：预测、客户申请、备货、样品、客户来料与内部补库分别办理。',localUploadState:'completed_local_example_only',origin:'本应用新建的合成原文件内容，不代表真实上传服务或企业业务文件'};
+ const evidence={id:uid(),name:'本地独立需求来源示例数据',content:'本地合成需求：预测、客户申请、备货、样品、客户来料与内部补库分别办理。',localUploadState:'completed_local_example_only',origin:'本应用新建的合成原文件内容，不代表真实上传服务或企业业务文件'};
  evidence.contentDigest=await hashDemand({content:evidence.content});
- const sources=freeze({tenantId,actorId,uoms:[piece,kg],items:[{id:uid(),version:'9007199254740993',name:'合成型材',dimension:'count',uomId:piece.id},{id:uid(),version:'5',name:'合成客户铝料',dimension:'mass',uomId:kg.id}],partners:[{id:uid(),version:'7',name:'合成客户',role:'customer'}],specs:[{id:uid(),version:'9007199254740993',name:'合成固定规格'}],evidence:[evidence],namespaces:['customer_portal','internal_plan'],policy:{id:uid(),name:'本地需求草稿结构政策样张',allowedKinds:Object.keys(demandDraftKinds),optionalFields:['partner','specRevision','authorizedUntil'],origin:'本案例政策仅说明允许的草稿可缺项，不授正式需求/信用/备货/转单批准'},qualification:{trusted137:false,enterpriseApproved:false,uploadServiceVerified:false,formalCodecVerified:false}});
+ const sources=freeze({tenantId,actorId,uoms:[piece,kg],items:[{id:uid(),version:'9007199254740993',name:'合成型材',dimension:'count',uomId:piece.id},{id:uid(),version:'5',name:'合成客户铝料',dimension:'mass',uomId:kg.id}],partners:[{id:uid(),version:'7',name:'合成客户',role:'customer'}],specs:[{id:uid(),version:'9007199254740993',name:'合成固定规格'}],evidence:[evidence],namespaces:['customer_portal','internal_plan'],policy:{id:uid(),name:'本地需求草稿结构政策示例数据',allowedKinds:Object.keys(demandDraftKinds),optionalFields:['partner','specRevision','authorizedUntil'],origin:'本案例政策仅说明允许的草稿可缺项，不授正式需求/信用/备货/转单批准'},qualification:{trusted137:false,enterpriseApproved:false,uploadServiceVerified:false,formalCodecVerified:false}});
  const handle=Object.freeze({kind:'local_demand_sources'});contexts.set(handle,{sources,reader:true,authorityRevision:0,sourceState:'current',sourceRevision:0,caseSequence:0,sourceIndex:new Map()});return handle;
 }
 export function readDemandSourceContext(handle){const c=contexts.get(handle);if(!c)return freeze({state:'owner_ended',sources:null});if(!c.reader)return freeze({state:'denied',sources:null});return freeze(clone({state:c.sourceState,sources:c.sources,observation:observation(c)}));}
@@ -67,13 +67,13 @@ export function demandDraftBodyIssue(body,s){
 }
 function inputIssue(o){if(!isCalendarDate(o.input.businessDate))return '业务日不是有效日历日期。';if(length(o.input.reason)<1||length(o.input.reason)>2000||!o.input.reason.trim())return '办理原因须为1至2000完整字符。';try{canonicalDemand(o.input.reason);}catch(e){return e.message;}return '';}
 function currentPreparation(o){const c=contexts.get(o.context);return c&&c.reader&&c.sourceState==='current'&&o.read&&o.read.inputRevision===o.inputRevision&&o.read.authorityRevision===o.authority.revision&&same(o.read.sourceObservation,observation(c));}
-export function markDemandDraftSourcesRead(s){const o=owner(s);if(!o)return {error:'原拥有者已结束。'};const issue=frameIssue(s,o);if(issue)return result(o,issue);const c=contexts.get(o.context);if(!canRead(o)||c.sourceState!=='current'||o.pending||o.duplicate)return result(o,'当前原件不可准备，先核来源、原键与既有事项。');o.preparationRevision++;o.read=freeze({inputRevision:o.inputRevision,authorityRevision:o.authority.revision,sourceObservation:observation(c)});o.confirmed=null;return result(o);}
+export function markDemandDraftSourcesRead(s){const o=owner(s);if(!o)return {error:'原拥有者已结束。'};const issue=frameIssue(s,o);if(issue)return result(o,issue);const c=contexts.get(o.context);if(!canRead(o)||c.sourceState!=='current'||o.pending||o.duplicate)return result(o,'当前原件不可准备，先核来源、原请求号与既有事项。');o.preparationRevision++;o.read=freeze({inputRevision:o.inputRevision,authorityRevision:o.authority.revision,sourceObservation:observation(c)});o.confirmed=null;return result(o);}
 export function confirmDemandDraftInput(s,value){const o=owner(s);if(!o)return {error:'原拥有者已结束。'};const issue=frameIssue(s,o);if(issue)return result(o,issue);if(value===false){o.preparationRevision++;o.confirmed=null;return result(o);}if(value!==true||!canRead(o)||!o.authority.author||!currentPreparation(o)||o.pending||o.duplicate)return result(o,'按本代次当前原件阅读后，才能确认完整输入。');o.preparationRevision++;o.confirmed=freeze(clone(o.read));return result(o);}
 function saveIssue(s,o){
  if(!o)return '原拥有者已结束，归档或clone不能新建作者。';
  if(!canRead(o)||!o.authority.author)return '当前需求读取或编制权限不足。';
  const f=frameIssue(s,o);if(f)return f;
- if(o.pending)return '原保存待核，只按原身份、原键读取，不能换键重做。';
+ if(o.pending)return '原保存待核，只按原身份、原请求号读取，不能换键重做。';
  if(o.duplicate)return '此来源已复用既有原事项；不另造草稿或回执。';
  if(!currentPreparation(o)||!o.confirmed||!same(o.confirmed,o.read))return '须按当前输入、来源与权限重新阅读并确认。';
  if(inputIssue(o))return inputIssue(o);
@@ -81,7 +81,7 @@ function saveIssue(s,o){
  if(o.head&&BigInt(o.head.version)>=MAX)return '需求草稿CAS已到上界。';
  return '';
 }
-function duplicate(c,o,body,digest){const entry=c.sourceIndex.get(sourceKey(body));if(!entry||entry.owner===o)return null;if(entry.digest!==digest)return {error:'DRAFT_SOURCE_CONFLICT：同一来源键已有不同完整载荷，未保存。'};if(!canRead(entry.owner))return {error:'既有来源事项当前不可读，不披露其原稿或回执。'};if(!entry.owner.delivered.has(entry.key))return {error:'同一来源已有原保存待核，先在原事项按原键读取；不能借复用泄漏未收到结果。'};return {entry};}
+function duplicate(c,o,body,digest){const entry=c.sourceIndex.get(sourceKey(body));if(!entry||entry.owner===o)return null;if(entry.digest!==digest)return {error:'DRAFT_SOURCE_CONFLICT：同一来源键已有不同完整载荷，未保存。'};if(!canRead(entry.owner))return {error:'既有来源事项当前不可读，不披露其原稿或回执。'};if(!entry.owner.delivered.has(entry.key))return {error:'同一来源已有原保存待核，先在原事项按原请求号读取；不能借复用泄漏未收到结果。'};return {entry};}
 export async function submitDemandDraft(s){
  const o=owner(s),issue=saveIssue(s,o);if(issue)return o?result(o,issue):{error:issue};if(o.inflight)return result(o,'需求保存正在办理，请等原结果。');
  const c=contexts.get(o.context),mode=o.head?'revise':'create',identity=catalog.identities[mode],body=freeze(clone(parsed(o).body)),before=canonicalDemand({input:o.input,inputRevision:o.inputRevision,preparationRevision:o.preparationRevision,authority:o.authority,source:observation(c),head:headRef(o.head),read:o.read,confirmed:o.confirmed}),businessDate=o.input.businessDate,reason=o.input.reason,delivery=o.input.delivery,priorHead=clone(o.head),key='DEMAND-LOCAL-'+o.localId+'-'+(o.sequence+1);o.inflight=true;
@@ -101,12 +101,12 @@ export async function submitDemandDraft(s){
   const record=freeze({input,nativeResponse,head,priorHead,localCodec:{code:DEMAND_LOCAL_CODEC,meaning:'本地新完整业务正文解释摘要；不冒已注册需求codec或原签发前像算法',formalConformance:false},sourceOriginals:clone(c.sources),sequence:++o.sequence});
   o.head=head;o.records.set(key,record);c.sourceIndex.set(sourceKey(body),{owner:o,key,digest:contentDigest});invalid(o);
   if(delivery==='unknown')o.pending=locator;else{o.delivered.add(key);o.observedHead=head;}
-  return result(o,'',delivery==='unknown'?'草稿已办理一次，结果投递未知；保原身份和原键。':'需求草稿第'+version+'版已收到；尚无正式需求、余额、批准或订单。');
+  return result(o,'',delivery==='unknown'?'草稿已办理一次，结果投递未知；保原身份和原请求号。':'需求草稿第'+version+'版已收到；尚无正式需求、余额、批准或订单。');
  }finally{o.inflight=false;}
 }
 export function readDemandDraftOriginal(s,locator){
  const o=owner(s);if(!o||!canRead(o))return o?result(o,'当前不能读取原结果，保原定位。'):{error:'原拥有者已结束。'};
- const f=states.get(s);if(!o.pending||!f||f.owner!==o||f.pendingKey!==o.pending.key||!locator||!same(locator,o.pending))return result(o,'该原身份/原键不等本事项当前私有待核尝试；没有查询或清理后继。');
+ const f=states.get(s);if(!o.pending||!f||f.owner!==o||f.pendingKey!==o.pending.key||!locator||!same(locator,o.pending))return result(o,'该原身份/原请求号不等本事项当前私有待核尝试；没有查询或清理后继。');
  const record=o.records.get(o.pending.key);if(!record)return result(o,'原结果尚未取得，保持未知，不重做。');
  o.delivered.add(o.pending.key);o.pending=null;o.observedHead=o.head;invalid(o);return result(o,'','已读原结果；没有重新保存、分配ID或推进版本。');
 }

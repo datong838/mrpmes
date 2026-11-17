@@ -64,7 +64,7 @@ function saveIssue(s,o){
  if(!o)return '原根BOM拥有者已结束，旧缓存不能恢复。';
  if(!readable(o)||!o.authority.author)return '当前根用料读取或编制权限不足。';
  if(!current(s,o))return '准备输入已被后继代次替代。';
- if(o.pending)return '原根用料保存待核，只查原键，不能重做。';
+ if(o.pending)return '原根用料保存待核，只查原请求号，不能重做。';
  if(!preparation(o))return '材料诊断或父稿来源已经变化，旧固定原件不能自授当前保存资格。';
  if(inputIssue(o))return inputIssue(o);
  if(!o.read||!o.confirmation||o.read.inputRevision!==o.inputRevision||o.read.authorityRevision!==o.authority.revision||stable(o.read)!==stable(o.confirmation))return '请阅读并确认本代次完整原件和根选择。';
@@ -91,7 +91,7 @@ export async function submitNestedRoot(s){
  }finally{o.inflight=false;}
 }
 export function readNestedRootOriginal(s){
- const o=owners.get(s?.ownerToken);if(!o||!readable(o))return deny(s,'当前不能读取根用料原结果，保原键。');
+ const o=owners.get(s?.ownerToken);if(!o||!readable(o))return deny(s,'当前不能读取根用料原结果，保原请求号。');
  if(!o.pending)return deny(s,'当前没有待核原保存，不生成新记录。');
  const key=o.pending.key;if(!o.records.has(key))return deny(s,'原结果缺失，保持未知。');
  o.delivered.add(key);o.selected=key;o.pending=null;invalidate(o);return publicSession(o,s.ownerToken);

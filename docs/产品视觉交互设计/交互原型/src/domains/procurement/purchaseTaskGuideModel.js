@@ -1,7 +1,7 @@
 // Domain-owned task navigation. Named synthetic observations, not command B/R or current permission.
 const copy=x=>JSON.parse(JSON.stringify(x));
 const u=n=>`a4050000-0000-4000-8000-${String(n).padStart(12,'0')}`;
-export const guideCases={partialApproval:'部分核准，未完行继续待核',shortReceipt:'少收与质量隔离分别跟进',refused:'拒收观察尚非实际退回',returned:'原确认实退10，仍有未交责任',sourceChanged:'来源变化，保原输入再复核',quoteConcurrent:'并发新来价，现行许可仍旧版',missingPrice:'已收缺价，另交商业责任',approvalExpired:'完整意图变化，旧报告/批准不覆盖',unknown:'原提交结果未知，保原键核原结果',offline:'设备离线，保输入待恢复',denied:'当前无对象读取范围',alreadyBought:'已买补手续，不再重复下单',suggestionAdopted:'建议已转供给，重算不再下50',normal:'数量已承接，跟进剩余交付'};
+export const guideCases={partialApproval:'部分核准，未完行继续待核',shortReceipt:'少收与质量隔离分别跟进',refused:'拒收观察尚非实际退回',returned:'原确认实退10，仍有未交责任',sourceChanged:'来源变化，保原输入再复核',quoteConcurrent:'并发新来价，现行许可仍旧版',missingPrice:'已收缺价，另交商业责任',approvalExpired:'完整意图变化，旧报告/批准不覆盖',unknown:'原提交结果未知，保原请求号核原结果',offline:'设备离线，保输入待恢复',denied:'当前无对象读取范围',alreadyBought:'已买补手续，不再重复下单',suggestionAdopted:'建议已转供给，重算不再下50',normal:'数量已承接，跟进剩余交付'};
 export const guideChannels={desktop:'专业桌面',web:'Web协同',touch:'车间触摸',mobile:'移动任务',management:'经营管理 / 大屏',device:'设备与同步'};
 export const guideRoles={buyer:'采购跟进岗',applicant:'申请人',warehouse:'仓管物量岗',commercial:'商业责任岗',finance:'财务来源审阅',manager:'有权异常阅读',denied:'整体撤读'};
 const action=(code,av)=>({code,av,executionReady:false});

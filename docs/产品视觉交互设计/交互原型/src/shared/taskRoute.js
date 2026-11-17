@@ -27,7 +27,7 @@ export function readTaskRoute(hash) {
 function readReceiptPriceNavigation(hash, raw, taskUnavailable) {
   const noNavigation = { navigationIntent: null, navigationNotice: null };
   const rejected = () => ({ navigationIntent: null,
-    navigationNotice: '导航链接未通过安全核对，未切换到计价任务。请保留当前任务和原键，从仓储的计价入口继续；此导航不授予读取或办理资格。' });
+    navigationNotice: '导航链接未通过安全核对，未切换到计价任务。请保留当前任务和原请求号，从仓储的计价入口继续；此导航不授予读取或办理资格。' });
   if (typeof hash !== 'string') return noNavigation;
   // Deliberately reject encoded aliases, missing '#', alternate spelling,
   // duplicated/empty/extra keys, trailing separators and any second '?'.

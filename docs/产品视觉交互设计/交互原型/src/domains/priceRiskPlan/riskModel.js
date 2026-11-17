@@ -72,7 +72,7 @@ export function start(s,command,unknown=false){
   const packet={request,before:factHead(s),after:factHead(out),record:copy(record)};
   const seal='MGT03-SYNTHETIC-ATTEMPT-'+(++attemptSealSequence)+'-'+sha256(canonical(packet));
   const pending={...attempt,packet,seal};attemptSeals.set(seal,freeze(copy(pending)));
-  return {...s,pending,read:false,message:{kind:'unknown',text:'原尝试结果暂不明确，只查同一次原键；不要再次登记或匹配。',owner:s.scope}};
+  return {...s,pending,read:false,message:{kind:'unknown',text:'原尝试结果暂不明确，只查同一次原请求号；不要再次登记或匹配。',owner:s.scope}};
  }
  out.message={kind:'success',text:r.details.next,owner:r.owner};return out;
 }
@@ -81,16 +81,16 @@ export function query(s){
  const p=s.pending,blocked=text=>({...s,message:{kind:'blocked',text,owner:s.scope}});
  if(!canRead(s)||p.actor!==s.actor||p.scope!==s.scope)return blocked('当前身份没有这次原尝试的读取权限；保留原尝试，交原有权岗位核对。');
  const sealed=attemptSeals.get(p.seal);
- if(!sealed||![0,1].includes(p.query)||!same({...p,query:0},sealed)||s.actors[s.actor]!==sealed.packet.request.employee)return blocked('原尝试准确身份、原键、冻结输入或独立原结果包不符，保留未知待核，不能重新执行。');
- if(!p.query)return {...s,pending:{...copy(p),query:1},message:{kind:'unknown',text:'同一次原键仍无明确结果，继续保留，不换键。',owner:s.scope}};
+ if(!sealed||![0,1].includes(p.query)||!same({...p,query:0},sealed)||s.actors[s.actor]!==sealed.packet.request.employee)return blocked('原尝试准确身份、原请求号、冻结输入或独立原结果包不符，保留未知待核，不能重新执行。');
+ if(!p.query)return {...s,pending:{...copy(p),query:1},message:{kind:'unknown',text:'同一次原请求号仍无明确结果，继续保留，不换键。',owner:s.scope}};
  const {before,after,record}=sealed.packet;
- if(s.history.some(h=>h.key===sealed.key&&!same(h,record)))return blocked('原键对应历史关联冲突，保留未知原尝试，不能覆盖或重做。');
+ if(s.history.some(h=>h.key===sealed.key&&!same(h,record)))return blocked('原请求号对应历史关联冲突，保留未知原尝试，不能覆盖或重做。');
  // Read the sealed original, never call start/perform or today's write gates.
  const out=copy(s),unchanged=same(factHead(s),before);
  if(unchanged){for(const k of factKeys)out[k]=copy(after[k]);}
  else if(!out.history.some(h=>h.key===sealed.key))out.history.unshift(copy(record));
  out.pending=null;out.read=false;out.prepared='';
- out.message={kind:'success',text:unchanged?'已读回同一原键的当次原结果，仅应用一次，没有再执行领域动作。':'已读回同一原键的当次原结果；今天事实已有后来变化，仅还原原历史，保留当前头和预算，不再执行。',owner:record.owner};
+ out.message={kind:'success',text:unchanged?'已读回同一原请求号的当次原结果，仅应用一次，没有再执行领域动作。':'已读回同一原请求号的当次原结果；今天事实已有后来变化，仅还原原历史，保留当前头和预算，不再执行。',owner:record.owner};
  return out;
 }
 export function suggestion(s){if(!canRead(s)||s.sourceMode!=='complete'||s.scope!=='entity')return {ok:false,text:'当前计划约束来源不完整或没有读取权限，不能把未知余额当零或继续比较；请交获权资金岗核对。'};const n=lots(s.suggestLots);if(!n)return {ok:false,text:'请输入正整数手，只作方案比较，不会登记成交。'};const need=BigInt(n)*2020000000n;return {ok:need<=decimal(fundPlan.planningConstraint,6),need:format(need,6),text:need<=decimal(fundPlan.planningConstraint,6)?'在这份独立合成计划约束内，仍须风险批准及资金岗办理。':'超过本例计划约束，请交风险与资金负责人调整；不会产生交易或付款。'};}

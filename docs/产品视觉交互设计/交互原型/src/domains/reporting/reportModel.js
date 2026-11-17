@@ -10,7 +10,7 @@ export const current=s=>s.cases[s.selected];
 export function validTime(v){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);if(!m)return false;const[y,mo,d,h,mi]=m.slice(1).map(Number);return y>=1&&mo>=1&&mo<=12&&d>=1&&d<=new Date(Date.UTC(y,mo,0)).getUTCDate()&&h<24&&mi<60;}
 export function validate(s){const c=current(s),f=c.form,u=qty(f.use),o=qty(f.output),errors=[];
  if(c.report)errors.push('本真实发生已有原结果；改人工/自动入口或另一个键都不能再记一次。');
- if(c.pending)errors.push('原尝试效力待核，只能查询同一原键。');
+ if(c.pending)errors.push('原尝试效力待核，只能查询同一原请求号。');
  if(s.sourceState!=='ready')errors.push('当前测量、质量或完整来源不齐；保原意图，不用0续办。');
  if(!u||u<=0n||!o||o<=0n)errors.push('本次耗用与产出须为严格正数，最多6位小数；不按件数推重量。');
  if(u!==null&&o!==null&&(u!==qty(measurements[c.route].use)||o!==qty(measurements[c.route].output)))errors.push('本例已具原测量固定为耗用'+measurements[c.route].use+'kg/产出'+measurements[c.route].output+'kg；改量需另有实际测量和准入原件，不能只改输入沿用旧证。');
@@ -39,6 +39,6 @@ export function reducer(s,a){if(a.type==='RESET_TRANSIENT')return {...s,panel:nu
  if(a.type==='FORM'&&!c.pending&&!c.report)next={...c,form:{...c.form,[a.key]:a.value},read:false,error:''};
  if(a.type==='READ')next={...c,read:a.value};
  if(a.type==='SUBMIT'){const errors=validate(s);if(!c.read)errors.push('先查阅本次原来源、独立批准和实际作用范围；勾选不代实测或授权。');if(errors.length)next={...c,error:errors.join(' ')};else {const op={...identities[s.inputMode],inputMode:s.inputMode,form:structuredClone(c.form),key:`RPT-2026-ORIG-${String(Object.keys(routes).indexOf(s.selected)+1).padStart(2,'0')}`};next=a.unknown?{...c,pending:op,read:false,error:''}:record(c,op);}}
- if(a.type==='QUERY'&&c.pending)next={...c,error:'同原键回执仍未知；保冻结输入，不换入口、换键或补成功报告。'};
+ if(a.type==='QUERY'&&c.pending)next={...c,error:'同原请求号回执仍未知；保冻结输入，不换入口、换键或补成功报告。'};
  return {...s,cases:{...s.cases,[s.selected]:next}};
 }

@@ -16,7 +16,7 @@ const gates=freeze([
 export function createQuoteReviewPreparation(session){const h=Object.freeze({kind:'quote_local_review_preparation'});owners.set(h,{session,generation:0,inflight:false,capture:null,captures:[],ack:null,error:''});return h;}
 function observe(p){
  const v=inspectQuoteDraft(p.session);if(['owner_ended','denied'].includes(v.state))return {state:v.state,reason:v.reason};
- if(v.state==='pending_original')return {state:'pending_original',reason:'原保存投递未知，先回原编制事项按原键核结果，历史稿不冒今天头。'};
+ if(v.state==='pending_original')return {state:'pending_original',reason:'原保存投递未知，先回原编制事项按原请求号核结果，历史稿不冒今天头。'};
  if(!v.head)return {state:'no_received_draft',reason:'本事项尚无已收到原稿，先回编制事项保存。'};
  const r=v.records.findLast(r=>r.head.id===v.head.id&&r.head.version===v.head.version&&r.head.draftRevisionId===v.head.draftRevisionId),original=r&&readQuoteFixed(p.session,r.key);
  if(!original||!same(original.head,v.head))return {state:'current_original_unavailable',reason:'今天头与真实已收到固定原件不对应，不从归档补来源。'};

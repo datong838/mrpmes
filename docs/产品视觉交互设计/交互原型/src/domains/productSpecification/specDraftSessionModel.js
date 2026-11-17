@@ -86,7 +86,7 @@ export function specDraftBodyIssue(b,s){
 }
 export function setSpecDraftParameterEnabled(s,id,enabled){const sources=specDraftSources(s),parsed=parseSpecDraftBody(s);if(!sources||parsed.error||!Array.isArray(parsed.body?.parameters))return deny(s,'先修复完整规格正文。');const d=sources.definitions.original.find(x=>x.id===id);if(!d||typeof enabled!=='boolean')return deny(s,'未知参数定义。');if(!enabled&&sources.specPolicy.original.parameters.requiredDefinitionRevisionIds.includes(d.revisionId))return deny(s,'本案例政策要求该参数，不能取消。');const body=parsed.body;body.parameters=body.parameters.filter(x=>x.definitionId!==id);if(enabled)body.parameters.push({definitionId:d.id,definitionRevisionId:d.revisionId,valueKind:d.storageValueKind,...(d.valueType==='numeric'?{numberValue:'',uomId:d.uomId}:d.valueType==='boolean'?{}:{textValue:''})});return updateSpecDraftInput(s,{bodyText:JSON.stringify(body,null,2)});}
 export function specDraftSessionIssue(s){
- const o=owners.get(s?.owner);if(!o)return '规格原作者会话已结束，旧缓存不能自签恢复。';if(!o.authority.reader||!o.authority.author)return '当前读取或规格编制权限不足。';if(o.pending||s.unknown)return '原结果未知，只能按私有原身份和原键读取。';if(o.source.state!=='current')return '当前规格/定义/政策或图纸来源待核。';
+ const o=owners.get(s?.owner);if(!o)return '规格原作者会话已结束，旧缓存不能自签恢复。';if(!o.authority.reader||!o.authority.author)return '当前读取或规格编制权限不足。';if(o.pending||s.unknown)return '原结果未知，只能按私有原身份和原请求号读取。';if(o.source.state!=='current')return '当前规格/定义/政策或图纸来源待核。';
  if(s.kind!==o.kind)return '当前案例身份与原作者不符。';
  if(s.authorityRevision!==o.authority.revision||s.sourceRevision!==o.source.revision)return '权限或来源观察已变，回当前界面重新核对。';if(!currentInput(s,o))return '旧输入准备代次已失效，不能沿旧确认保存。';const p=o.preparation;if(s.read!==true||s.ack!==true||!p?.read||!p.ack||p.inputRevision!==o.inputRevision||p.authorityRevision!==o.authority.revision||p.sourceRevision!==o.source.revision)return '先查看全部合成原件并确认当前完整输入；不代独立批准。';if(!isCalendarDate(s.businessDate)||length(s.reason)<1||length(s.reason)>2000||!s.reason.trim())return '业务日或原因不符，原因须1至2000字符。';
  const parsed=parseSpecDraftBody(s);if(parsed.error)return parsed.error;const issue=specDraftBodyIssue(parsed.body,s);if(issue)return issue;
@@ -108,13 +108,13 @@ export async function submitSpecDraft(s){
   const stagedRows=stageNativeDraftRows({role:'spec',input,head,priorHead,priorRows:o.rowRecord||null,completedAt:response.receipt.completedAt});if(!stagedRows.ok)return deny(s,'本次原行准备未完成，原稿未变：'+stagedRows.state);
   const original=freeze({physicalRows:stagedRows.rows,scope:'synthetic_local_inner_spec_draft_only',input:clone(input),nativeResponse:clone(response),sourceSnapshot:clone(o.sources),observedSource:clone(o.source),priorHead,head:clone(head),locator:clone(locator),sequence:o.sequence+1});
   o.rowRecord=stagedRows.rows;o.head=head;o.sequence++;o.originals.set(key,original);
-  if(snapshot.delivery==='unknown'){o.pending=locator;return syncInput({...clone(snapshot),unknown:clone(locator),error:'',notice:'本地规格稿已保存一次，结果投递未知。保原身份和原键，只读原结果。'},o);}
+  if(snapshot.delivery==='unknown'){o.pending=locator;return syncInput({...clone(snapshot),unknown:clone(locator),error:'',notice:'本地规格稿已保存一次，结果投递未知。保原身份和原请求号，只读原结果。'},o);}
   o.delivered.add(key);return syncInput({...clone(snapshot),draft:clone(head),mode:'revise',selected:key,error:'',notice:'规格草稿第'+version+'版已保存，未产生正式技术版、客户确认或整包发布。'},o);
  }finally{o.inflight=false;}
 }
 export function pendingSpecDraftAttempt(s){return readable(s)?clone(owners.get(s.owner).pending):null;}
 export function readSpecDraftOriginal(s){
- const o=owners.get(s?.owner);if(!o||!readable(s))return deny(s,'当前不能读取规格原结果；原输入与原键保留。');const expected=o.pending||o.originals.get(s.unknown?.key)?.locator;
+ const o=owners.get(s?.owner);if(!o||!readable(s))return deny(s,'当前不能读取规格原结果；原输入与原请求号保留。');const expected=o.pending||o.originals.get(s.unknown?.key)?.locator;
  if(!expected||!same(expected,s.unknown))return {...deny(s,'原身份、键、摘要或Schema描述不匹配，保真实私有待查定位。'),...(o.pending?{unknown:clone(o.pending)}:{})};
  const r=o.originals.get(expected.key);if(!r||(!o.pending&&!o.delivered.has(expected.key)))return deny(s,'原结果尚不可读，不授权重做。');o.delivered.add(expected.key);if(o.pending?.key===expected.key)o.pending=null;const current=same(o.head,r.head);
  const next={...s,unknown:null,...(current?{draft:clone(r.head),bodyText:JSON.stringify(r.head.body,null,2),mode:'revise'}:{}),selected:expected.key,read:false,ack:false,error:'',notice:current?'已读规格原保存结果，未再次保存或推进版本。':'只查看原历史，不覆盖当前稿头。'};

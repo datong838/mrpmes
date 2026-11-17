@@ -27,7 +27,7 @@ export function receivingNavigation(s,intent){
  if(intent===null||intent===undefined)return result;
  if(intent!=='receipt-price')return {...result,status:'invalid',reason:'导航目的未获识别；保留当前任务，不自动切换。'};
  if(!result.hasOwner||!result.cursorMatches)return {...result,status:'protected',reason:'原会话当前定位不可验证；保留原任务、输入和原尝试，不从导航恢复或重建。'};
- if(s.mode!=='normal')return {...result,status:'protected',reason:s.mode==='unknown'?'当前原结果未知，先保原尝试核查；价格导航不能清原键或另造收货。':s.mode==='denied'?'当前读取范围不足，导航不恢复读取权或办理资格。':s.mode==='offline'?'当前离线，只保原输入与原尝试，不以导航重提。':'当前来源未齐，导航不把缺源变成可办理。'};
+ if(s.mode!=='normal')return {...result,status:'protected',reason:s.mode==='unknown'?'当前原结果未知，先保原尝试核查；价格导航不能清原请求号或另造收货。':s.mode==='denied'?'当前读取范围不足，导航不恢复读取权或办理资格。':s.mode==='offline'?'当前离线，只保原输入与原尝试，不以导航重提。':'当前来源未齐，导航不把缺源变成可办理。'};
  if(s.pending!=null||s.inFlight===true||s.busy===true)return {...result,status:'protected',reason:'原任务仍有未决或正在处理的尝试，保原输入和状态，不自动切换。'};
  if(s.panel)return {...result,status:'protected',reason:'当前详情或结果窗口仍打开，保留原窗口与焦点；返回原任务后可再选择价格责任。'};
  const defaults=initialBody().drafts,current=s.drafts?.[s.action],target=s.drafts?.price;

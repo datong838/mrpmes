@@ -76,7 +76,7 @@ export function selectOperationInventory(s,enabled){
 export function operationSessionIssue(s){
  const o=owners.get(s?.owner);if(!o)return '工序类型原作者会话已结束，不能借旧缓存继续。';
  if(!o.authority.reader||!o.authority.author)return '当前读取或字典编制权限不足。';
- if(o.pending||s.unknown)return '本次保存结果未知，只能按私有原身份和原键读取。';
+ if(o.pending||s.unknown)return '本次保存结果未知，只能按私有原身份和原请求号读取。';
  if(o.source.state!=='current')return '类别、库存归一工序或政策来源已变化，先重核原件。';
  if(s.authorityRevision!==o.authority.revision||s.sourceRevision!==o.source.revision)return '权限或来源观察已变化，请回当前界面重新核对。';
  if(s.read!==true||s.ack!==true)return '先查看全部原件，再确认完整输入；该确认不代独立审核。';
@@ -110,15 +110,15 @@ export async function submitOperationDraft(s){
   const locator=freeze({key,identity:clone(identity),requestDigest});
   const original=freeze({scope:'synthetic_local_inner_draft_only',input:clone(input),nativeResponse:clone(nativeResponse),sourceSnapshot:clone(o.sources),observedSource:{state:o.source.state,revision:o.source.revision},priorHead,head:clone(head),locator:clone(locator),sequence:o.sequence+1});
   o.head=head;o.sequence++;o.originals.set(key,original);
-  if(snapshot.delivery==='unknown'){o.pending=locator;return {...clone(snapshot),unknown:clone(locator),read:false,ack:false,error:'',notice:'本地稿已保存一次，结果投递未知。保原键，只读原结果。'};}
+  if(snapshot.delivery==='unknown'){o.pending=locator;return {...clone(snapshot),unknown:clone(locator),read:false,ack:false,error:'',notice:'本地稿已保存一次，结果投递未知。保原请求号，只读原结果。'};}
   o.delivered.add(key);return {...clone(snapshot),draft:clone(head),mode:'revise',selected:key,read:false,ack:false,error:'',notice:'工序类型草稿第'+version+'版已保存；未生成正式工序或资源资格。'};
  }finally{o.inflight=false;}
 }
 export function pendingOperationAttempt(s){const o=owners.get(s?.owner);return readable(s)&&o?.pending?clone(o.pending):null;}
 export function readOperationOriginal(s){
- const o=owners.get(s?.owner);if(!o||!readable(s))return deny(s,'当前不能读取工序类型原结果，原记录和原键保留。');
+ const o=owners.get(s?.owner);if(!o||!readable(s))return deny(s,'当前不能读取工序类型原结果，原记录和原请求号保留。');
  const expected=o.pending||o.originals.get(s.unknown?.key)?.locator;
- if(!expected||stable(expected)!==stable(s.unknown))return {...deny(s,'原身份、原键或输入摘要不匹配，保真实待查定位。'),...(o.pending?{unknown:clone(o.pending)}:{})};
+ if(!expected||stable(expected)!==stable(s.unknown))return {...deny(s,'原身份、原请求号或输入摘要不匹配，保真实待查定位。'),...(o.pending?{unknown:clone(o.pending)}:{})};
  const record=o.originals.get(expected.key);if(!record||(!o.pending&&!o.delivered.has(expected.key)))return deny(s,'没有可读取的本会话原结果，不能换键重做。');
  o.delivered.add(expected.key);if(o.pending?.key===expected.key)o.pending=null;
  const current=stable(record.head)===stable(o.head);
@@ -132,10 +132,10 @@ export function operationPublicationReadiness(s){
  const parsed=parseOperationBody(s);
  if(parsed.error||operationBodyIssue(parsed.body,s))missing.push('完整定义或引用尚未核齐');
  if(o.head&&stable(parsed.body)!==stable(o.head.body))missing.push('当前正文尚有未保存修改');
- if(o.pending)missing.push('原保存结果尚待按原键读取');
+ if(o.pending)missing.push('原保存结果尚待按原请求号读取');
  if(o.source.state!=='current')missing.push('当前类别、库存归一或政策来源须重核');
  if(o.head&&(textLength(o.head.body.code)>64||textLength(o.head.body.name)>200))missing.push('草稿编码或名称超出正式对象长度，需依法修订，不能静默截断');
- missing.push('尚未核到本稿固定修订及发布条件','尚无同稿完整依赖快照','尚无兼容性与引用影响报告','尚无独立批准及其受控绑定','正式发布服务和当前发布权限尚待核验');
+ missing.push('尚未核到本稿固定修订及发布条件','尚无同稿完整当时依据的资料','尚无兼容性与引用影响报告','尚无独立批准及其受控绑定','正式发布服务和当前发布权限尚待核验');
  return {ready:false,missing,localDraft:o.head?{id:o.head.id,version:o.head.version,digest:o.head.digest}:null,note:'这是缺材料办理引导，未提交发布命令或生成发布回执。'};
 }
 
@@ -146,7 +146,7 @@ export function prepareOperationExplanation(s,purpose='explain_draft'){
  const o=owners.get(s?.owner);
  if(!o||!o.authority.reader)return {error:'当前不能准备工序类型解释。',token:null};
  if(purpose!=='explain_draft')return {error:'本入口只解释工序类型草稿；正式适用、切割试算和发布须走各自任务。',token:null};
- if(o.inflight||o.pending)return {error:'原保存正在办理或结果未知，先按原键核原结果。',token:null};
+ if(o.inflight||o.pending)return {error:'原保存正在办理或结果未知，先按原请求号核原结果。',token:null};
  if(o.source.state!=='current')return {error:'来源已变化，先核当前原件，再准备解释。',token:null};
  if(s.authorityRevision!==o.authority.revision||s.sourceRevision!==o.source.revision)return {error:'读取或来源观察已变化，先回当前界面重核。',token:null};
  if(o.head&&stable(s.draft)!==stable(o.head))return {error:'当前草稿头已变化，先核原结果。',token:null};

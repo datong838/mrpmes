@@ -107,7 +107,7 @@ export function validate(c, key) {
   return "";
 }
 export function status(c) {
-  if (c.unknown) return "原键待对账";
+  if (c.unknown) return "原请求号待对账";
   if (!c.source.complete) return "完整来源未齐";
   if (c.history.length) return "已办理 " + c.history.at(-1).command;
   if (c.series.length) return "已有原承诺/履约事实";

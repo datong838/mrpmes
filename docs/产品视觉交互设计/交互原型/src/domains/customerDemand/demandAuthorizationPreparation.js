@@ -10,7 +10,7 @@ export function createDemandAuthorizationPreparation(draftSession){const h=Objec
 function observe(p){
  let v;try{v=readDemandDraftSession(p.draftSession);}catch{return {state:'unavailable',reason:'原草稿读取失败，不从旧档补值。'};}
  if(v.state==='owner_ended'||v.state==='denied')return {state:v.state,reason:v.reason};
- if(v.state==='pending_original')return {state:'pending_original',reason:'原需求保存尚未收到；先回原事项按原键核结果，不用历史作当前稿。'};
+ if(v.state==='pending_original')return {state:'pending_original',reason:'原需求保存尚未收到；先回原事项按原请求号核结果，不用历史作当前稿。'};
  if(v.state==='source_reused')return {state:'source_reused',reason:'当前是另一事项固定原件复用；回原拥有者核今天头，不把固定历史变成新授权来源。'};
  if(!v.head)return {state:'no_received_draft',reason:'尚无已收到的草稿，先在编制事项完成原保存。'};
  const r=v.records.findLast(r=>r.head.id===v.head.id&&r.head.version===v.head.version),key=r?.input?.nativeRequest?.idempotencyKey,fixed=key&&readDemandDraftFixed(p.draftSession,key);
@@ -25,7 +25,7 @@ const authorizationGates=freeze([
  {key:'all_draft_lines',label:'同一修订的全部草稿行',reason:'完整行源未捕获，行数未知；不把单正文当作已证明零行，也不凭空生成唯一行。'},
  {key:'formal_content_codec',label:'准确完整内容摘要及codec',reason:'已收稿只有具名本地解释摘要，正式codec与原签发前像未核。'},
  {key:'validation_report',label:'当前完整领域校验报告',reason:'没有本草稿/修订/来源/政策同帧的完整报告原件；本地结构检查或采购collector不是本需求报告。'},
- {key:'dependency_snapshot',label:'冻结依赖与引用版本',reason:'没有真实固定依赖快照；不以新UUID或当前列表充当冻结点。'},
+ {key:'dependency_snapshot',label:'冻结依赖与引用版本',reason:'没有真实固定当时依据的资料；不以新UUID或当前列表充当冻结点。'},
  {key:'independent_approval',label:'独立批准原件与准确范围',reason:'没有当前固定稿/报告/依赖绑定的独立批准；草稿作者和办理者不自行兼批准。'},
  {key:'current_source_guard',label:'当前来源守卫与责任岗位权限',reason:'现有来源明确trusted137=false，未取得完整139/current137 guard、当前IAM/期间及writer依据。'}
 ]);
@@ -46,7 +46,7 @@ export function readDemandAuthorizationPreparation(handle){
  const p=preparations.get(handle);if(!p)return freeze({state:'owner_ended',draft:null,missing:[],canAuthorize:false,reason:'准备拥有者已结束，不从归档恢复。'});
  const o=observe(p);if(!o.frame)return freeze({state:o.state,draft:null,missing:[],canAuthorize:false,reason:o.reason,inflight:p.inflight});
  const c=current(p,o),ack=!!p.ack&&c&&same(p.ack.frame,o.frame),head=o.fixed.head;
- return freeze(copy({state:o.state,reason:o.reason,inflight:p.inflight,draft:{id:head.id,version:head.version,kind:head.body.kind,quantity:head.body.quantity,partner:head.body.partner||null,specRevision:head.body.specRevision||null,body:head.body,originalKey:o.frame.key,receiptId:o.frame.receiptId,localContentDigest:head.localContentDigest,sourceObservation:o.frame.source},unsavedBodyChanged:o.unsavedBodyChanged,capturedCurrent:c,captureHistorical:!!p.capture&&!c,acknowledged:ack,missing:authorizationGates.map(g=>({...g,status:'not_supplied'})),draftLineCount:null,lineMappings:null,formalContentDigest:null,formalValidationReport:null,formalApproval:null,canAuthorize:false,nativeRequest:null,nativeResponse:null,error:p.error,contract:{identity:catalog.identities.authorize.identity,nativeRequired:catalog.identities.authorize.roles.nativeRequest.schema.required,payloadRequired:catalog.identities.authorize.roles.nativeRequest.schema.properties.payload.required},handoff:{next:'取得同一固定稿的完整物理行/来源及本域报告，再由独立责任岗批准；缺任一项不办理授权',conversion:'授权后返回实际demandId，再核全部正反转换/关闭量、既有订单/行、客户规格单位、价格信用与来源转正授权。'}}));
+ return freeze(copy({state:o.state,reason:o.reason,inflight:p.inflight,draft:{id:head.id,version:head.version,kind:head.body.kind,quantity:head.body.quantity,partner:head.body.partner||null,specRevision:head.body.specRevision||null,body:head.body,originalKey:o.frame.key,receiptId:o.frame.receiptId,localContentDigest:head.localContentDigest,sourceObservation:o.frame.source},unsavedBodyChanged:o.unsavedBodyChanged,capturedCurrent:c,captureHistorical:!!p.capture&&!c,acknowledged:ack,missing:authorizationGates.map(g=>({...g,status:'not_supplied'})),draftLineCount:null,lineMappings:null,formalContentDigest:null,formalValidationReport:null,formalApproval:null,canAuthorize:false,nativeRequest:null,nativeResponse:null,error:p.error,contract:{identity:catalog.identities.authorize.identity,nativeRequired:catalog.identities.authorize.roles.nativeRequest.schema.required,payloadRequired:catalog.identities.authorize.roles.nativeRequest.schema.properties.payload.required},handoff:{next:'取得同一固定稿的完整物理行/来源及本域报告，再由独立责任岗批准；缺任一项不办理授权',conversion:'授权后返回实际demandId，再核全部正反转换/关闭量、既有订单/行、客户规格单位、价格信用与来源转为正式授权。'}}));
 }
 // A fixed capture can be inspected as historical evidence under TODAY's read
 // permission, but never adopted as the current draft after a head/epoch change.

@@ -29,10 +29,10 @@ export default function OriginalValueReceivePreview(){
         headers:{'Content-Type':'application/json','X-Local-Prototype-Key':transportKey},
         ...(type==='view'?{}:{body:JSON.stringify({type,expectedRevision:view?.revision,...extra})})});
       const result=await response.json();accept(result.view??(type==='view'?result:null));
-      if(!response.ok||result.ok===false)throw Error(({revision_conflict:'当前观察已变化，请重新核来源后继续。',invalid_command:'请求未完整形成，请保留原任务并重读当前资料。',command_rejected:'本次未受理。请核当前用途、原值精度、原测量时段和完整来源；保留原键，不重测。'})[result.error]||result.error||'本次未完成，请保留原任务。');
+      if(!response.ok||result.ok===false)throw Error(({revision_conflict:'当前观察已变化，请重新核来源后继续。',invalid_command:'请求未完整形成，请保留原任务并重读当前资料。',command_rejected:'本次未受理。请核当前用途、原值精度、原测量时段和完整来源；保留原请求号，不重测。'})[result.error]||result.error||'本次未完成，请保留原任务。');
       if(type==='readOriginal')setOriginal(result.result??result.original??result);
       return result;
-    }catch(e){setError(e.message||'当前会话暂不可达。保留原键，恢复后只核原结果。');}
+    }catch(e){setError(e.message||'当前会话暂不可达。保留原请求号，恢复后只核原结果。');}
     finally{setBusy(false);}
   }
   useEffect(()=>{request('view');},[]);
@@ -49,7 +49,7 @@ export default function OriginalValueReceivePreview(){
     <header><div><a href="http://127.0.0.1:8790/#inspection">← 返回采样与测量工作区</a><p>质量与处置 / 采样与测量 / 原值原件</p><h1>核原事实，接收原值</h1></div><span className="qvalue-local">本地交互演练 · 合成资料</span></header>
     <p className="qvalue-intro">记录已经发生的原观察，不重新测量。受理保留原值和来源；判定、结果集选择与放行由后续职责办理。</p>
     <ol className="qvalue-route"><li>核同一原尝试和来源</li><li>填写原时段的原值</li><li>受理并核原回执</li><li>交后续结果集职责</li></ol>
-    <div className="qvalue-status" role="status">{busy?'正在核对原来源与当前资格，请保留本任务。':!view?'正在读取当前会话。':!readable?'当前读取资格不足，原值与逐件资料已遮蔽。':pending?'本次受理结果待核，只查原键。':'当前资料可读；先核来源，再记录原值。'}</div>
+    <div className="qvalue-status" role="status">{busy?'正在核对原来源与当前资格，请保留本任务。':!view?'正在读取当前会话。':!readable?'当前读取资格不足，原值与逐件资料已遮蔽。':pending?'本次受理结果待核，只查原请求号。':'当前资料可读；先核来源，再记录原值。'}</div>
     {error&&<p role="alert" className="qvalue-error">{readable?error:'当前操作未完成，请恢复真实读取资格后继续。'}</p>}
     {readable&&view.notice&&<p role="status">{view.notice}</p>}
     {!view?<section className="qvalue-card"><h2>正在读取原任务</h2><p>保留原会话，取得当前来源后显示资料。</p>{error&&<button disabled={busy} onClick={()=>request('view')}>重新连接当前会话</button>}</section>:!readable?<section className="qvalue-card"><h2>原任务保留</h2><p>资料不可读时不展示原值、原件、成员或原操作定位。先恢复读取条件，再取得新的历史读凭据；恢复读取不自动取得新受理资格。</p><button disabled={busy} onClick={()=>request('renewRead')}>恢复条件后，重新取得历史读取资格</button></section>:<>
@@ -74,7 +74,7 @@ export default function OriginalValueReceivePreview(){
           <p>数值超过判据也须保留原文。受理成功不表示质量合格。</p>
         </>:<p>当前尚未取得有权的原值输入模板。原任务与原件保持原状。</p>}
       </section>
-      <section className="qvalue-card"><small>03 · 原结果与接力</small><h2>{pending?'保留原键，只核这一次':'回看原件，交接后续职责'}</h2>
+      <section className="qvalue-card"><small>03 · 原结果与接力</small><h2>{pending?'保留原请求号，只核这一次':'回看原件，交接后续职责'}</h2>
         {pending&&<><p>未查到不表示失败，不另开一次受理。</p><button className="qvalue-primary" disabled={busy} onClick={()=>request('query')}>只查本次原受理结果</button></>}
         {pending&&<details><summary>本次原操作定位</summary><code>{view.pendingKey}</code></details>}
         <ul className="qvalue-history">{(view.history??[]).map((h,index)=><li key={h.key}><div><span>第 {index+1} 份已确认原资料 · {h.itemCount??'完整条目'} 条</span><details><summary>原受理定位</summary><code>{h.key}</code></details></div><button disabled={busy} onClick={()=>request('readOriginal',{key:h.key})}>查看第 {index+1} 份原件与回执</button></li>)}</ul>

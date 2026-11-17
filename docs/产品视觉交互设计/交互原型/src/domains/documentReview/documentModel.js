@@ -26,7 +26,7 @@ function publicationCandidate(c,o){return {identity:identity(o),control:{id:c.co
 function aclCandidate(a,o){return {identity:identity(o),control:{id:a.id,owner:a.owner,version:a.version,state:a.state,currentRevisionId:a.currentRevisionId},currentPolicy:{allow:a.allow,deny:a.deny,until:a.until},draft:a.draft};}const intent=o=>{const {query:ignored,...x}=o;return JSON.stringify(x);};
 export function execute(s,o){
  const ident=identities[o.command];if(o.actor!==s.actor)return fail('原尝试归属另一actor，不返回原结果或重做');if(!ident||o.av!==ident.av||o.unit!==ident.unit||o.stage!==ident.stage)return fail('准确command/AV/Unit/stage不符');if(o.command==='file.requestReadGrant'?!reader(s):!writer(s))return fail('当前身份/用途不授本动作，不显示旧私有原结果');
- const old=s.results.find(r=>r.key===o.key);if(old)return old.intent===intent(o)?{state:{...s,pending:null,messageActor:s.actor,message:'同原键原意图定位原结果；没有重做'}}:fail('同原键异文冲突，不能换键补做');
+ const old=s.results.find(r=>r.key===o.key);if(old)return old.intent===intent(o)?{state:{...s,pending:null,messageActor:s.actor,message:'同原请求号原意图定位原结果；没有重做'}}:fail('同原请求号异文冲突，不能换键补做');
  const q=o.snapshot;if(o.prepared!==signature({...s,...q,reason:s.actor==='reader'?s.reason:q.reason,readerReason:s.actor==='reader'?q.reason:s.readerReason}))return fail('当前来源/版本/输入已变，需要重读；重读不自动批准');if(q.sourceState!=='complete')return fail('当前源不完整/无权，不能当0或不适用');if(!q.reason?.trim())return fail('请保留本次真实原因及受控原件');
  const out=structuredClone(s),n=s.sequence+1,created=[],changed=[];let explanation='',readTicket;
  const t=out.transfers[q.upload],c=out.publications[q.publication],a=out.acls[q.aclChoice];

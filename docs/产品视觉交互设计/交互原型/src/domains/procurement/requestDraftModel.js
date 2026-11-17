@@ -106,7 +106,7 @@ export function references(body) {
   ]) ];
 }
 export function saveLocal(s, options = {}) {
-  if (s.pending) return { ...s, lastNotice: '原尝试仍未知，只能查询原键。' };
+  if (s.pending) return { ...s, lastNotice: '原尝试仍未知，只能查询原请求号。' };
   const errors = validate(s); if (errors.length) return { ...s, lastNotice: errors.join('\n') };
   if (options.scenario && !['ready', 'lost'].includes(options.scenario)) return { ...s, lastNotice: scenarioNotes[options.scenario] };
   const archive = localOriginals.get(s.localOwnerId);
@@ -117,7 +117,7 @@ export function saveLocal(s, options = {}) {
   if (previous && expected !== previous.draftVersion) return { ...s, lastNotice: '草稿版本冲突：保留本次编辑，先比较当前头；没有新版本保存。' };
   const body = bodyFromForm(s), action = previous ? 'revise' : 'create', business = createBusiness(s, action);
   const key = options.key || `Q4-LOCAL-${options.nonce || globalThis.crypto.randomUUID()}`;
-  if (archive.has(key)) return { ...s, lastNotice: '本会话原键已存在；只查原尝试，不以同键覆盖或另造结果。' };
+  if (archive.has(key)) return { ...s, lastNotice: '本会话原请求号已存在；只查原尝试，不以同键覆盖或另造结果。' };
   const record = { kind: 'local-author-record-not-contract-R', draftId: previous?.draftId || uid(61), draftVersion: previous ? String(BigInt(previous.draftVersion) + 1n) : '1', body: copy(body), contentDigest: digest(body), identity: identities[action], business: copy(business), references: references(body), key, formalObjectsCreated: false, savedAt: new Date().toISOString(), reason: s.reason };
   archive.set(key, { key, action, business: copy(business), record: copy(record), priorHistoryCanonical: canonical(s.saved) });
   if (options.scenario === 'lost') return { ...s, pending: { key, action, business: copy(business), record }, lastNotice: '本地保存回显丢失；原身份、输入和键已冻结，只能查询原尝试。' };
@@ -125,7 +125,7 @@ export function saveLocal(s, options = {}) {
 }
 export function queryOriginal(s, canRead = true) {
   if (!s.pending) return { ...s, lastNotice: '没有待核的原尝试。' };
-  if (!canRead) return { ...s, lastNotice: '当前无权读取原结果，保留原键；不发起新保存。' };
+  if (!canRead) return { ...s, lastNotice: '当前无权读取原结果，保留原请求号；不发起新保存。' };
   const pending = s.pending, archive = localOriginals.get(s.localOwnerId), original = archive?.get(pending.key);
   let consistent = false;
   try {
@@ -140,17 +140,17 @@ export function queryOriginal(s, canRead = true) {
       pending.record.contentDigest === digest(pending.record.body) &&
       canonical(pending.record.business) === canonical(original.business));
   } catch { consistent = false; }
-  if (!consistent) return { ...s, lastNotice: '原键、身份、完整输入或本地保存原件不一致，或原保存依据已不可读；保持结果未知，不接受损坏包、不换键或重造结果。' };
-  return { ...s, saved: [...s.saved, copy(original.record)], pending: null, lastNotice: `已读回原键 ${original.key} 的本地编制记录，未重复保存。` };
+  if (!consistent) return { ...s, lastNotice: '原请求号、身份、完整输入或本地保存原件不一致，或原保存依据已不可读；保持结果未知，不接受损坏包、不换键或重造结果。' };
+  return { ...s, saved: [...s.saved, copy(original.record)], pending: null, lastNotice: `已读回原请求号 ${original.key} 的本地编制记录，未重复保存。` };
 }
 export const scenarioNotes = {
   ready: '本地合成观察可读，可编制并保存本地版本。',
   missing: '工单B来源未完整取得：不可当作无需求或0；由来源责任岗补齐。',
   stale: '引用工单版本已变化：保留原观察及编辑，先比较再明确重选，不自动套最新版。',
   conflict: '草稿当前头竞争：先核原版本和当前头；保留编辑，不覆盖他人修订。',
-  denied: '本例模拟撤回读取范围：隐藏正文、引用与历史；只保原键对账入口。',
+  denied: '本例模拟撤回读取范围：隐藏正文、引用与历史；只保原请求号对账入口。',
   offline: '离线仅可保留本次会话编辑，不能确认领域保存或提交。',
-  lost: '模拟本地保存回显丢失，冻结本次输入/身份/键；仅原键查询。',
+  lost: '模拟本地保存回显丢失，冻结本次输入/身份/键；仅原请求号查询。',
 };
 export function hasUnsaved(s) {
   const current = s.saved.at(-1);
@@ -161,7 +161,7 @@ export function submitReadiness(s) {
   return [
     ...(!current ? ['尚无保存的完整草稿观察。'] : []),
     ...(hasUnsaved(s) ? ['编辑已变化：先按完整正文修订保存，再重新校验。'] : []),
-    ...(s.pending ? ['原保存结果未知：先查原键。'] : []),
+    ...(s.pending ? ['原保存结果未知：先查原请求号。'] : []),
     '缺当前草稿版本及摘要绑定的完整校验报告原件、依赖集合与当前性证明。',
     '缺针对既有草稿和本次转换用途的独立转换许可及非空 approval_binding_id。',
     '缺当前IAM、命令修订/来源准备及完整五角色writer回执闭包。',

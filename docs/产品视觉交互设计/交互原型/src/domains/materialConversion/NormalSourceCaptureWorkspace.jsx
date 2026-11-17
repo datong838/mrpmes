@@ -3,7 +3,7 @@ import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {normalCurrentSetCodecDescriptor} from './normalCurrentSetCodec.js';
 import {recordBatchQualityReaderView} from './recordBatchQualityReader.js';
 import {openNormalSourceQueryBook,normalSourceQueryBookView,captureNormalSourceBook,readNormalSourceDocument,validateNormalSourceCapture,setNormalSourceBookCondition,observeNormalDirectoryRevision,observeNormalCaptureDriftOnce} from './normalSourceQueryBook.js';
-const groups=normalCurrentSetCodecDescriptor().groups,labels={release_basis:'检验与放行依据',restriction_history:'限制与撤回历史',physical_lineage:'实物来源与原回执',stock_current:'当前库存',custody_current:'当前保管',supplier_current:'当前供应商在外',domain_impacts:'业务影响',authority_period:'权源与期间'};
+const groups=normalCurrentSetCodecDescriptor().groups,labels={release_basis:'检验与放行依据',restriction_history:'限制与撤回历史',physical_lineage:'实物来源与原回执',stock_current:'当前库存',custody_current:'当前保管',supplier_current:'当前供应商在外',domain_impacts:'业务影响',authority_period:'授权与期间'};
 export default function NormalSourceCaptureWorkspace({qualityOwner,business}){
   const [s,setState]=useWorkspaceState('material-conversion.normal-source-capture.local.1',()=>({book:openNormalSourceQueryBook(qualityOwner),capture:null,notice:'先准备当前用途候选，再捕获同一输入的来源。',group:'release_basis',selected:null,revision:0}));
   const view=normalSourceQueryBookView(s.book),operator=recordBatchQualityReaderView(qualityOwner).role==='operator',readable=view.state==='readable';

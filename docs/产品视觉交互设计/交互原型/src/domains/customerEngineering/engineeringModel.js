@@ -33,7 +33,7 @@ export function validate(s){const c=current(s),t=taskOf(c),f=c.form;
  if(t.action==='verify'&&!c.observation)return'尚无原回复观察，请由跟单先登记原件；不能直接造核验报告。';
  if(t.action==='evaluate'&&f.targetChoice!=='current')return'所选正式目标与本条件的固定规格不符。请核对目标，不能把另一版本的满足结果套用。';
  if(['apply','activate','caseControl','authorityControl'].includes(t.action)){
-  if(!c.source.complete)return'当前客户、权源、条件和限制的完整来源尚未读齐。请补齐后重新核对，不能把缺记录当没有限制。';
+  if(!c.source.complete)return'当前客户、授权、条件和限制的完整来源尚未读齐。请补齐后重新核对，不能把缺记录当没有限制。';
   if(!['expire'].includes(f.action)||!['caseControl','authorityControl'].includes(t.action)){const issue=approvalIssue(c,t);if(issue)return issue;}
  }
  if(t.action==='apply'){
@@ -41,7 +41,7 @@ export function validate(s){const c=current(s),t=taskOf(c),f=c.form;
   if(c.holds.some(h=>h.open&&h.reasonKind==='verified_adverse'))return'尚有另一条已核实不利信号未处置，请先逐条核对，不能用旧同意覆盖。';
   if(!before(NOW,c.report.expiresAt))return'报告已不适用于新的接受，请重新核验。原报告和历史决定保留。';
  }
- if(t.action==='activate'&&(c.source.authorityPurpose!=='grant_binding'||c.report?.result!=='passed'))return'这份报告不是已通过的授权绑定核验，不能用撤销或替代报告启用权源。';
+ if(t.action==='activate'&&(c.source.authorityPurpose!=='grant_binding'||c.report?.result!=='passed'))return'这份报告不是已通过的授权绑定核验，不能用撤销或替代报告启用授权。';
  if(['caseControl','authorityControl'].includes(t.action)){
   if(f.action==='expire'&&!(!before(NOW,c.source.expiresAt)&&microTime(c.source.expiresAt)))return'原明确期限尚未到达，不能提前登记到期；未知期限不能按到期处理。';
   if(f.action==='release_hold'&&!c.holds.find(h=>h.open&&h.reasonKind==='management'&&h.id===business(c,t).payload.holdId))return'只能解除批准所指的管理冻结，不可用它消除客户已证不利信号。';

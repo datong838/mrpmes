@@ -44,7 +44,7 @@ export function request(c){const e=entryOf(c),s=e.requestSchema,key=`华星-${c.
 export function parameterSchema(c){return entryOf(c).parameterSchema;}
 function shapeErrors(c){return schemaIssues(entryOf(c).requestSchema,request(c));}
 export function validate(c){
- if(c.unknown)return'原保存结果未知，请保留原键核原回执，不换键再新建规则。';
+ if(c.unknown)return'原保存结果未知，请保留原请求号核原回执，不换键再新建规则。';
  if(c.source.readAllowed===false)return'今天无权读取本稿或原回执；保原尝试，不借旧许可披露。';
  if(!c.source.authority)return'当前编制权限未获准或已撤销，请由有权编制岗接续；历史报告不能代本次授权。';
  if(!c.source.complete)return'本族原定义、采纳或制度来源未齐，不能用空集合或同名另一族代替。';
@@ -65,7 +65,7 @@ export function validate(c){
  const scope=c.payload.scope;if(scope){
   const from=scope.validFrom||scope.startsAt,to=scope.validUntil??scope.endsAt;if(isOffsetDateTime(from)&&to!==null&&to!==undefined&&isOffsetDateTime(to)&&exactInstant(to)<=exactInstant(from))return'生效结束必须晚于开始；范围是半开窗口，到期不含终点。';
   if(scope.matchingDateBasis&&scope.matchingDateBasis!==c.source.dateBasis)return'选版日期依据固定于该定义，不能自行挑更宽日期；请选准确来源。';
-  if(scope.siteIds?.some(id=>id!==c.source.scopeSite)||scope.siteId&&scope.siteId!==c.source.scopeSite)return'工厂范围超出本次具名权源，请回原范围办理。';
+  if(scope.siteIds?.some(id=>id!==c.source.scopeSite)||scope.siteId&&scope.siteId!==c.source.scopeSite)return'工厂范围超出本次具名授权，请回原范围办理。';
   if(scope.legalEntityIds?.some(id=>id!==c.source.scopeLegal)||scope.legalEntityId&&scope.legalEntityId!==c.source.scopeLegal)return'法人范围超出本次有权来源，不能跨主体编制。';
  }
  let positiveIssue=false;function positives(n,v){if(!v)return;if(n.description?.includes('严格大于0')&&typeof v==='string'&&/^0(?:\.0+)?$/.test(v))positiveIssue=true;if(n.properties)for(const[k,z]of Object.entries(n.properties))positives(z,v[k]);if(n.items&&Array.isArray(v))v.forEach(x=>positives(n.items,x));}
@@ -116,7 +116,7 @@ function reduceRuleState(s,a){
 }
 
 function identity(c){const e=entryOf(c);return{unit:e.unit,av:e.av,command:e.command,caller:e.caller};}
-function queryOriginal(s,c){const put=()=>({...s,cases:{...s.cases,[s.selected]:c}});if(c.source.readAllowed===false){c.error='今天无权读取原回执，保原尝试，不能改键重做。';return {...put(),panel:null};}if(!c.unknown){c.notice='没有待核原尝试；不会再次保存或产生回执。';return put();}const sealed=attempts.get(c.unknown.token);if(!sealed||!same(sealed,c.unknown)||sealed.packet.caseKey!==c.key||sealed.packet.instance!==c.instance||!same(sealed.identity,identity(c))){c.error='未取得匹配准确身份、原键、完整输入及原结果的独立封存包；保留原尝试待核，不重新执行。';return put();}const p=sealed.packet,existing=c.history.filter(h=>h.input?.idempotencyKey===p.key);if(existing.length>1||existing.some(h=>!same(h,p.record))){c.error='原键已有不一致历史，保留未知待核，不覆盖今天结果。';return put();}const unchanged=same(facts(c),p.before);if(unchanged){const currentSource=c.source,currentScenario=c.scenario,currentMode=c.mode;c=clone(p.after);c.source=currentSource;c.scenario=currentScenario;c.mode=currentMode;}else if(!existing.length){const trusted=!headIssue(c);c.history.push(clone(p.record));if(trusted)sealHead(c,heads.get(c.headSeal).source);}c.unknown=null;c.ack=false;c.sourceRead=false;c.error='';c.notice=unchanged?'按原键取得当次完整原回执，没有重新保存或执行。':'仅追加当次原回执历史；今天草稿、版本和正式参考保持，没有重新保存。';return{...put(),panel:{kind:'history',index:c.history.findIndex(h=>h.input?.idempotencyKey===p.key)}};}
+function queryOriginal(s,c){const put=()=>({...s,cases:{...s.cases,[s.selected]:c}});if(c.source.readAllowed===false){c.error='今天无权读取原回执，保原尝试，不能改键重做。';return {...put(),panel:null};}if(!c.unknown){c.notice='没有待核原尝试；不会再次保存或产生回执。';return put();}const sealed=attempts.get(c.unknown.token);if(!sealed||!same(sealed,c.unknown)||sealed.packet.caseKey!==c.key||sealed.packet.instance!==c.instance||!same(sealed.identity,identity(c))){c.error='未取得匹配准确身份、原请求号、完整输入及原结果的独立封存包；保留原尝试待核，不重新执行。';return put();}const p=sealed.packet,existing=c.history.filter(h=>h.input?.idempotencyKey===p.key);if(existing.length>1||existing.some(h=>!same(h,p.record))){c.error='原请求号已有不一致历史，保留未知待核，不覆盖今天结果。';return put();}const unchanged=same(facts(c),p.before);if(unchanged){const currentSource=c.source,currentScenario=c.scenario,currentMode=c.mode;c=clone(p.after);c.source=currentSource;c.scenario=currentScenario;c.mode=currentMode;}else if(!existing.length){const trusted=!headIssue(c);c.history.push(clone(p.record));if(trusted)sealHead(c,heads.get(c.headSeal).source);}c.unknown=null;c.ack=false;c.sourceRead=false;c.error='';c.notice=unchanged?'按原请求号取得当次完整原回执，没有重新保存或执行。':'仅追加当次原回执历史；今天草稿、版本和正式参考保持，没有重新保存。';return{...put(),panel:{kind:'history',index:c.history.findIndex(h=>h.input?.idempotencyKey===p.key)}};}
 
 // Only the two quality material families participate. These are local owner
 // observations, not IAM, collector records, or capabilities supplied by callers.
@@ -154,7 +154,7 @@ function checkQualityAccess(s,q){
  if(!isDomain(c?.family)||qualitySelectedFamilies.get(s.selected)!==c.family||observed&&observed.family!==c.family)return readFailure('source_unverified','选定准确入口与实际质量源归属不符，不能改标签绕过读取门。');
  // The private current observation wins over a stale state's readAllowed=true.
  if(observed?.source.readAllowed===false)return readFailure('read_denied','今天无本稿或原结果读取权；原尝试仍保留，请交有权岗位核对。');
- if(!ownedQualityCase(s,s.selected,info)||!observed)return readFailure('source_unverified','未取得源拥有者实际返回的未改造状态；克隆或自签快照不能注册权源。');
+ if(!ownedQualityCase(s,s.selected,info)||!observed)return readFailure('source_unverified','未取得源拥有者实际返回的未改造状态；克隆或自签快照不能注册授权。');
  if(observed.generation!==info.proofs.get(s.selected)?.generation)return readFailure('current_head_changed','本稿或读取观察已变化，请回原任务读取当前来源，不回退原头。');
  if(q.draftType!==qualityType(c))return readFailure('draft_type_mismatch','准确质量材料类别不匹配，不能借另一族或普通草稿。');
  if(q.actor!==undefined&&q.actor!==observed.source.actor)return readFailure('outside_scope','此合成读取观察不属于请求中的办理人。');
@@ -163,7 +163,7 @@ function checkQualityAccess(s,q){
  return {c,observed,head:observed.head};
 }
 function checkQualityRead(s,q){const access=checkQualityAccess(s,q);if(!access.c)return access;const{c,observed}=access;
- if(observed.unknown)return readFailure('unknown_original','原保存结果仍未知；请回原任务按原键核对，本读取不调用writer或安装封存after。');
+ if(observed.unknown)return readFailure('unknown_original','原保存结果仍未知；请回原任务按原请求号核对，本读取不调用writer或安装封存after。');
  const head=observed.head;if(!head)return readFailure('not_saved','本任务尚未实际保存质量材料，不能用当前表单或未来身份生成来源。');
  if(q.draftId!==undefined&&q.draftId!==head.id)return readFailure('outside_scope','请求草稿不属于本次真实源对象。');
  if(q.expectedHead!==undefined){const h=q.expectedHead;if(!h||typeof h!=='object'||Array.isArray(h)||!Object.keys(h).length||Object.keys(h).some(k=>!['id','version','revisionId','contentDigest','state','activeApproval'].includes(k)))return readFailure('invalid_request','预期头只接受真实草稿身份、版本、修订与摘要。');if(Object.entries(h).some(([k,v])=>head[k]!==v))return readFailure('current_head_changed','原读取头与当前真实头不符；固定历史可另读，不替换今天版本。');}
@@ -183,9 +183,9 @@ function readQualityRecord(s,q,mode){const checked=checkQualityRead(s,q);if(!che
  else if(mode==='original'){if(typeof q.originalKey!=='string'||!q.originalKey)return readFailure('invalid_request','原结果读取须给原保存键。');records=c.history.filter(h=>h.input?.idempotencyKey===q.originalKey);}
  else records=c.history.filter(h=>h.response?.result?.draftRevisionId===head.revisionId);
  if(!records.length)return readFailure(c.history.length?'record_not_found':'missing_original_receipt','未取得此修订实际完成的原保存记录；既存target或表单不代原receipt。');
- if(records.length!==1)return readFailure('original_key_conflict','原键或修订存在不一致的原记录，保留待核，不覆盖历史。');
+ if(records.length!==1)return readFailure('original_key_conflict','原请求号或修订存在不一致的原记录，保留待核，不覆盖历史。');
  const record=records[0],e=materialReadRecord(c,record);if(!e)return readFailure('original_key_conflict','原身份、原请求及receipt不属于同一准确保存意图。');
- if(q.expectedIdentity!==undefined&&!same(q.expectedIdentity,record.identity)||q.expectedRequestDigest!==undefined&&q.expectedRequestDigest!==digest(record.input))return readFailure('original_key_conflict','同原键请求的身份或完整输入摘要不匹配，不能改原结果。');
+ if(q.expectedIdentity!==undefined&&!same(q.expectedIdentity,record.identity)||q.expectedRequestDigest!==undefined&&q.expectedRequestDigest!==digest(record.input))return readFailure('original_key_conflict','同原请求号请求的身份或完整输入摘要不匹配，不能改原结果。');
  return qualityReadResult(c,observed,record,e,q);
 }
 export const readQualityMaterialAccess=(state,query)=>{const access=checkQualityAccess(state,query);return access.c?freeze({status:'access',readable:true,localSyntheticOnly:true,meaning:'仅源拥有者当前合成读观察；不要求receipt，不等材料资格或IAM'}):access;};

@@ -11,7 +11,7 @@ export const navigation=[
   "id": "customer-demand",
   "name": "客户与需求",
   "short": "需求",
-  "description": "编制需求、核独立批准、分批转入已有订单，客户身份与信用权源分开核。"
+  "description": "编制需求、核独立批准、分批转入已有订单，客户身份与信用授权分开核。"
  },
  {
   "id": "product-specification",
@@ -258,7 +258,7 @@ export const domainPaths={
    {
     "route": "quotation",
     "title": "报价与审价",
-    "hint": "核价格口径与独立审价；发布不代表客户接受，反向不付款退款。",
+    "hint": "核价格的计算方式和独立审价；发布不代表客户接受，反向不付款退款。",
     "handoff": ""
    },
    {

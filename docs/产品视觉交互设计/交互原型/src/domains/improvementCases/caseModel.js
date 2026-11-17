@@ -73,7 +73,7 @@ function perform(s,action,input,requestKey){const c=s.cases[s.selected],f=input|
 export function runAction(state,action,{unknown=false}={}){
  const s=clone(state),c=s.cases[s.selected];
  try{
-  if(c.pending)fail('原尝试结果尚未知，先按原键查原回执，不发新请求。');
+  if(c.pending)fail('原尝试结果尚未知，先按原请求号查原回执，不发新请求。');
   if(s.actor==='revoked')fail('当前权限已撤回，拒绝办理及原件读取。');
   const identity=CASE_IDENTITIES[action];if(!identity)fail('没有此准确原动作。');
   const intended=clone(s.form),requestKey='MGT-2026-'+c.id+'-'+(c.history.length+1),validated=perform(clone(s),action,intended,requestKey);
@@ -85,7 +85,7 @@ export function runAction(state,action,{unknown=false}={}){
    const pending={...identity,key:requestKey,action,actor:s.actor,employee:request.employee,form:intended,taskVersion:c.version,taskId:c.id,taskCycle:c.cycle,fingerprint:digest(request),packet,seal};
    // Held outside session state: a re-hashed damaged packet cannot issue its own seal.
    attemptSeals.set(seal,freezeOriginal(clone(pending)));c.pending=pending;
-   s.message='提交后回执暂未知：原业务未在本地推定成功。请保存原键查回执，禁止换键重做。';return s;
+   s.message='提交后回执暂未知：原业务未在本地推定成功。请保存原请求号查回执，禁止换键重做。';return s;
   }
   validated.message=actionLabel(action)+'：合成结果已记录。原领域未执行、未反向。';return validated;
  }catch(e){s.message=e.message;return s;}
@@ -93,15 +93,15 @@ export function runAction(state,action,{unknown=false}={}){
 export function resolveOriginal(state){
  const s=clone(state),c=s.cases[s.selected],p=c.pending;
  if(!p){s.message='没有待查的未知原尝试。';return s;}
- if(s.actor==='revoked'){s.message='当前已撤权，不能读取原结果；原键保留，交有权岗位查原回执。';return s;}
+ if(s.actor==='revoked'){s.message='当前已撤权，不能读取原结果；原请求号保留，交有权岗位查原回执。';return s;}
  if(s.actor!==p.actor||s.actor==='viewer'){s.message='本案例仅原提交人可查其完整回执；其他岗位只看摘要。';return s;}
  const sealed=attemptSeals.get(p.seal);
  if(!sealed||canonical(p)!==canonical(sealed)||sealed.packet.request.caseSlot!==s.selected||actor(s).employee!==sealed.employee||![sealed.taskId,sealed.packet.after.id].includes(c.id)){
-  s.message='原键与冻结完整意图不一致，或原结果包/独立封存记录缺失；原尝试保留待核，不能重新执行。';return s;
+  s.message='原请求号与冻结完整意图不一致，或原结果包/独立封存记录缺失；原尝试保留待核，不能重新执行。';return s;
  }
  const {before,after,record}=sealed.packet;
  if(!Array.isArray(c.history)||!Array.isArray(c.receipts)||[...c.history,...c.receipts].some(r=>r.key===sealed.key&&canonical(r)!==canonical(record))){
-  s.message='原键对应的历史或回执关联冲突，保留未知原尝试，交有权岗位核原件。';return s;
+  s.message='原请求号对应的历史或回执关联冲突，保留未知原尝试，交有权岗位核原件。';return s;
  }
  // Reading an immutable result needs today's read authority, not today's write
  // prerequisites. A later real head is preserved; only its original receipt is added.
@@ -113,8 +113,8 @@ export function resolveOriginal(state){
   if(!c.receipts.some(r=>r.key===sealed.key))c.receipts.push(clone(record));
  }
  const target=s.cases[s.selected];target.pending=null;target.resolvedOriginalKey=sealed.key;
- s.message=unchanged?'已按同一原键读回具名合成原结果，只应用一次；没有另发领域请求。':'已读回同一原键的当次原回执；当前任务已有后来变化，仅登记原结果，保留今天的头、标题及待复核状态。';
+ s.message=unchanged?'已按同一原请求号读回具名合成原结果，只应用一次；没有另发领域请求。':'已读回同一原请求号的当次原回执；当前任务已有后来变化，仅登记原结果，保留今天的头、标题及待复核状态。';
  return s;
 }
 export function visibleCase(state){if(state.actor==='revoked')return null;const c=state.cases[state.selected];if(state.actor==='viewer')return {id:c.id,title:c.title,state:c.state,cycle:c.cycle,reviewRequired:c.reviewRequired,sourceLabel:c.sourceLabel};return c;}
-export function nextStep(c){if(!c)return '当前权限不足，请联系有权岗位按原任务核查。';if(c.pending)return '先查原键回执，核清原尝试后再继续。';if(c.reviewRequired)return '保留原关闭历史，按失效原因取得新周期批准；不继续引用旧pass。';if(c.state===null)return '先核已有来源和异常范围，再登记。';if(c.state==='closed')return '本周期已关闭；原领域事项仍各自负责。复发须有据批准后重开新周期。';if(c.state==='cancelled')return '保留未完义务和移交去向；不计成功。新周期须另有真实批准。';if(c.state==='verified')return '独立验证已通过。核原输入与当前源，再取得本次独立关闭批准。';if(c.state==='awaiting_verification')return '由未参与本周期责任/提出/实施的独立人员核完整输入并给出结论。';if(c.state==='active')return '本人逐项提交措施，关联准确已发生原结果并记录同口径比较，再完整送验。';if(c.state==='assigned')return '被邀约本人核固定范围和期限，实际接受或拒绝；已读不算接责。';return c.plan?'先由协调人提出具名责任邀约，再由本人决定。':'起草完整计划；取得准确原稿独立批准后发布。';}
+export function nextStep(c){if(!c)return '当前权限不足，请联系有权岗位按原任务核查。';if(c.pending)return '先查原请求号回执，核清原尝试后再继续。';if(c.reviewRequired)return '保留原关闭历史，按失效原因取得新周期批准；不继续引用旧pass。';if(c.state===null)return '先核已有来源和异常范围，再登记。';if(c.state==='closed')return '本周期已关闭；原领域事项仍各自负责。复发须有据批准后重开新周期。';if(c.state==='cancelled')return '保留未完义务和移交去向；不计成功。新周期须另有真实批准。';if(c.state==='verified')return '独立验证已通过。核原输入与当前源，再取得本次独立关闭批准。';if(c.state==='awaiting_verification')return '由未参与本周期责任/提出/实施的独立人员核完整输入并给出结论。';if(c.state==='active')return '本人逐项提交措施，关联准确已发生原结果并记录同口径比较，再完整送验。';if(c.state==='assigned')return '被邀约本人核固定范围和期限，实际接受或拒绝；已读不算接责。';return c.plan?'先由协调人提出具名责任邀约，再由本人决定。':'起草完整计划；取得准确原稿独立批准后发布。';}

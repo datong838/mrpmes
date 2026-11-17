@@ -130,7 +130,7 @@ export const coreCopy = value => parseCoreJson(coreCanonical(value));
 export function coreLogicalRequest(identity, key, business) {
   const fixedIdentity = coreCopy(identity);
   if (!fixedIdentity || Object.keys(fixedIdentity).sort().join(',') !== 'av,command,unit' ||
-      !Object.values(fixedIdentity).every(v => typeof v === 'string' && v.length) || typeof key !== 'string' || !key.length) throw Error('缺准确身份或原键');
+      !Object.values(fixedIdentity).every(v => typeof v === 'string' && v.length) || typeof key !== 'string' || !key.length) throw Error('缺准确身份或原请求号');
   const B = coreCopy(business);
   const L = { identity: fixedIdentity, key, business: B };
   return { B, L, businessDigest: coreDigest('B', B), logicalDigest: coreDigest('L', L) };

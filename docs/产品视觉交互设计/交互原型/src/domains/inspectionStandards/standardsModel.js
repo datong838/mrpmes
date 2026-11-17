@@ -6,7 +6,7 @@ export const cases = [
 ];
 export const resourceDefinitions = [
   { id: "plan", title: "工序标准集", code: "engineering.quality.workflow-set.4", commands: ["quality.plan.createDraft", "quality.plan.reviseDraft", "quality.publishDraftPlan"], summary: "按工序组织来源、判据、样本与方法；正式发布不自动替换旧检验固定采用。" },
-  { id: "inspection", title: "检验准备", code: "quality.inspection", commands: ["quality.inspection.createDraft", "quality.inspection.reviseDraft", "quality.openInspection"], summary: "真实site/lot/用途与正式planRevision先入草稿，openInspection另行物化待检任务。" },
+  { id: "inspection", title: "检验准备", code: "quality.inspection", commands: ["quality.inspection.createDraft", "quality.inspection.reviseDraft", "quality.openInspection"], summary: "真实site/lot/用途与正式planRevision先入草稿，openInspection另行生成待检任务。" },
   { id: "method", title: "采样方法", code: "quality.sampling-method-draft.1", commands: ["quality.samplingMethod.createDraft", "quality.samplingMethod.reviseDraft", "quality.samplingMethod.publishDraft"], summary: "方法内容、SOP、破坏性/共享、仪器映射独立发布，当前可用性另轴。" },
   { id: "availability", title: "方法可用性", code: "quality.sampling-method-availability-draft.1", commands: ["quality.samplingMethodAvailability.createDraft", "quality.samplingMethodAvailability.reviseDraft", "quality.samplingMethodAvailability.applyDraft"], summary: "对具体methodRevision/control的suspend/resume/retire另建草稿、另正式应用，不改原方法正文。" },
   { id: "characteristic", title: "特性定义 · 受权子任务", code: "dictionary.qualityCharacteristic", commands: ["dictionary.qualityCharacteristic.createDraft", "dictionary.qualityCharacteristic.reviseDraft", "dictionary.qualityCharacteristic.publishDraft"], summary: "指标码/名称/值型/单位及受控方法独立定义；页面内可见不等全质量岗有字典授权。" }
@@ -118,7 +118,7 @@ function one(c, a) {
   if (kind === "create" || kind === "revise") {
     const version = kind === "create" ? "1" : String(BigInt(r.draft.version) + 1n);
     const draft = { id: r.draft?.id || `DEMO-${key.toUpperCase()}-DRAFT`, version, revision: `DEMO-${key.toUpperCase()}-DRAFT-R${version}`, content: { ...r.form }, converted: false, ...key === "availability" ? { controlVersion: c.methodControlVersion } : {} };
-    return { ...c, resources: { ...c.resources, [key]: { ...r, draft } }, confirmation: null, history: [...c.history, { command: resourceDefinitions.find((x) => x.id === key).commands[kind === "create" ? 0 : 1], draft: draft.revision }], error: "", notice: "合成草稿已记录；版本/修订推进，不等正式发布或物化。" };
+    return { ...c, resources: { ...c.resources, [key]: { ...r, draft } }, confirmation: null, history: [...c.history, { command: resourceDefinitions.find((x) => x.id === key).commands[kind === "create" ? 0 : 1], draft: draft.revision }], error: "", notice: "合成草稿已记录；版本/修订推进，不等于正式发布或转成正式记录。" };
   }
   if (kind === "publish") {
     let publication = { id: `DEMO-${key.toUpperCase()}-FORMAL-01`, sourceDraft: r.draft.id, sourceRevision: r.draft.revision, content: { ...r.draft.content } };

@@ -50,7 +50,7 @@ export default function CostSourcesDemo({onBack}){
     </button>)}</div>
     <div className="rv-exception">
      <article className="stop"><strong>缺项不补 0</strong>能源分摊未出具时保持待补；合计只汇总已齐来源，不把缺项当 0 处理。</article>
-     <article className="warn"><strong>草算 ≠ 发布</strong>来源核对完成也不等于成本已发布；发布前成本只作草算，不进入正式成本口径。</article>
+     <article className="warn"><strong>草算 ≠ 发布</strong>来源核对完成也不等于成本已发布；发布前成本只作草算，不进入正式成本。</article>
     </div>
    </section>
 

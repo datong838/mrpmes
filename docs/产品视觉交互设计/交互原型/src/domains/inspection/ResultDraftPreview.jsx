@@ -64,7 +64,7 @@ function normalizedPreparationCommand(view,key,attempt,acknowledged){
   if(view?.readable!==true||n?.readable!==true||view.role!=='inspector'||n.schemaState!=='active_LOCAL'||c?.draftComplete!==true||c.sourceCurrent!==true||c.stale===true)throw Error('须由检查准备岗核当前完整编装稿与规范准备来源。');
   if(typeof n.compiledBasisDigest!=='string'||!/^[0-9a-f]{64}$/.test(n.compiledBasisDigest)||typeof view.revision!=='string')throw Error('当前编装依据尚未完整取得。');
   if(typeof key!=='string'||!key.trim()||[...key].length>128||acknowledged!==true)throw Error('请明确原请求键，并确认针对上次实际编装稿准备。');
-  if(attempt&&(attempt.key!==key||attempt.basis!==n.compiledBasisDigest))throw Error('原键已绑定原编装稿；保留原准备历史，另立未发送草稿后再办理。');
+  if(attempt&&(attempt.key!==key||attempt.basis!==n.compiledBasisDigest))throw Error('原请求号已绑定原编装稿；保留原准备历史，另立未发送草稿后再办理。');
   return {type:'prepareNormalizedDraft',key,expectedRevision:view.revision,expectedCompiledBasisDigest:n.compiledBasisDigest,acknowledged:true};
 }
 function readablePrepared(view){
@@ -97,11 +97,11 @@ export default function ResultDraftPreview(){
     try{
       const response=await fetch(type==='view'?'/api/draft/view':'/api/draft/command',{method:type==='view'?'GET':'POST',headers:{'Content-Type':'application/json','X-Local-Prototype-Key':token},...(type==='view'?{}:{body:JSON.stringify(type==='prepareNormalizedDraft'?extra:{type,expectedRevision:view?.revision,expectedSourceRevision:view?.sourceRevision,...extra})})});
       const reply=await response.json(),next=reply.view??(type==='view'?reply:null);if(next)setView(next);
-      if(!response.ok||reply.ok===false){const messages={revision_conflict:'页面观察已变化。字段已保留，请重读并核对本次来源后再办理。',source_revision_conflict:'实际来源已变化。原选择与填写仍保留，须重新核同一来源。',command_rejected:'当前来源或职责未允许本次操作。保留原资料与原声明键，按缺项核对。',invalid_command:'本次输入未完整形成；已保留字段，请核完整原合同。',source_unavailable:'当前来源不可核。已发送原稿与键保留，先重读来源，不另发新稿。'};setError(messages[reply.error]??'本次尚未确认；保留原键与原资料，重新核当前来源及责任后继续。');setDiagnostic(JSON.stringify({code:reply.error??null,message:reply.message??null,declarationLookup:reply.view?.readable===true?reply.view?.declarationLookup??null:null},null,2));return reply;}
+      if(!response.ok||reply.ok===false){const messages={revision_conflict:'页面观察已变化。字段已保留，请重读并核对本次来源后再办理。',source_revision_conflict:'实际来源已变化。原选择与填写仍保留，须重新核同一来源。',command_rejected:'当前来源或职责未允许本次操作。保留原资料与原声明键，按缺项核对。',invalid_command:'本次输入未完整形成；已保留字段，请核完整原合同。',source_unavailable:'当前来源不可核。已发送原稿与键保留，先重读来源，不另发新稿。'};setError(messages[reply.error]??'本次尚未确认；保留原请求号与原资料，重新核当前来源及责任后继续。');setDiagnostic(JSON.stringify({code:reply.error??null,message:reply.message??null,declarationLookup:reply.view?.readable===true?reply.view?.declarationLookup??null:null},null,2));return reply;}
       if(type==='readOriginal'&&next?.readable!==false)setOriginal(reply.result??reply.original??null);
       return reply;
     }catch(e){
-      setError('连接或回执不确定。字段和已发送原稿已保留；重新读取后核同一声明原键，不另建一次。');
+      setError('连接或回执不确定。字段和已发送原稿已保留；重新读取后核同一声明原请求号，不另建一次。');
       setView(current=>current?{...current,readable:false}:current);return null;
     }finally{inflight.current=false;setBusy(false);}
   }
@@ -199,7 +199,7 @@ export default function ResultDraftPreview(){
     <header><div><a href="http://127.0.0.1:8790/#inspection">← 返回采样与测量工作区</a><p>质量与处置 / 已收原值 / 结果草稿准备</p><h1>逐件选原件，完整编装结果草稿</h1></div><span className="qvalue-local">LOCAL 独立页面 · 不提交结果</span></header>
     <p className="qvalue-intro">先核真实来源，再由责任岗明确缺测、检查准备岗逐项选择。原值受理、结果草稿、批准和质量放行分别办理；返回工作区不会转移当前职责。</p>
     <ol className="qvalue-route"><li>核实样与全部来源</li><li>明确缺测责任原件</li><li>逐用途选择本集观察</li><li>核草稿缺项并接力</li></ol>
-    <div className="qvalue-status" role="status">{busy?'正在读取同一活源或核本次操作，请保留字段与原键。':!view?'正在读取本地结果草稿任务。':!readable?'当前来源不可读，成员、候选、责任与原件已遮蔽；本地填写仍保留。':`当前是${roleNames[view.role]??'未识别职责'}。本页只声明原件和编装草稿，没有提交、批准或放行。`}</div>
+    <div className="qvalue-status" role="status">{busy?'正在读取同一活源或核本次操作，请保留字段与原请求号。':!view?'正在读取本地结果草稿任务。':!readable?'当前来源不可读，成员、候选、责任与原件已遮蔽；本地填写仍保留。':`当前是${roleNames[view.role]??'未识别职责'}。本页只声明原件和编装草稿，没有提交、批准或放行。`}</div>
     {error&&<p className="qvalue-error" role="alert">{readable?error:'当前连接或读取未完成。保留原稿和原声明键，重新读取真实来源。'}</p>}
     {readable&&diagnostic&&<details className="qvalue-controls"><summary>本次拒绝的开发依据 · 原接口诊断</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{diagnostic}</pre></details>}
     <button disabled={busy} onClick={()=>request('view')}>{view?'重新读取当前来源 · 保留填写':'重新连接任务'}</button>
@@ -214,7 +214,7 @@ export default function ResultDraftPreview(){
         <p>{view.responsibility?`${view.responsibility.name??'具名员工'} · ${view.responsibility.roleName??'具名责任岗'}`:'当前未提供责任员工或岗位来源。'}。责任员工与岗位由真实LOCAL来源提供，不从登录账号或物理操作者代填。</p>
         <label>选择要声明的实样<select style={control} value={missingPiece} disabled={!canDeclare} onChange={e=>chooseMissingPiece(e.target.value)}><option value="">不自动选择实样</option>{pieces.filter(p=>p.eligible===false).map(p=><option key={p.pieceId} value={p.pieceId}>{p.label??p.pieceId}</option>)}</select></label>
         {missingForm&&<fieldset disabled={!canDeclare||missingForm.status!=='editing'} style={{border:'1px solid #d8e1f0',borderRadius:7,padding:16,marginTop:16}}><legend>该件独立声明草稿</legend><div className="qvalue-fields"><label>原原因类别<select style={control} value={missingForm.reasonCode} onChange={e=>changeMissing('reasonCode',e.target.value)}><option value="">请明确选择，不从未知推断</option>{[['instrument_unavailable','器具不可用'],['sample_unavailable','实样不可用'],['measurement_failed','实际测量失败'],['evidence_unavailable','证据不可用'],['other_controlled','其它受控原因']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>真实缺测或尝试时点 · UTC六位小数<input value={missingForm.attemptedAt} onChange={e=>changeMissing('attemptedAt',e.target.value)} placeholder="按实际原记录填写，不自动取当前时间"/></label><label>原原因全文<textarea value={missingForm.reason} onChange={e=>changeMissing('reason',e.target.value)}/></label><div><label>声明原件内关联键<input value={missingForm.clientObservationKey} onChange={e=>changeMissing('clientObservationKey',e.target.value)}/></label><label>声明原件内样本号提议<input inputMode="numeric" value={missingForm.sampleNo} onChange={e=>changeMissing('sampleNo',e.target.value)}/></label></div></div></fieldset>}
-        {missingForm&&<><details><summary>本次稳定声明键</summary><code>{missingForm.key}</code></details><p>{missingForm.status==='accepted'?'原键对应原件已由真实目录核回，请回看原件；本地发送稿不代原件。':missingForm.status==='content_conflict'?'原键已有不同内容，或同内容仍未核实。原稿与原键已锁定，请回看实际原件并交责任岗核对；不另建一次。':missingForm.status==='unknown'?'声明回执不确定：保同一原键和已发送JSON，先重读目录；无匹配才按同稿重查。':'没有声明事实产生；填写齐后由责任岗显式办理。'}</p>{missingForm.status!=='accepted'&&missingForm.status!=='content_conflict'&&<button disabled={!canDeclare} onClick={declareMissing}>{missingForm.sentJson?'按同原键、同已发送稿重查声明':'登记这份独立缺测声明'}</button>}{missingForm.status==='accepted'&&<><button disabled={!canCommand} onClick={()=>request('readOriginal',{kind:'missing',id:missingForm.inputId})}>回看已核声明原件</button><button disabled={!canDeclare} onClick={()=>setMissingForms(c=>({...c,[missingPiece]:{...c[missingPiece],key:`LOCAL-MISSING-DRAFT-${crypto.randomUUID()}`,status:'editing',sentJson:null,inputId:null}}))}>显式另立新声明草稿 · 保原件</button></>}{missingForm.recoveredSubmittedDraft&&<p>已恢复本次已发送草稿，尚不是确认回执；保留原键核同一次结果。</p>}{missingForm.sentJson&&<JsonPages value={JSON.parse(missingForm.sentJson)} title="回看这次已发送声明稿 · 不是确认回执"/>}</>}
+        {missingForm&&<><details><summary>本次稳定声明键</summary><code>{missingForm.key}</code></details><p>{missingForm.status==='accepted'?'原请求号对应原件已由真实目录核回，请回看原件；本地发送稿不代原件。':missingForm.status==='content_conflict'?'原请求号已有不同内容，或同内容仍未核实。原稿与原请求号已锁定，请回看实际原件并交责任岗核对；不另建一次。':missingForm.status==='unknown'?'声明回执不确定：保同一原请求号和已发送JSON，先重读目录；无匹配才按同稿重查。':'没有声明事实产生；填写齐后由责任岗显式办理。'}</p>{missingForm.status!=='accepted'&&missingForm.status!=='content_conflict'&&<button disabled={!canDeclare} onClick={declareMissing}>{missingForm.sentJson?'按同原请求号、同已发送稿重查声明':'登记这份独立缺测声明'}</button>}{missingForm.status==='accepted'&&<><button disabled={!canCommand} onClick={()=>request('readOriginal',{kind:'missing',id:missingForm.inputId})}>回看已核声明原件</button><button disabled={!canDeclare} onClick={()=>setMissingForms(c=>({...c,[missingPiece]:{...c[missingPiece],key:`LOCAL-MISSING-DRAFT-${crypto.randomUUID()}`,status:'editing',sentJson:null,inputId:null}}))}>显式另立新声明草稿 · 保原件</button></>}{missingForm.recoveredSubmittedDraft&&<p>已恢复本次已发送草稿，尚不是确认回执；保留原请求号核同一次结果。</p>}{missingForm.sentJson&&<JsonPages value={JSON.parse(missingForm.sentJson)} title="回看这次已发送声明稿 · 不是确认回执"/>}</>}
         {view.role!=='responsible'&&<p className="qvalue-boundary">当前职责只读这一步；切换责任声明岗并取得真实来源后才能登记。</p>}
         <ul className="qvalue-history">{missingOriginals.map(m=><li key={m.id}><div>{pieces.find(p=>p.pieceId===m.pieceId)?.label??'原实样'} · {m.roleName??'真实责任岗位'}<p>{m.item?.reason??'原原因见完整原件'}</p></div><button disabled={!canCommand} onClick={()=>request('readOriginal',{kind:'missing',id:m.id})}>回看责任原件</button></li>)}</ul>
       </section>
@@ -238,16 +238,16 @@ export default function ResultDraftPreview(){
       </section>
       <section className="qvalue-card"><small>05 · 后继准备</small><h2>准备规范输入 · 尚未提交</h2>
         <p>此步只形成不可变准备资料，不出生规范输入、提交回执或结果身份，也不授提交、批准或放行。编辑上方字段不会改变上次实际编装稿。</p>
-        {!normalizedReadable?<p className="qvalue-error" role="status">当前规范准备来源不可读；全文与原键观察已遮蔽。保留已发送原稿，恢复来源后再重读，不另发新稿。</p>:<>
+        {!normalizedReadable?<p className="qvalue-error" role="status">当前规范准备来源不可读；全文与原请求号观察已遮蔽。保留已发送原稿，恢复来源后再重读，不另发新稿。</p>:<>
           <p>真实Schema状态：{normalized.schemaState??'未取得'}；版本：{normalized.schemaVersion??'未取得'}。</p>
           <p>本步使用独立新LOCAL政策，不沿用缺测声明来源的原职责：{normalized.policyStatement??'政策原文未取得，暂不办理。'}</p>
           {(!view.compiled?.draftComplete||view.compiled?.sourceCurrent!==true||view.compiled?.stale===true)&&<p className="qvalue-error">须先按当前来源完整编装；历史稿用于回看。</p>}
-          {normalizedAttempt&&normalizedAttempt.basis!==normalized.compiledBasisDigest&&<p className="qvalue-error">来源或编装依据已变化，原键仍绑定原稿，用于历史核对；不得用原键换稿。</p>}
+          {normalizedAttempt&&normalizedAttempt.basis!==normalized.compiledBasisDigest&&<p className="qvalue-error">来源或编装依据已变化，原请求号仍绑定原稿，用于历史核对；不得用原请求号换稿。</p>}
           <label>本次稳定原请求键<input style={control} value={normalizedKey} disabled={busy||!!normalizedAttempt} onChange={e=>{setNormalizedKey(e.target.value);setNormalizedAck(false);}}/></label>
           <button disabled={busy||!!normalizedAttempt} onClick={()=>{setNormalizedKey(`LOCAL-NORMALIZED-PREPARE-${crypto.randomUUID()}`);setNormalizedAck(false);}}>主动生成未发送原请求键</button>
-          <label className="qvalue-ack"><input type="checkbox" checked={normalizedAck} disabled={busy||view.role!=='inspector'} onChange={e=>setNormalizedAck(e.target.checked)}/>我确认本次针对上次实际编装稿准备，尚未提交；原键绑定该完整稿。</label>
-          <button className="qvalue-primary" disabled={busy||!normalizedReady} onClick={prepareNormalized}>{normalizedAttempt?'按同原键同稿重新核准备资料':'明确准备规范输入资料'}</button>
-          {normalizedAttempt&&!normalizedAttempt.observed&&<p role="status">本次原键与稿已锁定，准备回执尚未核回；保留同原键同稿，不换键或修改后重发。</p>}
+          <label className="qvalue-ack"><input type="checkbox" checked={normalizedAck} disabled={busy||view.role!=='inspector'} onChange={e=>setNormalizedAck(e.target.checked)}/>我确认本次针对上次实际编装稿准备，尚未提交；原请求号绑定该完整稿。</label>
+          <button className="qvalue-primary" disabled={busy||!normalizedReady} onClick={prepareNormalized}>{normalizedAttempt?'按同原请求号同稿重新核准备资料':'明确准备规范输入资料'}</button>
+          {normalizedAttempt&&!normalizedAttempt.observed&&<p role="status">本次原请求号与稿已锁定，准备回执尚未核回；保留同原请求号同稿，不换键或修改后重发。</p>}
           <button disabled={busy||!normalizedAttempt?.observed} onClick={newNormalizedDraft}>另立未发送准备草稿 · 保留原准备历史</button>
           {normalizedIssue&&<p className="qvalue-error" role="alert">{normalizedIssue}</p>}
           {prepared&&<><h3>实际准备资料 · 不是提交成功</h3><p>原请求键：{prepared.key}。没有规范输入、提交回执或结果身份；下列政策与Schema支持原件的回执不属于结果提交回执。</p>{(prepared.sourceCurrent!==true||prepared.compiledBasisMatches!==true)&&<p className="qvalue-error">此准备稿用于历史回看；当前来源或编装依据不符，须重新核当前稿，不可据此提交。</p>}<JsonPages value={prepared.frame} title="完整准备原件：规范正文、原生请求、字节、Schema与政策 · 分页"/></>}

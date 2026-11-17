@@ -28,7 +28,7 @@ export function encodeAuxSupplyCore(row){
   if(name==='quantity'){value=auxNativeText(auxNative(value));need(auxNative(value)>0n,'新供应量须正');type='numeric(20,6)';}
   else if(name==='created_at'||name==='effective_at'){value=auxUtc(value);type='timestamptz';}
   else if(name==='included_in_price'){need(typeof value==='boolean','含价须boolean');type='boolean';}
-  else if(['ownership_kind','native_fact_kind','origin_event_key'].includes(name)){text(value);type='text';if(name==='origin_event_key')need([...value].length>=1&&[...value].length<=128,'事件原键须1—128字符');}
+  else if(['ownership_kind','native_fact_kind','origin_event_key'].includes(name)){text(value);type='text';if(name==='origin_event_key')need([...value].length>=1&&[...value].length<=128,'事件原请求号须1—128字符');}
   else{need(typeof value==='string'&&UUID.test(value),'字段须UUID：'+name);value=value.toLowerCase();}
   body[name]=value;types[name]=type;
  }

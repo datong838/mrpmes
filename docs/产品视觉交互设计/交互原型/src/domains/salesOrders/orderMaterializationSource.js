@@ -50,7 +50,7 @@ export function analyzeOrderMaterializationInput(body,sources={}){
 }
 export function createOrderMaterializationSource(session){const h=Object.freeze({kind:'order_local_materialization_source'});owners.set(h,{session,generation:0,inflight:false,capture:null,captures:[],ack:null,error:''});return h;}
 function observe(p){
- const v=inspectOrderDraft(p.session);if(['owner_ended','denied'].includes(v.state))return{state:v.state,reason:v.reason};if(v.state==='pending_original')return{state:'pending_original',reason:'原订单保存投递未知，先回原事项按原键核结果，旧稿不替今天头。'};if(!v.head)return{state:'no_received_draft',reason:'尚无已收到的本事项草稿，先回编制保存。'};
+ const v=inspectOrderDraft(p.session);if(['owner_ended','denied'].includes(v.state))return{state:v.state,reason:v.reason};if(v.state==='pending_original')return{state:'pending_original',reason:'原订单保存投递未知，先回原事项按原请求号核结果，旧稿不替今天头。'};if(!v.head)return{state:'no_received_draft',reason:'尚无已收到的本事项草稿，先回编制保存。'};
  const r=v.records.findLast(r=>r.head.id===v.head.id&&r.head.version===v.head.version),original=r&&readOrderFixed(p.session,r.key);if(!original||!eq(original.head,v.head))return{state:'current_original_unavailable',reason:'当前头与实际已收固定原件不对应。'};
  let unsavedBodyChanged=true;try{unsavedBodyChanged=!eq(JSON.parse(v.input.bodyText),original.head.body);}catch{}
  const frame={draftId:v.head.id,version:v.head.version,localContentDigest:v.head.localContentDigest,originalKey:original.key,receiptId:original.nativeResponse.receipt.receiptId,inputRevision:v.inputRevision,preparationRevision:v.preparationRevision,authorityRevision:v.authorityRevision,authority:v.authority,sourceObservation:v.sourceObservation};

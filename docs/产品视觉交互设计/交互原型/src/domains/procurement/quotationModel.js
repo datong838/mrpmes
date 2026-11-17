@@ -185,7 +185,7 @@ export function saveQuotationCandidate(s, options = {}) {
   const callKey=canonical({kind:'save',options,input:s}),repeated=cachedOperation(s,callKey,owner);
   if(repeated)return repeated;
   if(!ownerCursorMatches(s,owner))return rejectedCursor(s);
-  if(owner.pending)return {...s,notice:'原本地候选保存回显未知，只查询当前原键。'};
+  if(owner.pending)return {...s,notice:'原本地候选保存回显未知，只查询当前原请求号。'};
   if(!['ready','lost'].includes(owner.condition))return {...s,notice:quoteConditions[owner.condition]};
   if(options.condition && !['ready','lost'].includes(options.condition))return {...s,notice:quoteConditions[options.condition]||'当前保存条件不允许。'};
   const errors=quotationErrors(s);if(errors.length)return {...s,notice:errors.join('\n')};
@@ -211,7 +211,7 @@ export function readQuotationOriginal(s, condition) {
   const owner=quoteOwners.get(s.localOwnerId),archive=quoteOriginalPackages.get(s.localOwnerId);
   if(!owner||!archive)return {...s,notice:'原会话私有保存依据不可读；保unknown，不从公开包重签/恢复或清除未知。'};
   // The caller's old condition string cannot override the current owner-scoped reading condition.
-  if(condition!=='ready'||owner.condition!=='ready')return {...s,notice:'当前原件/读取条件不足；保原键，不另存或换事件键。'};
+  if(condition!=='ready'||owner.condition!=='ready')return {...s,notice:'当前原件/读取条件不足；保原请求号，不另存或换事件键。'};
   const callKey=canonical({kind:'read',condition,input:s}),repeated=cachedOperation(s,callKey,owner);
   if(repeated)return repeated;
   if(!ownerCursorMatches(s,owner))return rejectedCursor(s);
@@ -224,4 +224,4 @@ export function readQuotationOriginal(s, condition) {
   const result={...s,candidates:clone(owner.history),pending:null,notice:`已只读回原本地键${original.key}，未再追加候选。`};
   return rememberOperation(s,callKey,owner,result);
 }
-export const quoteConditions = { ready:'本地合成原件可读，字节SHA与大小可核；当前仍缺正式来源准入。', denied:'读取撤回：遮蔽原件、条款、价档和候选历史，保原未知键。', missing:'原件当前来源不完整：不能仅凭摘要当原件已核，保输入待补。', changed:'原件当前观察已变化：对比原生命周期与内容；不把新字节套旧摘要。', conflict:'最新来价观察冲突：先核完整revision/event集合，不只核许可头。', offline:'离线只保会话编辑，不确认正式登记、追加或外部消息。', lost:'模拟本地候选回显丢失，原键查询前冻结编辑。' };
+export const quoteConditions = { ready:'本地合成原件可读，字节SHA与大小可核；当前仍缺正式来源准入。', denied:'读取撤回：遮蔽原件、条款、价档和候选历史，保原未知键。', missing:'原件当前来源不完整：不能仅凭摘要当原件已核，保输入待补。', changed:'原件当前观察已变化：对比原生命周期与内容；不把新字节套旧摘要。', conflict:'最新来价观察冲突：先核完整revision/event集合，不只核许可头。', offline:'离线只保会话编辑，不确认正式登记、追加或外部消息。', lost:'模拟本地候选回显丢失，原请求号查询前冻结编辑。' };

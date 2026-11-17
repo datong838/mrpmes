@@ -103,7 +103,7 @@ export function routeSessionIssue(s){
  const o=owner(s);if(!o)return '本地会话已结束，旧结果不能迁作新会话事实。';
  if(linkedSpecCurrent(o).state==='linked_spec_changed_or_unavailable')return '同父规格当前原件或范围已变化，原路线保留，请先核来源。';
  const authority=observeAuthority(s);if(!s.reader||!s.author||!authority.reader||!authority.author)return '当前读取或编制权限不足，保留输入与原尝试，恢复授权后重新核对。';
- if(o.pending||s.unknown)return '原保存结果未知，只能按原身份和原键查原结果。';
+ if(o.pending||s.unknown)return '原保存结果未知，只能按原身份和原请求号查原结果。';
  if(s.source!=='current')return '来源已过期，请取得当前原件并重新核对，不能自动切换版本。';
  if(!s.read||!s.ack)return '请先查看全部合成原件，并确认本次完整内容。';
  const day=new Date(s.businessDate+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(s.businessDate)||!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==s.businessDate)return '业务日期无效。';
@@ -140,7 +140,7 @@ export async function submitRoute(s){
   const stagedRows=stageNativeDraftRows({role:'route',input,head,priorHead,priorRows:o.rowRecord||null,completedAt:response.receipt.completedAt});if(!stagedRows.ok)return denied(s,'本次路线原行准备未完成，原稿未变：'+stagedRows.state);
   const record=freeze({physicalRows:stagedRows.rows,input:clone(input),nativeResponse:clone(response),priorHead,head:clone(head),sequence:++o.sequence});
   o.rowRecord=stagedRows.rows;o.originals.set(key,record);o.locators.set(key,locator);o.head=freeze(clone(head));
-  if(frame.delivery==='unknown'){o.pending=key;return {...clone(frame),unknown:clone(locator),read:false,ack:false,error:'',notice:'保存已办理一次，投递结果未知。保留原键并查原结果，不能重复新建。'};}
+  if(frame.delivery==='unknown'){o.pending=key;return {...clone(frame),unknown:clone(locator),read:false,ack:false,error:'',notice:'保存已办理一次，投递结果未知。保留原请求号并查原结果，不能重复新建。'};}
   o.delivered.add(key);
   return {...clone(frame),draft:clone(head),mode:'revise',history:[...frame.history,clone(record)],selected:key,read:false,ack:false,error:'',notice:'路线草稿第'+version+'版已保存。后续整包校验、独立审查与发布尚未办理。'};
  }finally{o.inflight=false;}
@@ -148,10 +148,10 @@ export async function submitRoute(s){
 export function pendingRouteAttempt(s){const o=owner(s);return o&&canRead(s)&&o.pending?clone(o.locators.get(o.pending)):null;}
 export function readRouteOriginal(s){
  const o=owner(s);if(!o)return denied(s,'本地作者会话已结束，不能读取旧会话或重做原保存。');
- if(!canRead(s))return denied(s,'当前无读取权限，原键与原记录保留。');
+ if(!canRead(s))return denied(s,'当前无读取权限，原请求号与原记录保留。');
  const key=s.unknown?.key,expected=o.locators.get(key);
- if(o.pending&&(key!==o.pending||stable(s.unknown)!==stable(o.locators.get(o.pending))))return {...denied(s,'未知定位与当前私有原尝试不符，保留当前待核原键。'),unknown:clone(o.locators.get(o.pending))};
- if(!key||!expected||stable(s.unknown)!==stable(expected)||(!o.pending&&!o.delivered.has(key)))return denied(s,'没有与本会话完整原输入匹配的待核原键。');
+ if(o.pending&&(key!==o.pending||stable(s.unknown)!==stable(o.locators.get(o.pending))))return {...denied(s,'未知定位与当前私有原尝试不符，保留当前待核原请求号。'),unknown:clone(o.locators.get(o.pending))};
+ if(!key||!expected||stable(s.unknown)!==stable(expected)||(!o.pending&&!o.delivered.has(key)))return denied(s,'没有与本会话完整原输入匹配的待核原请求号。');
  const original=o.originals.get(key);if(!original)return denied(s,'原结果缺失，继续待核，不授权重做。');
  const sameHead=stable(o.head)===stable(original.head);
  if(o.pending===key)o.pending=null;o.delivered.add(key);
@@ -167,7 +167,7 @@ export function routeForBom(s){
  const o=owner(s);if(!o)return {error:'路线原作者会话已结束，不能借旧界面缓存编用料。'};
  if(!canRead(s))return {error:'当前没有路线读取权限。'};
  if(s.source!=='current'||linkedSpecCurrent(o).state==='linked_spec_changed_or_unavailable')return {error:'路线引用来源已变化，请先补当前原件。'};
- if(o.pending||s.unknown)return {error:'路线原保存结果仍未知，请先查原键。'};
+ if(o.pending||s.unknown)return {error:'路线原保存结果仍未知，请先查原请求号。'};
  if(!o.head||!s.draft)return {error:'请先实际保存路线草稿，再接用料。'};
  const p=parseRouteBody(s);if(p.error||stable(p.body)!==stable(o.head.body)||s.draft.id!==o.head.id||s.draft.version!==o.head.version)return {error:'路线有未保存修改或当前头已变化，请先保存并重核。'};
  return {error:'',owner:s.owner,tenantId:o.tenantId,actorId:o.actorId,head:clone(o.head),...(o.specReader?{cohort:clone(o.cohort),specSourceObservation:clone(linkedSpecCurrent(o))}:{})};

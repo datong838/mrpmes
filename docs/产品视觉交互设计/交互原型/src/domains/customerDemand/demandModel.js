@@ -1,8 +1,8 @@
 import { isCalendarDate, isOffsetDateTime } from "../../shared/calendarTime.js";
 export const kinds = { forecast: "预测需求", firm: "正式客户申请", stock_authorized: "授权备货申请", sample: "样品需求", customer_material: "客户来料", internal_replenishment: "内部补库" };
-export const actions = { create: { label: "保存需求草稿", command: "demand.createDraft", role: "sales", note: "只产生草稿及内容修订，来源原件与未知项保真；不建立订单或批准。" }, revise: { label: "保存完整需求修订", command: "demand.reviseDraft", role: "sales", note: "核原草稿版本，完整替换内容；旧报告/批准不适用新修订，正式量不被修改。" }, preview: { label: "生成导入预览", command: "demand.importPreview", role: "sales", note: "固定文件/摘要、模板、源系统和重复策略；保逐行状态及游标，不出生正式需求。" }, authorize: { label: "按原批准授权需求", command: "demand.authorizeDraft", role: "supervisor", note: "采用真实草稿R7、原报告/依赖/独立批准，返回正式需求及完整映射，不等订单承诺。" }, convert: { label: "按净余量转入订单", command: "demand.convertToOrder", role: "sales", note: "原需求净剩余、当前授权及同客户/规格/单位既有订单逐项核；返回本次转换及真实订单行，不自动确认。" }, partnerCreate: { label: "保存伙伴变更草稿", command: "master.partner.createDraft", role: "master", note: "无target建立新身份草稿，有真实target仅申请修改；不立即改变正式伙伴。" }, partnerRevise: { label: "保存完整伙伴修订", command: "master.partner.reviseDraft", role: "master", note: "保target与create/amend意图，完整替换八类业务字段及证据；当前正式身份不变。" }, partnerPublish: { label: "发布获准伙伴主档", command: "master.partner.publishDraft", role: "publisher", note: "固定草稿/报告/独立批准/生效时点和唯一编码，产生实际主档与发布版；角色标记不授信用或客户权源。" } };
+export const actions = { create: { label: "保存需求草稿", command: "demand.createDraft", role: "sales", note: "只产生草稿及内容修订，来源原件与未知项保真；不建立订单或批准。" }, revise: { label: "保存完整需求修订", command: "demand.reviseDraft", role: "sales", note: "核原草稿版本，完整替换内容；旧报告/批准不适用新修订，正式量不被修改。" }, preview: { label: "生成导入预览", command: "demand.importPreview", role: "sales", note: "固定文件/摘要、模板、源系统和重复策略；保逐行状态及游标，不出生正式需求。" }, authorize: { label: "按原批准授权需求", command: "demand.authorizeDraft", role: "supervisor", note: "采用真实草稿R7、原报告/依赖/独立批准，返回正式需求及完整映射，不等订单承诺。" }, convert: { label: "按剩余数量转入订单", command: "demand.convertToOrder", role: "sales", note: "原需求净剩余、当前授权及同客户/规格/单位既有订单逐项核；返回本次转换及真实订单行，不自动确认。" }, partnerCreate: { label: "保存伙伴变更草稿", command: "master.partner.createDraft", role: "master", note: "无target建立新身份草稿，有真实target仅申请修改；不立即改变正式伙伴。" }, partnerRevise: { label: "保存完整伙伴修订", command: "master.partner.reviseDraft", role: "master", note: "保target与create/amend意图，完整替换八类业务字段及证据；当前正式身份不变。" }, partnerPublish: { label: "发布获准伙伴主档", command: "master.partner.publishDraft", role: "publisher", note: "固定草稿/报告/独立批准/生效时点和唯一编码，产生实际主档与发布版；角色标记不授信用或客户授权。" } };
 export const roles = [{ id: "sales", label: "陈宁 · 销售编制/转单" }, { id: "supervisor", label: "林岚 · 需求授权办理" }, { id: "master", label: "周怡 · 商业主数据编制" }, { id: "publisher", label: "赵琛 · 主数据发布办理" }, { id: "reader", label: "获权跟单 · 只读" }];
-export const tasks = [{ id: "draft", title: "整理明远门窗十月预测", note: "客户与规格可暂未定；只办需求草稿和完整修订。", group: "demand" }, { id: "authorize", title: "授权已核齐的300支需求", note: "既有R7、报告V7与林岚以外独立批准，不临时编造批准。", group: "demand" }, { id: "convert", title: "分批转入明远正式订单", note: "原300，正转80/反向20，已关闭40；当前净可转200支。", group: "demand" }, { id: "import", title: "核对客户四行导入文件", note: "valid/invalid/相同重复/冲突重复分开，预览不生正式单。", group: "import" }, { id: "partner", title: "新增合作伙伴主档", note: "新伙伴草稿尚无正式ID；至少一种角色，保存不授信用。", group: "partner" }, { id: "partnerPublish", title: "发布已批准伙伴变更", note: "明远账期从30改45天的独立已批R3，不改变旧条款和权源。", group: "partner" }, { id: "stale", title: "草稿变更后的旧批准", note: "真实草稿R8与旧报告/批准R7不相容，不能换标签发布。", group: "demand" }, { id: "expired", title: "备货转正授权已到期", note: "已有正式需求和净剩余，但当前转正授权到期。", group: "demand" }, { id: "missing", title: "完整转换来源缺页", note: "未取得全部正反腿和关闭事实，未知不作0。", group: "demand" }, { id: "unknown", title: "查询原转单未知回执", note: "保DEMO-DEMAND-CONVERT-UNKNOWN-01及原120支输入，只查询不重发。", group: "demand" }, { id: "conflict", title: "伙伴编码已被占用", note: "独立已批主档草稿，但当前唯一性变化；不合并既有身份。", group: "partner" }];
+export const tasks = [{ id: "draft", title: "整理明远门窗十月预测", note: "客户与规格可暂未定；只办需求草稿和完整修订。", group: "demand" }, { id: "authorize", title: "授权已核齐的300支需求", note: "既有R7、报告V7与林岚以外独立批准，不临时编造批准。", group: "demand" }, { id: "convert", title: "分批转入明远正式订单", note: "原300，正转80/冲销20，已关闭40；当前净可转200支。", group: "demand" }, { id: "import", title: "核对客户四行导入文件", note: "valid/invalid/相同重复/冲突重复分开，预览不生正式单。", group: "import" }, { id: "partner", title: "新增合作伙伴主档", note: "新伙伴草稿尚无正式ID；至少一种角色，保存不授信用。", group: "partner" }, { id: "partnerPublish", title: "发布已批准伙伴变更", note: "明远账期从30改45天的独立已批R3，不改变旧条款和授权。", group: "partner" }, { id: "stale", title: "草稿变更后的旧批准", note: "真实草稿R8与旧报告/批准R7不相容，不能换标签发布。", group: "demand" }, { id: "expired", title: "备货转为正式授权已到期", note: "已有正式需求和净剩余，但当前转为正式授权到期。", group: "demand" }, { id: "missing", title: "完整转换来源缺页", note: "未取得全部正反行和关闭事实，未知不作0。", group: "demand" }, { id: "unknown", title: "查询原转单未知回执", note: "保DEMO-DEMAND-CONVERT-UNKNOWN-01及原120支输入，只查询不重发。", group: "demand" }, { id: "conflict", title: "伙伴编码已被占用", note: "独立已批主档草稿，但当前唯一性变化；不合并既有身份。", group: "partner" }];
 export const route = [
   { title: "辨明意图与身份", before: "销售先问清客户、法人和厂区，以及这次需求的用途、物料和计量单位；还没定的先留空，不要替客户填。", after: "客户身份不等于签约授权；预测的数量也不能当成正式承诺。" },
   { title: "整理草稿与来源", before: "把这单需求写完整，并把客户给的原始资料留好；如果是导入的，先核对模板对不对、文件是不是全部读完了。", after: "存成草稿、或者只看导入预览，都只算走到这一步，还没有正式生效。" },
@@ -21,7 +21,7 @@ export function text(n) {
   return sign + p.slice(0, -6) + (p.slice(-6).replace(/0+$/, "") ? "." + p.slice(-6).replace(/0+$/, "") : "");
 }
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const fixedDemand = { kind: "forecast", customer: "MY-001", spec: "SPEC-MY-6063-R6", quantity: "300", uom: "piece", sourceKey: "MY-PO-202610-018", sourceSystem: "customer_portal", businessDate: "2026-10-26", authorizedUntil: "2026-11-30T18:00:00+08:00", reason: "承接明远十月预测，按批准分批转正" };
+const fixedDemand = { kind: "forecast", customer: "MY-001", spec: "SPEC-MY-6063-R6", quantity: "300", uom: "piece", sourceKey: "MY-PO-202610-018", sourceSystem: "customer_portal", businessDate: "2026-10-26", authorizedUntil: "2026-11-30T18:00:00+08:00", reason: "承接明远十月预测，按批准分批转为正式" };
 const partnerFields = { code: "MY-001", name: "明远门窗有限公司", taxNo: "DEMO-TAX-MY-001", customerEnabled: true, supplierEnabled: false, subcontractorEnabled: false, currencyCode: "CNY", paymentTermsDays: "45", effectiveAt: "2026-10-26T08:00:00+08:00", businessDate: "2026-10-26", reason: "按原协议将未来主档账期调为45天" };
 const initialDemandForm = () => ({ ...fixedDemand, quantity: "300", convertQuantity: "120", dueOn: "2026-11-15", order: "same", lineMode: "existing", price: "PRICE-MY-R4", duplicatePolicy: "reject", file: "MY-4ROWS-R2" });
 function fixture(t) {
@@ -93,8 +93,8 @@ export function issue(c, key) {
   if (!a) return "未知动作。";
   if (c.unknown) return "原回执未知；只按原key查询，不换key或改输入重发。";
   if (c.role !== a.role) return "当前责任无此动作；实际仍须服务端岗位/对象/字段目的准入。";
-  if (!c.sourceComplete) return "来源缺页或无权；完整正反腿/关闭事实未证实，不能假0。";
-  if (!c.read) return "请先核本轮完整原源、版本和权源。";
+  if (!c.sourceComplete) return "来源缺页或无权；完整正反行/关闭事实未证实，不能假0。";
+  if (!c.read) return "请先核本轮完整原源、版本和授权。";
   if (!c.confirmation || c.confirmation.action !== key) return "本轮实际效力确认尚未完成。";
   if (["create", "revise"].includes(key)) {
     const err = demandErrors(c.form);
@@ -105,18 +105,18 @@ export function issue(c, key) {
   }
   if (key === "authorize") {
     if (!c.draft) return "缺真实原草稿。";
-    if (c.demand) return "已物化正式需求，请读原结果，不重复出生。";
+    if (c.demand) return "已转成正式需求，请读原结果，不重复出生。";
     if (!c.approval || c.approval.draftVersion !== c.draft.version || !equal(c.approval.content, c.draft.content) || !equal(demandContent(c.form), c.draft.content)) return "当前内容/修订不匹配真实原报告与批准；须另行验证和独立批准，不能本地勾出passed。";
   }
   if (key === "convert") {
     if (!c.demand) return "须先有真实正式需求，不把草稿当需求。";
     const f = c.form, q = decimal(f.convertQuantity), t = totals(c);
     if (!(q > 0n)) return "本次转单量须真实正数，最多6位小数。";
-    if (q > decimal(t.remaining) || q > decimal(t.sourceRemaining)) return "本次量超过原需求净剩余或当前转正授权剩余。";
+    if (q > decimal(t.remaining) || q > decimal(t.sourceRemaining)) return "本次量超过原需求净剩余或当前转为正式授权剩余。";
     if (!isCalendarDate(f.dueOn)) return "交期日历不合法。";
     if (f.order !== "same") return f.order === "other" ? "该既有订单客户不同，不得把额度转给另一客户。" : "该订单单位kg，与本需求支不相容，须准确换算及来源。";
     if (f.price !== "PRICE-MY-R4" || f.customer !== "MY-001" || f.spec !== "SPEC-MY-6063-R6" || f.uom !== "piece") return "当前正式客户/固定规格/单位或价政策与订单不匹配。";
-    if (Date.parse(c.sourceAuthorization.until) < Date.parse("2026-10-26T09:00:00+08:00")) return "当前备货/预测转正授权已到期，不新增转正。";
+    if (Date.parse(c.sourceAuthorization.until) < Date.parse("2026-10-26T09:00:00+08:00")) return "当前备货/预测转为正式授权已到期，不新增转为正式。";
   }
   if (key === "preview") {
     if (c.form.file !== "MY-4ROWS-R2") return "该文件版/摘要不匹配当前模板与来源，不能只改文件标签沿旧映射。";
@@ -138,7 +138,7 @@ export function issue(c, key) {
   return "";
 }
 export function queueStatus(c) {
-  if (c.unknown) return "原键待对账";
+  if (c.unknown) return "原请求号待对账";
   if (!c.sourceComplete) return "完整来源未齐";
   if (c.published) return "主档已发布";
   if (c.conversions.some((x) => x.current)) return "已分批转单 · 剩" + totals(c).remaining + "支";
