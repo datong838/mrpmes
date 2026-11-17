@@ -17,6 +17,12 @@ const verifyItems = [
   { key: "remark", label: "复验说明", type: "textarea", rows: 3, placeholder: "记录实测过程、仪表编号和异常现象" },
 ];
 
+// 设备编号跟着所选工单走：原来页头写死 EX-02 / WX-2026-038，
+// 切到另外两张工单显示的还是这台设备（复审：三张工单两张显示错设备）。
+const eqOf = item => {
+  const hit = String(item?.name || "").match(/EX-(\d+)/);
+  return hit ? `EQ-2026-${hit[1].padStart(3, "0")}` : "设备待核";
+};
 export default function EquipmentRepairDemo({ onBack }) {
   const [active, setActive] = useState("wx038");
   const [form, setForm] = useState({
@@ -35,15 +41,31 @@ export default function EquipmentRepairDemo({ onBack }) {
   const current = queue.find((item) => item.id === active) || queue[0];
   const minutes = Number(form.heatUp) * 10;
   const numericOk = minutes > 0 && minutes <= 45 && Number(form.deltaT) > 0 && Number(form.deltaT) <= 8;
-  const pass = form.result === "合格，可进入复机确认" && numericOk;
-  const conclusion = pass ? "复验合格 · 待复机确认" : form.result === "不合格，退回维修" ? "复验不合格 · 退回维修" : "需继续观察 · 暂不复机";
+  // 明显异常不能被「合格」盖过：泄漏与防护是复机前的硬条件。原来只校验数值项，
+  // 选「明显泄漏 + 未复位」照样显示复验合格（客户复审「设备复验先修项」）。
+  const leakOk = form.leak === "未见泄漏";
+  const guardOk = form.guard === "已复位并闭锁";
+  const unmet = [
+    ...(numericOk ? [] : ["实测值超出标准：升温 ≤45 min、三区温差 ≤8℃"]),
+    ...(leakOk ? [] : [`泄漏：${form.leak}`]),
+    ...(guardOk ? [] : [`防护罩与门锁：${form.guard}`]),
+  ];
+  const wantsPass = form.result === "合格，可进入复机确认";
+  const pass = wantsPass && unmet.length === 0;
+  const conclusion = pass
+    ? "复验合格 · 待复机确认"
+    : wantsPass
+      ? `不能判合格 · ${unmet.length} 项未满足`
+      : form.result === "不合格，退回维修"
+        ? "复验不合格 · 退回维修"
+        : "需继续观察 · 暂不复机";
 
   return (
     <WorkSurface
       eyebrow="设备工作区 / EQ-03 复验复机"
       title="设备维修与独立复验"
       lead="维修记录、独立复验与复机确认分别办理：完修只是维修工作结束，复验合格也不等于已复机。"
-      meta={["责任岗：复验员 赵岩", "设备：挤压机 EX-02（EQ-2026-002）", "工单：WX-2026-038"]}
+      meta={["责任岗：复验员 赵岩", `设备：${current.name.split(" · ")[0]}（${eqOf(current)}）`, `工单：${current.no}`]}
       back={{ href: "#maintenance-journey", label: "返回设备维修跟进" }}
       actions={<button type="button" className="pw-back" onClick={() => onBack && onBack()}>返回上一页</button>}
       summary={[
@@ -77,9 +99,10 @@ export default function EquipmentRepairDemo({ onBack }) {
                 empty="填写实测值后生成预览；未填写的项目不会按合格处理。"
                 note="预览仅在本页显示，提交后仍需复机确认与现场首件核对。"
                 rows={showPreview ? [
-                  ["工单", `${current.no} · 挤压机 EX-02`],
+                  ["工单", `${current.no} · ${current.name.split(" · ")[0]}`],
                   ["升温用时 / 温差", `${form.heatUp || "未填"} × 10 min / ${form.deltaT || "未填"} ℃`],
                   ["泄漏 / 防护", `${form.leak} / ${form.guard}`],
+            ["未满足项", unmet.length ? unmet.join("；") : "无"],
                   ["复验结论", conclusion],
                   ["复机条件", pass ? "已满足复验项，仍需设备主管确认复机时间" : "未满足，不得安排生产"],
                 ] : []}

@@ -122,6 +122,31 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   const ok = await ev(`(()=>{const c=document.querySelector('.mes-chat-taskcard');return {card:!!c,draft:(c?.querySelector('.task-draft')?.textContent||'').slice(0,60)};})()`);
   check('S9 同单可继续·草稿绑本页单号', ok.card && ok.draft.includes('XS-2026-018'), JSON.stringify(ok));
 
+  // S13 文件与目录结果：不露本机绝对路径、可点开、明确标注示例（客户复审「文件与目录」第 5 条）
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#warehouse-journey`});
+  await sleep(3000);
+  await ev(`document.querySelector('.mes-chat-launch')?.click()`);
+  await sleep(800);
+  await input('@MES助理 这批发货情况怎样');
+  await doSend();
+  await sleep(6500);
+  const folderInfo = await ev(`(()=>{const f=document.querySelector('.mes-chat-result-folder');const t=f?f.innerText.split('\\n').join(' '):'';return {txt:t,hasBtn:!!document.querySelector('.mes-chat-result-open'),abs:t.includes('/Users/')};})()`);
+  check('S13 目录结果显示可读位置而非本机路径', folderInfo.txt.includes('MES /') && !folderInfo.abs, folderInfo.txt.slice(0, 60));
+  await ev(`document.querySelector('.mes-chat-result-open')?.click()`);
+  await sleep(800);
+  const folderOpen = await ev(`(()=>{const p=document.querySelector('.mes-chat-file-preview');return {open:!!p,note:!!p&&p.innerText.includes('示例'),link:!!p&&!!p.querySelector('a')};})()`);
+  check('S13 目录可点开·标示例·给工作区入口', folderInfo.hasBtn && folderOpen.open && folderOpen.note && folderOpen.link, JSON.stringify(folderOpen));
+
+  // S14 知识出处深链：文章号直达指定修订，不存在的号要明说（客户复审「查看出处」第 5 条）
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#knowledge-wiki?article=D01-ART-001`});
+  await sleep(3200);
+  const art = await ev(`(()=>{const t=document.querySelector('main')?.innerText||'';return {title:t.includes('分批交付边界'),code:t.includes('D01-ART-001'),ok:t.includes('已批准'),authoring:!t.includes('文')};})()`);
+  check('S14 文章深链直达指定修订', art.title && art.code && art.ok, JSON.stringify(art));
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#knowledge-wiki?article=D99-ART-999`});
+  await sleep(3200);
+  const missArt = await ev(`(()=>{const t=document.querySelector('main')?.innerText||'';return {miss:t.includes('没有找到文章'),code:t.includes('D99-ART-999')};})()`);
+  check('S14 不存在的文章明确提示', missArt.miss && missArt.code, JSON.stringify(missArt));
+
   console.log(`\n结果：${total.length - fails}/${total.length}，异常 ${errors.length}`);
   if (errors.length) console.log(errors.slice(0, 3));
   ws.close(); chrome.kill(); process.exit(fails || errors.length ? 1 : 0);

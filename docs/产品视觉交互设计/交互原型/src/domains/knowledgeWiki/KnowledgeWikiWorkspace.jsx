@@ -1,4 +1,4 @@
-import React,{useLayoutEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {initial,editor,readable,acknowledgementMatches,manualSourceAssessmentPending,draftSourceAssessmentPending,fingerprint,prepare,start,query,identities,NOW} from './wikiModel';
 import {Hint,Button,Field} from './WikiUI';
@@ -32,19 +32,46 @@ function kbCatalog(){
  const caseLibs=Object.keys(domainKnowledgeBases).filter(id=>!id.startsWith('KB-D')).sort().map(id=>({...domainKnowledgeBases[id],kind:'case'}));
  return {domainLibs,roleLibs,caseLibs,roleDomainOf};
 }
+
+// 出处深链：#knowledge-wiki?article=D01-ART-001[&rev=v1] 或 ?lib=KB-D01。
+// 客户复审要求「从助理卡的查看出处直达文章指定修订」，原来只能到库列表。
+const readWikiDeepLink = () => {
+ const raw = String((typeof window !== 'undefined' && window.location.hash) || '').replace(/^#/, '');
+ const at = raw.indexOf('?');
+ if (at < 0) return null;
+ const params = new URLSearchParams(raw.slice(at + 1));
+ const code = (params.get('article') || '').trim();
+ const libId = (params.get('lib') || '').trim();
+ if (code) {
+  for (const [id, item] of Object.entries({ ...domainKnowledgeBases, ...roleKnowledgeBases })) {
+   const idx = (item.articles || []).findIndex(a => a.code === code);
+   if (idx >= 0) return { level: 'article', libId: id, articleIdx: idx, fromDeepLink: code };
+  }
+  return { level: 'deep-miss', missing: code };
+ }
+ if (libId && (domainKnowledgeBases[libId] || roleKnowledgeBases[libId])) return { level: 'lib', libId };
+ return null;
+};
+
 const KB_CATALOG=kbCatalog();
 function KBStatusBadge({status}){const s=kbStatusOf({status});return <span className={`ui-badge kb-status-${s.tone}`} data-tone={s.tone} data-kb-status="1">{s.label}</span>;}
 function KBCategoryBadge({a}){const k=kbCategoryOf(a);return <span className={`kb-cat-badge kb-cat-badge-${k}`}><i aria-hidden="true"/>{KB_CATEGORY_NAMES[k]}</span>;}
 function KnowledgeDirectory(){
- const [view,setView]=useState({level:'list'});
+ const [view,setView]=useState(()=>readWikiDeepLink()||{level:'list'});
  const [group,setGroup]=useState('all');
  const [q,setQ]=useState('');
  const go=(patch)=>setView(v=>({...v,...patch}));
+ useEffect(()=>{
+  const onHash=()=>{const next=readWikiDeepLink();if(next)setView(next);};
+  window.addEventListener('hashchange',onHash);
+  return()=>window.removeEventListener('hashchange',onHash);
+ },[]);
  const libOf=id=>domainKnowledgeBases[id]||roleKnowledgeBases[id];
  const match=(lib)=>{if(group!=='all'&&lib.kind!==group)return false;if(!q.trim())return true;const t=q.trim().toLowerCase();return [lib.id,lib.name,lib.role,lib.domainMount].filter(Boolean).join(' ').toLowerCase().includes(t);};
  const counts={domain:KB_CATALOG.domainLibs.length,role:KB_CATALOG.roleLibs.length,case:KB_CATALOG.caseLibs.length};
  const shown={domain:KB_CATALOG.domainLibs.filter(match),role:KB_CATALOG.roleLibs.filter(match),case:KB_CATALOG.caseLibs.filter(match)};
  const total=Object.values(shown).reduce((n,x)=>n+x.length,0);
+ if(view.level==='deep-miss'){return <section className="surface kb-dir"><button type="button" className="kb-back" onClick={()=>go({level:'list'})}>← 返回库列表</button><h2>没有找到文章 {view.missing}</h2><p>可能是文章已撤下、改号，或当前岗位没有阅读权限。请在目录里按库查找，或联系文控确认版本。</p></section>;}
  if(view.level==='article'){
   const lib=libOf(view.libId),a=(lib?.articles||[])[view.articleIdx];
   if(!a)return <section className="surface kb-dir"><button type="button" className="kb-back" onClick={()=>go({level:'list',libId:undefined})}>← 返回库列表</button><p>未找到该文章。</p></section>;
@@ -136,7 +163,9 @@ function taskLabel(command){return Object.values(tasks).flat().find(t=>t[0]===co
 function messageCopy(s){const r=s.results.find(r=>r.result.permittedExplanation===s.message);if(r?.command==='wiki.createDraft'&&manualSourceAssessmentPending(s.drafts[s.draft]))return '文章草稿已保存；本稿的来源与适用范围仍待核定，目前不能提交审阅。';if(r)return resultCopy[r.command]||s.message;if(s.message.startsWith('已读本版'))return '已记录当前办理条件，请逐项核对来源、权限与适用性。';if(s.message.startsWith('原准确动作回执未知'))return '本次办理结果尚未确认，请查询原办理记录，避免重复提交。';if(s.message==='原请求号仍unknown，未重发')return '原办理结果仍未确认，请稍后继续查询，不要重复提交。';return s.message;}
 export default function KnowledgeWikiWorkspace(){
  const[s,set]=useWorkspaceState('doc02-wiki-v1',()=>{const value=initial();return {...value,body:{...value.body,code:'SOP-2026-082'}};}),trigger=useRef(null),detail=useRef(null),stable=useRef(null),confirmationRef=useRef(null),articleRef=useRef(null),last=useRef(s.message);
- useLayoutEffect(()=>{set(x=>({...x,read:{}}));},[]);useLayoutEffect(()=>{if(s.message&&s.message!==last.current)stable.current?.focus();last.current=s.message;},[s.message]);useLayoutEffect(()=>{if(!s.detail)return;detail.current?.focus();detail.current?.scrollIntoView({block:'nearest'});return()=>{if(trigger.current?.isConnected&&!trigger.current.disabled)trigger.current.focus();else stable.current?.focus();};},[s.detail]);
+ useLayoutEffect(()=>{set(x=>({...x,read:{}}));},[]);
+ // 从出处深链进来时直接落到「知识目录」页签：否则页面停在编写工作区，客户还是看不到那篇文章。
+ useEffect(()=>{const link=readWikiDeepLink();if(link)set(x=>({...x,tab:'directory'}));},[]);useLayoutEffect(()=>{if(s.message&&s.message!==last.current)stable.current?.focus();last.current=s.message;},[s.message]);useLayoutEffect(()=>{if(!s.detail)return;detail.current?.focus();detail.current?.scrollIntoView({block:'nearest'});return()=>{if(trigger.current?.isConnected&&!trigger.current.disabled)trigger.current.focus();else stable.current?.focus();};},[s.detail]);
  const change=p=>set(x=>({...x,...p,read:{},message:'',detail:''})),open=(e,key)=>{trigger.current=e.currentTarget;set(x=>({...x,detail:key}));},body=(key,value)=>change({body:{...s.body,[key]:value}});
  const write=editor(s),permission=readable(s),tab=write?s.tab:'reading',locked=!!s.pending,ready=s.prepared===fingerprint(s),d=s.drafts[s.draft],release=s.releases[s.release],a=s.acls[s.acl],job=s.jobs[s.extraction],g=s.generations[s.generation],safe=s.detail.startsWith('route:')||['coverage','handoff'].includes(s.detail),original=s.results.find(r=>s.detail===`result:${r.key}`),visible=write?s.results:permission.ok?s.results.filter(r=>r.actor===s.actor&&r.command==='wiki.acknowledgeRead'):[];
  const savedBody=d&&JSON.stringify(d.body)===JSON.stringify(s.body);
