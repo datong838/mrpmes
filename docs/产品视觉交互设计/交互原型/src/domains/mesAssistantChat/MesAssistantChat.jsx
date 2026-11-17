@@ -37,7 +37,11 @@ const kindCount=(previous,group)=>(previous[group]||[]).length;
 // 预设问题信息齐全：M1 → 调研 2s → 结果（简单直答 / 文件产出 / 目录产出三种形态）。
 // 非预设问题：M1 → 反问 2s → 客户任意回复 → 执行 3s → 按群产出结果（演示稿：随答即认）。
 const assistantScripts={
-  refund:{m1:'收到，我来核对这笔订单的退款情况：先查订单台账与收付款记录，再对照退款单状态。',research:'正在查询订单台账与收付款记录……',resultKind:'text',result:'核对完成：订单 XS-2026-018 尾款 4,200 元已于 11 月 12 日提交退款申请（退款单 TK-2026-051），11 月 14 日银行已退回到客户原付款账户，状态=已退款。收款记录与退款单金额一致，无需再跟进。'},
+  // 退款三态：没单号先问、有单号有回执才给结论、单号查不到就标待核。
+  // 原来只问一句「退款了吗」就直接答「已退款」，客户会把它当成某一笔的系统结论（复审助手第 2 条）。
+  refundAsk:{m1:'收到，这事得按具体的某一笔查：请给我订单号、收款单号或退款单号。',research:'正在确认要查哪一笔退款……',resultKind:'text',result:'我先不下结论：没有单号，任何「已退款」都可能答错单。如果您问的是本案例的订单 XS-2026-018，它的退款单是 TK-2026-051、金额 4,200 元（示例数据，仅供对照，不代表您要查的那一笔）。把单号给我，我按那一笔核台账和银行回单。'},
+  refund:{m1:'收到，我按这张单核退款：先查订单台账与收付款记录，再对照退款单和银行回单。',research:'正在查询订单 XS-2026-018 的收付款与退款回执……',resultKind:'text',result:'核对完成（示例数据）：订单 XS-2026-018 尾款 4,200 元，退款单 TK-2026-051 于 11 月 12 日提交，11 月 14 日银行已退回客户原付款账户，状态=已退款；收款记录与退款单金额一致。以上为演示用合成回执，实际以银行流水与退款单原件为准。'},
+  refundUnknown:{m1:'收到，我先按这个单号找回执。',research:'正在查询该单号的退款与银行回执……',resultKind:'text',result:'结果=待核：这个单号在本稿没有预置退款单或银行回单，我无法确认是否已退。请核对单号，或提供退款单／银行回执后再核；在此之前不下「已退款」结论。'},
   orderDelivery:{m1:'收到，我先查这张订单的分批交付台账，再核对第二批发货安排与运输状态。',research:'正在查询订单 XS-2026-018 分批交付与运输记录……',resultKind:'text',result:'查证完成：订单 XS-2026-018 共 20 吨，第一批 12 吨已于 11 月 6 日签收；第二批 8 吨已完成拣配、待发运，承运与到货窗口正常，无延误风险。第二批安排无需调整。'},
   qualityStatus:{m1:'收到，我来查这批合成收货的检验记录、隔离状态与处置结论。',research:'正在查询批次 SH-2026-FOLLOW-01 检验与隔离处置记录……',resultKind:'file',result:'查证完成：批次 SH-2026-FOLLOW-01 来料检验不合格，已隔离。处置建议：退货供应商并补采 300 千克，隔离与处置单已同步质量负责人。检验明细我整理成了文件：',resultFiles:['来料检验报告_SH-2026-FOLLOW-01.pdf']},
   purchaseDelivery:{m1:'收到，我核对采购单的到货节奏与供应商确认记录。',research:'正在查询采购单 CG-2026-027 到货与催交记录……',resultKind:'text',result:'核对完成：采购单 CG-2026-027 共 500 千克，首批 300 千克已验收入库；余 200 千克供应商已确认 11 月 20 日前到货，催交记录已留痕。到货后我会提醒仓储核对数量。'},
@@ -58,7 +62,7 @@ const microFunctions=[
 ];
 // 非预设：按群给一条反问 + 随答后的产出。
 const fallbackByGroup={
-  finance:{question:'这个问题我想先确认一下：您指的是哪张订单或哪笔收付款？提供单号或金额我就去查。',resultKind:'text',result:'明白了，已按您提供的线索核对完台账：该笔记录状态正常、金额与单据一致，无需进一步处理。详细分录我放在了工作区，您可随时点开核对。'},
+  finance:{question:'这个问题我想先确认一下：您指的是哪张订单或哪笔收付款？提供单号或金额我就去查。',resultKind:'text',result:'先说明：没有单号或回执，我只能看到台账记要，不能当成某一笔的结论——这类答复算「待核」，不下已核对。给我订单号、收款单号或退款单号，我再按那一笔核。'},
   engineering:{question:'我先确认一下范围：是图纸版本、规格参数还是工艺路线方面的问题？',resultKind:'file',result:'好的，已按您指的范围核对完工程包：版本与规格记录一致，无待修订项。核对明细整理成了文件：',resultFiles:['工程包核对明细_A-01.pdf']},
   sales:{question:'我先确认一下：是哪个客户的订单，关注交付进度还是报价？',resultKind:'text',result:'好的，已核对完该客户的订单与报价记录：交付节奏正常、报价版本为最新，无待确认事项。'},
   production:{question:'我确认一下：是任务派工、报工记录还是现场异常方面的问题？',resultKind:'text',result:'好的，已核对完当班任务与报工记录：进度与计划一致，无异常待处理。'},
@@ -216,7 +220,12 @@ export default function MesAssistantChat({route=''}) {
     const isColleague=activeMembers.some(member=>member!=='我'&&member!=='MES 助理'&&value.includes(`@${member.replace(/\s/g,'')}`));
     const own={id:`${stamp}-own`,sender:'我',text:value||'（附件）',kind:isAssistant?'request':isColleague?'mention':'person',files:pending};
     const current=String(route).replace(/^#/,'');
-    const refund=group==='finance'&&/退款/.test(value);
+    // 退款按单号分流：无单号只问不答，有单号才核，查不到标待核。
+    const refundAsk=group==='finance'&&/退款/.test(value);
+    const docNo=(value.match(/(?:XS|SK|TK|JS|FH)-\d{4}-\d{3}/)||[])[0]||null;
+    const refund=refundAsk&&Boolean(docNo)&&/^(XS-2026-018|TK-2026-051)$/.test(docNo);
+    const refundUnknown=refundAsk&&Boolean(docNo)&&!refund;
+    const refundNoDoc=refundAsk&&!docNo;
     const orderDelivery=group==='sales'&&/订单.*(交付|发货)/.test(value)&&current==='order-journey';
     const qualityStatus=group==='quality'&&/(来料|批次|检验).*(情况|结果|进度|怎样|如何)/.test(value)&&current==='quality-journey';
     const purchaseDelivery=group==='purchasing'&&/(采购|到货).*(情况|进度|怎样|如何)/.test(value)&&current==='purchase-journey';
@@ -240,7 +249,7 @@ export default function MesAssistantChat({route=''}) {
     if(!isAssistant)return;
     if(blockReason){appendMessage(group,{id:`${stamp}-reply`,sender:'MES助理',kind:'assistant',orderIssue:orderIssue||undefined,deliveryIssue:deliveryIssue||undefined,text:orderIssue?'这次请求的订单和本页不是同一张，我先不出草稿。':deliveryIssue?'本次发货数量还需要确认，我先不出草稿。':blockReason});return;}
     const micro=isAssistant?microFunctions.find(fn=>fn.pattern.test(value)):null;
-    const scriptKey=micro?'micro':taskCard?taskCard:refund?'refund':orderDelivery?'orderDelivery':qualityStatus?'qualityStatus':purchaseDelivery?'purchaseDelivery':warehouseDelivery?'warehouseDelivery':null;
+    const scriptKey=micro?'micro':taskCard?taskCard:refundNoDoc?'refundAsk':refund?'refund':refundUnknown?'refundUnknown':orderDelivery?'orderDelivery':qualityStatus?'qualityStatus':purchaseDelivery?'purchaseDelivery':warehouseDelivery?'warehouseDelivery':null;
     const mkResult=(script,extra={})=>({id:`${stamp}-result-${Math.random().toString(36).slice(2,7)}`,sender:'MES助理',kind:'assistant',...(script.resultKind==='card'?{taskCard:script.card,requestedTons}:{taskCard:null}),...extra,
       text:script.resultKind==='card'?`已按「理解 → 查清 → 办理 → 协同 → 写回」完成核对，任务卡草稿已生成，请确认转待办：`:script.result,
       ...(script.resultKind==='file'?{resultFiles:script.resultFiles}:{}),
@@ -255,7 +264,7 @@ export default function MesAssistantChat({route=''}) {
         // 再 3s 后出结果
         setTimeout(()=>{
           setMessages(previous=>({...previous,[group]:previous[group].filter(m=>m.id!==`${stamp}-research`)}));
-          appendMessage(group,mkResult(script,script.resultKind==='card'?{requestedTons}:{}));
+          appendMessage(group,mkResult(script,{...(script.resultKind==='card'?{requestedTons}:{}),...(scriptKey==='refundAsk'?{awaitReply:true,awaitStamp:`${stamp}`}:{})}));
         },3000);
       },2000);
       return;
@@ -280,6 +289,12 @@ export default function MesAssistantChat({route=''}) {
     if(!answered)return;
     // 标记已答，避免重复触发
     if(askMsg.resolved)return;
+    const lastAsk=list.slice(askIdx+1).filter(m=>m.sender==='我').at(-1);
+    // 追问里带了单号，说明是能按单回答的问题——交给脚本路径，别用兜底话抢答（否则会答成「没有单号」）。
+    if(lastAsk&&/(?:XS|SK|TK|JS|FH)-\d{4}-\d{3}/.test(lastAsk.text||'')){
+      setMessages(previous=>({...previous,[group]:previous[group].map(m=>m.id===askMsg.id?{...m,awaitReply:false,resolved:true}:m)}));
+      return;
+    }
     setMessages(previous=>({...previous,[group]:previous[group].map(m=>m.id===askMsg.id?{...m,awaitReply:false,resolved:true}:m)}));
     const fb=fallbackByGroup[group]||fallbackByGroup.finance;
     appendMessage(group,{id:`${askMsg.id}-work`,sender:'MES助理',kind:'assistant',typing:true,text:'正在按您确认的范围核对相关资料……'});

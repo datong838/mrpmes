@@ -55,12 +55,33 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   let t3 = await tail();
   check('S3 敞口·数字完整', t3.some(m => m.text.includes('46 吨') && m.text.includes('+3 吨')), t3.map(m => m.text.slice(0, 26)).join(' | '));
 
-  // S4 原有预设（退款）不被小微功能劫持
+  // S4 只问「退款了吗」不给单号：必须追问单号，不得直接下「已退款」结论（复审助手第 2 条）
   await input('@MES助理 退款了吗？');
   await doSend();
   await sleep(5800);
   let t4 = await tail();
-  check('S4 原预设退款仍正常', t4.some(m => m.text.includes('退款') && (m.text.includes('TK-2026-051') || m.text.includes('已退款'))), t4.map(m => m.text.slice(0, 26)).join(' | '));
+  check('S4 无单号只问不答', t4.some(m => m.text.includes('没有单号') && m.text.includes('TK-2026-051') && !m.text.includes('状态=已退款')), t4.map(m => m.text.slice(0, 30)).join(' | '));
+
+  // S12 追问但不给单号：仍不能下结论，只能是待核（复审「追问后仍标已核对」）
+  await input('就上个月那笔，你直接告诉我退没退');
+  await doSend();
+  await sleep(7000);
+  let t12 = await tail();
+  check('S12 追问无单号仍标待核', t12.some(m => m.text.includes('待核') && !m.text.includes('无需进一步处理')), t12.map(m => m.text.slice(0, 30)).join(' | '));
+
+  // S10 给本页单号：可以下结论，但要带金额、退款单号，并就地标明示例
+  await input('@MES助理 订单 XS-2026-018 退款了吗？');
+  await doSend();
+  await sleep(5800);
+  let t10 = await tail();
+  check('S10 有单号才给结论且标示例', t10.some(m => m.text.includes('4,200') && m.text.includes('TK-2026-051') && m.text.includes('示例数据')), t10.map(m => m.text.slice(0, 30)).join(' | '));
+
+  // S11 单号查不到：显示待核，不能说已退款
+  await input('@MES助理 订单 SK-2026-999 退款了吗？');
+  await doSend();
+  await sleep(5800);
+  let t11 = await tail();
+  check('S11 查不到就标待核', t11.some(m => m.text.includes('待核') && !m.text.includes('状态=已退款')), t11.map(m => m.text.slice(0, 30)).join(' | '));
 
   // S5 生产余量（余 40 支，与 workspaceReviewScripts 同源）
   await input('@MES助理 这张单还有多少余量，怎么处理');
