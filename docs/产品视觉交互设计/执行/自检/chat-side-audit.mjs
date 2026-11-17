@@ -85,7 +85,8 @@ check('无溢出', d.pageOverflow <= 1 && d.panelOverflow === false, `page=${d.p
 await ev(`(()=>{const b=[...document.querySelectorAll('.mes-chat-side-fn button')].find(x=>(x.title||'').includes('身份'));if(!b)return 'missing';b.click();return 'ok';})()`);
 await sleep(400);
 const idView = await ev(`(()=>({cap:document.querySelector('.mes-chat-side-caption')?.textContent,items:[...document.querySelectorAll('.mes-chat-side-item strong')].map(x=>x.textContent)}))()`);
-check('身份视图列出三个身份', idView.cap === '查看身份' && idView.items.join(',').includes('协作群总览') && idView.items.length === 3, JSON.stringify(idView.items));
+check('身份视图列出三个身份', idView.cap === '查看身份' && ['协作群总览','结算会计','产品工程师'].every(name => idView.items.includes(name)), JSON.stringify(idView.items));
+check('身份视图带演示数据重置入口', idView.items.includes('重置演示对话'), JSON.stringify(idView.items));
 await ev(`(()=>{const b=[...document.querySelectorAll('.mes-chat-side-item')].find(x=>x.textContent.includes('结算会计'));b.click();return 'ok';})()`);
 await sleep(500);
 const afterIdentity = await ev(`(()=>({groups:[...document.querySelectorAll('.mes-chat-side-item strong')].map(x=>x.textContent),head:document.querySelector('.mes-chat-head strong')?.textContent}))()`);

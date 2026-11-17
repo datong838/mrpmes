@@ -5,6 +5,35 @@ import {AiReviewTaskCard} from '../../shared/AiReviewLink.jsx';
 import {useWorkspaceState,useWorkspaceNavigationState,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
 import {reminderThemes} from './reminderThemes';
 import {staff, readLogin, staffLabel} from '../../shared/loginSession.js';
+import {groupOfRole, chatGroupName} from '../../shared/roleChatGroup.js';
+import {loadChatState, saveChatState, resetChatState} from '../../shared/chatStore.js';
+
+// ── 三向交接（复审第 6 条）──
+// 发起方 @ 某人 → 定向落到该岗位的协作群 → 接收方回执回到原话题。
+// 交接记录必须跨「换登录人 / 整页刷新」存活：WorkspaceSession 明确不落盘，所以单独存 localStorage。
+// 只存字符串与布尔，读不出来就当空列表，绝不让坏数据把页面卡白屏。
+const HANDOFF_KEY = 'mes-chat-handoffs-v1';
+const readHandoffs = () => {
+  try {
+    const raw = window.localStorage.getItem(HANDOFF_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter(item => item && item.id && item.to && item.group) : [];
+  } catch {
+    return [];
+  }
+};
+const writeHandoffs = list => {
+  try {
+    window.localStorage.setItem(HANDOFF_KEY, JSON.stringify(list));
+  } catch {
+    /* 隐私模式等不可写时，本次会话内仍然可用 */
+  }
+};
+const stampTime = at => {
+  const date = new Date(at || Date.now());
+  const pad = value => String(value).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 
 // 群成员按岗位分配：每个群声明本条业务链涉及的岗位，成员从 28 人名单里取对应在岗人员。
 // 岗位可多人（班组/操作/检验），群人数按实际在岗人算；显示统一为「姓名(岗位简称)」。
@@ -155,6 +184,35 @@ export default function MesAssistantChat({route=''}) {
   const mentionMembers=activeMembers.filter(member=>member!=='我'&&member.replace(/\s/g,'').toLowerCase().includes(mentionQuery.toLowerCase()));
   const insertMention=member=>{setText(previous=>/@[^\s@]*$/.test(previous)?`${previous.replace(/@[^\s@]*$/,'')}@${member.replace(/\s/g,'')} `:`${previous}${previous&&!/\s$/.test(previous)?' ':''}@${member.replace(/\s/g,'')} `);setMentionOpen(false);document.getElementById('mes-chat-input')?.focus();};
   const [messages,setMessages]=useState(()=>Object.fromEntries(Object.entries(groups).map(([id,item])=>[id,item.initial])));
+ // 交接记录来自 localStorage：换登录人（整页重建）后仍然在，这是三向交接能演示下去的前提。
+  const [handoffs,setHandoffs]=useState(readHandoffs);
+  const [receiptDrafts,setReceiptDrafts]=useState({});
+  // 存储位置：dev server 上有本机 sqlite 就写真文件，否则退回浏览器本地（静态托管也能演示）。
+  const [storeInfo,setStoreInfo]=useState({source:'',file:''});
+  const storeReady=useRef(false);
+  useEffect(()=>{
+    let alive=true;
+    loadChatState().then(data=>{
+      if(!alive||!data)return;
+      if(data.messages&&typeof data.messages==='object'){
+        setMessages(previous=>{
+          const next={...previous};
+          Object.entries(data.messages).forEach(([groupId,list])=>{
+            if(groups[groupId]&&Array.isArray(list)&&list.length)next[groupId]=list;
+          });
+          return next;
+        });
+      }
+      if(Array.isArray(data.handoffs))setHandoffs(data.handoffs);
+      setStoreInfo({source:data.source,file:data.file});
+      storeReady.current=true;
+    });
+    return ()=>{alive=false};
+  },[]);
+  useEffect(()=>{
+    if(!storeReady.current)return;
+    saveChatState({messages,handoffs});
+  },[messages,handoffs]);
  const [openResult,setOpenResult]=useState(null);
   useEffect(()=>{
     const openChat=event=>{
@@ -233,15 +291,53 @@ export default function MesAssistantChat({route=''}) {
   // 分阶段应答：预设问题（信息齐全）→ M1 承接 +2s 调研指示 +3s 结果；
   // 非预设问题 → M1 承接 +2s 反问 → 客户任意回复（随答即认）→ 3s 执行结果。
   // 结果形态三种：text 直答 / file 产出文件 / folder 产出目录；任务卡场景走 card。
-  const appendMessage=(targetGroup,message)=>setMessages(previous=>({...previous,[targetGroup]:[...previous[targetGroup],message]}));
+  // 追加消息：同 id 只留一条。回执既由本地提交写入、又由交接记录补回，两路合流时必须幂等，
+  // 否则同一条回执会渲染两次（React 重复 key，客户看到两条一样的回执）。
+  const appendMessage=(targetGroup,message)=>setMessages(previous=>{
+    const current=previous[targetGroup]||[];
+    if(current.some(item=>item.id===message.id))return previous;
+    return {...previous,[targetGroup]:[...current,message]};
+  });
+  // 交接记录：本群 @ 就落在本群；@ 的是别的岗位同事，就定向落到该岗位的协作群，不在本群广播。
+  const createHandoffs=(people,text,stamp)=>{
+    const created=people.map((person,index)=>{
+      const targetGroup=groupOfRole(person.role);
+      return {
+        id:`ho-${stamp}-${index}`,
+        from:meName, fromLabel:meLabel||'当前登录人',
+        to:person.name, toLabel:staffLabel(person.name),
+        group:targetGroup, fromGroup:group,
+        scope:targetGroup===group?'same':'cross',
+        text, at:stamp, replied:false
+      };
+    });
+    const next=[...handoffs,...created];
+    setHandoffs(next);
+    writeHandoffs(next);
+    created.forEach(item=>{
+      const targetName=chatGroupName[item.group]||'对应协作群';
+      appendMessage(group,{
+        id:`${item.id}-notice`, sender:'MES助理', kind:'assistant', handoffNotice:true,
+        text:item.scope==='same'
+          ? `已交接给 ${item.toLabel}。对方打开协同对话会看到「@ 你的交接」提醒，回执会回到这个群的原话题下。`
+          : `已交接给 ${item.toLabel}（${targetName}）。这条定向到${targetName}，不在本群广播；对方回执后，回执显示在${targetName}的原话题下。`
+      });
+    });
+  };
   const send=()=>{
     const value=text.trim();
     const pending=(attachments[group]||[]);
     if(!value&&!pending.length)return;
     const stamp=Date.now();
     const isAssistant=value.includes('@MES助理');
-    const isColleague=activeMembers.some(member=>member!=='我'&&member!=='MES 助理'&&value.includes(`@${member.replace(/\s/g,'')}`));
-    const own={id:`${stamp}-own`,sender:'我',text:value||'（附件）',kind:isAssistant?'request':isColleague?'mention':'person',files:pending};
+    // @ 识别：手打「@张工」就算，不要求带「(计划)」后缀；不在本群的同事也要能认出来（跨群交接）。
+    const mentionedStaff=[...value.matchAll(/@([^\s@，。！？、]+)/g)].map(hit=>hit[1])
+      .map(tag=>tag.replace(/[(（].*?[)）]$/,''))
+      .filter(name=>name&&!/^MES/i.test(name))
+      .map(name=>staff.find(item=>item.name===name))
+      .filter(Boolean)
+      .filter((item,index,list)=>list.findIndex(other=>other.name===item.name)===index);
+    const isColleague=mentionedStaff.length>0;    const own={id:`${stamp}-own`,sender:'我',text:value||'（附件）',kind:isAssistant?'request':isColleague?'mention':'person',files:pending};
     const current=String(route).replace(/^#/,'');
     // 退款按单号分流：无单号只问不答，有单号才核，查不到标待核。
     const refundAsk=group==='finance'&&/退款/.test(value);
@@ -269,7 +365,10 @@ export default function MesAssistantChat({route=''}) {
     appendMessage(group,own);
     setText('');
     setAttachments(previous=>({...previous,[group]:[]}));
-    if(!isAssistant)return;
+    if(!isAssistant){
+      if(mentionedStaff.length)createHandoffs(mentionedStaff,value,stamp);
+      return;
+    }
     if(blockReason){appendMessage(group,{id:`${stamp}-reply`,sender:'MES助理',kind:'assistant',orderIssue:orderIssue||undefined,deliveryIssue:deliveryIssue||undefined,text:orderIssue?'这次请求的订单和本页不是同一张，我先不出草稿。':deliveryIssue?'本次发货数量还需要确认，我先不出草稿。':blockReason});return;}
     const micro=isAssistant?microFunctions.find(fn=>fn.pattern.test(value)):null;
     const scriptKey=micro?'micro':taskCard?taskCard:refundNoDoc?'refundAsk':refund?'refund':refundUnknown?'refundUnknown':orderDelivery?'orderDelivery':qualityStatus?'qualityStatus':purchaseDelivery?'purchaseDelivery':warehouseDelivery?'warehouseDelivery':null;
@@ -326,6 +425,62 @@ export default function MesAssistantChat({route=''}) {
       appendMessage(group,{id:`${askMsg.id}-result`,sender:'MES助理',kind:'assistant',text:fb.result,...(fb.resultKind==='file'?{resultFiles:fb.resultFiles}:{}),...(fb.resultKind==='folder'?{resultFolder:fb.resultFolder}:{})});
     },3000);
   },[messages,group]);
+  // 交接落到群里之后：接收方要能看到「原话题」，发起方要能看到「回执」。
+  // messages 不落盘（换登录人就是整页重建），所以按交接记录逐条补回来，id 固定，补过就不再补。
+  useEffect(()=>{
+    const related=handoffs.filter(item=>item.group===group);
+    if(!related.length)return;
+    setMessages(previous=>{
+      const current=previous[group]||[];
+      const ids=new Set(current.map(message=>message.id));
+      const add=[];
+      related.forEach(item=>{
+        const involved=item.to===meName||item.from===meName;
+        if(involved&&!ids.has(`${item.id}-src`)){
+          add.push({id:`${item.id}-src`,sender:item.fromLabel,kind:'mention',handoffId:item.id,handoffSrc:true,handoffFrom:chatGroupName[item.fromGroup]||'协作群',handoffAt:item.at,text:item.text});
+        }
+        if(item.replied&&!ids.has(`${item.id}-receipt`)){
+          add.push({id:`${item.id}-receipt`,sender:item.toLabel,kind:'receipt',handoffId:item.id,handoffReceipt:true,handoffAt:item.repliedAt,text:item.replyText||'已核对'});
+        }
+      });
+      if(!add.length)return previous;
+      return {...previous,[group]:[...current,...add]};
+    });
+  },[group,handoffs,meName]);
+  // 回执：在原话题下提交，写回同一条交接记录；发起方下次打开该群能看到回执。
+  const submitReceipt=handoffId=>{
+    const target=handoffs.find(item=>item.id===handoffId);
+    if(!target)return;
+    const reply=(receiptDrafts[handoffId]||'').trim()||'已核对，处理结果我会在原话题继续跟进。';
+    const next=handoffs.map(item=>item.id===handoffId?{...item,replied:true,replyText:reply,repliedAt:Date.now(),repliedBy:meLabel||'当前登录人'}:item);
+    setHandoffs(next);
+    writeHandoffs(next);
+    setReceiptDrafts(previous=>({...previous,[handoffId]:''}));
+    appendMessage(target.group,{id:`${handoffId}-receipt`,sender:meLabel||'当前登录人',kind:'receipt',handoffId,handoffReceipt:true,handoffAt:Date.now(),text:reply});
+  };
+  // 顶部提醒：只提醒「@ 我且还没回执」的，回执后自动消失。
+  const handoffInbox=handoffs.filter(item=>item.to===meName&&!item.replied);
+  // 定向可见：交接原话题与回执只对发起方/接收方显示。消息现在落盘了（sqlite），
+  // 不过滤的话同群第三人也能读到别人之间的交接——这就不是「定向」了。
+  const canSeeHandoff=item=>Boolean(item)&&(item.to===meName||item.from===meName);
+  const visibleMessages=(messages[group]||[]).filter(message=>!message.handoffId||canSeeHandoff(handoffs.find(item=>item.id===message.handoffId)));
+  const pendingByGroup=Object.fromEntries(Object.entries(groups).map(([id])=>[id,handoffInbox.filter(item=>item.group===id).length]));
+  const jumpToHandoff=item=>{
+    setGroup(groups[item.group]?item.group:group);
+    setDomain('all');
+    setSideView('groups');
+    setOutsideGroup(false);
+    setOpen(true);
+    setMentionOpen(false);
+  };
+  // 演示前清场：对话回到初始一句话，交接与回执全部清掉（本地 + sqlite 一起清）。
+  const resetConversation=()=>{
+    setMessages(Object.fromEntries(Object.entries(groups).map(([id,item])=>[id,[...item.initial]])));
+    setHandoffs([]);
+    setReceiptDrafts({});
+    setOutsideGroup(false);
+    resetChatState();
+  };
   const visibleGroups=joinedGroups.filter(([id])=>domain==='all'||id===domain);
   const memberOptions=[['overview','协作群总览'],['finance','结算会计'],['engineering','产品工程师']];
   return <div className="mes-chat-root">
@@ -347,7 +502,7 @@ export default function MesAssistantChat({route=''}) {
               <span className="mes-chat-side-caption">我加入的群</span>
               {visibleGroups.map(([id,item])=><button type="button" key={id} role="option" aria-selected={group===id} className={`mes-chat-side-item${group===id?' is-active':''}`} onClick={()=>{setGroup(id);setOutsideGroup(false);setMentionOpen(false);setSideOpen(false);}}>
                 <span className="mes-chat-side-glyph" aria-hidden="true">{item.name.replace('协作群','').slice(0,2)}</span>
-                <span className="mes-chat-side-text"><strong>{item.name}</strong><small>{item.context}</small></span>
+                <span className="mes-chat-side-text"><strong>{item.name}</strong><small>{item.context}</small></span>{pendingByGroup[id]>0&&<b className="mes-chat-side-badge" title={`${pendingByGroup[id]} 条待回执`}>{pendingByGroup[id]}</b>}
               </button>)}
               {visibleGroups.length===0&&<p className="mes-chat-side-empty">当前领域没有已加入的群</p>}
             </>}
@@ -357,6 +512,11 @@ export default function MesAssistantChat({route=''}) {
                 <span className="mes-chat-side-glyph" aria-hidden="true">{label.slice(0,2)}</span>
                 <span className="mes-chat-side-text"><strong>{label}</strong><small>{id==='overview'?'全部协作群视角':'仅显示该岗位加入的群'}</small></span>
               </button>)}
+              <span className="mes-chat-side-caption">演示数据</span>
+              <button type="button" className="mes-chat-side-item" onClick={resetConversation} title="清空对话与交接记录，回到初始状态">
+                <span className="mes-chat-side-glyph" aria-hidden="true">清空</span>
+                <span className="mes-chat-side-text"><strong>重置演示对话</strong><small>{storeInfo.source==='sqlite'?'清空本机 sqlite 里的记录':'清空浏览器本地记录'}</small></span>
+              </button>
             </>}
             {sideView==='domain'&&<>
               <span className="mes-chat-side-caption">业务领域</span>
@@ -366,7 +526,7 @@ export default function MesAssistantChat({route=''}) {
               </button>
               {joinedGroups.map(([id,item])=><button type="button" key={id} className={`mes-chat-side-item${domain===id?' is-active':''}`} onClick={()=>{setDomain(id);setSideView('groups');}}>
                 <span className="mes-chat-side-glyph" aria-hidden="true">{item.name.replace('协作群','').slice(0,2)}</span>
-                <span className="mes-chat-side-text"><strong>{item.name}</strong><small>{item.context}</small></span>
+                <span className="mes-chat-side-text"><strong>{item.name}</strong><small>{item.context}</small></span>{pendingByGroup[id]>0&&<b className="mes-chat-side-badge" title={`${pendingByGroup[id]} 条待回执`}>{pendingByGroup[id]}</b>}
               </button>)}
             </>}
             {sideView==='members'&&<>
@@ -380,8 +540,16 @@ export default function MesAssistantChat({route=''}) {
         </div>
         <div className="mes-chat-main">
           {outsideGroup&&<p className="mes-chat-notice" role="status">当前身份未加入提醒所属的协作群。</p>}
-          <div className="mes-chat-context-line" title={groups[group].context}><span>所属领域</span>{groups[group].context}<small>本地合成资料 · 各工作区资料请分别核对</small></div>
-          <div ref={messagesArea} className="mes-chat-messages" role="log" aria-label="群聊消息" aria-live="polite">{messages[group].map(message=><article className={`mes-chat-message ${message.sender==='我'?'is-own':''}`} key={message.id}><span className="mes-chat-avatar" aria-hidden="true">{message.sender==='MES助理'?'MES':message.sender.slice(0,1)}</span><div><small>{message.sender}{message.kind==='mention'?' · 提及同事，未实际发送':message.kind==='request'?' · 助理分析':''}</small><div className={`mes-chat-bubble${message.typing?' is-typing':''}`}><p>{message.typing?<span className="mes-chat-typing"><i/><i/><i/></span>:message.text}</p>{message.resultFolder&&<div className="mes-chat-result-folder"><Paperclip size={14}/><span title={friendlyFolder(message.resultFolder)}>{friendlyFolder(message.resultFolder)}</span><button type="button" className="mes-chat-result-open" aria-expanded={openResult===`${message.id}-folder`} onClick={()=>setOpenResult(v=>v===`${message.id}-folder`?null:`${message.id}-folder`)}>{openResult===`${message.id}-folder`?'收起说明':'打开归档位置'}</button></div>}{openResult===`${message.id}-folder`&&<div className="mes-chat-file-preview"><strong>归档位置 · 示例目录</strong><p>原型不连接本机文件系统，归档目录里的扫描件与交接单没有随原型提供；上面气泡里的核对结论取自本地样例。</p><a className="button secondary" href={resultTarget(message.resultFolder)}>去{resultTargetLabel(message.resultFolder)}看完整记录 →</a></div>}{message.resultFiles&&message.resultFiles.length>0&&<div className="mes-chat-bubble-files">{message.resultFiles.map((name,index)=><button type="button" className="mes-chat-attachment-chip is-clickable" key={`${message.id}-rf-${index}`} aria-expanded={openResult===`${message.id}-rf-${index}`} onClick={()=>setOpenResult(v=>v===`${message.id}-rf-${index}`?null:`${message.id}-rf-${index}`)}>{String(name).endsWith('.pdf')||String(name).endsWith('.docx')||String(name).endsWith('.xlsx')?<Paperclip size={14}/>:<ImageIcon size={14}/>}{name}</button>)}</div>}{String(openResult||'').startsWith(message.id+'-rf-')&&(()=>{const idx=Number(String(openResult).split('-rf-').pop()),name=message.resultFiles?.[idx];return <div className="mes-chat-file-preview"><strong>示例文件 · {name}</strong><p>原件没有随原型提供。这份文件的结论已写在上方气泡里，可到对应工作区核对原文与版本。</p><a className="button secondary" href={resultTarget(name)}>去{resultTargetLabel(name)}查看完整记录 →</a></div>;})()}{(message.files||[]).length>0&&<div className="mes-chat-bubble-files">{message.files.map((file,index)=><span className="mes-chat-attachment-chip" key={`${message.id}-${index}`}>{String(file.type||'').startsWith('image/')?<ImageIcon size={14}/>:<Paperclip size={14}/>}{file.name}</span>)}</div>}{message.aiReview&&<AiReviewTaskCard className="mes-chat-aireview" title={message.aiReview.title} role={message.aiReview.role||'责任岗'} source={message.aiReview.source} suggestion={message.aiReview.suggestion} dense/>}{message.theme&&reminderThemes[message.theme]&&<div className="mes-chat-theme"><ul>{reminderThemes[message.theme].points.map(point=><li key={point}>{point}</li>)}</ul><a href={reminderThemes[message.theme].anchor}>完整规则见 {reminderThemes[message.theme].anchor} 页面 →</a></div>}{message.refund&&<div className="mes-chat-task"><strong>退款核对任务 · 本地查看</strong><ol><li>已接收：核对订单退款情况</li><li>分析：当前对话缺少退款单和实际收款记录</li><li>结果待核：无法判断是否退款</li></ol><p>下一步：请财务在收付款工作区选择退款单和原收款记录核对。</p></div>}{message.orderDelivery&&<div className="mes-chat-task"><strong>订单交付跟进</strong><p>下一步：仓储核对第二批发货安排，销售跟进客户交期；实际签收情况待核对。</p><a href="#order-batch-review-demo">查看分批交付资料 →</a></div>}{message.qualityStatus&&<div className="mes-chat-task"><strong>来料质量跟进</strong><p>下一步：仓储核对隔离情况，质量负责人查看处置；处置和库存状态仍待确认。</p><a href="#quality-journey">查看来料质量跟进 →</a></div>}{message.purchaseDelivery&&<div className="mes-chat-task"><strong>分批到货跟进</strong><p>下一步：采购向供应商确认后续到货时间，仓储核对已到货数量。</p><a href="#purchase-delivery-demo">查看分批催交 →</a></div>}{message.warehouseDelivery&&<div className="mes-chat-task"><strong>发货与运输跟进</strong><p>下一步：发货员核对发货单，物流调度查看运输和签收资料。</p><a href="#transport-handoff-demo">查看运输交接 →</a></div>}{message.taskCard&&(()=>{const card=taskCards[message.taskCard];const confirmed=confirmedTasks.find(task=>task.id===message.id);return <div className={`mes-chat-taskcard${confirmed?' is-confirmed':''}`}><header><strong>办理任务 · {card.title}</strong><span className="task-state">{confirmed?'已转待办 · 待责任岗办理':'草稿待确认'}</span></header><div className="task-knowledge">知识依据：<a href={card.article?`#knowledge-wiki?article=${card.article}`:'#knowledge-wiki'} title={card.article?`打开知识库文章 ${card.article}`:'打开知识库目录'}>{card.knowledge}</a></div><ol className="task-plan">{card.plan.map(step=><li key={step}>{step}</li>)}</ol><div className="task-draft"><strong>草稿预览</strong><p>{typeof card.draft==='function'?card.draft(message.requestedTons):card.draft}</p></div><footer><button type="button" className="task-confirm" onClick={()=>confirmTask(message,card)}>确认转待办</button>{confirmed&&<span className="task-confirm-done">已转待办</span>}<small>{card.evidence}</small><a className="task-workbench-link" href="#workbench" onClick={navigateWithState?event=>navigateWithState(event,'#workbench'):undefined}>去我的工作查看待办 →</a></footer></div>})()}{message.deliveryIssue&&<div className="mes-chat-task"><strong>数量核对提示</strong><p>{message.deliveryIssue}</p></div>}{message.orderIssue&&<div className="mes-chat-task"><strong>订单核对提示</strong><p>{message.orderIssue}</p></div>}</div></div></article>)}</div>
+          {handoffInbox.length>0&&<div className="mes-chat-inbox" aria-label="交给我的交接">
+            <p><strong>有 {handoffInbox.length} 条 @ 你的交接</strong>（回执后自动消失）</p>
+            {handoffInbox.map(item=><button type="button" key={item.id} onClick={()=>jumpToHandoff(item)}>
+              <span>{item.fromLabel} · {chatGroupName[item.group]||'协作群'}</span>
+              <em>{(item.text.replace(/@[^\s@]+/g,'').trim()||item.text).slice(0,18)}</em>
+              <b>去处理</b>
+            </button>)}
+          </div>}
+          <div className="mes-chat-context-line" title={groups[group].context}><span>所属领域</span>{groups[group].context}<small>本地合成资料 · 各工作区资料请分别核对 · 记录存于{storeInfo.source==='sqlite'?'本机 sqlite .data/chat.sqlite':'浏览器本地存储'}</small></div>
+          <div ref={messagesArea} className="mes-chat-messages" role="log" aria-label="群聊消息" aria-live="polite">{visibleMessages.map(message=><article className={`mes-chat-message ${message.sender==='我'?'is-own':''}`} key={message.id}><span className="mes-chat-avatar" aria-hidden="true">{message.sender==='MES助理'?'MES':message.sender.slice(0,1)}</span><div><small>{message.sender}{message.handoffSrc?(' · 交接原话题 · 来自 '+message.handoffFrom+' · '+(message.handoffAt?stampTime(message.handoffAt):'')):message.handoffReceipt?(' · 回执 · '+(message.handoffAt?stampTime(message.handoffAt):'')):message.kind==='mention'?' · 已交接给同事':message.kind==='request'?' · 助理分析':''}</small><div className={`mes-chat-bubble${message.typing?' is-typing':''}`}><p>{message.typing?<span className="mes-chat-typing"><i/><i/><i/></span>:message.text}</p>{message.handoffSrc&&(()=>{const record=handoffs.find(item=>item.id===message.handoffId);return <div className="mes-chat-receipt-box">{record&&record.replied?<p className="mes-chat-receipt-done">已回执：{record.replyText}</p>:record&&record.to===meName?<><label htmlFor={`receipt-${message.id}`}>回执（写回这条原话题，发起方能看到）</label><input id={`receipt-${message.id}`} value={receiptDrafts[message.handoffId]||''} onChange={event=>setReceiptDrafts(previous=>({...previous,[message.handoffId]:event.target.value}))} placeholder="写一句处理结果，例如：数量已核对，差 20 支待补"/><button type="button" className="mes-chat-receipt-send" onClick={()=>submitReceipt(message.handoffId)}>发送回执</button></>:<p className="mes-chat-receipt-wait">已交接给 {record?record.toLabel:'同事'}，等对方回执。</p>}</div>;})()}{message.resultFolder&&<div className="mes-chat-result-folder"><Paperclip size={14}/><span title={friendlyFolder(message.resultFolder)}>{friendlyFolder(message.resultFolder)}</span><button type="button" className="mes-chat-result-open" aria-expanded={openResult===`${message.id}-folder`} onClick={()=>setOpenResult(v=>v===`${message.id}-folder`?null:`${message.id}-folder`)}>{openResult===`${message.id}-folder`?'收起说明':'打开归档位置'}</button></div>}{openResult===`${message.id}-folder`&&<div className="mes-chat-file-preview"><strong>归档位置 · 示例目录</strong><p>原型不连接本机文件系统，归档目录里的扫描件与交接单没有随原型提供；上面气泡里的核对结论取自本地样例。</p><a className="button secondary" href={resultTarget(message.resultFolder)}>去{resultTargetLabel(message.resultFolder)}看完整记录 →</a></div>}{message.resultFiles&&message.resultFiles.length>0&&<div className="mes-chat-bubble-files">{message.resultFiles.map((name,index)=><button type="button" className="mes-chat-attachment-chip is-clickable" key={`${message.id}-rf-${index}`} aria-expanded={openResult===`${message.id}-rf-${index}`} onClick={()=>setOpenResult(v=>v===`${message.id}-rf-${index}`?null:`${message.id}-rf-${index}`)}>{String(name).endsWith('.pdf')||String(name).endsWith('.docx')||String(name).endsWith('.xlsx')?<Paperclip size={14}/>:<ImageIcon size={14}/>}{name}</button>)}</div>}{String(openResult||'').startsWith(message.id+'-rf-')&&(()=>{const idx=Number(String(openResult).split('-rf-').pop()),name=message.resultFiles?.[idx];return <div className="mes-chat-file-preview"><strong>示例文件 · {name}</strong><p>原件没有随原型提供。这份文件的结论已写在上方气泡里，可到对应工作区核对原文与版本。</p><a className="button secondary" href={resultTarget(name)}>去{resultTargetLabel(name)}查看完整记录 →</a></div>;})()}{(message.files||[]).length>0&&<div className="mes-chat-bubble-files">{message.files.map((file,index)=><span className="mes-chat-attachment-chip" key={`${message.id}-${index}`}>{String(file.type||'').startsWith('image/')?<ImageIcon size={14}/>:<Paperclip size={14}/>}{file.name}</span>)}</div>}{message.aiReview&&<AiReviewTaskCard className="mes-chat-aireview" title={message.aiReview.title} role={message.aiReview.role||'责任岗'} source={message.aiReview.source} suggestion={message.aiReview.suggestion} dense/>}{message.theme&&reminderThemes[message.theme]&&<div className="mes-chat-theme"><ul>{reminderThemes[message.theme].points.map(point=><li key={point}>{point}</li>)}</ul><a href={reminderThemes[message.theme].anchor}>完整规则见 {reminderThemes[message.theme].anchor} 页面 →</a></div>}{message.refund&&<div className="mes-chat-task"><strong>退款核对任务 · 本地查看</strong><ol><li>已接收：核对订单退款情况</li><li>分析：当前对话缺少退款单和实际收款记录</li><li>结果待核：无法判断是否退款</li></ol><p>下一步：请财务在收付款工作区选择退款单和原收款记录核对。</p></div>}{message.orderDelivery&&<div className="mes-chat-task"><strong>订单交付跟进</strong><p>下一步：仓储核对第二批发货安排，销售跟进客户交期；实际签收情况待核对。</p><a href="#order-batch-review-demo">查看分批交付资料 →</a></div>}{message.qualityStatus&&<div className="mes-chat-task"><strong>来料质量跟进</strong><p>下一步：仓储核对隔离情况，质量负责人查看处置；处置和库存状态仍待确认。</p><a href="#quality-journey">查看来料质量跟进 →</a></div>}{message.purchaseDelivery&&<div className="mes-chat-task"><strong>分批到货跟进</strong><p>下一步：采购向供应商确认后续到货时间，仓储核对已到货数量。</p><a href="#purchase-delivery-demo">查看分批催交 →</a></div>}{message.warehouseDelivery&&<div className="mes-chat-task"><strong>发货与运输跟进</strong><p>下一步：发货员核对发货单，物流调度查看运输和签收资料。</p><a href="#transport-handoff-demo">查看运输交接 →</a></div>}{message.taskCard&&(()=>{const card=taskCards[message.taskCard];const confirmed=confirmedTasks.find(task=>task.id===message.id);return <div className={`mes-chat-taskcard${confirmed?' is-confirmed':''}`}><header><strong>办理任务 · {card.title}</strong><span className="task-state">{confirmed?'已转待办 · 待责任岗办理':'草稿待确认'}</span></header><div className="task-knowledge">知识依据：<a href={card.article?`#knowledge-wiki?article=${card.article}`:'#knowledge-wiki'} title={card.article?`打开知识库文章 ${card.article}`:'打开知识库目录'}>{card.knowledge}</a></div><ol className="task-plan">{card.plan.map(step=><li key={step}>{step}</li>)}</ol><div className="task-draft"><strong>草稿预览</strong><p>{typeof card.draft==='function'?card.draft(message.requestedTons):card.draft}</p></div><footer><button type="button" className="task-confirm" onClick={()=>confirmTask(message,card)}>确认转待办</button>{confirmed&&<span className="task-confirm-done">已转待办</span>}<small>{card.evidence}</small><a className="task-workbench-link" href="#workbench" onClick={navigateWithState?event=>navigateWithState(event,'#workbench'):undefined}>去我的工作查看待办 →</a></footer></div>})()}{message.deliveryIssue&&<div className="mes-chat-task"><strong>数量核对提示</strong><p>{message.deliveryIssue}</p></div>}{message.orderIssue&&<div className="mes-chat-task"><strong>订单核对提示</strong><p>{message.orderIssue}</p></div>}</div></div></article>)}</div>
           <div className="mes-chat-compose">
             {mentionOpen&&<div className="mes-chat-mention" role="group" aria-label="选择当前群成员">{mentionMembers.map(member=><button key={member} type="button" onClick={()=>insertMention(member)}>{member}</button>)}{mentionMembers.length===0&&<p role="status">当前群没有匹配的成员</p>}</div>}
             <div className="mes-chat-compose-label"><label htmlFor="mes-chat-input">输入消息</label><span className="mes-chat-compose-chips"><button type="button" onClick={()=>{setText(previous=>/@\S*$/.test(previous)?previous:`${previous}${previous&&!/\s$/.test(previous)?' ':''}@`);setMentionOpen(true);document.getElementById('mes-chat-input')?.focus();}} title="输入 @ 提及成员或 MES 助理">@ 成员</button><button type="button" onClick={()=>setText(group==='finance'?'@MES助理 退款了吗？':group==='engineering'?'@MES助理 图纸版本是什么？':'@MES助理 ')} title="一键 @MES 助理提问">@MES助理</button></span></div>
