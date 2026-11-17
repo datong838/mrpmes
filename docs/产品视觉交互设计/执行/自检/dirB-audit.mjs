@@ -64,6 +64,18 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   const chat = await ev(`({open:!!document.querySelector('.mes-chat-panel'),review:!!document.querySelector('.mes-chat-aireview'),sug:document.querySelector('.mes-chat-aireview .ai-sug-list li')?.textContent||''})`);
   check('交办后群里核对任务含具体建议', chat.open && chat.review && chat.sug.length > 8 && !chat.sug.includes('尚未'), chat.sug.slice(0, 46));
 
+  // 5) 客户需求页的 AI 助手必须可编辑、可执行（原来只有死文本，客户指出「不算交互稿」）
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#customer-demand`});
+  await sleep(3000);
+  await ev(`(()=>{const d=document.querySelector('.cdemand-ai');if(d)d.open=true;return 'ok'})()`);
+  await sleep(600);
+  const aiPromptBox = await ev(`(()=>{const t=document.querySelector('.cdemand-ai .ai-review-prompt');return {has:!!t,value:t?t.value.slice(0,24):'',run:!!document.querySelector('.cdemand-ai .ai-review-run')};})()`);
+  check('客户需求 AI 助手提示词可编辑', aiPromptBox.has && aiPromptBox.run && aiPromptBox.value.length > 8, JSON.stringify(aiPromptBox));
+  await ev(`document.querySelector('.cdemand-ai .ai-review-run')?.click()`);
+  await sleep(1800);
+  const aiRes = await ev(`(()=>{const r=document.querySelector('.cdemand-ai-result');return r?r.innerText.replace(/\\n/g,' '):'';})()`);
+  check('执行核对后出结构化结果并标示例', /①/.test(aiRes) && /②/.test(aiRes) && /建议/.test(aiRes) && /示例/.test(aiRes), aiRes.slice(0, 90));
+
   console.log(`\n结果：${total.length - fails}/${total.length}，异常 ${errors.length}`);
   if (errors.length) console.log(errors.slice(0, 3));
   ws.close(); chrome.kill(); process.exit(fails || errors.length ? 1 : 0);
