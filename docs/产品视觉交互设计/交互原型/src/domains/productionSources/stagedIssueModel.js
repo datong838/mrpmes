@@ -93,7 +93,7 @@ export function stagedIssueReducer(s,a){
  if(a.type!=='ACCEPT'&&a.type!=='COMMIT')return s;
  if(read.status!=='ready'||!s.read||s.read.frame!==stagedIssueFrame(s,read))return fail(read.error||'实物选择、当前版本、权限或说明已变化，请重新核对并受领。');
  if(a.type==='ACCEPT'){
-  if(s.role!=='recipient'||!s.canAccept)return fail('仅本次具名受领员工在有效权限下确认，仓储接单不能代替实物受领。');
+  if(s.role!=='recipient'||!s.canAccept)return fail('仅本次指定受领员工在有效权限下确认，仓储接单不能代替实物受领。');
   const body=acceptanceBody(s,read),digest=hash(body),existing=s.acceptances.find(x=>x.digest===digest),acceptance=existing||{id:'PLN03-ACCEPT-'+(s.acceptances.length+1),body,digest,localOnly:true};
   return {...s,acceptance,acceptances:existing?s.acceptances:[...s.acceptances,acceptance],error:''};
  }

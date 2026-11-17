@@ -15,7 +15,7 @@ const readable=c=>c.condition==='ready'&&['coordinator','reviewer','warehouse'].
 
 export function inspectProcessingLineage(f){
  const errors=[];
- if(!f||f.scope!=='private_local_historical_seed')return{errors:['历史源不是本私有具名原件'],availableNative:null,availablePieces:null};
+ if(!f||f.scope!=='private_local_historical_seed')return{errors:['历史源不是本私有指定原件'],availableNative:null,availablePieces:null};
  const n=f.negative,a=f.dimensionAllocation,t=f.transfer,p=f.priorAttributions;
  if(!n||!a||!t||!n.line||!f.originalDimension||!f.dispatchCustody||!positive(f.originalNative)||!pieces(f.originalPieces)||!Array.isArray(p)||!Array.isArray(f.reversals)||!Array.isArray(f.conversionAliases))return{errors:['历史链欠页'],availableNative:null,availablePieces:null};
  if(!same(n.line,f.originalInputLine)||!isOffsetDateTime(n.line?.createdAt)||n.processingReceiptId!==f.processingReceiptId||n.orderId!==f.orderId||n.dispatchLineId!==f.dispatchLineId)errors.push('原input全时间/processing receipt/订单/dispatch关联不符');
@@ -62,12 +62,12 @@ export function registerBoundMeasurement(token,input){
   if(decimal(input.sourceNative)>decimal(checked.availableNative)||BigInt(input.sourcePieces)>BigInt(checked.availablePieces))errors.push('超同一原负投入尚未归属双轴额度');
   if(decimal(input.sourceNative)!==BigInt(input.sourcePieces)*decimal('2'))errors.push('来源选量须匹配原实际负投入量测2kg/根');
   // A narrowly named no-further-processing observation, explicitly not an industry conversion formula.
-  if(decimal(input.outputNative)!==BigInt(input.outputPieces)*decimal('1')||input.outputPieces!==input.sourcePieces||decimal(input.outputWeightKg)!==decimal(input.sourceNative)||decimal(input.lengthMm)!==decimal('2000')||typeof input.observedLossKg!=='string'||decimal(input.observedLossKg)!==0n)errors.push('本具名保持原根形态路径须独立量测吻合；其它变化/损耗须另取实际来源及批准，不能自动换算或填损耗');
+  if(decimal(input.outputNative)!==BigInt(input.outputPieces)*decimal('1')||input.outputPieces!==input.sourcePieces||decimal(input.outputWeightKg)!==decimal(input.sourceNative)||decimal(input.lengthMm)!==decimal('2000')||typeof input.observedLossKg!=='string'||decimal(input.observedLossKg)!==0n)errors.push('本指定保持原根形态路径须独立量测吻合；其它变化/损耗须另取实际来源及批准，不能自动换算或填损耗');
  }
  if(errors.length)return{status:'blocked',errors};
  const before=o.ports.snapshot();
  try{
-  const sequence=String(o.measurements.length+1),body={edition:'subcontract-bound-measurement.local.1',sequence,sourceFrame:c.epoch,order:copy(c.order),custody:copy(c.custody),actorId:c.actorId,sourceLineage:copy(o.lineageReference),sourceLineageDigest:digest(o.lineage),originalInputLine:copy(o.lineage.originalInputLine),originalProcessingReceiptId:o.lineage.processingReceiptId,sourceUomId:o.lineage.sourceUomId,outputUomId:o.pieceUomId,outputLotId:id(),selectedRootIds:availableRoots(o.lineage).slice(0,Number(input.sourcePieces)),input:copy(input),localConversion:{revisionId:o.conversionRuleRevisionId,sourceSelectionRule:'original_negative_measurement_2kg_per_piece',outputRule:'independent_count_weight_length_no_further_processing',scope:'仅本私有具名量测，不授native或其它规格行业公式'},nativeAdmission:false};
+  const sequence=String(o.measurements.length+1),body={edition:'subcontract-bound-measurement.local.1',sequence,sourceFrame:c.epoch,order:copy(c.order),custody:copy(c.custody),actorId:c.actorId,sourceLineage:copy(o.lineageReference),sourceLineageDigest:digest(o.lineage),originalInputLine:copy(o.lineage.originalInputLine),originalProcessingReceiptId:o.lineage.processingReceiptId,sourceUomId:o.lineage.sourceUomId,outputUomId:o.pieceUomId,outputLotId:id(),selectedRootIds:availableRoots(o.lineage).slice(0,Number(input.sourcePieces)),input:copy(input),localConversion:{revisionId:o.conversionRuleRevisionId,sourceSelectionRule:'original_negative_measurement_2kg_per_piece',outputRule:'independent_count_weight_length_no_further_processing',scope:'仅本私有指定量测，不授native或其它规格行业公式'},nativeAdmission:false};
   const reference=o.ports.issue('bound_measurement',body);o.ports.advance();o.ports.commit?.(before);o.measurements.push({reference,body});return{status:'registered',reference:copy(reference),sequence};
  }catch(error){o.ports.rollback(before);return{status:'failed',message:'量测登记原子回滚：'+error.message};}
 }

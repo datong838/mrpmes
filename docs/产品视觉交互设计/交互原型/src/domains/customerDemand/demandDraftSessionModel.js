@@ -81,7 +81,7 @@ function saveIssue(s,o){
  if(o.head&&BigInt(o.head.version)>=MAX)return '需求草稿CAS已到上界。';
  return '';
 }
-function duplicate(c,o,body,digest){const entry=c.sourceIndex.get(sourceKey(body));if(!entry||entry.owner===o)return null;if(entry.digest!==digest)return {error:'DRAFT_SOURCE_CONFLICT：同一来源键已有不同完整载荷，未保存。'};if(!canRead(entry.owner))return {error:'既有来源事项当前不可读，不披露其原稿或回执。'};if(!entry.owner.delivered.has(entry.key))return {error:'同一来源已有原保存待核，先在原事项按原请求号读取；不能借复用泄漏未收到结果。'};return {entry};}
+function duplicate(c,o,body,digest){const entry=c.sourceIndex.get(sourceKey(body));if(!entry||entry.owner===o)return null;if(entry.digest!==digest)return {error:'DRAFT_SOURCE_CONFLICT：同一来源键已有不同完整提交内容，未保存。'};if(!canRead(entry.owner))return {error:'既有来源事项当前不可读，不披露其原稿或回执。'};if(!entry.owner.delivered.has(entry.key))return {error:'同一来源已有原保存待核，先在原事项按原请求号读取；不能借复用泄漏未收到结果。'};return {entry};}
 export async function submitDemandDraft(s){
  const o=owner(s),issue=saveIssue(s,o);if(issue)return o?result(o,issue):{error:issue};if(o.inflight)return result(o,'需求保存正在办理，请等原结果。');
  const c=contexts.get(o.context),mode=o.head?'revise':'create',identity=catalog.identities[mode],body=freeze(clone(parsed(o).body)),before=canonicalDemand({input:o.input,inputRevision:o.inputRevision,preparationRevision:o.preparationRevision,authority:o.authority,source:observation(c),head:headRef(o.head),read:o.read,confirmed:o.confirmed}),businessDate=o.input.businessDate,reason=o.input.reason,delivery=o.input.delivery,priorHead=clone(o.head),key='DEMAND-LOCAL-'+o.localId+'-'+(o.sequence+1);o.inflight=true;
@@ -89,12 +89,12 @@ export async function submitDemandDraft(s){
  try{
   const contentDigest=await hashDemand(body);
   if(!unchanged()||saveIssue(s,o))return result(o,'等待期间输入、确认、权限或来源变化；没有保存。');
-  const first=duplicate(c,o,body,contentDigest);if(first?.error)return result(o,first.error);if(first?.entry){o.duplicate={owner:first.entry.owner,key:first.entry.key};invalid(o);return result(o,'','同一来源完整载荷相同，已只读复用原事项原记录；未产生新草稿或新回执。');}
+  const first=duplicate(c,o,body,contentDigest);if(first?.error)return result(o,first.error);if(first?.entry){o.duplicate={owner:first.entry.owner,key:first.entry.key};invalid(o);return result(o,'','同一来源完整提交内容相同，已只读复用原事项原记录；未产生新草稿或新回执。');}
   const payload={...clone(body),...(mode==='revise'?{draft:headRef(priorHead),contentDigest}:{})},business={businessDate,reason,payload},pureBusiness={schemaVersion:'chain436-business.1',tenantId:c.sources.tenantId,actorId:c.sources.actorId,entryCode:identity.command,wireVersion:'u22-sales-engineering-plan.design.1',business,captureDependentProofsAllowed:false};
   const input=freeze({identity:{unit:identity.unit,av:identity.av,command:identity.command},pureBusiness,currentLogical:{schemaVersion:'mes.logical-business.design.509.1',actionVariantKey:identity.av,commandCode:identity.command,business:pureBusiness},nativeRequest:{schemaVersion:'u22-chain436-native.design.1.native464',idempotencyKey:key,...business}});
   const requestDigest=await hashDemand({logical:input.currentLogical,idempotencyKey:key});
   if(!unchanged()||saveIssue(s,o))return result(o,'等待期间完整准备帧变化；没有保存。');
-  const again=duplicate(c,o,body,contentDigest);if(again?.error)return result(o,again.error);if(again?.entry){o.duplicate={owner:again.entry.owner,key:again.entry.key};invalid(o);return result(o,'','同源相同载荷先完成，已只读复用其原记录；未产生第二稿。');}
+  const again=duplicate(c,o,body,contentDigest);if(again?.error)return result(o,again.error);if(again?.entry){o.duplicate={owner:again.entry.owner,key:again.entry.key};invalid(o);return result(o,'','同源相同提交内容先完成，已只读复用其原记录；未产生第二稿。');}
   const id=priorHead?.id||uid(),version=priorHead?String(BigInt(priorHead.version)+1n):'1',head=freeze({id,version,body,localContentDigest:contentDigest});
   const nativeResponse=freeze({status:'completed',receipt:{receiptId:uid(),commandCode:identity.command,idempotencyKey:key,resultKind:'draft',completedAt:new Date().toISOString(),replayed:false,affectedObjects:[{objectType:'domain_draft',objectId:id,version}]},result:{draftId:id,draftVersion:version,state:'draft'}});
   const locator=freeze({key,identity:clone(input.identity),requestDigest,nativeRequestSchema:identity.roles.nativeRequest.path+'#'+identity.roles.nativeRequest.pointer,nativeResponseSchema:identity.roles.nativeResponse.path+'#'+identity.roles.nativeResponse.pointer});

@@ -20,7 +20,7 @@ export function checkObservation(state, input) {
   if (!input.authorized) return '当前身份没有登记权限；查阅许可不能代替操作许可。';
   if (state.receipts.some(r => r.key === input.key)) return '请读取原回执，不重复登记。';
   if (input.expectedVersion !== state.stateVersion) return '现场版本已变化，重新读取后再核对。';
-  if (!input.evidence || !input.policy || !input.reason?.trim()) return '先准备具名证据、有效政策和登记原因。';
+  if (!input.evidence || !input.policy || !input.reason?.trim()) return '先准备指定证据、有效政策和登记原因。';
   if (!Number.isFinite(time(input.observedAt)) || time(input.observedAt) > time(input.now)) return '观察时刻须含时区且不能晚于当前核实时刻。';
   if (!['unknown', 'idle', 'occupied'].includes(input.observedState)) return '请选择实际观察状态。';
   const active = state.holds.filter(h => h.state === 'active');

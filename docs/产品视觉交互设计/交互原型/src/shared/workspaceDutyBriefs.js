@@ -235,7 +235,7 @@ export const workspaceDutyBriefs={
  "FIN-02": {
   "name": "发票账款与期间审核",
   "role": "ROLE-17;ROLE-19",
-  "detail": "实票原件/未票额度、应收应付、账龄和期间栅栏分别展示；invoice.registerIssued;invoice.recordVoid;period.close 等",
+  "detail": "实票原件/未票额度、应收应付、账龄和期间的限制分别展示；invoice.registerIssued;invoice.recordVoid;period.close 等",
   "boundary": "开票不等收款；期间关闭/重开独立授权；完整账龄/税票读待补",
   "query": "financialDocument.detail;financialDocumentLine.list"
  },
@@ -261,7 +261,7 @@ export const workspaceDutyBriefs={
   "query": "costCalculation.list;costCalculation.detail;materialUseCostReallocation.get"
  },
  "FIN-06": {
-  "name": "结账栅栏与受控恢复",
+  "name": "结账把关与受控恢复",
   "role": "ROLE-19",
   "detail": "按主体/期间/域核未结任务及封账报告，受控恢复限定范围；period.close;period.reopenApproved;correction.executeApproved",
   "boundary": "跨域拒写与在途队列重验；原“反记账”不得退化任意解锁；完整检查读G10",

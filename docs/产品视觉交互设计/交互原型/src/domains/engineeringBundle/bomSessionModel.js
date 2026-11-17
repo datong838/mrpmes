@@ -132,7 +132,7 @@ export function explainBomFormulaBasis(s,lineIndex,requestedQuantity){
  const basis=decimal(body.quantityBasis?.basisQuantity,{positive:true}),q=decimal(requestedQuantity,{positive:true}),coefficient=decimal(g.original.instructionSet[0].factor,{positive:true});
  if(basis===null||q===null||coefficient===null)return {error:'说明用基准和本节点请求量均须为正定点量，最多六位小数。'};
  const scale=1000000n,programOutput=g.outputBasis==='per_basis'?fraction(coefficient*basis,scale*scale):fraction(coefficient*q,scale*scale),nodeNetTotal=fraction(coefficient*q,scale*scale),wrongDoubleScaling=fraction(coefficient*q*q,scale*scale*basis);
- return {scope:'synthetic_basis_explanation_only',formulaOutputBasis:g.outputBasis,requestedQuantity,basisQuantity:body.quantityBasis.basisQuantity,programId:g.id,programContentDigest:g.contentDigest,programOutput:{...programOutput,text:exactText(programOutput)},nodeNetTotal:{...nodeNetTotal,text:exactText(nodeNetTotal)},wrongDoubleScaling:{...wrongDoubleScaling,text:exactText(wrongDoubleScaling)},unit:'千克',rounding:'none',note:'只解释这组具名合成程序的口径，不生成正式evaluation、报告或需求计算回执；尚未套损耗和子清单。'};
+ return {scope:'synthetic_basis_explanation_only',formulaOutputBasis:g.outputBasis,requestedQuantity,basisQuantity:body.quantityBasis.basisQuantity,programId:g.id,programContentDigest:g.contentDigest,programOutput:{...programOutput,text:exactText(programOutput)},nodeNetTotal:{...nodeNetTotal,text:exactText(nodeNetTotal)},wrongDoubleScaling:{...wrongDoubleScaling,text:exactText(wrongDoubleScaling)},unit:'千克',rounding:'none',note:'只解释这组指定合成程序的口径，不生成正式evaluation、报告或需求计算回执；尚未套损耗和子清单。'};
 }
 
 

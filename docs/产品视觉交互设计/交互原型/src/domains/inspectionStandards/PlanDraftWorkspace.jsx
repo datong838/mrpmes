@@ -14,8 +14,8 @@ const standardFieldIssues=body=>{const errors=[];for(const g of body?.groups||[]
  for(const [key,name] of [['lowerLimit','下限'],['upperLimit','上限']])if(Object.hasOwn(row,key)&&fixed(row[key])===null)errors.push(`${label}：${name}须为十进制数，最多保留6位小数。`);
  if(Object.hasOwn(row,'lowerLimit')&&Object.hasOwn(row,'upperLimit')&&fixed(row.lowerLimit)!==null&&fixed(row.upperLimit)!==null&&fixed(row.lowerLimit)>fixed(row.upperLimit))errors.push(`${label}：下限不能高于上限。`);
 }return errors;};
-const businessIssue=text=>text==='存在私有当前未知尝试，只按原请求号读回。'?'上次保存结果待核，请按原编号查询。':text==='已有本根草稿，必须按真实当前头完整修订。'?'已有标准草稿，请切换“修订当前检验标准草稿”。':text.includes('八真实Schema角色')?'本稿的完整校验、固定方法来源与独立批准尚未齐备。':text==='具名自然人、本动作职责或当前读取范围不满足。'?'当前办理岗位或读取范围不满足本次动作要求。':text.includes('oneOf')||text.startsWith('$')?'完整标准正文未通过检查，请核对各条要求；详细校验信息可在设计验证工具查看。':text;
-const businessFeedback=text=>text.replaceAll('具名自然人、本动作职责或当前读取范围不满足。','本次办理未通过人员身份、岗位职责或读取范围检查，请核对本人岗位及其有效期。').replaceAll('固定政策原版、当前范围或半开有效窗不满足。','本次办理未通过政策版本、适用范围或有效期检查，请核对原政策；有效期截止时刻起不可办理。');
+const businessIssue=text=>text==='存在私有当前未知尝试，只按原请求号读回。'?'上次保存结果待核，请按原编号查询。':text==='已有本根草稿，必须按真实当前头完整修订。'?'已有标准草稿，请切换“修订当前检验标准草稿”。':text.includes('八真实Schema角色')?'本稿的完整校验、固定方法来源与独立批准尚未齐备。':text==='指定自然人、本动作职责或当前读取范围不满足。'?'当前办理岗位或读取范围不满足本次动作要求。':text.includes('oneOf')||text.startsWith('$')?'完整标准正文未通过检查，请核对各条要求；详细校验信息可在设计验证工具查看。':text;
+const businessFeedback=text=>text.replaceAll('指定自然人、本动作职责或当前读取范围不满足。','本次办理未通过人员身份、岗位职责或读取范围检查，请核对本人岗位及其有效期。').replaceAll('固定政策原版、当前范围或半开有效窗不满足。','本次办理未通过政策版本、适用范围或有效期检查，请核对原政策；有效期截止时刻起不可办理。');
 const js=v=>JSON.stringify(v,null,2);
 function StandardReview(){
  const [selected,setSelected]=useState('diameter');

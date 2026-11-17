@@ -16,7 +16,7 @@ export function matrixObservation() {
     ],
     historicalOutputs:[{id:'DEMO-OUTPUT-ROD-A',nativeQuantity:'9',nativeUomId:'piece',balanceQuantity:'90',balanceUomId:'kg',attributedOutputBalance:'90',quality:'hold'},
       {id:'DEMO-OUTPUT-ROD-B',nativeQuantity:'0.03',nativeUomId:'t',balanceQuantity:'30',balanceUomId:'kg',attributedOutputBalance:'30',quality:'observed_existing'}],
-    sourceDescription:'固定合成观察：逐原投入独立量测，原生件数不与kg相加；平衡投入/产出非1:1。外方原事件竞争集合在本具名案例中已观察，不声明真实查询。'};
+    sourceDescription:'固定合成观察：逐原投入独立量测，原生件数不与kg相加；平衡投入/产出非1:1。外方原事件竞争集合在本指定案例中已观察，不声明真实查询。'};
 }
 export function matrixIntent() {
   const allocation = (key,input,native,uom,balanceIn,balanceOut) => ({clientAllocationKey:key,inputId:input,nativeInputQuantity:native,nativeInputUomId:uom,balanceInputQuantity:balanceIn,balanceOutputQuantity:balanceOut,balanceUomId:'kg',evidence:measurement()});

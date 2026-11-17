@@ -106,5 +106,5 @@ export function auditCoreDraftRows(input) {
 function result(issues, externalForeignKeys = []) {
   return { structuralPassed: issues.length === 0, issues, externalForeignKeys,
     authorSourcesComplete: false, reportAuthorized: false,
-    scope: '六表字段/唯一键/内部同父FK及具名CHECK有限预检；未核typed正文、真实领域目标、全来源/外部FK/IAM/collector，不签发报告' };
+    scope: '六表字段/唯一键/内部同父FK及指定CHECK有限预检；未核typed正文、真实领域目标、全来源/外部FK/IAM/collector，不签发报告' };
 }

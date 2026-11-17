@@ -35,7 +35,7 @@ export const worker=s=>s.actor==='worker'&&s.access==='allowed';
 export const selected=s=>s.task==='publication'?packets[s.packet]:s.task==='adjustment'?draftPlans[s.draftPlan]:paymentPlans[s.paymentPlan];
 export function available(s){return money(s.budget.amount)-money(s.budget.settlement)-money(s.budget.direct)-money(s.budget.payroll);}
 export function signature(s){const p=selected(s);return JSON.stringify([s.task,p,s.amount,s.sourceState,s.approvalState,s.evidenceState,s.roots,s.budget,s.original,s.actor,s.access,s.reason,s.businessDate,s.sourceActionKey]);}
-export function prepare(s){return {...s,prepared:signature(s),read:{},message:'已读回本具名原源/有限计划与当前责任。读取不生成新批准，不改变任何余额。'};}
+export function prepare(s){return {...s,prepared:signature(s),read:{},message:'已读回本指定原源/有限计划与当前责任。读取不生成新批准，不改变任何余额。'};}
 export function operation(s){const p=selected(s);const kind=s.task==='payment'?'payment':p.kind;return {...identities[kind],kind,task:s.task,packet:s.packet,draftPlan:s.draftPlan,paymentPlan:s.paymentPlan,sourceState:s.sourceState,approvalState:s.approvalState,evidenceState:s.evidenceState,amount:s.amount,reason:s.reason,businessDate:s.businessDate,sourceActionKey:s.sourceActionKey,prepared:s.prepared,key:`HR03-ORIGINAL-${s.sequence+1}`};}
 function fail(error){return {error};}
 function intent(o){const {query:ignored,...rest}=o;return JSON.stringify(rest);}

@@ -40,7 +40,7 @@ export function postDirectActualRows({c,business,binding,authority,catalog}){
  need(binding.sourceDigest===prepared.sourceDigest,'实收固定来源摘要不符');
  const p=business.request.payload,mode=p.handoverStockMode.dimension,isGrouped=mode.dimensionMode==='group_managed';
  need(p.handoverStockMode.kind==='create_actual','只接受本次真实新实收');
- need(mode.dimensionMode==='native_only'||isGrouped&&Array.isArray(mode.groupTargets)&&mode.groupTargets.length>=1&&mode.groupTargets.length<=500,'须明确native或1—500具名群组目标');
+ need(mode.dimensionMode==='native_only'||isGrouped&&Array.isArray(mode.groupTargets)&&mode.groupTargets.length>=1&&mode.groupTargets.length<=500,'须明确native或1—500指定群组目标');
  const quantity=p.quantity.value,q=native(quantity,'本次原量');need(q>0n,'本次原量须正');
  const entries=isGrouped?mode.groupTargets.map(groupTarget=>{const source=Array.isArray(f.targetParts)?f.targetParts.find(x=>x.clientTargetKey===groupTarget.clientTargetKey):{clientTargetKey:groupTarget.clientTargetKey,target:f.target,group:f.group,measurement:f.measurement,measurementReference:c.measurementReference};need(source&&source.target,'原分量稳定键未定位真实目标来源');return{groupTarget,source};}):[];
  let pc=isGrouped?0n:null,totalNative=0n;const targetKeys=new Set();
@@ -81,7 +81,7 @@ export function postDirectActualRows({c,business,binding,authority,catalog}){
    const measurementReference=source.measurementReference;
    need(measurementReference&&uuid(measurementReference.id)&&uuid(measurementReference.contentSchemaRevisionId)&&hash(measurementReference.contentDigest)&&choice.measurementEvidence.documentRevisionId===measurementReference.id&&choice.measurementEvidence.contentDigest===measurementReference.contentDigest&&source.measurement?.id===measurementReference.id&&source.measurement?.digest===measurementReference.contentDigest,'每个新group须本分量完整真实量测DocRef，不能借另一分量原件');
    recognitionKey=physicalReceipt.id+':'+choice.clientGroupKey;
-   need(!catalog.recognized.has(recognitionKey)&&!recognitionKeys.has(recognitionKey),'原具名量测group已认可或键重复，须按原group重新准备，不能再出生');recognitionKeys.add(recognitionKey);
+   need(!catalog.recognized.has(recognitionKey)&&!recognitionKeys.has(recognitionKey),'原指定量测group已认可或键重复，须按原group重新准备，不能再出生');recognitionKeys.add(recognitionKey);
    const groupId=id(),sourceBody={measurementReference:copy(measurementReference),measurement:copy(source.measurement),physicalReceiptReference:copy(physicalReceipt),approvalReference:copy(authority.approvalReference),clientTargetKey:groupTarget.clientTargetKey,localRecognitionOnly:true};
    group={...auth,id:groupId,lot_id:lotId,group_no:'LOCAL-DIRECT-'+groupId,length_mm:choice.lengthMm,source_kind:'approved_attestation',recognition_policy_revision_id:choice.recognitionPolicyRevisionId,source_report_line_id:null,source_report_line_created_at:null,source_inspection_id:null,source_result_set_revision_id:null,source_measurement_id:null,source_document_revision_id:measurementReference.id,approval_id:authority.approvalId,source_numeric_value:choice.lengthMm,source_uom_id:c.millimeterUomId,conversion_id:null,conversion_observed_version:null,conversion_factor:null,source_evidence_body:sourceBody,source_evidence_digest:digest(sourceBody),receipt_id:authority.commandReceiptId};newGroupCount++;
   }

@@ -15,5 +15,5 @@ export default function SourcePreparationPanel(){
  <section className="surface settlement-section"><h2>逐行价税与同口径金额</h2>{error||failure?<p role="alert">{error||failure}。保留原分量，由对应责任岗补齐或核差后重新准备。</p>:<><div className="settlement-source-cards">{preview.lines.map(l=><dl className="facts" key={l.sourceId}><dt>{l.label}</dt><dd>{l.measure} {l.uomLabel||'CNY净额'}</dd><dt>净 / 税 / 总额 · CNY</dt><dd>{l.netAmount} / {l.taxAmount} / {l.totalAmount}</dd></dl>)}</div><p>合计净额 {preview.netAmount} / 税额 {preview.taxAmount} / 应付总额 {preview.totalAmount} CNY。kg、件和金额不合计为数量。</p></>}
  <button className="button primary" disabled={busy||!!error} onClick={prepare}>{busy?'正在封存本地准备…':'保存完整本地核对输入'}</button>
  {s.prepared&&s.scene!=='denied'&&<div role="status"><h3>本地核对输入已保存</h3><p>下一责任：结算会计核源 → 有权确认岗。当前没有执行凭据或成功结果，不据此开票或付款；字段变化后须重新准备。</p><details><summary>读取准确动作原输入与价税来源</summary><pre className="settlement-original">{JSON.stringify({business:s.prepared.business,requestDigest:s.prepared.requestDigest,priceSnapshot:s.prepared.priceSnapshot},null,2)}</pre></details></div>}
- <p>RPT-015 后续消费真实债务及逐来源映射；知识引用 KB-D08 / KB-R17 / KB-C01 / KB-C02。AI可解释本地差额与缺项，不能把准备当作批准或业务效力。本包确认执行、完整R及原请求号unknown恢复仍在接续。</p></section></section>;
+ <p>RPT-015 后续消费真实债务及逐来源映射；知识引用 KB-D08 / KB-R17 / KB-C01 / KB-C02。AI可解释本地差额与缺项，不能把准备当作批准或业务效力。本包确认执行、完整R及原请求号unknown恢复仍在进行。</p></section></section>;
 }

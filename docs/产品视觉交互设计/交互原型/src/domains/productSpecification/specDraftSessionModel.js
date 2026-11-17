@@ -43,7 +43,7 @@ async function createSpecDraftSession(kind='metal',tenantId=uid()){
   draftPolicy:{name:'本案例草稿结构政策样张',original:{id:uid(),tenantId,family:'engineering.spec',scope:'synthetic_only'}},
   specPolicy:{name:kind==='metal'?'金属规格需求政策样张':'非金属最小需求政策样张',original:{id:uid(),tenantId,scope:{specId:spec.id,specVersion:spec.expectedVersion,itemId:spec.itemId,customerId:spec.customerId,purpose:'engineering_spec_revision'},parameters:profile,localSemanticChecks:{coatingBuiltinMatchesTyped:true},dictionaries:{alloyGrades:['6063'],tempers:['T5'],surfaceCodes:['AA'],colorCodes:['本色','黑色']}}},
  };
- for(const value of Object.values(sources)){value.origin='独立具名合成原件，不是企业发布政策或可信137源';value.digest=await specHash(value.original);}
+ for(const value of Object.values(sources)){value.origin='独立指定合成原件，不是企业发布政策或可信137源';value.digest=await specHash(value.original);}
  const body={spec:{id:spec.id,expectedVersion:spec.expectedVersion},parameters:definitions.map((d,i)=>({definitionId:d.id,definitionRevisionId:d.revisionId,valueKind:d.storageValueKind,...(d.valueType==='numeric'?{numberValue:i===4?'-5':'10',uomId:d.uomId}:d.valueType==='boolean'?{booleanValue:false}:{textValue:d.valueType==='enum'?'本色':'表面按本案例说明'})})),drawingRevisionIds:drawings.map(d=>d.id),draftPolicyRevisionId:sources.draftPolicy.original.id,engineeringSpecPolicyRevisionId:sources.specPolicy.original.id,...(kind==='metal'?{alloyGrade:'6063',temper:'T5',surfaceCode:'AA',colorCode:'本色',lengthMm:'6000',lengthToleranceMm:'0.5',linearMassKgM:'1.55',pieceMassKg:'9.3',coatingUm:'10',piecesPerPack:30}:{})};
  const owner=uid(),state={owner,kind,bodyText:JSON.stringify(body,null,2),businessDate:'2026-10-27',reason:kind==='metal'?'按本案例完整固定定义与图纸说明编技术规格草稿':'按本案例明确最小需求编技术规格草稿',draft:null,mode:'create',delivery:'known',read:false,ack:false,inputRevision:0,authorityRevision:0,sourceRevision:0,unknown:null,selected:null,busy:false,error:'',notice:''};
  owners.set(owner,{tenantId,actorId,kind,sources:freeze(clone(sources)),head:null,sequence:0,pending:null,inflight:false,inputRevision:0,currentInputFrame:inputFrame(state),preparation:null,preparationRevision:0,authority:{reader:true,author:true,revision:0},source:{state:'current',revision:0},originals:new Map(),delivered:new Set()});
@@ -65,7 +65,7 @@ export function specDraftBodyIssue(b,s){
  for(const key of ['lengthMm','lengthToleranceMm','linearMassKgM','pieceMassKg','coatingUm'])if(key in b){const value=specDecimal(b[key]);if(value===null||(key==='lengthMm'?value<=0n:value<0n))return '长度须正，公差/重量/涂层可为明确非负量，保最多六位小数；未知不能补零。';}
  if('piecesPerPack'in b&&(!Number.isInteger(b.piecesPerPack)||b.piecesPerPack<1||b.piecesPerPack>2147483647))return '每包件数须为正32位整数，不当重量。';
  if(!Array.isArray(b.parameters)||b.parameters.length>500||!Array.isArray(b.drawingRevisionIds)||b.drawingRevisionIds.length>500)return '参数及图纸需完整数组，最多500项。';
- if(new Set(b.drawingRevisionIds).size!==b.drawingRevisionIds.length||b.drawingRevisionIds.some(id=>!p.drawings.original.some(d=>d.id===id)))return '图纸引用重复或不属于本案例具名说明集合，不能造新UUID当文件。';
+ if(new Set(b.drawingRevisionIds).size!==b.drawingRevisionIds.length||b.drawingRevisionIds.some(id=>!p.drawings.original.some(d=>d.id===id)))return '图纸引用重复或不属于本案例指定说明集合，不能造新UUID当文件。';
  if(profile.requireDrawing&&!b.drawingRevisionIds.length)return '本案例政策要求图纸说明，不得用空集合冒完整。';
  const seen=new Set();
  for(const value of b.parameters){

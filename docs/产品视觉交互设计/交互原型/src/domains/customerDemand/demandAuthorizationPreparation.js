@@ -23,7 +23,7 @@ function current(p,o){return !!p.capture&&!!o.frame&&o.state==='readable'&&same(
 const authorizationGates=freeze([
  {key:'domain_draft_and_revision',label:'草稿完整物理身份、修订与引用',reason:'当前作者保本地头和正文；完整domain_draft/revision/reference原行未捕获。'},
  {key:'all_draft_lines',label:'同一修订的全部草稿行',reason:'完整行源未捕获，行数未知；不把单正文当作已证明零行，也不凭空生成唯一行。'},
- {key:'formal_content_codec',label:'准确完整内容摘要及codec',reason:'已收稿只有具名本地解释摘要，正式codec与原签发前像未核。'},
+ {key:'formal_content_codec',label:'准确完整内容摘要及codec',reason:'已收稿只有指定本地解释摘要，正式codec与原签发前像未核。'},
  {key:'validation_report',label:'当前完整领域校验报告',reason:'没有本草稿/修订/来源/政策同帧的完整报告原件；本地结构检查或采购collector不是本需求报告。'},
  {key:'dependency_snapshot',label:'冻结依赖与引用版本',reason:'没有真实固定当时依据的资料；不以新UUID或当前列表充当冻结点。'},
  {key:'independent_approval',label:'独立批准原件与准确范围',reason:'没有当前固定稿/报告/依赖绑定的独立批准；草稿作者和办理者不自行兼批准。'},

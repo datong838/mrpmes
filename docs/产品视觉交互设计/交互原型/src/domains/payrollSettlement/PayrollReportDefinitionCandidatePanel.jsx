@@ -18,7 +18,7 @@ export default function PayrollReportDefinitionCandidatePanel({declaredInputs,re
  const [error,setError]=useState(''),[loseResponse,setLoseResponse]=useState(false);
  const [handoffOpen,setHandoffOpen]=useState(false);
  const [opened,setOpened]=useState(null),[page,setPage]=useState(0),[,refresh]=useState(0);
- if(owner.error) return <section className="report-definition-candidate" aria-label="报表定义候选材料不足"><h2>先准备报表定义材料</h2><p role="alert">{owner.error}</p><p>请报表定义维护岗提供具名的数据集与模板声明全文。当前没有可办理的本地候选会话。</p></section>;
+ if(owner.error) return <section className="report-definition-candidate" aria-label="报表定义候选材料不足"><h2>先准备报表定义材料</h2><p role="alert">{owner.error}</p><p>请报表定义维护岗提供指定的数据集与模板声明全文。当前没有可办理的本地候选会话。</p></section>;
  let view;
  try {view=C.payrollReportDefinitionCandidateView(frame);} catch(e) {view={kind:'restricted',notice:e.message};}
  const readable=view.kind==='readable',unknown=readable&&view.attempts.some(a=>a.status==='unknown');

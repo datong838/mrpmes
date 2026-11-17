@@ -12,7 +12,7 @@ export function projectExecutionLifecycle(start,s){
   for(const h of current.holds){const facts=current.facts.filter(f=>f.holdId===h.id&&f.phaseId===current.phase.id&&f.executionId===current.execution.id&&f.resourceId===h.resourceId&&f.kind==='acquire');if(facts.length!==1)throw Error('原开始的占用与真实阶段事实不对应。');h.purpose=current.phase.kind;h.currentPhaseFactId=facts[0].id;}
   let previous=start.integrityDigest;
   for(const r of s?.operations||[]){
-   if(r.baseStartReceiptId!==start.id||r.baseStartDigest!==start.integrityDigest||r.previousReceiptDigest!==previous||r.beforeDigest!==lifecycleDigest(current)||r.integrityDigest!==lifecycleReceiptDigest(r)||r.after.execution.id!==start.execution.id||r.after.assignmentId!==start.assignmentId||new Set(r.after.holds.map(h=>h.id)).size!==r.after.holds.length||current.holds.some(h=>!r.after.holds.some(x=>x.id===h.id)))throw Error('原阶段、结束或清空回执不对应，停止投影，不能改历史补出当前状态。');
+   if(r.baseStartReceiptId!==start.id||r.baseStartDigest!==start.integrityDigest||r.previousReceiptDigest!==previous||r.beforeDigest!==lifecycleDigest(current)||r.integrityDigest!==lifecycleReceiptDigest(r)||r.after.execution.id!==start.execution.id||r.after.assignmentId!==start.assignmentId||new Set(r.after.holds.map(h=>h.id)).size!==r.after.holds.length||current.holds.some(h=>!r.after.holds.some(x=>x.id===h.id)))throw Error('原阶段、结束或清空回执不对应，停止展示，不能改历史补出当前状态。');
    current=clone(r.after);previous=r.integrityDigest;
   }
   return {status:'ready',current,lastReceiptDigest:previous,localOnly:true};

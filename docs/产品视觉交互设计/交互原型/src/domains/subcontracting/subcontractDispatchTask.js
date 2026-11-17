@@ -6,7 +6,7 @@ const canon=x=>Array.isArray(x)?'['+x.map(canon).join(',')+']':x&&typeof x==='ob
 const permitted=c=>c?.readable&&c.condition==='ready'&&['coordinator','reviewer','warehouse'].includes(c.role);
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===[...keys].sort().join(',');
 export function openSubcontractDispatchTask(ports){const token=Object.freeze({});books.set(token,{ports,drafts:[],latestApproval:null,executions:new Map(),results:[],pending:null});return token;}
-export function makeSubcontractDispatchInput(token){const b=books.get(token),c=b?.ports.current();return b&&!b.pending&&!c.otherPending&&permitted(c)&&c.role==='coordinator'?{businessDate:'2026-10-28',dispatchedAt:'2026-10-28T14:00:00.123456+08:00',reason:'按固定协议将厂内原料真实转到具名委外保管库位，保原批群组和hold限制',lines:[{clientLineKey:'dispatch-line-1',quantity:'20',pieceCount:'10'}]}:null;}
+export function makeSubcontractDispatchInput(token){const b=books.get(token),c=b?.ports.current();return b&&!b.pending&&!c.otherPending&&permitted(c)&&c.role==='coordinator'?{businessDate:'2026-10-28',dispatchedAt:'2026-10-28T14:00:00.123456+08:00',reason:'按固定协议将厂内原料真实转到指定委外保管库位，保原批群组和hold限制',lines:[{clientLineKey:'dispatch-line-1',quantity:'20',pieceCount:'10'}]}:null;}
 function compile(b,input){
  const c=b.ports.current(),s=c.stock,errors=[];
  if(!permitted(c)||!s)return{error:'当前来源、岗位或发行方不可核'};
@@ -17,7 +17,7 @@ function compile(b,input){
  let total=0n,totalPieces=0n;const keys=new Set(),rows=[];let cursor=0;
  for(const row of input.lines){
   if(!exact(row,['clientLineKey','quantity','pieceCount'])||typeof row.clientLineKey!=='string'||[...row.clientLineKey].length<1||[...row.clientLineKey].length>2000||keys.has(row.clientLineKey)||typeof row.quantity!=='string'||decimal(row.quantity)===null||decimal(row.quantity)<=0n||typeof row.pieceCount!=='string'||!(/^[1-9][0-9]*$/).test(row.pieceCount)||BigInt(row.pieceCount)>9223372036854775807n){errors.push('行键须唯一且1—2000字符，来源原量/根数须准确正字符串');continue;}
-  keys.add(row.clientLineKey);const q=decimal(row.quantity),pc=BigInt(row.pieceCount);if(q!==pc*decimal('2'))errors.push('本具名原群组真实量测2kg/根，不能用可用kg猜根数');total+=q;totalPieces+=pc;
+  keys.add(row.clientLineKey);const q=decimal(row.quantity),pc=BigInt(row.pieceCount);if(q!==pc*decimal('2'))errors.push('本指定原群组真实量测2kg/根，不能用可用kg猜根数');total+=q;totalPieces+=pc;
   const roots=pc<=BigInt(s.freeRootIds.length)?s.freeRootIds.slice(cursor,cursor+Number(pc)):[];cursor+=roots.length;if(roots.length!==Number(pc))errors.push('跨行所选自由原根身份不足或重复');rows.push({...copy(row),sourceRootIds:roots});
  }
  if(total>decimal(s.sourceNative)-decimal(c.otherReservation.native)||totalPieces>BigInt(s.sourcePieces)-BigInt(c.otherReservation.pieces)||total>decimal(c.orderRemaining))errors.push('跨同parent/group合计超过真实自由物量、根数或原订单剩余范围');

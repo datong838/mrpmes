@@ -128,7 +128,7 @@ export function businessError(c, key) {
   if (key === "terms" && c.terms) return "本原已批条款已发布，后续变更须另固定真实target/previousTerms及独立批准。";
   if (key === "sync" && c.sync?.state === "completed") return "本次获准同步已完成，读原结果，不沿旧target版本重发。";
   if (key === "terms" && (dec(f.termsPrice, 8, 12) === null || !(dec(f.termsScope) > 0n) || dec(f.pieceSurcharge, 8, 12) === null)) return "独立工艺条款价8位、真实正scope量与独立件附加费须准确。";
-  if (key === "terms" && f.termsSource !== "manual") return "本任务为manual具名原件，不得沿旧批准添加quote_component来源；完整分支保留后续。";
+  if (key === "terms" && f.termsSource !== "manual") return "本任务为manual指定原件，不得沿旧批准添加quote_component来源；完整分支保留后续。";
   return "";
 }
 export function status(c) {

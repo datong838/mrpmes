@@ -94,7 +94,7 @@ export async function verifySourcePackage(candidate=defaultEnvelope,{now,expecte
   must(await digest(p.rootPolicyAttestation)===expectedAuthority.rootPolicyAttestationDigest&&await verifySignature(p.rootPolicyAttestation,expectedAuthority.rootPolicySignature,expectedAuthority.publicKeySpkiBase64),'独立历史前置根政策原件不符');checks++;
   const attestedPolicy=find(p,'business_rule_revision',p.rootPolicyAttestation.policyId),attestedPolicyReceipt=find(p,'command_receipt',p.rootPolicyAttestation.receiptId);must(attestedPolicy.content_digest===p.rootPolicyAttestation.policyDigest&&await digest(attestedPolicy.parameter_payload)===p.rootPolicyAttestation.policyDigest&&attestedPolicyReceipt.payload_digest===p.rootPolicyAttestation.policyDigest&&attestedPolicyReceipt.id===attestedPolicy.contract_snapshot.originalReceiptId&&attestedPolicyReceipt.outcome==='posted','包外原policyDigest/原根政策receipt不符');
   const actors=p.rows.user_account;must(p.rootPolicyAttestation.decisions.length===2,'根政策缺独立决策');
-  const personOf=account=>{must(account,'缺真实账号');if(account.employee_id){const employee=find(p,'employee',account.employee_id);must(employee.tenant_id===p.tenantId,'人员父身份');return 'employee:'+employee.id;}const explicit=expectedAuthority.independentPeople.find(x=>x.actorId===account.id);must(explicit?.personId,'无人员FK或包外具名自然人映射');return explicit.personId;};
+  const personOf=account=>{must(account,'缺真实账号');if(account.employee_id){const employee=find(p,'employee',account.employee_id);must(employee.tenant_id===p.tenantId,'人员父身份');return 'employee:'+employee.id;}const explicit=expectedAuthority.independentPeople.find(x=>x.actorId===account.id);must(explicit?.personId,'无人员FK或包外指定自然人映射');return explicit.personId;};
   const applicantPerson=personOf(actors.find(a=>a.id===p.actors.applicant));must(applicantPerson,'缺申请人稳定自然人来源');const people=new Set();for(const d of p.rootPolicyAttestation.decisions){const a=actors.find(a=>a.id===d.actorId);must(a&&personOf(a)===d.naturalPerson&&d.decision==='approve'&&d.actorId!==p.actors.applicant&&personOf(a)!==applicantPerson,'根政策自然人独立性');people.add(personOf(a));}must(people.size===2,'同自然人换账号不能补步骤');
   for(const [table,rs]of Object.entries(p.rows)){
    const c=p.modelContracts[table];must(c&&Array.isArray(rs),'缺模型全列合同 '+table);
@@ -154,7 +154,7 @@ export async function verifySourcePackage(candidate=defaultEnvelope,{now,expecte
    const req=f.createRequest;assertScopeAuthorization(req.payload.scope,scopeBody.scopeAuthorization);assertSchema(req,find(p,'contract_schema_revision',f.schemaPins['createDraft:request'].schemaRevisionId).schema_document);must(req.payload.definition.id===d.id&&req.payload.definition.expectedVersion===d.row_version&&req.payload.profileAdoptionId===ad.id&&req.payload.profileRevisionId===pr.id&&req.payload.engineManifestRevisionId===engRev.id,'真实新作者模板同源');
    must(same(req.payload.scope,p.scope)&&req.payload.sourceEvidenceRevisionIds.every(id=>f.evidenceRevisionIds.includes(id)),'真实Scope/evidence来源');
    for(const id of f.evidenceRevisionIds)find(p,'document_revision',id);
-   for(const id of scopeBody.operationTypeIds)must(find(p,'operation_type',id).status==='active','具名工序当前许可');for(const id of scopeBody.uomIds)find(p,'uom',id);
+   for(const id of scopeBody.operationTypeIds)must(find(p,'operation_type',id).status==='active','指定工序当前许可');for(const id of scopeBody.uomIds)find(p,'uom',id);
    checks++;
   }
   for(const flow of p.flows){

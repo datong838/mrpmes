@@ -43,7 +43,7 @@ function EndpointTable(){
   const [sel,setSel]=React.useState('mobile'),[q,setQ]=React.useState(''),[vr,setVr]=React.useState('全部');
   const data=[
     {id:'desktop',type:'桌面工作区',href:'#quotation',entry:'报价与审价',roles:'销售跟单、报价编制、生产计划',cap:'全量表格编辑与打印',tone:'success',variant:'独立桌面布局',isV:false},
-    {id:'web',type:'Web 协同',href:'#collaboration',entry:'跨岗协同',roles:'计划员、采购员、质量工程师',cap:'查看交接，不代提交',tone:'info',variant:'与桌面同源',isV:false},
+    {id:'web',type:'Web 协同',href:'#collaboration',entry:'跨岗协同',roles:'计划员、采购员、质量工程师',cap:'查看交接，不代提交',tone:'info',variant:'和桌面端一致',isV:false},
     {id:'mobile',type:'移动作业',href:'#mobile-tasks',entry:'交接任务',roles:'质检员、仓管员、班组',cap:'离线只暂存本机',tone:'warning',variant:'同一页面窄屏变体',isV:true},
     {id:'touch',type:'触摸终端',href:'#shop-floor',entry:'现场任务',roles:'班组、车间主任',cap:'只做本班工序与报工',tone:'warning',variant:'同一页面触控变体',isV:true},
     {id:'device',type:'设备同步',href:'#device-sync',entry:'设备与数据同步',roles:'设备管理员、IT 运维',cap:'只读状态与队列',tone:'info',variant:'独立终端管理页',isV:false},

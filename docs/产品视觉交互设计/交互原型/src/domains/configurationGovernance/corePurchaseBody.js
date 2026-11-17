@@ -88,5 +88,5 @@ export function inspectPurchaseBusiness(action, value) {
       lines, representationIssues, revisionContentDigest: null, adopted: false },
     referenceObligations: references, rawReferencesComplete: false, reportAuthorized: false,
     pending: ['root_adoption_of_named_body_projection_and_final_digest_codec', 'real_line_reference_subject_rows_and_kind_mode_registry', 'business_targets_currency_uom_purpose_policy_iam_and_full_predicates'],
-    scope: '精确475 B有限Shape及明确本地T候选投影；未创建raw草稿/line/reference或报告，不冒已发行T Schema' };
+    scope: '精确475 B有限Shape及明确本地T候选展示；未创建raw草稿/line/reference或报告，不冒已发行T Schema' };
 }

@@ -75,7 +75,7 @@ export function issue(c, a) {
       if (c.form.tests.some((t) => t.unknown)) return "未知必检不能判pass，可如实fail/inconclusive。";
       const rows = c.form.tests;
       if (c.form.kind === "safety" && (fixed(rows[0].value) < fixed("1") || rows[1].value !== false)) return "本合成受准安全profile：绝缘≥1MΩ且未发现漏电；原值不能被判定覆盖。";
-      if (c.form.kind === "function" && (rows[0].value !== "连续运行正常" || fixed(rows[1].value) > fixed("0.1") || fixed(rows[1].value) < 0n)) return "本合成功能profile：运行原文与漂移0—0.1℃；不把失败原值改绿。";
+      if (c.form.kind === "function" && (rows[0].value !== "连续运行正常" || fixed(rows[1].value) > fixed("0.1") || fixed(rows[1].value) < 0n)) return "本合成功能profile：运行原文与偏差0—0.1℃；不把失败原值改绿。";
     }
     if (c.form.kind === "product_trial" && !c.form.productInspection) return "试产必须指真实产品inspection；不补假批次。";
   }

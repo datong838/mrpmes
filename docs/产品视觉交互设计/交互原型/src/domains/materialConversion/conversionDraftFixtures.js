@@ -8,7 +8,7 @@ export function conversionDraftSource(caseKey) {
   const scope={legalEntityId:conversionLocalId(1),siteId:conversionLocalId(2),supplierId:conversionLocalId(3),balanceUomId};
   const terms=[1,2].map(n=>{
     const content={localDocumentKind:'synthetic-conversion-terms-reading-material',label:`转换条款${n===1?'原版':'修订版'}`,scope,
-      statements:[n===1?'按具名实测投入/产出分别对账':'增加逐炉损耗责任证据说明','外方自加料保原物权与独立来源','材料关闭不代表质量/费用/付款完成'],commercialDetails:'本地阅读材料，不代表真实合同、价格或批准'};
+      statements:[n===1?'按指定实测投入/产出分别对账':'增加逐炉损耗责任证据说明','外方自加料保原物权与独立来源','材料关闭不代表质量/费用/付款完成'],commercialDetails:'本地阅读材料，不代表真实合同、价格或批准'};
     const bytes=JSON.stringify(content);
     return {label:content.label,role:caseKey==='wrongTermsRole'?'ordinary_pdf':'local_structured_conversion_terms',scope:{...scope,supplierId:caseKey==='wrongParent'?conversionLocalId(9):scope.supplierId},
       reference:{schemaRevisionId:conversionLocalId(20),documentRevisionId:conversionLocalId((tonne?40:30)+n),sha256:sha256(bytes)},bytes,
@@ -19,5 +19,5 @@ export function conversionDraftSource(caseKey) {
     supplierStatus:caseKey==='inactiveSupplier'?'current_use_unresolved':'named_local_active_observation',
     terms:caseKey==='missingTerms'?[]:terms,
     initialBody:{schemaVersion:'u22-operations437-native.design.1',...scope,orderNo:tonne?'DEMO-CONVERSION-TONNE':'DEMO-CONVERSION-KG',plannedInputQuantity:tonne?'0.100000':'100.000000',dueOn:'2026-11-05',terms:caseKey==='missingTerms'?null:structuredClone(terms[0].reference)},
-    note:'条款字节/摘要与关联仅在本具名合成材料内可复核；无真实Schema发行、授权/批准或转换T。计划不要求先虚造收货、工序或库存。'};
+    note:'条款字节/摘要与关联仅在本指定合成材料内可复核；无真实Schema发行、授权/批准或转换T。计划不要求先虚造收货、工序或库存。'};
 }

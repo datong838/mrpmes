@@ -23,7 +23,7 @@ export function inspectDirectActualSource(f,input){
  }
  if(!exact(input,['businessDate','reason'])||typeof input.businessDate!=='string'||!isCalendarDate(input.businessDate)||typeof input.reason!=='string'||[...input.reason].length<1||[...input.reason].length>2000){fail('完整经营日和原因不符');return blocked();}
  const r=f.receipt,p=f.purchase,o=f.order;
- if(r.currentReadState!=='ready'){fail('此具名原交接当前撤回或不可用，历史原件不授新实收资格');return blocked();}
+ if(r.currentReadState!=='ready'){fail('此指定原交接当前撤回或不可用，历史原件不授新实收资格');return blocked();}
  if(!uuid(f.tenantId)||!uuid(f.supplierId)||!uuid(f.ownerPartnerId)||!uuid(f.uomId)||!uuid(f.lotId)||!cas(o.identity)||!cas(p.identity)||!uuid(p.supplierId))fail('原父身份、货权、单位或实际CAS不完整');
  if(!f.lot||f.lot.id!==f.lotId||f.lot.uomId!==f.uomId||!['native_only','group_managed'].includes(f.lot.dimensionMode))fail('真实lot单位/维度管理方式欠页');
  if(p.uomId!==f.uomId)fail('采购累计和实际实收单位不一致或欠页，异单位须另有固定换算依据');
@@ -50,7 +50,7 @@ export function inspectDirectActualSource(f,input){
    if(!exact(g,['clientTargetKey','nativeQuantity','pieceCount','groupChoice'])||!key(g.clientTargetKey)||seen.has(g.clientTargetKey)||!positive(g.nativeQuantity)){fail('原分量键重复、数量不完整或未知');return blocked();}
    seen.add(g.clientTargetKey);total+=qty(g.nativeQuantity);
    const original=f.targetParts.find(x=>x.clientTargetKey===g.clientTargetKey);
-   if(!original){fail('原目标分量没有当前具名目标来源');return blocked();}
+   if(!original){fail('原目标分量没有当前指定目标来源');return blocked();}
    if(!ref(original.measurementReference)||!original.measurement||original.measurementReference.id!==original.measurement.id||original.measurementReference.contentDigest!==original.measurement.digest){fail('每个原目标须有独立量测DocRef与当前量测相符');return blocked();}
    const m=original.measurement;
    if(typeof original.measurementBytes!=='string'||sha256(original.measurementBytes)!==original.measurementReference.contentDigest){fail('分量量测原字节与DocRef摘要不符');return blocked();}

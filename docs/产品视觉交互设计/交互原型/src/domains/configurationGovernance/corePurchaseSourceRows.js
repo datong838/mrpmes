@@ -126,7 +126,7 @@ export function decodeCorePurchaseSourceRow(input) {
     row: issues.length === 0 && row ? row : null,
     issues, unresolvedChecks, checksVerified, externalFK, typedJsonbPending,
     source: corePurchaseSourceRowSource,
-    scope: '58表有限原行列/type/nullability与具名CHECK解码；不证来源真实性/全CHECK/FK/typed正文/collector或final digest compatibility',
+    scope: '58表有限原行列/type/nullability与指定CHECK解码；不证来源真实性/全CHECK/FK/typed正文/collector或final digest compatibility',
     unresolvedUniqueness: table ? { primaryKey: table.definition.primary_key, unique: table.definition.unique, nullsNotDistinct: table.definition.nulls_not_distinct_uniques || [], reason: 'single_row_decoder_has_no_complete_relation' } : null,
   });
   try { envelope = coreCopy(input); } catch { issue('non_json_envelope', '$'); return result(); }

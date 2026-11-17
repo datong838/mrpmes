@@ -15,7 +15,7 @@ const obs=c=>({epoch:c.epoch,reader:c.reader,readerMode:c.readerMode});
 // records exist in this owner; their reference UUIDs do NOT assert enterprise
 // receipt/approval/command registration. All business admission remains false.
 export function createDemandNetExample(scenario='normal'){
- if(!Object.hasOwn(demandNetScenarios,scenario))throw Error('请选择具名本地剩余数量示例数据。');
+ if(!Object.hasOwn(demandNetScenarios,scenario))throw Error('请选择指定本地剩余数量示例数据。');
  const now=Date.now(),at=n=>new Date(now-3600000+n*1000).toISOString(),tenant=uid(),actor=uid(),demand=uid(),uom=uid(),orderLine=uid(),r1=uid(),r2=uid(),command=uid(),journal=[],
  common=(n)=>({id:uid(),tenant_id:tenant,created_at:at(n),created_by:actor}),proof=(row,purpose,reference=null)=>journal.push({id:row.command_receipt_id||row.receipt_id,kind:'local_input_row_interpretation',rowId:row.id,tenantId:tenant,demandId:demand,demandRevisionId:row.demand_revision_id,quantity:row.quantity,uomId:uom,purpose,reference,effectiveAt:row.effective_at,formalReceiptVerified:false});
  let quantities={original:'300.000000',old:'350.000000',forward:'100.000000',reverse:'40.000000',close:'50.000000',reopen:'10.000000'};

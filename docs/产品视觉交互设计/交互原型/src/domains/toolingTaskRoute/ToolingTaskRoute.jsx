@@ -7,7 +7,7 @@ const steps = [
   {id:'tooling-custody', number:'02', label:'模具借还', title:'办理模具交接', description:'选择模具，核对保管位置并办理借还交接。', action:'进入借还交接工作区'},
   {id:'tooling-lifecycle', number:'03', label:'模具维护', title:'查看使用与维护', description:'选择模具，查看使用寿命、维修和后续复验。', action:'进入模具维护工作区'},
 ];
-const checks = [['batch','模具名称或编号'],['standard','模具位置与保管信息'],['sample','使用记录与维修资料']];
+const checks = [['batch','模指定称或编号'],['standard','模具位置与保管信息'],['sample','使用记录与维修资料']];
 export default function ToolingTaskRoute({onOpen,onBack}) {
   const [ready,setReady] = useWorkspaceState('tooling-route-preparation',{});
   const count = checks.filter(([id])=>ready[id]).length;

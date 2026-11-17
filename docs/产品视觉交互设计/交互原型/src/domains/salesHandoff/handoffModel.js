@@ -54,7 +54,7 @@ export function cellText(cell){
 }
 function record(id,root,values){const identity={'余量关闭原件':100,'余量重开原件':110,'物理案件原件':200,'实际效果原件':210,'混合来源另一原件':220}[id];return {id,label:id,root,rootIdentity:uid(root==='sales_order_line'?1:2),sourceId:uid(identity),asOf:AS_OF,cells:FIELD_DEFS.map((f,i)=>({field:f.id,...(values[i]===undefined?absent('not_applicable','OTHER_ROOT_OR_NO_SINGLE_SOURCE'):vis(values[i],identity))}))};}
 function batch(id,q,shipment,reverse,returnReopen,close,reopen){return{id,name:`承诺批次${id}`,status:'active',unit:'kg',q,shipment,reverse,returnReopen,close,reopen,complete:true,asOf:AS_OF};}
-function source(node,status='clear',note='已读到具名原件，仍按各责任域判断可执行条件。'){
+function source(node,status='clear',note='已读到指定原件，仍按各责任域判断可执行条件。'){
  return {node,status,note,owner:NODES.find(n=>n.id===node).owner,record:`华星-2026-${node}-01`,asOf:AS_OF,knowledgeCut:'2026-10-26T09:32:00+08:00',completeness:'complete',handoff:'已接受，尚未完成',permission:'summary_and_detail',unit:node==='material'?'kg':null};
 }
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -105,7 +105,7 @@ function makeSnapshot(id){
   s.physical={shipped:null,posted:null,recognized:null,billable:null,unit:'kg',classification:null,inventoryPointer:null,custodySources:[],version:'unknown'};
  }
  if(id==='unknown'){
-  s.complete=false;s.unknownAttempt={key:'华星-原入账尝试-20261026-06',bodySummary:'原案件第3版 / 原效果分量15 kg / 原具名核账依据',result:'未知，尚未读到原完成回执',responsibility:'物理事实核验岗'};
+  s.complete=false;s.unknownAttempt={key:'华星-原入账尝试-20261026-06',bodySummary:'原案件第3版 / 原效果分量15 kg / 原指定核账依据',result:'未知，尚未读到原完成回执',responsibility:'物理事实核验岗'};
   s.records[2].cells[3]={field:FIELD_DEFS[3].id,...vis('pending',200)};
   s.records[3].cells[4]={field:FIELD_DEFS[4].id,...absent('unknown','ORIGINAL_ATTEMPT_RESULT_UNKNOWN')};
   s.records[3].cells[5]={field:FIELD_DEFS[5].id,...absent('unknown','ORIGINAL_ATTEMPT_RESULT_UNKNOWN')};

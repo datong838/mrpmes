@@ -84,6 +84,6 @@ export default function OriginalValueReceivePreview(){
         {!pending&&<button disabled={busy} onClick={()=>{setKey(`LOCAL-UI-RECEIVE-${crypto.randomUUID()}`);setAck(false);setDraft(d=>d?{...d,sourceKey:''}:d);}}>另立一份新来稿 · 不重测</button>}
       </section>
     </>}
-    <details className="qvalue-controls" open={!!view&&!readable}><summary>本地演练控制 · 不代表业务授权</summary><p>撤权与恢复由本演练的具名 LOCAL 政策执行。历史读取和新受理资格分别核，原件不因切换而改变。</p><div>{[['sourceRead',{allowed:false},'撤回读取'],['sourceRead',{allowed:true},'恢复读取条件'],['renewRead',{},'重新取得历史读凭据'],['sourceIssue',{allowed:false},'仅保读取条件'],['sourceIssue',{allowed:true},'恢复受理条件'],['renewBoth',{},'重新取得两用途凭据'],['transport',{mode:'lost'},'演练响应丢失'],['transport',{mode:'notfound'},'演练暂未查到'],['transport',{mode:'normal'},'恢复正常查询']].map(([type,payload,label])=><button key={label} disabled={busy} onClick={()=>request(type,payload)}>{label}</button>)}</div></details>
+    <details className="qvalue-controls" open={!!view&&!readable}><summary>本地演练控制 · 不代表业务授权</summary><p>撤权与恢复由本演练的指定 LOCAL 政策执行。历史读取和新受理资格分别核，原件不因切换而改变。</p><div>{[['sourceRead',{allowed:false},'撤回读取'],['sourceRead',{allowed:true},'恢复读取条件'],['renewRead',{},'重新取得历史读凭据'],['sourceIssue',{allowed:false},'仅保读取条件'],['sourceIssue',{allowed:true},'恢复受理条件'],['renewBoth',{},'重新取得两用途凭据'],['transport',{mode:'lost'},'演练响应丢失'],['transport',{mode:'notfound'},'演练暂未查到'],['transport',{mode:'normal'},'恢复正常查询']].map(([type,payload,label])=><button key={label} disabled={busy} onClick={()=>request(type,payload)}>{label}</button>)}</div></details>
   </main>;
 }

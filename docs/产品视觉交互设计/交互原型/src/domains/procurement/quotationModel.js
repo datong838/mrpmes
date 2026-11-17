@@ -17,7 +17,7 @@ export const quoteMaterial = {
   legalEntityId: id(1), siteId: id(2), supplierId: id(3), itemId: id(4), kg: id(5), piece: id(6), policyId: id(7), pricePolicy: id(8), roundingPolicy: id(9), commercialPolicy: id(10),
   supplierName: '合成资料供方 · 来价核对',
   original: { label: 'Q4-SYN-QUOTE-ORIGINAL-01.txt', bytes: 'Q4本地来价原件\n供方参考号 SYN-20261027-01\n6063铝棒，生产用途，按采购行数量分档，kg计价，CNY，含税13%。\n100≤量<500：18.5000；500≤量<1000：18.2000。\n有效窗[2026-10-27T08:00:00+08:00,2026-11-01T00:00:00+08:00)。\n用于原型核对，不是供应商真实承诺、批准或报价许可。\n', documentId: id(20), documentRevisionId: id(21), observedLifecycleVersion: '9007199254740993' },
-  terms: { label: 'Q4-SYN-QUOTE-TERMS-01.json', schemaRevisionId: id(30), documentRevisionId: id(31), body: { provenance: 'Q4 independent synthetic terms, not an issued commercial contract', payment: '待合同岗确认', freight: '待供方明确', currency: 'CNY', taxBasis: 'inclusive', taxRate: '0.130000', scopeInterpretation: { purpose:'production', tierBasis:'order_line_quantity', sourceLine:'各具名原件第3行，逐档数量与价格见第4行' } } },
+  terms: { label: 'Q4-SYN-QUOTE-TERMS-01.json', schemaRevisionId: id(30), documentRevisionId: id(31), body: { provenance: 'Q4 independent synthetic terms, not an issued commercial contract', payment: '待合同岗确认', freight: '待供方明确', currency: 'CNY', taxBasis: 'inclusive', taxRate: '0.130000', scopeInterpretation: { purpose:'production', tierBasis:'order_line_quantity', sourceLine:'各指定原件第3行，逐档数量与价格见第4行' } } },
 };
 export const quoteEvents = [
   { key:'Q4-SYN-EVENT-20261027-01', reference:'SYN-20261027-01', receivedAt:'2026-10-27T09:00:00.000001+08:00', original:quoteMaterial.original, prices:['18.5000','18.2000'] },
@@ -111,9 +111,9 @@ export function scopeErrors(scopes, mode = 'local') {
 export function sourceAlignmentErrors(s) {
   const errors=[];
   const event=quoteEvents.find(x=>x.key===s.sourceEventKey);
-  if (!event || s.sourceNamespace !== 'Q4-SYN-SUPPLIER-INBOX' || event.reference !== s.supplierReference || event.receivedAt !== s.receivedAt) errors.push('来源事件/接收时间/供方参考号不匹配具名合成观察，不能另造事件键消除重复。');
+  if (!event || s.sourceNamespace !== 'Q4-SYN-SUPPLIER-INBOX' || event.reference !== s.supplierReference || event.receivedAt !== s.receivedAt) errors.push('来源事件/接收时间/供方参考号不匹配指定合成观察，不能另造事件键消除重复。');
   if (event) {
-    if (s.scopes.length !== 2) errors.push('当前原件只有两档，额外或缺失价档须先补具名原件与完整对应，不能填“待补”当完整。');
+    if (s.scopes.length !== 2) errors.push('当前原件只有两档，额外或缺失价档须先补指定原件与完整对应，不能填“待补”当完整。');
     for (let i=0;i<s.scopes.length;i++) {
       const row = s.scopes[i], expected = i===0 ? {min:'100.000000',max:'500.000000'} : {min:'500.000000',max:'1000.000000'};
       if (i>1 || row.unitPrice!==event.prices[i] || row.minQuantity!==expected.min || row.maxQuantity!==expected.max || row.taxRate!=='0.130000' || row.taxBasis!=='inclusive' || row.purpose!=='production' || row.tierBasis!=='order_line_quantity' || row.validFrom!=='2026-10-27T08:00:00+08:00' || row.validUntil!=='2026-11-01T00:00:00+08:00') errors.push(row.clientLineKey+'：解释与本次原件明确价档/价税/用途/数量档口径/有效窗不同，须责任岗澄清或新原件，不凭表单改值视为原件已支持。');

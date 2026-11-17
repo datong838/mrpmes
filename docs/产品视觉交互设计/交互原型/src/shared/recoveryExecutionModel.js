@@ -6,7 +6,7 @@ const version=v=>typeof v==='string'&&/^[1-9]\d*$/.test(v)&&BigInt(v)<=922337203
 export async function initialRecoveryExecution(planning) {
   const assignments=readActualRecoveryAssignments(planning),a=assignments[0];
   assert(assignments.length===2&&a.quantity==='3'&&assignments[1].quantity==='2','本案新安排集合不完整。');
-  assert(a.resources.length===3&&a.resources.every(r=>r.purpose==='setup'&&r.mode==='exclusive')&&new Set(a.resources.map(r=>r.role)).size===3,'本具名原件仅对应三个完整独占准备片；其它资源模式或首次阶段须其真实原件。');
+  assert(a.resources.length===3&&a.resources.every(r=>r.purpose==='setup'&&r.mode==='exclusive')&&new Set(a.resources.map(r=>r.role)).size===3,'本指定原件仅对应三个完整独占准备片；其它资源模式或首次阶段须其真实原件。');
   const sources={
     id:'DEMO-RECOVERY5-SHOP-CURRENT-SOURCE-R2',assignmentId:a.id,assignmentVersion:a.version,
     clock:'2026-10-27T00:05:00Z',observedAt:'2026-10-26T23:59:00Z',

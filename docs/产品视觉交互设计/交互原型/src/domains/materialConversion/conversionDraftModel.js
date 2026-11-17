@@ -34,8 +34,8 @@ export function conversionBodyErrors(body,source) {
   if(!isCalendarDate(body.dueOn))errors.push('交期须为真实日历日期。');
   const ref=body.terms;
   if(!exact(ref,['schemaRevisionId','documentRevisionId','sha256'])||!uuid(ref.schemaRevisionId)||!uuid(ref.documentRevisionId)||!/^[0-9a-f]{64}$/.test(ref.sha256))errors.push('terms须为准确Schema版/文档版/sha256三元引用，普通PDF及commandResult引用不能替代。');
-  if(!source){errors.push('具名来源观察不可取得。');return errors;}
-  for(const key of ['legalEntityId','siteId','supplierId','balanceUomId'])if(body[key]!==source.scope[key])errors.push(`${key}与本具名源关联不符，不能借另一法人/供方/单位。`);
+  if(!source){errors.push('指定来源观察不可取得。');return errors;}
+  for(const key of ['legalEntityId','siteId','supplierId','balanceUomId'])if(body[key]!==source.scope[key])errors.push(`${key}与本指定源关联不符，不能借另一法人/供方/单位。`);
   if(source.balanceUnit.dimension!=='mass')errors.push('本转换平衡单位缺固定质量量纲。');
   const terms=source.terms.find(t=>stable(t.reference)===stable(ref));
   if(!terms)errors.push('条款原三元引用未在本例来源中取得，不能凭UUID推定内容。');
@@ -96,7 +96,7 @@ export function conversionAuthorView(s,selectedKey=null){
     record:readable&&selected?copy(selected):null,
     currentKey:matches?current?.key||null:null,
     dirty:Boolean(readable&&s.role==='coordinator'&&current&&conversionAuthorDigest(s.body)!==current.bodyDigest),
-    display:'仅具名本地岗位裁剪，不是正式IAM或商业资料授权。'};
+    display:'仅指定本地岗位裁剪，不是正式IAM或商业资料授权。'};
 }
 export function conversionAuthorReleaseGaps(s){
   const access=conversionAuthorAccess(s),o=owners.get(s.ownerId),r=access.matches?(o.pending||o.history.at(-1)):null;

@@ -83,7 +83,7 @@ export const canRead=c=>!!actors[c.role]&&c.currentAuthority?.reader===true;
 export const characterCount=text=>Array.from(text).length;
 const scopeKey=c=>c.caseInstance+'|'+c.draft?.id;
 const knownDraft=c=>!unresolvedHeads.has(c.caseInstance)&&canonical(c.draft)===canonical(currentDraftHeads.get(c.caseInstance));
-function originIssues(c){const base=FIXTURES[c.task];if(!base||caseScopes.get(c.caseInstance)!==c.task)return'本会话缺本轮独立原来源锚；保历史待核，不从当前可变状态补造可信来源，请用新会话复核。';if(canonical(c.sources)!==canonical(base.sources))return'实际当前来源与具名独立原件不符；不能同改来源和表单自证另一工序或政策。';if(!knownDraft(c))return'实际原稿身份/同根/修订/正文/源行不等独立原件或已保存当前头。';if(c.draft&&digest(c.draft.body)!==c.draft.contentDigest)return'实际原稿正文摘要不符，不以表单旧摘要替代原正文。';return'';}
+function originIssues(c){const base=FIXTURES[c.task];if(!base||caseScopes.get(c.caseInstance)!==c.task)return'本会话缺本轮独立原来源锚；保历史待核，不从当前可变状态补造可信来源，请用新会话复核。';if(canonical(c.sources)!==canonical(base.sources))return'实际当前来源与指定独立原件不符；不能同改来源和表单自证另一工序或政策。';if(!knownDraft(c))return'实际原稿身份/同根/修订/正文/源行不等独立原件或已保存当前头。';if(c.draft&&digest(c.draft.body)!==c.draft.contentDigest)return'实际原稿正文摘要不符，不以表单旧摘要替代原正文。';return'';}
 const headKeys=['phase','form','draft','sources','originalSources','dependency','report','approval','bindingVersion','bindingState','history','draftHistory','formal','reviewHistory'];
 const businessHead=c=>Object.fromEntries(headKeys.map(k=>[k,c[k]===undefined?null:clone(c[k]) ]));
 const applyHead=(c,h)=>{for(const k of headKeys)c[k]=clone(h[k]);};
@@ -209,7 +209,7 @@ function reduceProfile(s,a){
  if(a.type==='publishSaved'&&c.draft){c.phase='publish';c.form.body=clone(c.draft.body);clear();return{...put(),panel:null};}
  if(a.type==='viewSource')return{...s,panel:{kind:'source'}};
  if(a.type==='history')return{...s,panel:{kind:'history',index:a.index}};
- if(a.type==='read'){c.sourceRead=true;c.notice='已查阅本轮具名来源；查阅不产生批准或改变来源状态。';return{...put(),panel:null};}
+ if(a.type==='read'){c.sourceRead=true;c.notice='已查阅本轮指定来源；查阅不产生批准或改变来源状态。';return{...put(),panel:null};}
  if(a.type==='open'){const error=validate(c);if(error){c.error=error;return put();}if(!c.sourceRead){c.error='请先查看当前源与原审核依据。';return put();}c.ack=false;return{...put(),panel:{kind:'confirm',frame:frame(c)}};}
  if(a.type==='ack'){c.ack=!!a.value;return put();}
  if(a.type==='close')return{...s,panel:null};

@@ -26,7 +26,7 @@ export function planReducer(s,e){const v=vaults.get(s?.owner);if(!v)return planV
   const active=v.active;if(!active)return fail(v,'当前无私有原尝试可查询。');if(!same(s.pending,active.descriptor)&&active.status==='pending')return fail(v,'公开待核描述符不等于私有当前尝试；保真正原请求号，不确认别的结果。');const read=readPlanOriginal(s,active.descriptor.key);if(read.status!=='found')return fail(v,read.status==='forbidden'?'当前无权读取，原请求号仍保留。':read.status==='unreachable'?'当前离线，仍未知，不换键重提。':'原请求号暂未查到仍未知，不构成失败或重提授权。');
   if(active.status==='pending'){active.status='confirmed';if(read.record.kind!=='publish'){v.confirmedDraft=clone(read.record.afterDraft);if(!v.observedHead||BigInt(v.observedHead.version)<=BigInt(v.confirmedDraft.version))v.observedHead=clone(v.confirmedDraft);}if(!v.history.includes(read.record.key))v.history.push(read.record.key);v.selectedHistory=read.record.key;v.generation++;v.confirmation=null;}v.error='';v.notice='只读回同owner原包，原R未改，无第二次写入。';return done();
  }
- if(s.generation!==v.generation)return fail(v,'这是旧界面观察；私有当前头、权限与原请求号不回退，请按当前投影重核。');
+ if(s.generation!==v.generation)return fail(v,'这是旧界面观察；私有当前头、权限与原请求号不回退，请按当前展示重核。');
  if(e.type==='selectHistory'){v.selectedHistory=e.key;return done();}
  if(e.type==='ack'){if(typeof e.value!=='boolean')return fail(v,'确认观察必须是真boolean。');if(e.value===!!v.confirmation&&(!e.value||v.confirmation.frameDigest===frame(v)))return done();v.confirmationEpoch++;v.confirmation=e.value?{generation:v.generation,frameDigest:frame(v)}:null;return done();}
  if(e.type==='set'){

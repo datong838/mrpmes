@@ -6411,7 +6411,7 @@ const approvals={
     "intent": {
       "command": "schedule.closeRemaining",
       "businessDate": "2026-10-26",
-      "reason": "原作用快照已到期",
+      "reason": "原当时状态记录已到期",
       "payload": {
         "actionSnapshotId": "DEMO-ACTION-SNAPSHOT-expired",
         "actionDigest": "8557f2960f0e0f1a7221ac87e803ed8eaf993f2ed16ac61afb91a20afe9f11c3",

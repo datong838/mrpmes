@@ -189,7 +189,7 @@ export const domainPaths={
    {
     "route": "configuration-governance",
     "title": "校验审批与能力治理",
-    "hint": "按准确职责校验、评估、独立审核与治理能力；质量内部阶段仅诊断，由原组合任务接续。",
+    "hint": "按准确职责校验、评估、独立审核与治理能力；质量内部阶段仅诊断，由原组合任务自动带过来。",
     "handoff": ""
    }
   ]
