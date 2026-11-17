@@ -144,7 +144,7 @@ export function BusinessChainNavigation({ route, parentRoute }) {
           {steps.map((step, index) => {
             const Tag = step.isOwn ? 'span' : 'a';
             return <Tag key={`${step.route}-${index}`} {...(step.isOwn ? {} : { href: step.href })} data-route={step.route} data-href={step.href}
-              className={`bcn-step ${step.isOwn ? 'is-own' : ''} ${step.state === '前序已办' ? 'is-before' : ''} ${step.state === '后续待办' ? 'is-after' : ''}`}
+              className={`bcn-step ${step.isOwn ? 'is-own' : ''} ${step.state === '前序环节' ? 'is-before' : ''} ${step.state === '后续待办' ? 'is-after' : ''}`}
               role="listitem" title={step.isOwn ? `${step.title} · 本页办理，不需跳转\n${step.detail}\n${step.boundary || ''}` : `${step.title}\n${step.detail}\n${step.boundary || ''}`}>
               <span className="bcn-step-top">
                 <span className="bcn-step-index">{step.position}</span>

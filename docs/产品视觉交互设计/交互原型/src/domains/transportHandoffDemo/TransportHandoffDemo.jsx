@@ -3,7 +3,7 @@ import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import './transportHandoffDemo.css';
 
 const trips = [
-  {id:'loading',label:'待装车',number:'YS-2026-018',cargo:'6063 型材 · 8 吨',vehicle:'车辆与司机待确认',handoff:'仓储与物流待核对发货单 FH-2026-018、包装和装车时间。',next:'核对可发数量、车辆与司机后，再按实际流程交接；装车完成前不算已发运。'},
+  {id:'loading',label:'待装车',number:'YS-2026-018',cargo:'6063 型材 · 8 吨',vehicle:'车辆与司机待确认',handoff:'仓储与物流待核对第二批发货单、包装和装车时间。',next:'核对可发数量、车辆与司机后，再按实际流程交接；装车完成前不算已发运。'},
   {id:'transit',label:'运输中',number:'YS-2026-016',batch:'XS-2026-018-B1',cargo:'铝型材 A-01 · 12 吨',vehicle:'沪 A·F2318 · 司机 陈师傅',handoff:'运输单已交物流跟进，客户签收资料尚待核对。',next:'物流跟进到货情况并回收签收资料；签收前订单仍为在途。'},
 ];
 

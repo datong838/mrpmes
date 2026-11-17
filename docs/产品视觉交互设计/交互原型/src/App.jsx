@@ -403,6 +403,36 @@ function Drawer({ panel,close,children }) {
   return <div className="dialog-layer"><button className="scrim" aria-label="关闭详情" onClick={close}/><aside ref={node} className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title"><header><div><span className="eyebrow">当前任务</span><h2 id="drawer-title">{panel.title}</h2></div><IconButton icon={X} label="关闭详情" onClick={close}/></header><div className="drawer-content">{children}</div></aside></div>;
 }
 
+// 岗位待办交接条：显式说明「本页有没有这张单」。
+// 客户最容易看错单——待办单号原来只停在这条提示上，正文却是工作区自己的样例。
+// 渲染后按正文是否出现单号判定，命中说明本页已定位，未命中就明说本工作区没有这张单的资料。
+function RoleTaskHandoffBar({handoff,route}) {
+  const document=handoff?.document;
+  const [matched,setMatched]=useState(null);
+  useEffect(()=>{
+    if(!document){setMatched(null);return;}
+    let alive=true;
+    const timer=setTimeout(()=>{
+      if(!alive)return;
+      const mainEl=window.document.querySelector('main');
+      if(!mainEl){setMatched(false);return;}
+      let text=mainEl.innerText||'';
+      mainEl.querySelectorAll('.task-context').forEach(node=>{text=text.replace(node.innerText||'','');});
+      setMatched(text.includes(document));
+    },700);
+    return ()=>{alive=false;clearTimeout(timer);};
+  },[document,route]);
+  if(!handoff)return null;
+  return <aside className={`task-context is-role-task${matched===false?' is-unmatched':''}`} aria-label={handoff.sourceLabel??'来自岗位待办'}>
+    <div><small>{handoff.roleName} · {handoff.sourceLabel??'待接续任务'}</small><strong>{handoff.title} · {document}</strong>
+      {matched===null?<span>{handoff.status}。正在核对本页是否就是这张单。</span>
+        :matched?<span>{handoff.status}。本页已定位 {document}，可直接核对正文。</span>
+        :<span>{handoff.status}。本工作区没有 {document} 的资料，下面看到的是本工作区样例，不是这张单；请勿把样例当成本次要办的单据。</span>}
+    </div>
+    <a className="button secondary" href={handoff.returnHref??'#workbench'}>{handoff.returnLabel??'返回我的工作'}</a>
+  </aside>;
+}
+
 export function App() {
   const location=useHash();
   const route=location.route;
@@ -603,10 +633,7 @@ export function App() {
     </aside>
     <main className="workspace">
       <TaskContextBar location={location}/>
-      {showRoleTaskHandoff&&<aside className="task-context" aria-label={roleTaskHandoff.sourceLabel??'来自岗位待办'}>
-        <div><small>{roleTaskHandoff.roleName} · {roleTaskHandoff.sourceLabel??'待接续任务'}</small><strong>{roleTaskHandoff.title} · {roleTaskHandoff.document}</strong><span>{roleTaskHandoff.status}。请按单据号核对当前工作区资料。</span></div>
-        <a className="button secondary" href={roleTaskHandoff.returnHref??'#workbench'}>{roleTaskHandoff.returnLabel??'返回我的工作'}</a>
-      </aside>}
+      {showRoleTaskHandoff&&<RoleTaskHandoffBar handoff={roleTaskHandoff} route={route}/>}
       {salesReturn===route&&<aside className="task-context" aria-label="需求与报价路线"><div><small>需求与报价 · 独立案例</small><strong>继续核对当前事项</strong><span>返回路线不提交业务，也不表示两个案例已接续。</span></div><a className="button secondary" href="#sales-task-route" onClick={()=>setSalesReturn(null)}>回到需求与报价路线</a></aside>}
       {purchaseReturn===route&&<aside className="task-context" aria-label="采购办理路线"><div><small>采购需求、采购单与收货</small><strong>继续核对当前事项</strong><span>返回路线后，可选择其他采购环节。</span></div><a className="button secondary" href="#purchase-task-route" onClick={()=>setPurchaseReturn(null)}>回到采购办理路线</a></aside>}
       {financeReturn===route&&<aside className="task-context" aria-label="结算与收付款路线"><div><small>结算、发票、收付款与核销</small><strong>继续核对当前事项</strong><span>返回路线后，可选择其他财务环节。</span></div><a className="button secondary" href="#finance-task-route" onClick={()=>setFinanceReturn(null)}>回到财务办理路线</a></aside>}

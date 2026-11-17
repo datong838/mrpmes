@@ -14,7 +14,9 @@ function OjTable({onOpen}){
     {id:'cancel',no:'XS-2026-018-B3',label:'④ 客户取消剩余批',plan:'计划 8 吨 / 实交 0 吨',due:'—',status:'余量待关闭 · 待回执',action:'关闭余量；转库存或转他单；出具回执',owner:'销售跟单 → 计划／仓储'},
   ];
   const rows=data.filter(r=>(st==='全部状态'||r.status.includes(st))&&(!q.trim()||`${r.no}${r.label}${r.owner}${r.action}`.includes(q.trim())));
-  const cur=rows.find(r=>r.id===sel)||rows[0];
+  // 不再回退到 rows[0]：筛选后若所选批次不在结果里，详情必须收起，不能让客户以为还在看原来那条。
+  const cur=rows.find(r=>r.id===sel);
+  const selRow=data.find(r=>r.id===sel);
   const destinations={
     short:['#shipping','发货工作区'],
     delay:['#order-delivery-change-draft-demo','交期变更'],
@@ -45,7 +47,7 @@ function OjTable({onOpen}){
     </div>
     <div className="qj-titlebar"><h2>交付异常情形</h2><span>共 {rows.length} 条 · 各情形独立查看</span></div>
     <div className="qj-table-wrap"><table className="qj-table">
-      <thead><tr><th>批次号</th><th>计划 / 实交数量</th><th>交期</th><th>状态</th><th>允许动作</th><th>下一步责任岗</th><th>操作</th></tr></thead>
+      <thead><tr><th>批次号 / 情形</th><th>计划 / 实交数量</th><th>交期</th><th>状态</th><th>允许动作</th><th>下一步责任岗</th><th>操作</th></tr></thead>
       <tbody>{rows.map(r=><tr key={r.id} data-selected={cur?.id===r.id}>
         <td data-label="批次号"><strong>{r.no}</strong><small>{r.label}</small></td>
         <td data-label="计划 / 实交数量">{r.plan}</td>
@@ -57,6 +59,7 @@ function OjTable({onOpen}){
       </tr>)}</tbody>
     </table></div>
     {rows.length===0&&<p className="qj-empty">当前条件下没有批次。<button type="button" onClick={()=>{setQ('');setSt('全部状态');}}>清除条件</button>后查看全部 {data.length} 条。</p>}
+    {rows.length>0&&!cur&&<p className="qj-empty">刚才查看的 {selRow?.no||'批次'} 不在当前筛选结果里，详情已收起。<button type="button" onClick={()=>{setQ('');setSt('全部状态');}}>清除条件</button>后重新选择，或在上表中点「查看」选一条。</p>}
     <p className="qj-hint">分批 ≠ 拆单（批次不改原订单数量与条款） · 已交付 ≠ 已收款（发出只确认履约，到账另核） · 改期 ≠ 改价（交期变更不动单价） · 暂收 ≠ 已入库（差异待核前不更新库存用途）</p>
     {cur&&<section className="qj-panel" aria-live="polite">
       <div className="qj-detail-head"><div><span className="qj-docno">{cur.no}</span><h2>{cur.label}</h2></div><span className="qj-badge" data-tone={tone[cur.id]}>{cur.status}</span></div>

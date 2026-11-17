@@ -77,7 +77,9 @@ export function buildChainNavigation(route, parentRoute) {
   const stepsWithState = steps.map((step, index) => ({
     ...step,
     isOwn: index === currentIndex,
-    state: currentIndex < 0 ? '本域流程' : index < currentIndex ? '前序已办' : index === currentIndex ? '本页办理' : '后续待办'
+    // 只描述位置，不宣称已完成：本页流程位次由 index 推出，与排程发布回执等真实单据状态无关，
+    // 写成「前序已办」会在没有回执的派工页冒用完成状态（见客户复审第 4 条）。
+    state: currentIndex < 0 ? '本域流程' : index < currentIndex ? '前序环节' : index === currentIndex ? '本页办理' : '后续待办'
   }));
 
   // 事件 → 业务 → 结果三段式只属于 A 本域办理流程：前序 / 本步 / 后续都取自本域步骤，

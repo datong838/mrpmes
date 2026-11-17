@@ -21,7 +21,10 @@ const receiveRate=7.22,bookRate=7.2;
 
 export default function ForeignCurrencyMatchDemo(){
  const [selected,setSelected]=useState('match');
- const [amount,setAmount]=useState('');
+ // 草稿按视图分开存：核销与反核销各填各的，切回来仍是自己的值，不会把上一笔金额套过去。
+ const [amounts,setAmounts]=useState({});
+ const amount=amounts[selected]||'';
+ const setAmount=value=>setAmounts(previous=>({...previous,[selected]:value}));
  const [preview,setPreview]=useState(false);
  const item=views.find(view=>view.id===selected);
  const valid=/^\d+(\.\d{1,2})?$/.test(amount)&&Number(amount)>0&&Number(amount)<=10000;
