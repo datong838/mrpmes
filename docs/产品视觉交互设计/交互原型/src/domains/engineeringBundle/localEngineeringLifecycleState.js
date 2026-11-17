@@ -5,10 +5,14 @@ import {readLocalEngineeringCohortSource,readLocalEngineeringCohortDraftHeads,re
 import {engineeringCanonical as canonical,engineeringDigest as digest} from './localEngineeringCodec.js';
 
 export const owners=new WeakMap();
+// 提交凭据表：写侧签发、读侧（接收岗位/协同来源核对）验证，必须同一份。
+export const submissionProofs=new WeakMap();
 const frozenValues=new WeakSet();
 export const uid=()=>crypto.randomUUID();
 export const copy=x=>structuredClone(x);
 export const same=(a,b)=>canonical(a)===canonical(b);
 export const freeze=x=>{if(x&&typeof x==='object'&&!frozenValues.has(x)){Object.values(x).forEach(freeze);Object.freeze(x);frozenValues.add(x);}return x;},fail=(state,issues=[])=>({ok:false,state,issues});
 export const workflowFrame=heads=>heads?digest({cohortId:heads.cohortId,workflowEpoch:heads.workflowEpoch,rows:heads.rows}):null;
+export const auth=p=>({role:p.role,roleEpoch:p.roleEpoch,epoch:p.epoch,inputEpoch:p.inputEpoch,policyDraft:p.policyDraft?.contentDigest||null,policyReview:p.policyReview?digest(p.policyReview):null,policies:p.policies?{id:p.policies.id,control:p.policies.control}:null,snapshot:p.snapshot?.digest||null,control:p.control?.version||p.bundle?.control.version||null,evidenceEpoch:p.evidenceEpoch||0,revocationEpoch:p.revocationEpoch||0});
+
 export function observe(p){if(!p.reader)return {readable:false,current:false};const source=readLocalEngineeringCohortSource(p.sourceReader);if(!source)return {readable:false,current:false};const heads=readLocalEngineeringCohortDraftHeads(p.sourceReader),workflowCurrent=!!heads&&workflowFrame(heads)===p.acceptedWorkflowFrame,qualityInput=p.snapshot?.qualityPublicationInput,currentQualityInput=qualityInput?readLocalEngineeringCohortQualityPublicationInput(p.sourceReader,qualityInput.originalQualityInput.applicabilityPolicy.revisionId):null,qualityInputCurrent=!qualityInput||currentQualityInput===qualityInput||same(currentQualityInput,qualityInput);return {readable:true,workflowCurrent,current:qualityInputCurrent&&source.current===true&&source.state==='current_received'&&!!source.currentSourceFrameDigest&&workflowCurrent,source,frame:{cohortId:source.record.response.result.cohortId,cohortRequestDigest:source.record.requestDigest,sourceEpoch:source.sourceEpoch,currentSourceFrameDigest:source.currentSourceFrameDigest}};}

@@ -1,4 +1,4 @@
-import React,{useId,useRef,useState} from 'react';
+import React,{useEffect,useId,useRef,useState} from 'react';
 import {recoveryJourneyPresentation} from '../../shared/recoveryJourneyPresentation.js';
 import {recoverySteps} from '../../shared/taskRoute.js';
 import data from './roleViews.json';
@@ -24,10 +24,15 @@ const entryFor=p=>businessEntries[p.href.replace(/^#/, '')];
 const modes=[['tasks','工作台'],['objects','待办事项'],['workspaces','专业工作区']];
 export default function RoleTaskHome(){
  const roleViewNote=useId(),searchRef=useRef(null);
- const[prefs,setPrefs]=useWorkspaceState('role-task-home-presentation-v1',()=>({role:'ROLE-06',mode:'tasks',query:''}));
-
  // 登录人员与工厂：优先本次会话写入，刷新后回落到浏览器记忆，保证顶栏与页面一致。
  const loginMemory=readLogin();
+ // 默认岗位跟着登录人走。原来写死 ROLE-06（计划员），于是销售登录进来也看到计划员的核对块，
+ // 转交还落到生产协作群——岗位身份与实际办理人不符。现在优先用登录岗位，没有登录记录才退回计划员。
+ const[prefs,setPrefs]=useWorkspaceState('role-task-home-presentation-v1',()=>({role:loginMemory?.role||'ROLE-06',mode:'tasks',query:'',loginRole:loginMemory?.role||''}));
+ const loginRole=loginMemory?.role||'';
+ // 同一次会话里换了登录人（岗位变了）：把岗位视图跟着切回去，避免继续拿上一个人的岗位看单。
+ useEffect(()=>{if(loginRole&&prefs.loginRole!==loginRole)setPrefs(p=>({...p,role:loginRole,loginRole}));},[loginRole]);
+
  const contextLine=[staffLabel(prefs.previewPerson||loginMemory?.person),prefs.previewFactory||loginMemory?.factory].filter(Boolean).join(' · ');
  const {handoff,planning}=useTaskJourney();
  const role=data.roles.find(r=>r.id===prefs.role)||data.roles[5],set=(key,value)=>setPrefs(p=>({...p,[key]:value})),continuous=['ROLE-06','ROLE-07','ROLE-08'].includes(role.id),query=prefs.query.trim().toLocaleLowerCase(),pages=role.pages.filter(p=>[p.name,entryFor(p).description,entryFor(p).action].some(value=>value.toLocaleLowerCase().includes(query)));

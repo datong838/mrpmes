@@ -42,7 +42,9 @@ const ev = async e => {
   }
   await new Promise(r => ws.addEventListener('open', r, {once: true}));
   ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const {res, rej} = pending.get(m.id); pending.delete(m.id); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); } });
-  await send('Page.enable'); await send('Runtime.enable');
+  await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
+  // 关缓存：同一 profile 连续跑同一页时，第二次命中缓存会让 transferSize 失真（数字忽大忽小）。
+  await send('Network.setCacheDisabled', {cacheDisabled: true});
 
   console.log(`\n目标 ${BASE}${SLOW ? '（限速 1.6Mbps / 150ms）' : ''}\n`);
   console.log('路由'.padEnd(26), '首屏 h1'.padStart(9), 'JS 体积'.padStart(10), 'JS 请求'.padStart(8), 'DCL'.padStart(8));
@@ -59,6 +61,15 @@ const ev = async e => {
       await sleep(150);
       const h1 = await ev(`document.querySelector('h1')?.innerText||''`).catch(() => '');
       if (h1) { ms = Date.now() - t0; break; }
+    }
+    // h1 出现只代表首屏可读，懒加载的 chunk 可能还在下；必须在网络稳定后再统计，
+    // 否则同一页两次能差 3 倍（2026-11-17 踩过：inspection-standards 一会儿 364KB 一会儿 3468KB）。
+    let last = -1, stable = 0;
+    for (let i = 0; i < 40; i++) {
+      await sleep(200);
+      const n = await ev(`performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.js')).length`).catch(() => last);
+      if (n === last && n > 0) { stable++; if (stable >= 3) break; } else { stable = 0; }
+      last = n;
     }
     const stat = await ev(`(()=>{const rs=performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.js'));
       const n=performance.getEntriesByType('navigation')[0]||{};

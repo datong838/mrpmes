@@ -8,7 +8,7 @@ import {captureLocalRouteMaterialFence} from './routeSessionModel.js';
 import {captureLocalBomMaterialFence} from './bomSessionModel.js';
 import {readQualityStandardParticipationInput,readQualityStandardPublicationInput} from './qualityStandardParticipation.js';
 import {readLocalEngineeringCohortMaterials} from './localEngineeringCohortMaterials.js';
-import {readLocalEngineeringBundleSubmissionProof} from './localEngineeringBundleLifecycle.js';
+import {readLocalEngineeringBundleSubmissionProof} from './localEngineeringBundleSubmissionProofRead.js';
 import {encodeEngineeringSourceArchive} from './localEngineeringSourceArchive.js';
 import {isCalendarDate} from '../../shared/calendarTime.js';
 import {readSpecEngineeringSource} from '../productSpecification/specDraftSessionModel.js';
