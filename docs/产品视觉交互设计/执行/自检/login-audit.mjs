@@ -95,6 +95,19 @@ const check=(n,ok,d='')=>{total.push(n);if(!ok){fails++;console.log('FAIL',n,d)}
 
   const homeCard=await ev(`(()=>({special:!!document.querySelector('.bcn-special-card'), locator:!!document.querySelector('.bcn-locator-card'), back:[...document.querySelectorAll('a,button')].filter(x=>x.textContent.trim()==='返回我的工作').length}))()`);
   check('我的工作页不再出现专项卡与返回按钮', !homeCard.special && homeCard.locator && homeCard.back===0, JSON.stringify(homeCard));
+
+  // 8) 岗位视图必须跟随登录人：原来写死 ROLE-06，销售登录也看到计划员的核对块，
+  //    转交还会落到生产协作群（2026-11-17 客户截图发现）。
+  await ev(`localStorage.setItem('mes-login-v1',JSON.stringify({person:'李伟',factory:'一号工厂',role:'ROLE-01',roleName:'销售业务员'}))`);
+  await send('Page.navigate',{url:`http://127.0.0.1:4178/?v=${Date.now()}#workbench`});
+  await sleep(2600);
+  const salesHome=await ev(`(()=>{const small=document.querySelector('[class*=role-home-id-main] small')?.innerText||'';const sel=document.querySelector('select[aria-label="岗位视图"]');return {small,value:sel?sel.value:''};})()`);
+  check('岗位视图跟随登录人（销售登录≠计划员）', salesHome.small.includes('ROLE-01')&&salesHome.value==='ROLE-01', JSON.stringify(salesHome));
+  // 还原默认登录，避免影响后续截图与人工核对
+  await ev(`localStorage.setItem('mes-login-v1',JSON.stringify({person:'张工',factory:'一号工厂',role:'ROLE-06',roleName:'计划员'}))`);
+  await send('Page.navigate',{url:`http://127.0.0.1:4178/?v=${Date.now()}#workbench`});
+  await sleep(2200);
+
   const shot=await send('Page.captureScreenshot',{format:'png'});writeFileSync('/tmp/login-workbench.png',Buffer.from(shot.data,'base64'));
   check('无脚本异常', errors.length===0, errors.slice(0,2).join(' | '));
   console.log(`\n结果 ${total.length-fails}/${total.length} 通过${fails?' ｜失败 '+fails:''}`);
