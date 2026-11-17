@@ -84,26 +84,43 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   const thinking = await ev(`(()=>({on:!!document.querySelector('.sb-thinking'),disabled:document.querySelector('.sb-run')?.disabled}))()`);
   check('S19 执行后先出「正在排」过程', thinking.on && thinking.disabled, JSON.stringify(thinking));
   await sleep(2200);
-  const result = await ev(`(()=>({head:document.querySelector('.sb-headline')?.textContent||'',cols:[...document.querySelectorAll('.sb-result thead th')].map(x=>x.textContent),rows:document.querySelectorAll('.sb-result tbody tr').length,cells:[...document.querySelectorAll('.sb-result tbody tr')].map(tr=>tr.children.length),impact:document.querySelector('.sb-impact')?.textContent||'',based:document.querySelector('.sb-based')?.textContent||'',buttons:[...document.querySelectorAll('.sb-actions button')].map(x=>x.textContent)}))()`);
+  const result = await ev(`(()=>({head:document.querySelector('.sb-headline')?.textContent||'',cols:[...document.querySelectorAll('.sb-result thead th')].map(x=>x.textContent),rows:document.querySelectorAll('.sb-result tbody tr').length,cells:[...document.querySelectorAll('.sb-result tbody tr')].map(tr=>tr.children.length),impact:document.querySelector('.sb-impact')?.textContent||'',based:document.querySelector('.sb-based')?.textContent||'',owner:document.querySelector('.sb-owner')?.textContent||'',buttons:[...document.querySelectorAll('.sb-actions button')].map(x=>x.textContent),metrics:[...document.querySelectorAll('.sb-metrics div')].map(d=>d.textContent.trim()),charts:document.querySelectorAll('.sb-chart-block').length,blocks:[...document.querySelectorAll('.sb-chart-block')].map(b=>b.querySelectorAll('.sb-mini-block').length)}))()`);
   check('S20 结果有结论句', result.head.length > 15, result.head.slice(0, 30));
-  check('S21 表头列数=单元格数', result.cells.every(n => n === result.cols.length) && result.cells.length > 0, `cols=${result.cols.length} cells=${JSON.stringify(result.cells)}`);
-  check('S22 结果含影响面与依据', result.impact.includes('影响面') && result.based.includes('依据'), '');
-  check('S23 三个动作按钮齐全', result.buttons.length === 3 && result.buttons[0].includes('采纳'), result.buttons.join(' / '));
+  check('S21 四个指标卡都有标签和数值', result.metrics.length === 4 && result.metrics.every(item => item.length > 3), JSON.stringify(result.metrics));
+  check('S22 调整前 / 调整后两张甘特', result.charts === 2, `charts=${result.charts}`);
+  check('S23 甘特块数：调整前 5 / 调整后 6', result.blocks[0] === 5 && result.blocks[1] === 6, JSON.stringify(result.blocks));
+  check('S24 逐单明细 4 行且列数对齐', result.rows === 4 && result.cells.every(n => n === result.cols.length), `cols=${result.cols.length} cells=${JSON.stringify(result.cells)}`);
+  check('S25 结果含影响面、依据、责任岗', result.impact.includes('影响面') && result.based.includes('依据') && result.owner.includes('责任岗'), result.owner.slice(0, 24));
+  check('S26 三个动作按钮齐全', result.buttons.length === 3 && result.buttons[0].includes('采纳'), result.buttons.join(' / '));
 
   // ── 6. 采纳 / 撤销 / 退回 ──
   await ev(`document.querySelector('.sb-adopt')?.click()`);
   await sleep(400);
   const adopted = await ev(`(()=>({text:document.querySelector('.sb-adoption.is-adopted')?.textContent||'',hasButtons:!!document.querySelector('.sb-actions')}))()`);
-  check('S24 采纳后写明草案号且不下派工', adopted.text.includes('SC-DRAFT-') && adopted.text.includes('没有下派工'), adopted.text.slice(0, 40));
-  check('S25 采纳后三个动作按钮收起', !adopted.hasButtons, '');
+  check('S27 采纳后写明草案号且不下派工', adopted.text.includes('SC-DRAFT-') && adopted.text.includes('没有下派工'), adopted.text.slice(0, 40));
+  check('S28 采纳后三个动作按钮收起', !adopted.hasButtons, '');
   await ev(`(()=>{const b=[...document.querySelectorAll('.sb-adoption button')].find(x=>x.textContent.includes('撤销'));if(b)b.click();return !!b})()`);
   await sleep(350);
-  check('S26 撤销后回到可采纳状态', await ev(`!!document.querySelector('.sb-actions') && !document.querySelector('.sb-adoption')`), '');
+  check('S29 撤销后回到可采纳状态', await ev(`!!document.querySelector('.sb-actions') && !document.querySelector('.sb-adoption')`), '');
 
   await ev(`(()=>{const b=[...document.querySelectorAll('.sb-actions button')].find(x=>x.textContent.includes('退回'));if(b)b.click();return !!b})()`);
   await sleep(350);
   const returned = await ev(`document.querySelector('.sb-adoption.is-returned')?.textContent||''`);
-  check('S27 退回后状态明确且未写入记录', returned.includes('已退回') && returned.includes('没有写入'), returned.slice(0, 30));
+  check('S30 退回后状态明确且未写入记录', returned.includes('已退回') && returned.includes('没有写入'), returned.slice(0, 30));
+
+  // ── 6.5 8 张模板逐个跑：每张都必须出指标 / 双甘特 / 对齐的明细 / 责任岗 ──
+  const titles = await ev(`[...document.querySelectorAll('.sb-card strong')].map(x=>x.textContent)`);
+  let badTemplates = 0; const templateDetail = [];
+  for (let i = 0; i < titles.length; i++) {
+    await ev(`(()=>{const c=document.querySelectorAll('.sb-card')[${i}];if(c)c.click();return !!c})()`);
+    await sleep(260);
+    await ev(`document.querySelector('.sb-run')?.click()`);
+    await sleep(2400);
+    const shape = await ev(`(()=>{const m=[...document.querySelectorAll('.sb-metrics div')];const ch=[...document.querySelectorAll('.sb-chart-block')];const th=[...document.querySelectorAll('.sb-result thead th')].length;const trs=[...document.querySelectorAll('.sb-result tbody tr')];return {metrics:m.length,charts:ch.length,blocks:ch.map(b=>b.querySelectorAll('.sb-mini-block').length),cols:th,rows:trs.length,aligned:trs.length>0&&trs.every(tr=>tr.children.length===th),owner:(document.querySelector('.sb-owner')?.textContent||'').includes('责任岗')}})()`);
+    const ok = shape.metrics === 4 && shape.charts === 2 && shape.blocks.length === 2 && shape.blocks.every(n => n > 0) && shape.cols >= 3 && shape.aligned && shape.owner;
+    if (!ok) { badTemplates++; templateDetail.push(`${titles[i]}(指标${shape.metrics}/图${shape.charts}/块${JSON.stringify(shape.blocks)}/列${shape.cols}行${shape.rows}/对齐${shape.aligned}/责任岗${shape.owner})`); }
+  }
+  check('S31 8 张模板都出指标 + 双甘特 + 对齐明细 + 责任岗', badTemplates === 0, badTemplates ? templateDetail.join(' ') : `8 张全通过`);
 
   // ── 7. 窄屏 ──
   // 窄屏测甘特前先切回今日总览：前面停在「按车间」时甘特不在 DOM 里。
@@ -112,11 +129,11 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   await send('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true});
   await sleep(900);
   const narrow = await ev(`(()=>{const el=document.querySelector('.sb');const scroll=document.querySelector('.sb-scroll');return {pageOverflow:document.documentElement.scrollWidth-innerWidth,sbOverflow:el?el.scrollWidth-el.clientWidth:null,canScroll:scroll?scroll.scrollWidth>scroll.clientWidth:false,cards:document.querySelectorAll('.sb-card').length}})()`);
-  check('S28 390 无整页溢出', narrow.pageOverflow <= 1, `overflow=${narrow.pageOverflow}`);
-  check('S29 390 甘特改为容器内横向滚动', narrow.canScroll === true, `scrollable=${narrow.canScroll}`);
-  check('S30 390 模板卡仍在', narrow.cards === 8, `cards=${narrow.cards}`);
+  check('S32 390 无整页溢出', narrow.pageOverflow <= 1, `overflow=${narrow.pageOverflow}`);
+  check('S33 390 甘特改为容器内横向滚动', narrow.canScroll === true, `scrollable=${narrow.canScroll}`);
+  check('S34 390 模板卡仍在', narrow.cards === 8, `cards=${narrow.cards}`);
 
-  check('S31 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
+  check('S35 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
   console.log(`\n--- 排程台 ---\n失败项合计 ${fails}`);
   ws.close(); chrome.kill();
   process.exit(fails ? 1 : 0);

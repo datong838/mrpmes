@@ -10,6 +10,27 @@ const views=[['day','今日总览'],['line','按车间看']];
 const groups=['正常','预先','实时','异常'];
 const hours=[8,10,12,14,16,18,20,22,24];
 
+// 结果里的对比甘特：一根 08:00–24:00 的轴，一资源一行。
+// 只画块和订单短号，完整信息在 title 里——结果区是给人快速看「哪里动了」，不是替代总览。
+function MiniGantt({resources,data}){
+  return <div className="sb-mini">
+    <div className="sb-mini-hours" aria-hidden="true">{[8,12,16,20,24].map(hour=><span key={hour} style={{left:`${((hour-8)/16)*100}%`}}>{hour}:00</span>)}</div>
+    {resources.map(resource=><div className="sb-mini-row" key={resource.id}>
+      <span className="sb-mini-name">{resource.name}</span>
+      <div className="sb-mini-track">
+        {data.filter(block=>block.r===resource.id).map((block,index)=>{
+          const left=((block.s-8)/16)*100;
+          const width=((block.e-block.s)/16)*100;
+          return <div key={`${resource.id}-${index}`} className={`sb-mini-block is-${block.k||'planned'}`} style={{left:`${left}%`,width:`${width}%`}} title={`${block.o} · ${block.s}:00–${block.e}:00`}>
+            {width>11&&<span>{block.o}</span>}
+          </div>;
+        })}
+        <span className="sb-mini-now" aria-hidden="true"/>
+      </div>
+    </div>)}
+  </div>;
+}
+
 export default function ScheduleBoard(){
   const [view,setView]=useState('day');
   const [lineId,setLine]=useState('EX-01');
@@ -160,16 +181,40 @@ export default function ScheduleBoard(){
       </div>}
 
       {phase==='done'&&result&&<div className="sb-result" aria-live="polite">
-        <h4>{template?template.title:'排程方案'} · 方案</h4>
+        <div className="sb-result-head">
+          <h4>{template?template.title:'排程方案'} · 方案</h4>
+          <span>示例排程 · 未下正式工单</span>
+        </div>
         <p className="sb-headline">{result.headline}</p>
+
+        {result.metrics&&<div className="sb-metrics" aria-label="关键指标">
+          {result.metrics.map(item=><div key={item.label} className={item.tone==='warn'?'is-warn':''}>
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
+          </div>)}
+        </div>}
+
+        {result.chart&&<div className="sb-chart" aria-label="调整前后对比">
+          <div className="sb-chart-block">
+            <p className="sb-chart-title"><strong>调整前</strong><span>今天现有安排</span></p>
+            <MiniGantt resources={result.chart.resources} data={result.chart.before}/>
+          </div>
+          <div className="sb-chart-block">
+            <p className="sb-chart-title"><strong>调整后</strong><span>AI 排的方案</span></p>
+            <MiniGantt resources={result.chart.resources} data={result.chart.after}/>
+          </div>
+          <p className="sb-chart-legend"><span className="sb-dot is-changed">本次调整</span><span className="sb-dot is-blocked">停机 / 点检</span><span className="sb-dot is-late">逾期</span><span className="sb-dot is-waiting">等料</span></p>
+        </div>}
+
         <div className="sb-table-scroll">
           <table>
-            <thead><tr>{(template?.columns||['对象','时间 / 项目','安排','说明']).map((name,index)=><th key={name+index}>{name}</th>)}</tr></thead>
-            <tbody>{result.rows.map((row,index)=><tr key={`${row[0]}-${index}`}>{(template?.columns||[0,1,2,3]).map((_,cellIndex)=><td key={cellIndex}>{row[cellIndex]??'—'}</td>)}</tr>)}</tbody>
+            <thead><tr>{result.detail.columns.map((name,index)=><th key={name+index}>{name}</th>)}</tr></thead>
+            <tbody>{result.detail.rows.map((row,index)=><tr key={`${row[0]}-${index}`}>{result.detail.columns.map((_,cellIndex)=><td key={cellIndex}>{row[cellIndex]??'—'}</td>)}</tr>)}</tbody>
           </table>
         </div>
         <p className="sb-impact"><strong>影响面：</strong>{result.impact}</p>
         <p className="sb-based">{result.based}</p>
+        {result.owner&&<p className="sb-owner"><strong>责任岗：</strong>{result.owner}</p>}
         {!adoption&&<div className="sb-actions">
           <button type="button" className="sb-adopt" onClick={adopt}>采纳为排程草案</button>
           <button type="button" onClick={()=>{setPhase('idle');setResult(null);inputRef.current?.focus();}}>换个目标重排</button>
