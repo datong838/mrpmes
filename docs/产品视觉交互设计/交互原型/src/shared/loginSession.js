@@ -2,8 +2,8 @@
 // 不是真实账号体系：不存密码、不做鉴权，只记录所选人员/工厂/岗位，刷新后仍保持。
 export const ENTERPRISE = '旭德智造';
 
-// 人员与岗位一一对应：25 个岗位各有一位在岗人员，切人即切岗，避免出现「岗位没人」的空档。
-// short 是岗位简称，界面统一显示「姓名(简称)」，例如 张工(计划)、李伟(销售)。
+// 人员按岗位归属：25 个岗位至少各有一位在岗人员，生产一线等岗位可多人（一岗多人）。
+// 岗位本身是纯岗位清单，不拼人名；人员显示「姓名(岗位简称)」，例如 张工(计划)、李伟(销售)。
 export const staff = [
   {name: '李伟', role: 'ROLE-01', roleName: '销售业务员', short: '销售'},
   {name: '王芳', role: 'ROLE-02', roleName: '客服跟单', short: '跟单'},
@@ -13,8 +13,11 @@ export const staff = [
   {name: '张工', role: 'ROLE-06', roleName: '计划员', short: '计划'},
   {name: '孙强', role: 'ROLE-07', roleName: '生产主管', short: '生产主管'},
   {name: '周敏', role: 'ROLE-08', roleName: '班组长', short: '班组'},
+  {name: '马涛', role: 'ROLE-08', roleName: '班组长', short: '班组'},
   {name: '吴涛', role: 'ROLE-09', roleName: '操作工', short: '操作'},
+  {name: '李海', role: 'ROLE-09', roleName: '操作工', short: '操作'},
   {name: '郑洁', role: 'ROLE-10', roleName: '检验员/化验员', short: '检验'},
+  {name: '余敏', role: 'ROLE-10', roleName: '检验员/化验员', short: '检验'},
   {name: '冯雪', role: 'ROLE-11', roleName: '质量负责人', short: '质量'},
   {name: '何军', role: 'ROLE-12', roleName: '模具管理员', short: '模具'},
   {name: '许亮', role: 'ROLE-13', roleName: '采购员', short: '采购'},
@@ -69,11 +72,7 @@ export function readLogin() {
       const holder = staffByRole(merged.role) || staffByRole(DEFAULT_LOGIN.role);
       if (holder) merged.person = holder.name;
     }
-    const holder = staffOf(merged.person);
-    if (holder) {
-      merged.role = holder.role;
-      merged.roleName = holder.roleName;
-    }
+    // 岗位是纯岗位清单，一岗可多人；人可以在别的岗位代岗，所以不按人硬改岗位。
     return merged;
   } catch {
     return null;

@@ -1,8 +1,8 @@
 import React,{useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import roleViews from '../roleTaskHome/roleViews.json';
-import {ENTERPRISE, staff, staffOf, staffByRole, staffLabel, readLogin, writeLogin} from '../../shared/loginSession';
-import {groupRoles} from '../../shared/roleGroups';
+import {ENTERPRISE, staff, staffOf, staffLabel, readLogin, writeLogin} from '../../shared/loginSession';
+import {groupRoles, roleGroups} from '../../shared/roleGroups';
 import './sessionPreview.css';
 
 // 进入工作台：首次打开先登录，已登录再进来直接确认范围；登录只记人员/工厂/岗位，不做鉴权。
@@ -14,9 +14,8 @@ export default function SessionPreview(){
  const [factory,setFactory]=useState(saved?.factory||'一号工厂');
  const [role,setRole]=useState(saved?.role||'ROLE-06');
  const roleName=roleViews.roles.find(item=>item.id===role)?.name||'计划员';
- // 一岗一人：换人选岗、换岗选人，两个下拉始终对应同一个人。
+ // 人岗分开：人选人（默认落到其主岗），岗位是纯岗位清单（一岗可多人），可代岗，互不强制覆盖。
  const pickPerson=name=>{const holder=staffOf(name);setPerson(name);if(holder)setRole(holder.role);};
- const pickRole=id=>{setRole(id);const holder=staffByRole(id);if(holder)setPerson(holder.name);};
  const enter=()=>{
    writeLogin({person,factory,role,roleName});
    setHome(current=>({...current,role,mode:'tasks',query:'',previewPerson:person,previewFactory:factory}));
@@ -30,7 +29,7 @@ export default function SessionPreview(){
       <p className="session-kicker">欢迎使用{ENTERPRISE}制造协同平台</p>
       <h2>进入工作台</h2>
       <p>选择当前人员，继续确认企业与岗位。</p>
-      <label>当前人员<select aria-label="当前人员" value={person} onChange={e=>pickPerson(e.target.value)}>{groupRoles(roleViews.roles).map(group=><optgroup key={group.id} label={group.label}>{group.items.map(item=>{const holder=staffByRole(item.id);return holder&&<option key={holder.name} value={holder.name}>{staffLabel(holder.name)}</option>;})}</optgroup>)}</select></label>
+      <label>当前人员<select aria-label="当前人员" value={person} onChange={e=>pickPerson(e.target.value)}>{roleGroups.map(group=><optgroup key={group.id} label={group.label}>{staff.filter(item=>group.roles.includes(item.role)).map(item=><option key={item.name} value={item.name}>{staffLabel(item.name)}</option>)}</optgroup>)}</select></label>
       <button type="button" className="session-primary" onClick={()=>setStep('context')}>下一步</button>
       <p className="session-note">登录后按所选岗位进入工作台，可在右上角随时切换人员与范围。</p>
     </>:<>
@@ -39,8 +38,8 @@ export default function SessionPreview(){
       <p>确认企业与岗位后，进入工作台。</p>
       <label>企业<input value={ENTERPRISE} readOnly/></label>
       <label>工厂<select aria-label="工厂" value={factory} onChange={e=>setFactory(e.target.value)}><option>一号工厂</option><option>二号工厂</option><option>三号工厂</option></select></label>
-      <label>岗位<select aria-label="岗位" value={role} onChange={e=>pickRole(e.target.value)}>{groupRoles(roleViews.roles).map(group=><optgroup key={group.id} label={group.label}>{group.items.map(item=>{const holder=staffByRole(item.id);return <option key={item.id} value={item.id}>{holder?`${item.name} · ${holder.name}`:item.name}</option>;})}</optgroup>)}</select></label>
-      <div className="session-context"><span>本次选择</span><strong>{staffLabel(person)} · {factory}</strong><small>{roleName}</small></div>
+      <label>岗位<select aria-label="岗位" value={role} onChange={e=>setRole(e.target.value)}>{groupRoles(roleViews.roles).map(group=><optgroup key={group.id} label={group.label}>{group.items.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}</select></label>
+      <div className="session-context"><span>本次选择</span><strong>{staffLabel(person)} · {factory} · {roleName}</strong></div>
       <button type="button" className="session-primary" onClick={enter}>进入工作台</button>
       <button className="session-back" type="button" onClick={()=>setStep('account')}>重新选择人员</button>
     </>}
