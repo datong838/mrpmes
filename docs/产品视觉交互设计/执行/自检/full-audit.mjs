@@ -129,7 +129,7 @@ const report = [];
 for (const r of list) {
   await send('Page.navigate', {url: `${BASE}/?v=${Date.now()}#${r}`});
   for (let i = 0; i < 25; i++) {
-    const ready = await ev(`(()=>{const m=document.querySelector('main');return !!m&&(m.innerText||'').trim().length>150;})()`).catch(() => false);
+    const ready = await ev(`(()=>{const m=document.querySelector('main');return !!m&&((m.textContent||'').trim().length>150||(m.innerText||'').trim().length>150);})()`).catch(() => false);
     if (ready) break;
     await sleep(200);
   }
