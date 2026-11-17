@@ -133,6 +133,14 @@ for (const r of list) {
     if (ready) break;
     await sleep(200);
   }
+  // 懒加载工作区在模块到位前显示「正在打开工作区」过渡态，壳层文字早就超 150 字，
+  // 只按字数判就绪会把它当成品，量出「无 h1」的假问题（2026-11-17 分包页踩过）。
+  // 做法是就绪后再补等：出现过渡态就最多再等 4 秒，不影响其它页面。
+  for (let i = 0; i < 20; i++) {
+    const stillLoading = await ev(`(()=>{const m=document.querySelector('main');return !!m && (m.textContent||'').includes('正在打开工作区');})()`).catch(() => false);
+    if (!stillLoading) break;
+    await sleep(200);
+  }
   await sleep(650);
   let d = null;
   for (let i = 0; i < 3; i++) { try { d = await ev(PROBE); if (d) break; } catch (e) { if (process.env.DEBUG) console.log('ERR', r, String(e).slice(0, 160)); } await sleep(250); }

@@ -61,7 +61,7 @@ export function issue(c, a) {
   if (c.sourceChanged) return "依赖/来源已变，回完整准备，不换报告ID沿旧pass。";
   if (!c.form.reason.trim()) return "说明实际依据与原因。";
   if (a === "accept") {
-    if (c.id === "uninitialized") return "本任务仅有据限制，未提供真实待验收basis/完整检查来源。";
+    if (c.id === "uninitialized") return "本任务仅有据限制，未提供真实待验收basis/完整核对来源资料。";
     if (!time(c.form.checkedAt)) return "真实checkedAt必须带时区。";
     if (c.form.tests.length < 1 || c.form.tests.length > 1e3) return "真实测试1—1000项。";
     for (const t of c.form.tests) {

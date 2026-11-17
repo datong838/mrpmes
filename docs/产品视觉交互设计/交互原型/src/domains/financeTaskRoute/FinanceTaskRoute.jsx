@@ -91,7 +91,7 @@ export default function FinanceTaskRoute({onOpen,onBack}){
   </div>
 
   <section className="rv-card">
-   <h2>本期例外与结果口径</h2>
+   <h2>本期的例外和结果怎么算</h2>
    <p>四类口径在办理前先看清，避免把余额、差额与后继处理混为一件事。</p>
    <div className="rv-exception">{exceptions.map(item=><article key={item.id} className={item.tone}><strong>{item.title}</strong>{item.body}</article>)}</div>
   </section>

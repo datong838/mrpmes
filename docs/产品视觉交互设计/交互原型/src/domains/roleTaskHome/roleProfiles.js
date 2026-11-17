@@ -2,7 +2,7 @@
 // 数据来源：src/domains/roleTaskHome/roleViews.json（唯一权威源）
 // - tagline：从各岗 goal 原句提炼
 // - metrics：数值取自该岗 tasks 的真实 quantity/status 字段
-// - entryNote：取自该岗 boundary 原句（业务边界）
+// - entryNote：取自该岗 boundary 原句（这一步能办什么）
 export const roleProfiles = {
   'ROLE-01': {
     tone: 'sales',

@@ -37,6 +37,8 @@ const JARGON = [
 // 建议改：业务里常见但不亲切的词，按语境解释即可，不要求归零
 const SOFT = ['口径', '快照', '转正'];
 // 无动词标题：标题里没有这些动词，通常就没说清"要做什么"
+// 抽象名词：标题里出现这些，说明写的是概念不是动作（如「辨明意图与身份」）
+const ABSTRACT = ['意图', '承接', '治理', '边界', '机制', '维度', '语义', '权益', '口径', '来源', '属性', '分类', '细则', '约定'];
 const VERBS = ['核对', '确认', '维护', '检查', '起草', '编制', '办理', '查看', '处理', '登记', '导入', '审批', '发布', '采纳', '退回', '转', '查', '填', '录', '审'];
 
 const udd = mkdtempSync(join(tmpdir(), 'chrome-plain-'));
@@ -72,7 +74,7 @@ const ev = async e => {
       const main = document.querySelector('main');
       if(!main) return {text:'',heads:[]};
       const text = main.innerText || '';
-      const heads = [...main.querySelectorAll('h3')].slice(0, 24).map(n => (n.innerText||'').trim()).filter(Boolean);
+      const heads = [...main.querySelectorAll('h2,h3')].slice(0, 30).map(n => (n.innerText||'').trim()).filter(Boolean);
       return {text, heads};
     })()`);
     const hits = {};
@@ -88,8 +90,9 @@ const ev = async e => {
       if (c) { soft[term] = c; softTotal += c; }
     }
     // 无动词的小标题（2-12 字的中文短语，且不含任何动作词）
-    const vague = page.heads.filter(h => /^[\u4e00-\u9fa5]{2,12}$/.test(h) && !VERBS.some(v => h.includes(v)));
-    results.push({route, total, hits, soft, softTotal, vague: [...new Set(vague)].slice(0, 4)});
+    const vague = page.heads.filter(h => /^[\u4e00-\u9fa5]{2,14}$/.test(h) && !VERBS.some(v => h.includes(v)));
+    const abstract = page.heads.filter(h => /^[\u4e00-\u9fa5]{2,16}$/.test(h) && ABSTRACT.some(w => h.includes(w)));
+    results.push({route, total, hits, soft, softTotal, vague: [...new Set(vague)].slice(0, 4), abstract: [...new Set(abstract)].slice(0, 4)});
   }
 
   results.sort((a, b) => b.total - a.total);
@@ -106,6 +109,12 @@ const ev = async e => {
   }
   const termTotal = {};
   results.forEach(r => Object.entries(r.hits).forEach(([k, v]) => { termTotal[k] = (termTotal[k] || 0) + v; }));
+  const abst = results.filter(r => (r.abstract||[]).length).sort((a,b)=>b.abstract.length-a.abstract.length);
+  if (abst.length) {
+    console.log('\n--- 看不出做什么的标题 ---');
+    abst.slice(0, 20).forEach(r => console.log(`#${r.route.padEnd(32)} ${r.abstract.join(' / ')}`));
+    console.log(`共 ${abst.length} 页有抽象标题`);
+  }
   console.log('\n--- 按词统计 ---');
   Object.entries(termTotal).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => console.log(`${String(v).padStart(4)}  ${k}`));
   const softSorted = [...results].filter(r => r.softTotal > 0).sort((a, b) => b.softTotal - a.softTotal);

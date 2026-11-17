@@ -50,8 +50,8 @@ export const roleKnowledgeBases = {
     id: 'KB-R04', role: 'ROLE-04', name: '产品工程师岗位知识库',
     domain: 'eng', kind: 'role', status: 'mounted', mountedFrom: ['KB-D02'], version: 'v1',
     articles: [
-      { code: 'R04-ART-001', title: '工程包业务边界', category: 'policy', owner: '产品工程师', version: 'v1', status: 'approved', sourcePage: '#engineering-bundle',
-        points: ['路线、用料、规格和质量要求各自有原版，整包审核通过后才能另行发布', '发布 ≠ 已生效：正式发布仍需核当前客户条件及全部依据，之后才交计划等岗位使用', '修订 ≠ 原单作废：修改保留原版记录，改内容须新组包；原单不因修订而作废'] }, // EngineeringBundleWorkspace 业务边界面板原句
+      { code: 'R04-ART-001', title: '工程包这一步能办什么', category: 'policy', owner: '产品工程师', version: 'v1', status: 'approved', sourcePage: '#engineering-bundle',
+        points: ['路线、用料、规格和质量要求各自有原版，整包审核通过后才能另行发布', '发布 ≠ 已生效：正式发布仍需核当前客户条件及全部依据，之后才交计划等岗位使用', '修订 ≠ 原单作废：修改保留原版记录，改内容须新组包；原单不因修订而作废'] }, // EngineeringBundleWorkspace 这一步能办什么面板原句
       { code: 'R04-ART-002', title: '接续职责', category: 'training', owner: '产品工程师', version: 'v1', status: 'draft', sourcePage: '#workbench',
         points: ['准备一套可评审的规格路线BOM', '工程成员与客户需求、原版本', '保存草稿不等发布；在制不自动换版'] }, // roleViews.json ROLE-04 原句
     ],

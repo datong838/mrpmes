@@ -80,7 +80,7 @@ export default function EnergyAllocationPreview({ onOpen, onBack }) {
               value={picked}
               onChange={pickTodo}
             />
-            <Panel title="选择口径" note="口径变更只影响本页对比，不修改已发布分摊。" aside={<span className="pw-count">{basis}</span>}>
+            <Panel title="选择计算方式" note="口径变更只影响本页对比，不修改已发布分摊。" aside={<span className="pw-count">{basis}</span>}>
               <div className="pw-actions" role="tablist" aria-label="分摊口径">
                 {Object.keys(bases).map((item) => (
                   <button key={item} type="button" role="tab" aria-selected={basis === item} className={`pw-btn${basis === item ? "" : " is-ghost"}`} onClick={() => { setBasis(item); setPreview(false); }}>

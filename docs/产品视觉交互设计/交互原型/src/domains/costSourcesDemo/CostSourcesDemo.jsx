@@ -40,7 +40,7 @@ export default function CostSourcesDemo({onBack}){
 
   <div className="rv-cols">
    <section className="rv-card">
-    <h2>来源项目</h2>
+    <h2>来源明细</h2>
     <p>选择项目查看来源单据、覆盖期间与待核事项。</p>
     <div className="rv-todo">{sources.map(item=><button type="button" key={item.id} className="rv-todo-item" aria-pressed={selected===item.id} onClick={()=>{setSelected(item.id);setPreview('');}}>
      <span className="rv-todo-line"><strong>{item.doc}</strong><em className={'rv-tag '+(item.tone||'')}>{item.status}</em></span>
