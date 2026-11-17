@@ -4,21 +4,29 @@ import {Chats, UserCircle, Stack, UsersThree, Paperclip, Image as ImageIcon, Pap
 import {AiReviewTaskCard} from '../../shared/AiReviewLink.jsx';
 import {useWorkspaceState,useWorkspaceNavigationState,useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
 import {reminderThemes} from './reminderThemes';
+import {staff, readLogin, staffLabel} from '../../shared/loginSession.js';
 
-const groups = {
-  finance:{name:'财务协作群',members:'我、结算会计、出纳、销售跟单、MES 助理',context:'结算与收付款资料',initial:[{id:1,sender:'结算会计',text:'退款情况需要核对原收款和退款记录。',kind:'person'}]},
-  engineering:{name:'工程协作群',members:'我、产品工程师、张工、工艺负责人、MES 助理',context:'图纸、规格与工艺资料',initial:[{id:2,sender:'张工',text:'产品图纸和规格版本需要一起核对。',kind:'person'}]},
-  sales:{name:'销售协作群',members:'我、销售跟单、销售主管、客服、MES 助理',context:'客户需求、报价与订单资料',initial:[{id:3,sender:'销售跟单',text:'客户订单的交期需要继续核对。',kind:'person'}]},
-  production:{name:'生产协作群',members:'我、计划员、班组长、操作员、MES 助理',context:'生产任务、工序与现场记录',initial:[{id:4,sender:'班组长',text:'开工前请核对设备和材料准备。',kind:'person'}]},
-  quality:{name:'质量协作群',members:'我、检验员、质量负责人、仓管、MES 助理',context:'检验批次、隔离与处置资料',initial:[{id:5,sender:'检验员',text:'来料批次的检验记录请质量岗位查看。',kind:'person'}]},
-  purchasing:{name:'采购协作群',members:'我、采购员、采购主管、仓管、MES 助理',context:'采购申请、供应商报价与到货资料',initial:[{id:6,sender:'采购员',text:'后续批次的到货时间需要向供应商确认。',kind:'person'}]},
-  warehouse:{name:'仓储协作群',members:'我、仓管、收货员、发货员、MES 助理',context:'收货、库存与发货资料',initial:[{id:7,sender:'仓管',text:'到货后请核对收货单和实际数量。',kind:'person'}]},
-  tooling:{name:'模具协作群',members:'我、模具管理员、试模员、维修员、MES 助理',context:'模具交接、试模与维护资料',initial:[{id:8,sender:'模具管理员',text:'模具交接前请核对编号和当前位置。',kind:'person'}]},
-  equipment:{name:'设备能源协作群',members:'我、设备管理员、维修员、能源管理员、MES 助理',context:'设备状态、维修与能源计量资料',initial:[{id:9,sender:'设备管理员',text:'设备维修后请核对复验与现场状态。',kind:'person'}]},
-  people:{name:'人事薪资协作群',members:'我、人事专员、薪资专员、班组负责人、MES 助理',context:'人员任职、考勤与薪资资料',initial:[{id:10,sender:'人事专员',text:'岗位变更资料请相关人员核对。',kind:'person'}]},
-  document:{name:'文件协作群',members:'我、文控员、文件编制人、审阅人、MES 助理',context:'受控文件、岗位知识与输出资料',initial:[{id:11,sender:'文控员',text:'作业文件请核对版本及适用岗位。',kind:'person'}]},
-  management:{name:'经营协作群',members:'我、经营负责人、计划负责人、财务负责人、MES 助理',context:'经营指标、风险与改进资料',initial:[{id:12,sender:'经营负责人',text:'交付指标与改善措施请分别核对。',kind:'person'}]},
+// 群成员按岗位分配：每个群声明本条业务链涉及的岗位，成员从 28 人名单里取对应在岗人员。
+// 岗位可多人（班组/操作/检验），群人数按实际在岗人算；显示统一为「姓名(岗位简称)」。
+const rosterOf = roles => staff.filter(item => roles.includes(item.role)).map(item => `${item.name}(${item.short})`);
+const baseGroups = {
+  finance:{name:'财务协作群',roles:['ROLE-17','ROLE-18','ROLE-19','ROLE-02'],context:'结算与收付款资料',initial:[{id:1,sender:'苏晴(结算)',text:'退款情况需要核对原收款和退款记录。',kind:'person'}]},
+  engineering:{name:'工程协作群',roles:['ROLE-04','ROLE-05','ROLE-06'],context:'图纸、规格与工艺资料',initial:[{id:2,sender:'刘洋(产品工程)',text:'产品图纸和规格版本需要一起核对。',kind:'person'}]},
+  sales:{name:'销售协作群',roles:['ROLE-01','ROLE-03','ROLE-02'],context:'客户需求、报价与订单资料',initial:[{id:3,sender:'王芳(跟单)',text:'客户订单的交期需要继续核对。',kind:'person'}]},
+  production:{name:'生产协作群',roles:['ROLE-06','ROLE-07','ROLE-08','ROLE-09'],context:'生产任务、工序与现场记录',initial:[{id:4,sender:'周敏(班组)',text:'开工前请核对设备和材料准备。',kind:'person'}]},
+  quality:{name:'质量协作群',roles:['ROLE-10','ROLE-11','ROLE-15'],context:'检验批次、隔离与处置资料',initial:[{id:5,sender:'郑洁(检验)',text:'来料批次的检验记录请质量岗位查看。',kind:'person'}]},
+  purchasing:{name:'采购协作群',roles:['ROLE-13','ROLE-14','ROLE-15'],context:'采购申请、供应商报价与到货资料',initial:[{id:6,sender:'许亮(采购)',text:'后续批次的到货时间需要向供应商确认。',kind:'person'}]},
+  warehouse:{name:'仓储协作群',roles:['ROLE-15','ROLE-16'],context:'收货、库存与发货资料',initial:[{id:7,sender:'曹颖(仓管)',text:'到货后请核对收货单和实际数量。',kind:'person'}]},
+  tooling:{name:'模具协作群',roles:['ROLE-12','ROLE-21'],context:'模具交接、试模与维护资料',initial:[{id:8,sender:'何军(模具)',text:'模具交接前请核对编号和当前位置。',kind:'person'}]},
+  equipment:{name:'设备能源协作群',roles:['ROLE-21','ROLE-22'],context:'设备状态、维修与能源计量资料',initial:[{id:9,sender:'谢刚(设备)',text:'设备维修后请核对复验与现场状态。',kind:'person'}]},
+  people:{name:'人事薪资协作群',roles:['ROLE-20','ROLE-08'],context:'人员任职、考勤与薪资资料',initial:[{id:10,sender:'韩梅(人事)',text:'岗位变更资料请相关人员核对。',kind:'person'}]},
+  document:{name:'文件协作群',roles:['ROLE-23','ROLE-24','ROLE-04'],context:'受控文件、岗位知识与输出资料',initial:[{id:11,sender:'高翔(文控)',text:'作业文件请核对版本及适用岗位。',kind:'person'}]},
+  management:{name:'经营协作群',roles:['ROLE-25','ROLE-06','ROLE-19'],context:'经营指标、风险与改进资料',initial:[{id:12,sender:'徐海(厂长)',text:'交付指标与改善措施请分别核对。',kind:'person'}]},
 };
+const groups = Object.fromEntries(Object.entries(baseGroups).map(([id, item]) => {
+  const people = rosterOf(item.roles);
+  return [id, {...item, people, members: ['我', ...people, 'MES 助理'].join('、'), count: people.length + 2}];
+}));
 
 const secondBatchPlannedTons = 8;
 const kindCount=(previous,group)=>(previous[group]||[]).length;
@@ -108,8 +116,12 @@ export default function MesAssistantChat({route=''}) {
     };
     setConfirmedTasks(tasks=>tasks.some(item=>item.id===task.id)?tasks:[...tasks,task]);
   }
+  const meName=readLogin()?.person||'';
+  const meLabel=staffLabel(meName)||'我';
+  // 「我」就是当前登录人：群成员里同一个人不再重复列一次。
+  const activeMembers=['我',...groups[group].people.filter(label=>!meName||!label.startsWith(meName+'(')),'MES 助理'];
   const mentionQuery=text.match(/@([^\s@]*)$/)?.[1]||'';
-  const mentionMembers=groups[group].members.split('、').filter(member=>member!=='我'&&member.replace(/\s/g,'').toLowerCase().includes(mentionQuery.toLowerCase()));
+  const mentionMembers=activeMembers.filter(member=>member!=='我'&&member.replace(/\s/g,'').toLowerCase().includes(mentionQuery.toLowerCase()));
   const insertMention=member=>{setText(previous=>/@[^\s@]*$/.test(previous)?`${previous.replace(/@[^\s@]*$/,'')}@${member.replace(/\s/g,'')} `:`${previous}${previous&&!/\s$/.test(previous)?' ':''}@${member.replace(/\s/g,'')} `);setMentionOpen(false);document.getElementById('mes-chat-input')?.focus();};
   const [messages,setMessages]=useState(()=>Object.fromEntries(Object.entries(groups).map(([id,item])=>[id,item.initial])));
   useEffect(()=>{
@@ -196,7 +208,7 @@ export default function MesAssistantChat({route=''}) {
     if(!value&&!pending.length)return;
     const stamp=Date.now();
     const isAssistant=value.includes('@MES助理');
-    const isColleague=groups[group].members.split('、').some(member=>member!=='我'&&member!=='MES 助理'&&value.includes(`@${member.replace(/\s/g,'')}`));
+    const isColleague=activeMembers.some(member=>member!=='我'&&member!=='MES 助理'&&value.includes(`@${member.replace(/\s/g,'')}`));
     const own={id:`${stamp}-own`,sender:'我',text:value||'（附件）',kind:isAssistant?'request':isColleague?'mention':'person',files:pending};
     const current=String(route).replace(/^#/,'');
     const refund=group==='finance'&&/退款/.test(value);
@@ -270,7 +282,7 @@ export default function MesAssistantChat({route=''}) {
   return <div className="mes-chat-root">
     {!open&&<button className="mes-chat-launch" type="button" onClick={()=>setOpen(true)} aria-label="打开 MES 协同对话">协同对话 <span>消息</span></button>}
     {open&&<aside className={`mes-chat-panel${sideOpen ? ' is-side-open' : ''}`} aria-label="MES 协同对话">
-      <header className="mes-chat-head"><button type="button" className="mes-chat-side-toggle" aria-label="展开或收起群列表" aria-pressed={sideOpen} onClick={()=>setSideOpen(v=>!v)}><Chats size={18} weight={sideOpen?'fill':'regular'}/></button><div><strong>{groups[group].name}（5）</strong><small>{groups[group].members}</small></div><button type="button" aria-label="收起对话" onClick={()=>setOpen(false)}>−</button></header>
+      <header className="mes-chat-head"><button type="button" className="mes-chat-side-toggle" aria-label="展开或收起群列表" aria-pressed={sideOpen} onClick={()=>setSideOpen(v=>!v)}><Chats size={18} weight={sideOpen?'fill':'regular'}/></button><div><strong>{groups[group].name}（{activeMembers.length}）</strong><small>{activeMembers.join('、')}</small></div><button type="button" aria-label="收起对话" onClick={()=>setOpen(false)}>−</button></header>
       <div className="mes-chat-body">
         <div className="mes-chat-side">
           <nav className="mes-chat-side-fn" aria-label="面板功能">
@@ -310,9 +322,9 @@ export default function MesAssistantChat({route=''}) {
             </>}
             {sideView==='members'&&<>
               <span className="mes-chat-side-caption">{groups[group].name} · 群成员</span>
-              {groups[group].members.split('、').map(name=><button type="button" key={name} className="mes-chat-side-item" onClick={()=>{insertMention(name);setSideView('groups');}} title={`在输入框 @${name.replace(/\s/g,'')}`}>
+              {activeMembers.map(name=><button type="button" key={name} className="mes-chat-side-item" onClick={()=>{insertMention(name);setSideView('groups');}} title={`在输入框 @${name.replace(/\s/g,'')}`}>
                 <span className="mes-chat-side-glyph" aria-hidden="true">{name.replace('MES 助理','MES').slice(0,2)}</span>
-                <span className="mes-chat-side-text"><strong>{name}</strong><small>{name==='MES 助理'?'机器人 · 点击 @ 提问':name==='我'?'当前登录身份':'点击 @ 该成员'}</small></span>
+                <span className="mes-chat-side-text"><strong>{name.includes('(')?name.slice(0,name.indexOf('(')):name}</strong><small>{name==='MES 助理'?'机器人 · 点击 @ 提问':name==='我'?`${meLabel} · 当前登录身份`:`${name.slice(name.indexOf('(')+1,-1)} · 点击 @ 该成员`}</small></span>
               </button>)}
             </>}
           </div>
