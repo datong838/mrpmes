@@ -1,3 +1,4 @@
+import {groupOfRole, chatGroupName} from './roleChatGroup.js';
 import React, {useState} from 'react';
 import './aiReviewLink.css';
 import { roleReviewScripts, parseSuggestion } from './roleReviewScripts.js';
@@ -26,7 +27,7 @@ export function aiReviewHandoff({group, title, source, suggestion, role}) {
 // 核对任务卡：岗位页与协同对话共用同一实现，含「AI 建议 → 责任岗采纳」的完整闭环。
 // 采纳前状态为「AI 已生成 · 待责任岗采纳」，采纳后写明采纳人、时刻并声明已回写业务记录；
 // 退回则保留原文与建议，标记待补资料后重核。两条路径都可撤销，不把门关死。
-export function AiReviewTaskCard({title, role = '责任岗', source, suggestion, dense = false, className = '', onHandoff}) {
+export function AiReviewTaskCard({title, role = '责任岗', source, suggestion, dense = false, className = '', onHandoff, handoffGroup = ''}) {
   const [decision, setDecision] = useState(null);
   const [handed, setHanded] = useState(false);
   const decide = kind => setDecision({
@@ -51,14 +52,14 @@ export function AiReviewTaskCard({title, role = '责任岗', source, suggestion,
         <button type="button" className="is-adopt" onClick={() => decide('adopt')}>采纳并回写</button>
         <button type="button" className="is-reject" onClick={() => decide('reject')}>退回修改</button>
         {onHandoff && <button type="button" className="is-handoff" onClick={() => {setHanded(true); onHandoff();}}>{handed ? '已转交责任岗' : '转交责任岗'}</button>}
-        <small>{handed ? '已在协同对话生成核对任务，等待责任岗处理。' : 'AI 只给建议；采纳后才写入业务记录并留痕'}</small>
+        <small>{handed ? `已在${handoffGroup || '协同对话'}生成核对任务，等待责任岗处理。` : 'AI 只给建议；采纳后才写入业务记录并留痕'}</small>
       </div>}
   </div>;
 }
 
 
 // 岗位版 AI 核对块：带可编辑提示词 + 执行核对 + 完整回答三列对照。
-export function AiRoleReview({roleId, role, group = 'production', compact = false}) {
+export function AiRoleReview({roleId, role, group = groupOfRole(roleId), compact = false}) {
   const script = roleReviewScripts[roleId] || roleReviewScripts['ROLE-06'];
   const [prompt, setPrompt] = useState(script.prompt);
   const [dirty, setDirty] = useState(false);
@@ -85,7 +86,7 @@ export function AiRoleReview({roleId, role, group = 'production', compact = fals
     </div>
     {(result || !compact) && <details className="rhom-ai-sample ai-review-result" open={!!result}>
       <summary>{result ? '本次核对结果' : '查看最近一次核对记录'}</summary>
-      <AiReviewTaskCard title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion}
+      <AiReviewTaskCard title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion} handoffGroup={chatGroupName[group]||''}
         onHandoff={()=>aiReviewHandoff({group, title:`${role}岗位核对`, source:script.source, suggestion:result || script.suggestion, role})}/>
     </details>}
   </details>;
@@ -118,7 +119,7 @@ export function AiWorkspaceReview({ws, group = 'production', role = '责任岗'}
       {busy && <span className="mes-chat-typing ai-review-typing" aria-hidden="true"><i/><i/><i/></span>}
       <small className="ai-review-run-note">按当前提示词取数，结果须责任岗采纳后才写入业务记录</small>
     </div>
-    <AiReviewTaskCard title={script.title} role={role} source={script.source} suggestion={result || script.suggestion}
+    <AiReviewTaskCard title={script.title} role={role} source={script.source} suggestion={result || script.suggestion} handoffGroup={chatGroupName[group]||''}
       onHandoff={()=>aiReviewHandoff({group, title:script.title, source:script.source, suggestion:result || script.suggestion, role})}/>
   </>;
 }

@@ -54,7 +54,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   })()`);
   check('协同对话自动打开并切到生产群', chat.open && chat.group && chat.group.includes('生产'), String(chat.group));
   check('群里生成 AI 核对任务（结构化）', chat.hasReview && chat.cols.join(',') === '单据原文,处理状态', JSON.stringify({t: chat.title, c: chat.cols}));
-  check('页面选择状态回显', chat.choice && chat.choice.includes('协同对话'), String(chat.choice));
+  check('页面选择状态回显（写明交办到哪个群）', /(协作群|协同对话)/.test(chat.choice||''), String(chat.choice));
 
   // 14 个新挂载工作区抽查两个
   for (const [route, marker] of [['period-close', '期间结账页'], ['master-imports', '主数据导入页']]) {

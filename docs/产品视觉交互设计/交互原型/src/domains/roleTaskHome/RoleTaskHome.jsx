@@ -17,6 +17,7 @@ import Hint from '../../shared/ContextHint';
 import { roleProfiles } from './roleProfiles';
 import './roleTaskHome.css';
 import {AiRoleReview} from '../../shared/AiReviewLink.jsx';
+import {groupOfRole} from '../../shared/roleChatGroup.js';
 import {groupRoles} from '../../shared/roleGroups.js';
 import {readLogin, staffLabel} from '../../shared/loginSession.js';
 const entryFor=p=>businessEntries[p.href.replace(/^#/, '')];
@@ -62,7 +63,7 @@ export default function RoleTaskHome(){
  <div className="role-home-id-main"><small>{role.name} · {role.id}</small><strong>{profile.tagline}</strong>{profile.entryNote&&<p>{profile.entryNote}</p>}</div>
  <div className="role-home-id-metrics">{profile.metrics.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
 </section>
-<AiRoleReview key={role.id} roleId={role.id} role={role.name} group={"production"}/>
+<AiRoleReview key={role.id} roleId={role.id} role={role.name} group={groupOfRole(role.id)}/>
  {['ROLE-01','ROLE-02','ROLE-03'].includes(role.id)&&<section className="surface"><h2>需求与报价路线</h2><p>进入各自工作区核对需求与报价。</p><a className="button primary" href="#sales-task-route">打开需求与报价路线</a> <a className="button" href="#order-journey">查看订单跟进</a> <a className="button" href="#sales-risk-overview">查看履约风险与交接</a></section>}
  {['ROLE-13','ROLE-14'].includes(role.id)&&<section className="surface"><h2>采购办理路线</h2><p>查看采购需求、采购单与收货环节。</p><a className="button primary" href="#purchase-task-route">打开采购办理路线</a> <a className="button" href="#purchase-journey">查看采购到货跟进</a> <a className="button" href="#subcontract-journey">查看委外加工跟进</a></section>}
  {['ROLE-17','ROLE-18','ROLE-19'].includes(role.id)&&<section className="surface"><h2>结算与收付款路线</h2><p>查看结算、发票、收付款及核销环节。</p><a className="button primary" href="#finance-task-route">打开财务办理路线</a> <a className="button" href="#settlement-journey">查看结算收款跟进</a> <a className="button" href="#expense-preview">查看费用申请</a> <a className="button" href="#receivable-preview">查看收款跟进</a> <a className="button" href="#cost-comparison">查看成本方案对比</a></section>}
