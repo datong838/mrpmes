@@ -46,7 +46,7 @@ function ChainTrack({ nodes, currentAnchor, flagText, isLink }) {
           </span>
           <span className="bcn-chain-title">{node.title}</span>
         </Tag>
-        {index < nodes.length - 1 && <span className="bcn-chain-sep" aria-hidden="true">›</span>}
+        {index < nodes.length - 1 && <span className="bcn-chain-sep" aria-hidden="true">→</span>}
       </React.Fragment>;
     })}
   </div>;
