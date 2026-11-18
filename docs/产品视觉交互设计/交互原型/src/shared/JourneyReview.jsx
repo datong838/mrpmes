@@ -63,7 +63,7 @@ export default function JourneyReview({chain, stuck, next, role = '责任岗', s
 
   return <details className="jr-block" aria-label={`${chain}的 AI 核对`}>
     <summary>AI 核对 · 这条链卡在哪（{stuck.name} · {stuck.state}）{ledger.length ? <em className="jr-badge">台账 {ledger.length} 条</em> : null}</summary>
-    <p className="jr-intro">核对建议由 AI 生成，采纳与办理由责任岗决定。核对不替代下一环的判定。</p>
+    <p className="jr-intro">核对建议由 AI 生成，采纳与办理由责任岗决定。核对不替代下一环的判定。本页只核流程条上这一张单，你名下的其他待办在「我的工作」里各自核对。</p>
     <label className="jr-prompt">核对指令
       <textarea value={prompt} rows={3} onChange={event => { setPrompt(event.target.value); setDirty(true); }} aria-label="核对指令，可修改"/>
     </label>
