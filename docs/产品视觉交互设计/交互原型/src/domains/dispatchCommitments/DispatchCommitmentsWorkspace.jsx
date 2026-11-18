@@ -129,6 +129,6 @@ export default function DispatchCommitmentsWorkspace(){
             </details>}
           </li>;
         })}</ul>}
-      {plans.filter(plan=>plan.status==='dispatched').length>0&&<p className="dispatch-plan-more">已派工的方案 {plans.filter(plan=>plan.status==='dispatched').length} 条只保留事件记录，不再重复派工</p>}
+      {plans.filter(plan=>plan.status==='dispatched').length>0&&<p className="dispatch-plan-more">已派工的方案 {plans.filter(plan=>plan.status==='dispatched').length} 条已派工，不再重复生成派工任务</p>}
     </section>}<ProductionReleasedHandoff productionSource={productionSource} releaseLedger={releaseLedger} order={order}/><DispatchHandoffExample/></>:<IndependentDispatchCommitmentsWorkspace/>}</>;
 }
