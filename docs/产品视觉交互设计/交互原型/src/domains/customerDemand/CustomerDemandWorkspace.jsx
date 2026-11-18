@@ -104,6 +104,18 @@ function Fact({ label, children }) {
   return <div className="cdemand-fact"><small>{label}</small><strong>{children}</strong></div>;
 }
 const statusLabels = { valid: "可用行", invalid: "字段未齐", duplicate_identical: "相同来源、内容相同", duplicate_conflict: "相同来源、内容冲突" };
+// 本步办完交出去：按刚办的动作说清「交给谁、带什么、边界在哪」。
+// 只记录「这一单已交给谁」，不替对方受理——受理与后续办理在接手方工作区各自留痕。
+const handoffByCommand = {
+  'demand.createDraft': {to: '林岚 · 需求授权办理', what: ['草稿版本与内容摘要', '完整报告和它引用的资料', '独立批准（编制人不能当批准人）'], edge: '草稿还不是正式需求；没有报告和独立批准不能授权。'},
+  'demand.reviseDraft': {to: '林岚 · 需求授权办理', what: ['最新草稿版本与改动内容', '新版本对应的报告与独立批准'], edge: '旧批准不适用于新修订；换版本要重新批准。'},
+  'demand.importPreview': {to: '陈宁 · 销售编制/转单', what: ['预览批号', '逐行状态（有效、无效、两种重复）', '未读页和读取位置'], edge: '预览只证明文件读得进来，不产生正式需求。'},
+  'demand.authorizeDraft': {to: '陈宁 · 销售编制/转单', what: ['正式需求号和版本', '原草稿与逐行对应关系', '原报告和独立批准'], edge: '授权不是订单承诺；转单还要核能转多少和当前授权是否有效。'},
+  'demand.convertToOrder': {to: '订单岗 · 销售订单与批次', what: ['订单号和订单行', '本次转入数量与交期', '转单后还剩多少'], edge: '只生成订单和订单行；订单确认、工程、信用、批次承诺分别另办。'},
+  'master.partner.createDraft': {to: '赵琛 · 主数据发布办理', what: ['草稿版本和八类业务字段', '原报告和它引用的资料', '独立批准'], edge: '草稿改不了正式主档；发布要独立批准。'},
+  'master.partner.reviseDraft': {to: '赵琛 · 主数据发布办理', what: ['修订草稿和改动字段', '原主档版本与生效时点'], edge: '改的是未来生效的主档；历史交易仍按原条款。'},
+  'master.partner.publishDraft': {to: '信用、工程、采购等专项责任岗', what: ['主档版本和发布修订', '生效时刻', '原审批与发布回执'], edge: '发布不授信用、客户授权或供应资格。'},
+};
 // 对照依据的人工处置：不是换个显示，而是真的两件事——
 //   仅作参考 = 明确「这条对照不作本次办理依据、不进入核对队列」，留档，可撤销；
 //   交责任岗核对 = 真派一条核对任务到销售协作群（mes-chat-task），状态写明落点，已派出不撤销。
@@ -320,6 +332,14 @@ export default function CustomerDemandWorkspace() {
               src: `客户 ${f.customer || '还没定'} · ${f.quantity || '—'} 支 · 来源 ${f.sourceKey || '没填'}`,
               cand: '先核客户用途与来源版本；拿不准的保留待核，不推算'
             };
+  // 交接留档：按「任务 + 第几次办理」建键，办一次记一次，刷新还在；换任务各自独立。
+  const lastCommand = c.history.at(-1)?.command || '';
+  const stepHandoff = handoffByCommand[lastCommand] || null;
+  const stepHandoffKey = 'cdemand:handoff:' + c.id + ':' + c.history.length;
+  const [stepHandoffDone, setStepHandoffDone] = useState(() => readChoice(stepHandoffKey));
+  useEffect(() => {
+    setStepHandoffDone(readChoice(stepHandoffKey));
+  }, [stepHandoffKey]);
   if (netOpen) return <div><button className="cdraft-entry-button" onClick={() => setNetOpen(false)}>返回原客户需求与转单工作区</button><DemandNetLedgerWorkspace /></div>;
   if (authorizationOpen) return <div><button className="cdraft-entry-button" onClick={() => setAuthorizationOpen(false)}>返回原客户需求与转单工作区</button><button className="cdraft-entry-button" onClick={() => { setAuthorizationOpen(false); setNetOpen(true); }}>查看独立完整剩余数量示例数据</button><DemandAuthorizationWorkspace onOpenDraft={() => { setAuthorizationOpen(false); setFullOpen(true); }} /></div>;
   if (partnerOpen) return <div><button className="cdraft-entry-button" onClick={() => setPartnerOpen(false)}>返回原客户需求与转单工作区</button><PartnerDraftWorkspace /></div>;
@@ -377,7 +397,7 @@ export default function CustomerDemandWorkspace() {
     dispatch({ type: selectedAction });
     setPanel("result");
   }}>{actions[selectedAction].label}</button></Hint></div></>}
- {panel === "result" && <><h3>{c.error ? "本步未产生业务效果" : "本步结果已保留"}</h3><p className={c.error ? "cdemand-block" : "cdemand-ready"}>{c.error || c.notice}</p>{!c.error && c.history.at(-1) && <>{c.history.at(-1).command === "demand.convertToOrder" && <><h4>本次转单与后继</h4><dl className="cdemand-source"><dt>本次转入数量</dt><dd>{c.history.at(-1).input?.conversionQuantity?.value ?? "待核"} {c.history.at(-1).input?.conversionQuantity?.uomId === "DEMO-UOM-PIECE" ? "支" : "单位待核"}</dd><dt>接收订单</dt><dd>{c.history.at(-1).result?.orderId ?? "待核"}</dd><dt>接收订单行</dt><dd>{c.history.at(-1).result?.orderLineId ?? "待核"}</dd><dt>本次后需求净剩余</dt><dd>{c.history.at(-1).result?.remainingDemandQuantity?.value ?? "待核"} {c.history.at(-1).result?.remainingDemandQuantity?.uomId === "DEMO-UOM-PIECE" ? "支" : "单位待核"}</dd></dl><p>订单岗继续核原订单与商业承诺；本次转单不代表订单已确认。</p></>}<details><summary>查看原办理类型与完整结果</summary><p>{c.history.at(-1).command}</p><pre>{JSON.stringify(c.history.at(-1).result, null, 2)}</pre></details></>}<p>缺源/旧批准/不相容时不消费量、不造正式ID。结果未知另沿原key恢复。</p><button className="button secondary" onClick={() => {
+ {panel === "result" && <><h3>{c.error ? "本步未产生业务效果" : "本步结果已保留"}</h3><p className={c.error ? "cdemand-block" : "cdemand-ready"}>{c.error || c.notice}</p>{!c.error && c.history.at(-1) && <>{c.history.at(-1).command === "demand.convertToOrder" && <><h4>本次转单与后继</h4><dl className="cdemand-source"><dt>本次转入数量</dt><dd>{c.history.at(-1).input?.conversionQuantity?.value ?? "待核"} {c.history.at(-1).input?.conversionQuantity?.uomId === "DEMO-UOM-PIECE" ? "支" : "单位待核"}</dd><dt>接收订单</dt><dd>{c.history.at(-1).result?.orderId ?? "待核"}</dd><dt>接收订单行</dt><dd>{c.history.at(-1).result?.orderLineId ?? "待核"}</dd><dt>本次后需求净剩余</dt><dd>{c.history.at(-1).result?.remainingDemandQuantity?.value ?? "待核"} {c.history.at(-1).result?.remainingDemandQuantity?.uomId === "DEMO-UOM-PIECE" ? "支" : "单位待核"}</dd></dl><p>订单岗继续核原订单与商业承诺；本次转单不代表订单已确认。</p></>}<details><summary>查看原办理类型与完整结果</summary><p>{c.history.at(-1).command}</p><pre>{JSON.stringify(c.history.at(-1).result, null, 2)}</pre></details></>}{!c.error && stepHandoff && <section className="cdemand-handoff" aria-label="本步交接"><h4>本步办完，带什么交给谁</h4><dl><div><dt>交给</dt><dd>{stepHandoff.to}</dd></div><div><dt>要带</dt><dd><ul>{stepHandoff.what.map((x) => <li key={x}>{x}</li>)}</ul></dd></div><div><dt>边界</dt><dd>{stepHandoff.edge}</dd></div></dl>{stepHandoffDone ? <p className="cdemand-handoff-state" role="status">已交接 · {stepHandoffDone.by} · {stepHandoffDone.at} → {stepHandoff.to}</p> : <button type="button" className="button" onClick={() => { const record = {by: aiRoleName, at: aiStamp(), to: stepHandoff.to, command: lastCommand}; saveChoice(stepHandoffKey, record); setStepHandoffDone(record); }}>记下已交接给{stepHandoff.to.split(' · ')[0]}</button>}<small>交接只记录「这一单已经交给谁」，不等于对方已受理；受理与后续办理在对方工作区各自留痕。</small></section>}<p>缺源/旧批准/不相容时不消费量、不造正式ID。结果未知另沿原key恢复。</p><button className="button secondary" onClick={() => {
     setTab("history");
     close();
   }}>回到任务查看原结果</button></>}
