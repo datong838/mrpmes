@@ -9,7 +9,8 @@ import { dirname, join } from 'node:path';
 // 用 createRequire 取 node:sqlite：Node 版本不满足时在这里抛错，被 ensure() 兜住并降级，
 // 不会让整个 vite 启动失败（静态托管/老 Node 上仍能演示）。
 const require = createRequire(import.meta.url);
-const KEYS = ['messages', 'handoffs'];
+// 除了群聊，排程草案也存同一张表：原型里「采纳」的结果要能跨刷新看到。
+const KEYS = ['messages', 'handoffs', 'scheduleDrafts'];
 
 function openStore(root) {
   const file = join(root, '.data', 'chat.sqlite');
@@ -43,7 +44,8 @@ export default function chatStorePlugin() {
         const instance = ensure(root);
         if (!instance) return null;
         const rows = instance.db.prepare('SELECT key, value, updated_at FROM chat_state').all();
-        const out = { messages: null, handoffs: null, updatedAt: 0 };
+        const out = { updatedAt: 0 };
+        KEYS.forEach(key => { out[key] = null; });
         rows.forEach(row => {
           if (!KEYS.includes(row.key)) return;
           try {

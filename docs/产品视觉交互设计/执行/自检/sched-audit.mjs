@@ -151,6 +151,9 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   check('S31b 通报打开生产协作群且带草案号', chat.panel && chat.head.includes('生产协作群') && chat.text.includes('排程通报') && chat.text.includes('SC-DRAFT-'), chat.head);
   check('S31c 通报同时定向给班组长并留回执入口', chat.text.includes('已定向给') && chat.text.includes('回执'), '');
   check('S31d 采纳区显示已通报', chat.notified.includes('已通报'), chat.notified.slice(0, 22));
+  const draftInfo = await ev(`(()=>({rows:document.querySelectorAll('.sb-drafts tbody tr').length,ids:[...document.querySelectorAll('.sb-drafts tbody tr td:first-child')].map(x=>x.textContent),note:document.querySelector('.sb-drafts .sb-section-head span')?.textContent||''}))()`);
+  check('S31e 采纳后草案写入列表且编号合规', draftInfo.rows >= 1 && draftInfo.ids.every(id => /^SC-DRAFT-\d{8}-\d{2}$/.test(id)), JSON.stringify(draftInfo.ids));
+  check('S31f 草案标明存于本机 sqlite（不是只存内存）', draftInfo.note.includes('sqlite'), draftInfo.note.slice(0, 34));
   await ev(`(()=>{const b=[...document.querySelectorAll('.mes-chat-head button')].pop();if(b)b.click();return !!b})()`);
   await sleep(400);
 
@@ -165,7 +168,14 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   check('S33 390 甘特改为容器内横向滚动', narrow.canScroll === true, `scrollable=${narrow.canScroll}`);
   check('S34 390 模板卡仍在', narrow.cards === 16, `cards=${narrow.cards}`);
 
-  check('S35 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
+  // ── 8. 整页重载后草案还在（sqlite 真落盘）──
+  await send('Emulation.clearDeviceMetricsOverride');
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#planning`});
+  await sleep(3500);
+  const reloaded = await ev(`(()=>({rows:document.querySelectorAll('.sb-drafts tbody tr').length,note:document.querySelector('.sb-drafts .sb-section-head span')?.textContent||''}))()`);
+  check('S35 刷新后草案仍在（不是只存在内存）', reloaded.rows >= 1 && reloaded.note.includes('sqlite'), `rows=${reloaded.rows} ${reloaded.note.slice(0, 22)}`);
+
+  check('S36 无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
   console.log(`\n--- 排程台 ---\n失败项合计 ${fails}`);
   ws.close(); chrome.kill();
   process.exit(fails ? 1 : 0);

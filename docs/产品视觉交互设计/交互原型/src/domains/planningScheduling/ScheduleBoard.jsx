@@ -1,5 +1,6 @@
-import React,{useState,useRef} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {scheduleLines,scheduleScenarios,scheduleCrews,crewLoad,crewState,SHIFT,stateLabel,blockGeometry} from './scheduleScenarios';
+import {loadScheduleDrafts,saveScheduleDrafts,makeDraftId} from '../../shared/scheduleStore.js';
 import './scheduleBoard.css';
 
 // 排程台：先看今天的实际安排（总览 / 按车间两种看法），
@@ -7,6 +8,13 @@ import './scheduleBoard.css';
 // 边界：采纳只写「排程草案」，不下派工、不动正式工单——派工仍在 #dispatch-commitments 办理。
 
 const views=[['day','今日总览'],['line','按车间看'],['crew','按班组师傅']];
+// 草案时间按本机时区显示：ISO 字符串直接 slice 会得到 UTC（差 8 小时，显示成 00:00）。
+const formatAt=iso=>{
+  const date=new Date(iso||Date.now());
+  if(Number.isNaN(date.getTime()))return '—';
+  const pad=value=>String(value).padStart(2,'0');
+  return `${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 const groups=['正常','预先','实时','异常'];
 const hours=[8,10,12,14,16,18,20,22,24];
 
@@ -42,6 +50,18 @@ export default function ScheduleBoard(){
   const [adoption,setAdoption]=useState(null);
   const [draftId,setDraftId]=useState('');
   const [notified,setNotified]=useState(false);
+  const [drafts,setDrafts]=useState([]);
+  const [draftsSource,setDraftsSource]=useState('');
+  // 挂载时把上次的草案读回来：sqlite 有就用 sqlite，没有就用本地存的。
+  useEffect(()=>{
+    let alive=true;
+    loadScheduleDrafts().then(data=>{
+      if(!alive)return;
+      setDrafts(data.list||[]);
+      setDraftsSource(data.source||'');
+    }).catch(()=>{});
+    return ()=>{alive=false};
+  },[]);
   const inputRef=useRef(null);
   const current=scheduleLines.find(item=>item.id===lineId)||scheduleLines[0];
   const template=scheduleScenarios.find(item=>item.id===templateId)||null;
@@ -69,9 +89,21 @@ export default function ScheduleBoard(){
       setPhase('done');
     },2200);
   };
+  // 采纳即落盘：草案写进 sqlite（拿不到接口就写浏览器本地），刷新后还能在下面列表里看到。
   const adopt=()=>{
     const stamp=new Date();
-    const id=`SC-DRAFT-${stamp.getFullYear()}${String(stamp.getMonth()+1).padStart(2,'0')}${String(stamp.getDate()).padStart(2,'0')}-01`;
+    const id=makeDraftId(drafts);
+    const record={
+      id, at:stamp.toISOString(),
+      templateId:template?template.id:'',
+      title:template?template.title:'排程方案',
+      headline:result?result.headline:'',
+      owner:result?result.owner:'',
+      status:'draft'
+    };
+    const next=[...drafts,record];
+    setDrafts(next);
+    saveScheduleDrafts(next);
     setDraftId(id);
     setAdoption({state:'adopted',time:'刚刚',by:'张工(计划)'});
   };
@@ -297,6 +329,25 @@ export default function ScheduleBoard(){
           <button type="button" onClick={undo}>重新考虑</button>
         </div>}
       </div>}
+
+      {drafts.length>0&&<section className="sb-drafts" aria-label="本机排程草案">
+        <div className="sb-section-head">
+          <h3>本机排程草案</h3>
+          <span>共 {drafts.length} 条 · {draftsSource==='sqlite'?'存于本机 sqlite，刷新不丢':'存于浏览器本地'} · 只到草案，没下派工</span>
+        </div>
+        <div className="sb-table-scroll">
+          <table>
+            <thead><tr><th>草案号</th><th>场景</th><th>结论</th><th>责任岗</th><th>采纳时间</th></tr></thead>
+            <tbody>{[...drafts].reverse().slice(0,6).map(item=><tr key={item.id}>
+              <td>{item.id}</td>
+              <td>{item.title}</td>
+              <td>{item.headline}</td>
+              <td>{item.owner}</td>
+              <td>{formatAt(item.at)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </section>}
     </section>
   </section>;
 }
