@@ -50,12 +50,14 @@ const baseGroups = {
   equipment:{name:'设备能源协作群',roles:['ROLE-21','ROLE-22'],context:'设备状态、维修与能源计量资料',initial:[{id:9,sender:'谢刚(设备)',text:'设备维修后请核对复验与现场状态。',kind:'person'}]},
   people:{name:'人事薪资协作群',roles:['ROLE-20','ROLE-08'],context:'人员任职、考勤与薪资资料',initial:[{id:10,sender:'韩梅(人事)',text:'岗位变更资料请相关人员核对。',kind:'person'}]},
   document:{name:'文件协作群',roles:['ROLE-23','ROLE-24','ROLE-04'],context:'受控文件、岗位知识与输出资料',initial:[{id:11,sender:'高翔(文控)',text:'作业文件请核对版本及适用岗位。',kind:'person'}]},
-  management:{name:'经营协作群',roles:['ROLE-25','ROLE-06','ROLE-19'],context:'经营指标、风险与改进资料',initial:[{id:12,sender:'徐海(厂长)',text:'交付指标与改善措施请分别核对。',kind:'person'}]},
+  management:{name:'经营协作群',roles:['ROLE-25','ROLE-06','ROLE-19'],context:'经营指标、风险与改进资料',initial:[{id:12,sender:'刘大海(厂长)',text:'交付指标与改善措施请分别核对。',kind:'person'}]},
 };
 const groups = Object.fromEntries(Object.entries(baseGroups).map(([id, item]) => {
   const people = rosterOf(item.roles);
   return [id, {...item, people, members: ['我', ...people, 'MES 助理'].join('、'), count: people.length + 2}];
 }));
+// 旧存档里可能还有改名前的厂长显示名；读取时只改显示名，不动正文、回执或时间。
+const renameLegacySender = sender => sender === '徐海(厂长)' ? '刘大海(厂长)' : sender;
 
 const secondBatchPlannedTons = 8;
 // 第二批次所属订单：草稿、单号守卫、任务卡回写都从这里取，避免三处各写一个单号。
@@ -201,7 +203,7 @@ export default function MesAssistantChat({route=''}) {
         setMessages(previous=>{
           const next={...previous};
           Object.entries(data.messages).forEach(([groupId,list])=>{
-            if(groups[groupId]&&Array.isArray(list)&&list.length)next[groupId]=list;
+            if(groups[groupId]&&Array.isArray(list)&&list.length)next[groupId]=list.map(item=>({...item,sender:renameLegacySender(item?.sender)}));
           });
           return next;
         });

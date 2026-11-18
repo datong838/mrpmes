@@ -32,7 +32,7 @@ export const staff = [
   {name: '罗琳', role: 'ROLE-22', roleName: '能源管理员', short: '能源'},
   {name: '高翔', role: 'ROLE-23', roleName: '文控员/审阅人', short: '文控'},
   {name: '唐宇', role: 'ROLE-24', roleName: '系统管理员', short: '系统'},
-  {name: '徐海', role: 'ROLE-25', roleName: '厂长/经营管理', short: '厂长'}
+  {name: '刘大海', role: 'ROLE-25', roleName: '厂长/经营管理', short: '厂长'}
 ];
 
 export const people = staff.map(item => item.name);
