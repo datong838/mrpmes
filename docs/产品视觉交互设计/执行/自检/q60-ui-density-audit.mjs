@@ -40,7 +40,7 @@ await send('Page.reload', {ignoreCache: true});
 await sleep(1500);
 const head = await ev(`({brand:document.querySelector('.brand strong')?.textContent||'',top:document.querySelector('.account-text strong')?.textContent||'',body:(document.querySelector('main')?.innerText||''),tag:document.querySelector('.bcn-locator-card .bcn-group-tag')&&getComputedStyle(document.querySelector('.bcn-locator-card .bcn-group-tag')).fontSize,title:document.querySelector('.bcn-chain-title')&&getComputedStyle(document.querySelector('.bcn-chain-title')).fontSize,foot:document.querySelector('.bcn-locator-foot')&&getComputedStyle(document.querySelector('.bcn-locator-foot')).fontSize})`);
 check('B1 左上角品牌为旭德智造MES', head.brand === '旭德智造MES', head.brand);
-check('B2 顶栏与工作台正文均为刘大海', head.top === '刘大海' && head.body.includes('刘大海(厂长)'), `${head.top} / ${head.body.includes('刘大海(厂长)')}`);
+check('B2 顶栏为刘大海且正文不再重复姓名短文案', head.top === '刘大海' && !head.body.includes('刘大海(厂长) · 一号工厂'), `${head.top} / short=${head.body.includes('刘大海(厂长) · 一号工厂')}`);
 check('B3 旧厂长姓名不再出现在页面', !head.body.includes('徐海'));
 check('B4 业务链定位字号与正文协调', parseFloat(head.tag) >= 12 && parseFloat(head.title) >= 12 && parseFloat(head.foot) >= 11, `${head.tag}/${head.title}/${head.foot}`);
 

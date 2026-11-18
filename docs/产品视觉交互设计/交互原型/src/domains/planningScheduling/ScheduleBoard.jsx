@@ -31,6 +31,8 @@ export default function ScheduleBoard(){
   const [lineId,setLine]=useWorkspaceState('sb-line','EX-01');
   const [crewId,setCrew]=useWorkspaceState('sb-crew','day-a');
   const [templateId,setTemplateId]=useDurableState('sb-template','');
+  // 场景分类只管「展开哪一组卡片」，是界面筛选态，跟着会话走，不进持久化账本。
+  const [scenarioGroup,setScenarioGroup]=useWorkspaceState('sb-scenario-group','正常');
   const [prompt,setPrompt]=useDurableState('sb-prompt','');
   const [result,setResult]=useDurableState('sb-result',null);
   // 进度不单独落盘：「有没有结果」就是完成态，刷新后不会卡在「正在排…」也不会丢结果卡
@@ -59,6 +61,7 @@ export default function ScheduleBoard(){
 
   const pickTemplate=item=>{
     setTemplateId(item.id);
+    setScenarioGroup(item.group);
     setPrompt(item.prompt);
     setPhase('idle');
     setResult(null);
@@ -225,13 +228,23 @@ export default function ScheduleBoard(){
     <section className="sb-scenarios" aria-label="排程场景模板">
       <div className="sb-section-head">
         <h3>选一个场景，AI 帮你排</h3>
-        <span>共 {scheduleScenarios.length} 张 · 点一张就把提示词填到下面，方括号处你自己补</span>
+        <span>共 {scheduleScenarios.length} 张 · 按分类选一张，提示词填到下面，方括号处你自己补</span>
+      </div>
+      <div className="sb-scenario-picker">
+        <label className="sb-scenario-select">按分类 / 场景选
+          <select aria-label="排程场景" value={templateId} onChange={event=>{const item=scheduleScenarios.find(x=>x.id===event.target.value);if(item)pickTemplate(item);}}>
+            <option value="">展开一类，或选一张直接填入提示词</option>
+            {groups.map(group=>{const list=scheduleScenarios.filter(item=>item.group===group);return <optgroup key={group} label={`${group} · ${list.length} 张`}>{list.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</optgroup>;})}
+          </select>
+        </label>
+        <div className="sb-group-tabs" role="tablist" aria-label="场景分类">
+          {groups.map(group=><button type="button" role="tab" aria-selected={scenarioGroup===group} key={group} className={'sb-group-tab is-'+group+(scenarioGroup===group?' is-on':'')} onClick={()=>setScenarioGroup(group)}>{group} · {scheduleScenarios.filter(item=>item.group===group).length} 张</button>)}
+        </div>
       </div>
       {groups.map(group=>{
         const list=scheduleScenarios.filter(item=>item.group===group);
         if(!list.length)return null;
-        return <div className="sb-group" key={group}>
-          <span className={`sb-group-name is-${group}`}>{group} · {list.length} 张</span>
+        return <div className={'sb-group'+(scenarioGroup===group?'':' is-collapsed')} key={group}>
           <div className="sb-cards">{list.map(item=><button type="button" key={item.id} className={`sb-card${templateId===item.id?' is-on':''}`} aria-pressed={templateId===item.id} onClick={()=>pickTemplate(item)}>
             <strong>{item.title}</strong>
             <small>{item.when}</small>

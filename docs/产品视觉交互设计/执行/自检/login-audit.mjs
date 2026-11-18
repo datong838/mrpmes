@@ -87,11 +87,11 @@ const check=(n,ok,d='')=>{total.push(n);if(!ok){fails++;console.log('FAIL',n,d)}
     const box=[...document.querySelectorAll('section')].find(s=>s.textContent.includes('生产任务与现场报工'));
     const btns=box?[...box.querySelectorAll('a.button')].map(a=>a.textContent.trim()):[];
     const sel=document.querySelector('select[aria-label="岗位视图"]');
-    return {btns, groups:sel?[...sel.querySelectorAll('optgroup')].length:0, person:document.querySelector('.role-home-demo-context')?.textContent||''};
+    return {btns, groups:sel?[...sel.querySelectorAll('optgroup')].length:0, topName:document.querySelector('.account-button strong')?.textContent||'', topSite:document.querySelector('.site-label')?.textContent||'', hasShort:!!document.querySelector('.role-home-demo-context')};
   })()`);
   check('生产任务按钮按执行顺序（齐套最前）', home.btns[0]==='查看齐套与排程', JSON.stringify(home.btns));
   check('我的工作岗位下拉也有分组', home.groups>=10, String(home.groups));
-  check('工作台显示登录人员与工厂', home.person.includes('张工')&&home.person.includes('一号工厂'), home.person);
+  check('登录人员与工厂只在顶栏显示一次', home.topName.includes('张工')&&home.topSite.includes('厂')&&!home.hasShort, `${home.topName}/${home.topSite}/short=${home.hasShort}`);
 
   const homeCard=await ev(`(()=>({special:!!document.querySelector('.bcn-special-card'), locator:!!document.querySelector('.bcn-locator-card'), back:[...document.querySelectorAll('a,button')].filter(x=>x.textContent.trim()==='返回我的工作').length}))()`);
   check('我的工作页不再出现专项卡与返回按钮', !homeCard.special && homeCard.locator && homeCard.back===0, JSON.stringify(homeCard));
