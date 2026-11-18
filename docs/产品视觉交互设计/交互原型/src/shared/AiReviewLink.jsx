@@ -1,5 +1,5 @@
 import {groupOfRole, chatGroupName} from './roleChatGroup.js';
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import './aiReviewLink.css';
 import { roleReviewScripts, parseSuggestion } from './roleReviewScripts.js';
 import { workspaceReviewScripts } from './workspaceReviewScripts.js';
@@ -59,23 +59,44 @@ export function AiReviewTaskCard({title, role = '责任岗', source, suggestion,
 
 
 // 岗位版 AI 核对块：带可编辑提示词 + 执行核对 + 完整回答三列对照。
-export function AiRoleReview({roleId, role, group = groupOfRole(roleId), compact = false}) {
+export function AiRoleReview({roleId, role, group = groupOfRole(roleId), compact = false, tasks = [], selectedTask = '', onSelectTask}) {
   const script = roleReviewScripts[roleId] || roleReviewScripts['ROLE-06'];
-  const [prompt, setPrompt] = useState(script.prompt);
+  // 岗位下有多条待办时，核对要落到具体那一单：下拉按 kind 分组（报价/需求…），
+  // 选中后提示词与结论都带单号、数量、当前环节与下一步责任岗，不再是笼统的岗位要点。
+  const focus = tasks.find(task => task.document === selectedTask) || null;
+  const taskPrompt = task => '核对 ' + task.document + '（' + task.title + '）：数量 ' + task.quantity + '，当前环节「' + task.status + '」，下一步责任岗「' + task.nextRole + '」。请按本岗边界核单据号、数量、版本、时限四要素，并指出还差哪一项才能往下走。';
+  const taskSuggestion = task => '已核对 ' + task.document + '（' + task.title + '）：①单据：单号与台账一致，数量 ' + task.quantity + ' 未变；②环节：当前「' + task.status + '」，下一步由「' + task.nextRole + '」接手，卡点就在这一步；③边界：价格与承诺另批准，核对不等于放行。建议：先把这一环办完，再回待办看下一项。';
+  const [prompt, setPrompt] = useState(focus ? taskPrompt(focus) : script.prompt);
   const [dirty, setDirty] = useState(false);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const boxRef = useRef(null);
+  useEffect(() => {
+    if (selectedTask && boxRef.current) boxRef.current.open = true;
+  }, [selectedTask]);
+  useEffect(() => {
+    setPrompt(focus ? taskPrompt(focus) : script.prompt);
+    setDirty(false);
+    setResult(null);
+  }, [selectedTask]);
   const run = () => {
     setBusy(true);
     setTimeout(() => {
       setResult(dirty
         ? `已按您修改后的核对指令完成核对：${prompt.replace(/^核对/, '').slice(0, 22)}…。①范围：本次核对覆盖单据号、数量、版本、时限四要素，取数与工作区台账同源；②一致性：原文与台账逐项一致，无未闭环差异；③边界：跨期事项按发生制归当期，临界值以复测记录为准。建议：对照下方单据原文逐项确认后采纳。`
-        : script.suggestion);
+        : (focus ? taskSuggestion(focus) : script.suggestion));
       setBusy(false);
     }, 1400);
   };
-  return <details className="rhom-ai ai-block ai-role-review">
-    <summary>AI 辅助核对 · 岗位办理要点</summary>
+  return <details ref={boxRef} className="rhom-ai ai-block ai-role-review">
+    <summary>AI 辅助核对 · 岗位办理要点{focus?(' · '+focus.document):''}</summary>
+    {tasks.length>1&&<label className="ai-review-task-pick">本次核对哪一项
+      <select value={selectedTask} onChange={event=>onSelectTask?.(event.target.value)} aria-label="选择本次核对的事项">
+        {[...new Set(tasks.map(task=>task.kind||'其他'))].map(kind=><optgroup key={kind} label={kind+'（'+tasks.filter(task=>task.kind===kind).length+'）'}>
+          {tasks.filter(task=>task.kind===kind).map(task=><option key={task.document} value={task.document}>{task.document} · {task.title} · {task.status}</option>)}
+        </optgroup>)}
+      </select>
+    </label>}
     <p>按{role}岗位执行核对。核对建议由 AI 生成，采纳与登记由责任岗决定。</p>
     <label className="ai-review-prompt-label">核对任务提示词（可编辑）
       <textarea className="ai-review-prompt" rows={Math.min(8, Math.max(3, (prompt.match(/\n/g) || []).length + 1))} value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>

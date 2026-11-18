@@ -8,175 +8,303 @@ export const roleProfiles = {
     tone: 'sales',
     badge: '销',
     tagline: '客户需求 → 可审报价',
-    metrics: [['本岗待报价', '2 项'], ['等客户回签', '1 项'], ['当前待办', '3 项']],
+    // 口径定义：值由 role.tasks 实时算，不再手写数字。
+    // 一条待办在每个维度里只能落一个桶（kind 互斥、stage 互斥），
+    // 所以「按对象 2 项」与「按环节 1 项」可以并存——同一张 017 在两个维度里各算一次，
+    // 但不会在同一个维度里被数两遍。note 写在数字下面，客户一眼能看到怎么算的。
+    metricDefs: [
+      {label: '本岗待报价', dimension: 'kind', match: '报价', note: '按业务对象：两张报价单'},
+      {label: '等客户回签', dimension: 'stage', match: '等回签', note: '按当前环节：卡在客户那边'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '价格/承诺另批准，不把预测当订单。',
   },
   'ROLE-02': {
     tone: 'sales',
     badge: '跟',
     tagline: '分批交付 → 未完协调',
-    metrics: [['待协调交付批次', '3 批'], ['变更影响待答复', '1 项'], ['待仓库拣配', '1 项']],
+    // ROLE-02口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '待计划确认', dimension: 'stage', match: '待计划确认', note: '按当前环节：卡在计划'},
+      {label: '待仓库拣配', dimension: 'stage', match: '待仓库拣配', note: '按当前环节：卡在仓库'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '不改已出库事实或在产工程版。',
   },
   'ROLE-03': {
     tone: 'sales',
     badge: '审',
     tagline: '审查商业承诺或变更',
-    metrics: [['待审价放行', '1 项'], ['折让待批准', '1 项'], ['承诺待审批', '1 项']],
+    // ROLE-03口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待审报价', dimension: 'kind', match: '报价', note: '按业务对象：两张报价单'},
+      {label: '待批准', dimension: 'stage', match: '待批准', note: '按当前环节：卡在批准'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '商业批准不代信用放行或客户工程确认。',
   },
   'ROLE-04': {
     tone: 'eng',
     badge: '工',
     tagline: '规格BOM → 可评审',
-    metrics: [['规格草稿待评审', '2 项'], ['路线BOM待审', '14 项用料'], ['工作区入口', '4 个']],
+    // ROLE-04口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待办规格', dimension: 'kind', match: '产品规格', note: '按业务对象：两份规格'},
+      {label: '待客户确认', dimension: 'stage', match: '待客户确认', note: '按当前环节：卡在客户'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '保存草稿不等发布；在制不自动换版。',
   },
   'ROLE-05': {
     tone: 'eng',
     badge: '艺',
     tagline: '评审发布受控工程依据',
-    metrics: [['BOM待发布确认', '1 整包'], ['订单待定适用范围', '3 张'], ['工序待确认影响', '2 个']],
+    // ROLE-05口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待办工艺', dimension: 'kind', match: '工艺参数', note: '按业务对象：两份参数包'},
+      {label: '待发布', dimension: 'stage', match: '待发布', note: '按当前环节：卡在发布'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '发布范围与订单实例偏离分别说明。',
   },
   'ROLE-06': {
     tone: 'plan',
     badge: '计',
     tagline: '需求 → 可执行任务',
-    metrics: [['齐套缺项', '1 项'], ['台班待发布', '6 个'], ['台班待班组接收', '4 个']],
+    // ROLE-06口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待排产', dimension: 'kind', match: '排产', note: '按业务对象：两份排产'},
+      {label: '待齐套', dimension: 'stage', match: '待齐套', note: '按当前环节：卡在缺料'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '仿真不等正式释放，预约不等现场开工。',
   },
   'ROLE-07': {
     tone: 'prod',
     badge: '产',
     tagline: '处理阻断组织合法接力',
-    metrics: [['缺料阻断待到料', '1 项'], ['余量待重排确认', '1 项'], ['换模超时待交接', '1 项']],
+    // ROLE-07口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待派工', dimension: 'kind', match: '派工', note: '按业务对象：两份派工'},
+      {label: '待交班', dimension: 'stage', match: '待交班', note: '按当前环节：卡在交接'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '不绕质量、期间、真实占用与资格门。',
   },
   'ROLE-08': {
     tone: 'prod',
     badge: '班',
     tagline: '接好本班记录实际执行',
-    metrics: [['派工待接单开工', '120 支'], ['报工回执待核', '96 支'], ['首件待检验确认', '80 支']],
+    // ROLE-08口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待派工', dimension: 'kind', match: '派工', note: '按业务对象：两份派工'},
+      {label: '待核回执', dimension: 'stage', match: '待核回执', note: '按当前环节：卡在回执'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '本人/代录/实际作业员工分别记录。',
   },
   'ROLE-09': {
     tone: 'prod',
     badge: '操',
     tagline: '完成获权任务实际记录',
-    metrics: [['已开工待完工', '120 支'], ['报工待更正确认', '84 支'], ['辅料用量待登记', '96 支']],
+    // ROLE-09口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待报工', dimension: 'kind', match: '报工', note: '按业务对象：两份报工'},
+      {label: '待完工', dimension: 'stage', match: '待完工', note: '按当前环节：卡在完工'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '结束执行不等报工或解除全部占用。',
   },
   'ROLE-10': {
     tone: 'quality',
     badge: '检',
     tagline: '按固定标准记录原值',
-    metrics: [['炉次待录原值', '2 个'], ['首测超差待复测', '5 支'], ['抽检样本待测', '3 支']],
+    // ROLE-10口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待检', dimension: 'kind', match: '检验', note: '按业务对象：两份检验'},
+      {label: '待定复测', dimension: 'stage', match: '待定复测', note: '按当前环节：卡在复测选择'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '原值、判定、处置和放行各保实际效力。',
   },
   'ROLE-11': {
     tone: 'quality',
     badge: '质',
     tagline: '处理隔离品获准用途',
-    metrics: [['隔离待处置', '3.2 吨'], ['让步待批准', '1.2 吨'], ['客诉措施执行中', '1 批']],
+    // ROLE-11口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待判定', dimension: 'kind', match: '检验', note: '按业务对象：两份检验单'},
+      {label: '措施执行中', dimension: 'stage', match: '措施执行中', note: '按当前环节：卡在措施'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '处置数量边界明确，客诉措施不假造完成。',
   },
   'ROLE-12': {
     tone: 'tooling',
     badge: '模',
     tagline: '办好模具交接与核验',
-    metrics: [['交班待本人接收', '1 套'], ['返修完成待试模', '1 套'], ['寿命到限待下机', '1 套']],
+    // ROLE-12口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '待接收', dimension: 'stage', match: '待接收', note: '按当前环节：卡在交班接收'},
+      {label: '待下机', dimension: 'stage', match: '待下机', note: '按当前环节：模具寿命到限'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '两腿分别记录，收模不等 ready。',
   },
   'ROLE-13': {
     tone: 'procurement',
     badge: '采',
     tagline: '获批需求 → 可签草稿',
-    metrics: [['采购单待供方确认', '1 项'], ['询价待比价定标', '2,000 米'], ['委外待确认收料', '4.5 吨']],
+    // ROLE-13口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '待供应商确认', dimension: 'stage', match: '待供应商确认', note: '按当前环节：卡在供应商'},
+      {label: '待定标', dimension: 'stage', match: '待定标', note: '按当前环节：卡在比价'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '部分批准不等同草稿子集签发。',
   },
   'ROLE-14': {
     tone: 'procurement',
     badge: '协',
     tagline: '组织委外回收说明余量',
-    metrics: [['委外已回收', '2.8 吨'], ['交期延误催交中', '6 吨'], ['报价待定标', '3 家']],
+    // ROLE-14口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '待定标', dimension: 'stage', match: '待定标', note: '按当前环节：卡在比价'},
+      {label: '催交中', dimension: 'stage', match: '催交中', note: '按当前环节：供应商未到货'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '责任R与未加工P分开，不重复实收/扣料。',
   },
   'ROLE-15': {
     tone: 'warehouse',
     badge: '仓',
     tagline: '接好实物与待确认责任',
-    metrics: [['暂收待确认', '2 项'], ['盘点差异待复盘', '0.4 吨'], ['破损待核', '20 卷']],
+    // ROLE-15口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待收货', dimension: 'kind', match: '收货', note: '按业务对象：两批到货'},
+      {label: '待复盘', dimension: 'stage', match: '待复盘', note: '按当前环节：账实有差异'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '暂收、确认、价格、质量独立；补绑定不再入库。',
   },
   'ROLE-16': {
     tone: 'warehouse',
     badge: '发',
     tagline: '获准发货 → 真实交付',
-    metrics: [['待拣配放行', '12 吨'], ['签收短少待核', '2 托'], ['待放行出库', '1 项']],
+    // ROLE-16口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待发货', dimension: 'kind', match: '发货', note: '按业务对象：两批发货'},
+      {label: '待放行', dimension: 'stage', match: '待放行', note: '按当前环节：卡在放行'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '通知不扣账，签收不再次出库。',
   },
   'ROLE-17': {
     tone: 'finance',
     badge: '结',
     tagline: '真实来源 → 可追溯结算',
-    metrics: [['结算价税待核', '1 项'], ['发票三单匹配', '1 张'], ['委外费待核对', '4.5 吨']],
+    // ROLE-17口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待结算', dimension: 'kind', match: '结算', note: '按业务对象：两笔结算'},
+      {label: '待核量差', dimension: 'stage', match: '待核量差', note: '按当前环节：卡在到货量'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '折让批准不减债；发票登记不造新债。',
   },
   'ROLE-18': {
     tone: 'finance',
     badge: '现',
     tagline: '登记真实款项有界核销',
-    metrics: [['到账待核销', '¥286,000'], ['付款待放行', '¥152,400'], ['票据3天后到期', '¥120,000']],
+    // ROLE-18口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '待核销', dimension: 'stage', match: '待核销', note: '按当前环节：钱到了待核销'},
+      {label: '待放行', dimension: 'stage', match: '待放行', note: '按当前环节：卡在主管'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '登记不发银行转账；反核销不退款。',
   },
   'ROLE-19': {
     tone: 'finance',
     badge: '本',
     tagline: '核对成本期间受控处理',
-    metrics: [['分摊草稿待核', '3 个中心'], ['期间未结事项', '6 项'], ['加工费待归集', '2 笔']],
+    // ROLE-19口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待核成本', dimension: 'kind', match: '成本', note: '按业务对象：两笔成本'},
+      {label: '待逐项处理', dimension: 'stage', match: '待逐项处理', note: '按当前环节：结账未清'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '重开保历史且限定授权；未来重算不清真实占用。',
   },
   'ROLE-20': {
     tone: 'people',
     badge: '薪',
     tagline: '真实任职工时 → 获权工资',
-    metrics: [['计件工资覆盖', '86 人'], ['工时差异待核', '3 人'], ['待本人确认', '12 人']],
+    // ROLE-20口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待核薪资', dimension: 'kind', match: '薪资', note: '按业务对象：两份薪资'},
+      {label: '待本人确认', dimension: 'stage', match: '待本人确认', note: '按当前环节：卡在员工'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '计薪、批准、实际发放和成功行独立。',
   },
   'ROLE-21': {
     tone: 'equipment',
     badge: '修',
     tagline: '有据维修交独立复验',
-    metrics: [['报障待派工到场', '1 台'], ['完修待独立复验', '1 台'], ['待备件后复检', '1 台']],
+    // ROLE-21口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待修设备', dimension: 'kind', match: '设备故障', note: '按业务对象：两台设备'},
+      {label: '待复验', dimension: 'stage', match: '待复验', note: '按当前环节：卡在复机验收'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '完修不等恢复资格，恢复不启机或清hold。',
   },
   'ROLE-22': {
     tone: 'equipment',
     badge: '能',
     tagline: '真实读数 → 可解释分摊',
-    metrics: [['读数待复核', '2 只表'], ['分摊差异待说明', '4,200 立方米'], ['旧表止码待归档', '1 只表']],
+    // ROLE-22口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待复核', dimension: 'kind', match: '抄表', note: '按业务对象：两处表计'},
+      {label: '待说明', dimension: 'stage', match: '待说明', note: '按当前环节：分摊异常待解释'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '换表不改旧示数；预测不冒实测。',
   },
   'ROLE-23': {
     tone: 'doc',
     badge: '文',
     tagline: '发布受控文件说明范围',
-    metrics: [['待独立审阅', '1 份'], ['Wiki过期待更新', '3 篇'], ['审阅通过待发布', '1 份']],
+    // ROLE-23口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待审文件', dimension: 'kind', match: '文件', note: '按业务对象：两份文件'},
+      {label: '待发布', dimension: 'stage', match: '待发布', note: '按当前环节：卡在发布'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '文件与业务ACL相交；上传不等已发布/已读。',
   },
   'ROLE-24': {
     tone: 'admin',
     badge: '管',
     tagline: '范围 → 受控规则',
-    metrics: [['账号待批准范围', '4 个'], ['终端待同步', '2 台'], ['回退失败待重试', '1 台']],
+    // ROLE-24口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待同步配置', dimension: 'kind', match: '配置', note: '按业务对象：两处终端配置'},
+      {label: '待批准', dimension: 'stage', match: '待批准', note: '按当前环节：卡在范围批准'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '管理员不默认看工资、批准资金或任意改库。',
   },
   'ROLE-25': {
     tone: 'finance',
     badge: '营',
     tagline: '风险 → 来源与责任',
-    metrics: [['口径待对齐', '3 个'], ['措施待效果验证', '2 项'], ['延迟订单已复盘', '5 张']],
+    // ROLE-25口径：值由 role.tasks 实时算，同一维度内互斥；note 写在数字下面说明怎么算。
+    metricDefs: [
+      {label: '本岗待验证改进', dimension: 'kind', match: '改进', note: '按业务对象：两项改进'},
+      {label: '待对口径', dimension: 'stage', match: '待对口径', note: '按当前环节：与财务口径不一致'},
+      {label: '当前待办', dimension: 'total', note: '按待办动作：手上要办的件数'},
+    ],
     entryNote: '可见子集不冒全企指标，不直接编辑事实。',
   },
 };

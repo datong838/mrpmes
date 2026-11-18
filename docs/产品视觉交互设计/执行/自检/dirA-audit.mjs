@@ -22,6 +22,9 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
     if (m.method === 'Runtime.exceptionThrown') errors.push(String(m.params?.exceptionDetails?.exception?.description || '').slice(0, 150)); });
   await send('Page.enable'); await send('Runtime.enable');
 
+  // 群聊消息落在 sqlite 里，上一轮跑完会留下 taskcard；不先清场，S8 会把历史卡当成这次出的卡。
+  try { await fetch('http://127.0.0.1:4178/api/chat/reset', {method: 'POST'}); } catch (error) { console.log('清场失败（接口不可用时跳过）', error.message); }
+
   let fails = 0; const total = [];
   const check = (n, ok, d = '') => { total.push(n); if (!ok) { fails++; console.log(`FAIL ${n} ${d}`); } else console.log(`PASS  ${n}${d ? '  ' + d : ''}`); };
   const input = v => ev(`(()=>{const t=document.getElementById('mes-chat-input');const s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(t,${JSON.stringify(v)});t.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
