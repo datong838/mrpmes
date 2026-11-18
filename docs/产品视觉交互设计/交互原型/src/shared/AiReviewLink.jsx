@@ -3,6 +3,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import './aiReviewLink.css';
 import { roleReviewScripts, parseSuggestion } from './roleReviewScripts.js';
 import { workspaceReviewScripts } from './workspaceReviewScripts.js';
+import { readDecision, saveDecision, clearDecision } from './reviewDecisions.js';
 
 // 结构化渲染：结论一行、要点逐条、建议独立一段，避免整段文字挤成一块。
 export function SuggestionBody({text, dense = false}) {
@@ -27,18 +28,26 @@ export function aiReviewHandoff({group, title, source, suggestion, role}) {
 // 核对任务卡：岗位页与协同对话共用同一实现，含「AI 建议 → 责任岗采纳」的完整闭环。
 // 采纳前状态为「AI 已生成 · 待责任岗采纳」，采纳后写明采纳人、时刻并声明已回写业务记录；
 // 退回则保留原文与建议，标记待补资料后重核。两条路径都可撤销，不把门关死。
-export function AiReviewTaskCard({title, role = '责任岗', source, suggestion, dense = false, className = '', onHandoff, handoffGroup = ''}) {
-  const [decision, setDecision] = useState(null);
+export function AiReviewTaskCard({title, role = '责任岗', source, suggestion, dense = false, className = '', onHandoff, handoffGroup = '', decisionKey = ''}) {
+  // 带 decisionKey 的卡把采纳/退回落在本机（切页、刷新都还在）；不带的是临时卡（如群消息里那条），只在本次消息里有效
+  const [decision, setDecision] = useState(() => (decisionKey ? readDecision(decisionKey) : null));
   const [handed, setHanded] = useState(false);
-  const decide = kind => setDecision({
-    kind,
-    at: new Date().toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false})
-  });
+  const decide = kind => {
+    const record = {
+      kind,
+      role,
+      at: new Date().toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false})
+    };
+    if (decisionKey) saveDecision(decisionKey, record);
+    setDecision(record);
+  };
+  const undoDecision = () => { if (decisionKey) clearDecision(decisionKey); setDecision(null); };
+  const byRole = decision?.role || role;
   const stateText = !decision
     ? 'AI 已生成 · 待责任岗采纳'
     : decision.kind === 'adopt'
-      ? `已采纳 · ${role} · ${decision.at} · 已回写业务记录`
-      : `已退回修改 · ${role} · ${decision.at} · 待补资料后重核`;
+      ? `已采纳 · ${byRole} · ${decision.at} · 已回写业务记录`
+      : `已退回修改 · ${byRole} · ${decision.at} · 待补资料后重核`;
   return <div className={`ai-review-task${className ? ' ' + className : ''}`}>
     <header><strong>AI 核对任务 · {title}</strong><small>{role}核对</small></header>
     <SuggestionBody text={suggestion} dense={dense}/>
@@ -47,7 +56,7 @@ export function AiReviewTaskCard({title, role = '责任岗', source, suggestion,
       <span>处理状态</span><b>{stateText}</b>
     </p>
     {decision
-      ? <button type="button" className="ai-review-undo" onClick={() => setDecision(null)}>撤销本次{decision.kind === 'adopt' ? '采纳' : '退回'}</button>
+      ? <button type="button" className="ai-review-undo" onClick={undoDecision}>撤销本次{decision.kind === 'adopt' ? '采纳' : '退回'}</button>
       : <div className="ai-review-decide">
         <button type="button" className="is-adopt" onClick={() => decide('adopt')}>采纳并回写</button>
         <button type="button" className="is-reject" onClick={() => decide('reject')}>退回修改</button>
@@ -107,7 +116,8 @@ export function AiRoleReview({roleId, role, group = groupOfRole(roleId), compact
     </div>
     {(result || !compact) && <details className="rhom-ai-sample ai-review-result" open={!!result}>
       <summary>{result ? '本次核对结果' : '查看最近一次核对记录'}</summary>
-      <AiReviewTaskCard title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion} handoffGroup={chatGroupName[group]||''}
+      <AiReviewTaskCard key={'role:' + roleId + ':' + (focus?.document || 'default')} decisionKey={'role:' + roleId + ':' + (focus?.document || 'default')}
+        title={`${role}岗位核对`} role={role} source={script.source} suggestion={result || script.suggestion} handoffGroup={chatGroupName[group]||''}
         onHandoff={()=>aiReviewHandoff({group, title:`${role}岗位核对`, source:script.source, suggestion:result || script.suggestion, role})}/>
     </details>}
   </details>;
@@ -140,7 +150,7 @@ export function AiWorkspaceReview({ws, group = 'production', role = '责任岗'}
       {busy && <span className="mes-chat-typing ai-review-typing" aria-hidden="true"><i/><i/><i/></span>}
       <small className="ai-review-run-note">按当前提示词取数，结果须责任岗采纳后才写入业务记录</small>
     </div>
-    <AiReviewTaskCard title={script.title} role={role} source={script.source} suggestion={result || script.suggestion} handoffGroup={chatGroupName[group]||''}
+    <AiReviewTaskCard key={'ws:' + ws} decisionKey={'ws:' + ws} title={script.title} role={role} source={script.source} suggestion={result || script.suggestion} handoffGroup={chatGroupName[group]||''}
       onHandoff={()=>aiReviewHandoff({group, title:script.title, source:script.source, suggestion:result || script.suggestion, role})}/>
   </>;
 }
