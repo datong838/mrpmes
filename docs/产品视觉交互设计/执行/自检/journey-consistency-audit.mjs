@@ -62,10 +62,15 @@ const ROUTES = ['complaint-journey', 'correction-journey', 'document-journey', '
       const stepNames=[...main.querySelectorAll('button')].map(b=>(b.textContent||'').replace(/\s+/g,'')).filter(t=>/^[0-9]{2}/.test(t));
       const branchNames=[...main.querySelectorAll('[class*=branch],[class*=batch]')].map(el=>(el.textContent||'').replace(/\s+/g,'').slice(0,10)).filter(Boolean).slice(0,6);
       const mainText=(main.textContent||'').replace(/\s+/g,'');
+      // 打开页面时流程条默认选中哪一环（三种写法：aria-pressed / ds-btn|pw-btn 非 is-ghost / 分支型无选中态）
+      const bar=document.querySelector('.oj-journey')||document.querySelector('.qej-steps')||document.querySelector('.ds-actions')||document.querySelector('.pw-actions');
+      const btns=bar?[...bar.querySelectorAll('button')]:[];
+      const chosen=btns.find(b=>b.getAttribute('aria-pressed')==='true')||btns.find(b=>/(ds-btn|pw-btn)/.test(b.className||'')&&!/is-ghost/.test(b.className||''));
+      const activeName=(chosen?.textContent||'').replace(/\s+/g,'');
       // 当前环节 = 第一个文本含「待」的按钮（「作业中」是进行中，不算待办）
       const firstPending=(stepNames.find(t=>t.includes('待'))||'').slice(2);
       const hitFirst=!!stuckName&&!!firstPending&&firstPending.includes(stuckName);
-      return {summary:summary.slice(0,46),stuckName,stuckState,stepNames,branchNames,isBranch:stepNames.length===0,inText:!!stuckName&&mainText.includes(stuckName),firstPending,hitFirst};
+      return {summary:summary.slice(0,46),stuckName,stuckState,stepNames,branchNames,isBranch:stepNames.length===0,inText:!!stuckName&&mainText.includes(stuckName),firstPending,hitFirst,activeName};
     })()`);
     rows.push({route, ...info});
     process.stdout.write('.');
@@ -86,6 +91,8 @@ const ROUTES = ['complaint-journey', 'correction-journey', 'document-journey', '
     console.log(r.route.padEnd(28), (r.stuckName + '·' + r.stuckState).padEnd(22), found ? (r.isBranch ? '分支型·正文可见' : allDone ? '已全部完成·卡点=最后一步' : '第一个待办') : '不一致', found ? '' : '| 应为: ' + (r.firstPending || r.stepNames.slice(0, 3).join('/')));
   });
   console.log('\nAI 卡点不在流程条里的页：', mismatch, '/', rows.length);
+  const notOnStuck = rows.filter(r => !r.__err && r.stuckName && r.activeName && !r.activeName.includes(r.stuckName) && !r.isBranch);
+  console.log('打开即落在卡点：', rows.filter(r => !r.__err && r.stuckName && (r.activeName.includes(r.stuckName) || r.isBranch)).length, '/', rows.length, notOnStuck.length ? '｜偏离: ' + notOnStuck.map(r => r.route).join(' ') : '');
   console.log('运行错误', errors.length, errors.slice(0, 2).join(' | '));
   ws.close(); chrome.kill();
   process.exit(mismatch === 0 && errors.length === 0 ? 0 : 1);

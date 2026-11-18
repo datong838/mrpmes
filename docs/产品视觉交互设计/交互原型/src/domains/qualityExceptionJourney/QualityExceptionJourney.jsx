@@ -9,7 +9,7 @@ const steps = [
   {name:'复验跟进', owner:'检验员', status:'待复验', title:'查看初测与复测', detail:'处理后的复验结果需单独核对；处理完成不代表复验通过。', facts:[['初测记录','保留查看'],['复测结果','待测'],['后续事项','质量岗位核对']], href:'#inspection-retest-demo', action:'查看复测对照'},
 ];
 export default function QualityExceptionJourney({onOpen,onBack}) {
-  const [selected,setSelected] = useWorkspaceState('quality-exception-stage',0),[checks,setChecks]=useWorkspaceState('quality-exception-checks',{});
+  const [selected,setSelected] = useWorkspaceState('quality-exception-stage',1),[checks,setChecks]=useWorkspaceState('quality-exception-checks',{});
   const step=steps[selected]||steps[0];
   const checklist=[['核对现场异常位置','确认涉及生产任务'],['查看检验记录','核对缺失测量资料'],['核对涉及范围','查看拟处理意见'],['查看初测原记录','核对复测是否完成']][selected]||[];
   return <main className="qej">

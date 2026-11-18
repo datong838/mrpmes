@@ -5,11 +5,15 @@ import '../orderJourney/orderJourney.css';
 import './productionAssist.css';
 
 export default function ProductionJourney({onOpen,onBack}) {
- const [selected,setSelected]=useWorkspaceState('production-journey-selected','source');
  // 流程条不再写死「已准备/已安排/作业中/待核对」：按本会话实际走到的节点算，
  // 与页面下方 AI 核对同源，避免「上面说作业中、下面说已完工」。
  const progress=useProductionProgress();
  const steps=progress.steps;
+ // 默认落在当前卡点那一步：打开就是「现在要办的那一环」，而不是永远第一步
+ const [selected,setSelected]=useWorkspaceState('production-journey-selected',()=>{
+   const hit=progress.stuck?steps.find(step=>step.name===progress.stuck.name):null;
+   return hit?hit.id:'report';
+ });
  const [question,setQuestion]=React.useState(''),[answer,setAnswer]=React.useState('');
  const current=steps.find(step=>step.id===selected)||steps[0];
  return <main className="oj"><header className="oj-header"><div><p>生产工作台 / 生产任务跟进</p><h1>生产任务跟进</h1><span>查看生产单 {progress.order} 从需求、计划到现场和报工的进度 · {progress.note}</span></div><button type="button" onClick={()=>onBack?onBack():(window.location.hash='#workbench')}>返回我的工作</button></header>
