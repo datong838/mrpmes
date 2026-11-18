@@ -1,6 +1,7 @@
-// 协同对话的本地落盘：dev server 内挂一个 sqlite（Node 22 内置 node:sqlite，零依赖）。
-// 目的：群聊消息与 @ 交接记录写到磁盘文件，换登录人、刷新、换浏览器都还在。
-// 只读/写一份 JSON 快照（按 key 分行存），不做消息级索引——原型演示够用，查询需求上来再拆表。
+// 本地落盘（不只是聊天）：dev server 内挂一个 sqlite（Node 22 内置 node:sqlite，零依赖）。
+// 落三类东西：群聊消息与 @ 交接记录、排程草案与方案状态链、需要跨越刷新的界面状态（排程结果等）。
+// 目的：换登录人、刷新、关掉再开（dev server 重启）都还在。只读/写一份 JSON 快照（按 key 分行存），
+// 不做消息级索引——原型演示够用，查询需求上来再拆表。
 // 前端拿不到这个接口（静态托管 / dist 预览）时自动退回 localStorage，不影响演示。
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,8 +10,9 @@ import { dirname, join } from 'node:path';
 // 用 createRequire 取 node:sqlite：Node 版本不满足时在这里抛错，被 ensure() 兜住并降级，
 // 不会让整个 vite 启动失败（静态托管/老 Node 上仍能演示）。
 const require = createRequire(import.meta.url);
-// 除了群聊，排程草案也存同一张表：原型里「采纳」的结果要能跨刷新看到。
-const KEYS = ['messages', 'handoffs', 'scheduleDrafts'];
+// 除了群聊，排程草案与「需要跨刷新」的界面状态也存同一张表：
+// 草案要能跨刷新看到；排程结果/采纳标记/通报标记要能跨重启看到。
+const KEYS = ['messages', 'handoffs', 'scheduleDrafts', 'workspaceState'];
 
 function openStore(root) {
   const file = join(root, '.data', 'chat.sqlite');
@@ -21,7 +23,7 @@ function openStore(root) {
   return { db, file };
 }
 
-export default function chatStorePlugin() {
+export default function localStorePlugin() {
   let store = null;
   let failed = '';
   const ensure = root => {
@@ -36,7 +38,7 @@ export default function chatStorePlugin() {
   };
 
   return {
-    name: 'mes-chat-store',
+    name: 'mes-local-store',
     apply: 'serve',
     configureServer(server) {
       const root = server.config.root;

@@ -1,5 +1,6 @@
 import React,{useEffect,useRef} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
+import {useDurableState} from '../../shared/durableState';
 import {readLogin, staffLabel} from '../../shared/loginSession.js';
 import {scheduleLines,scheduleScenarios,scheduleCrews,crewLoad,crewState,SHIFT,stateLabel,blockGeometry} from './scheduleScenarios';
 import MiniGantt from './MiniGantt.jsx';
@@ -29,13 +30,14 @@ export default function ScheduleBoard(){
   const [view,setView]=useWorkspaceState('sb-view','day');
   const [lineId,setLine]=useWorkspaceState('sb-line','EX-01');
   const [crewId,setCrew]=useWorkspaceState('sb-crew','day-a');
-  const [templateId,setTemplateId]=useWorkspaceState('sb-template','');
-  const [prompt,setPrompt]=useWorkspaceState('sb-prompt','');
+  const [templateId,setTemplateId]=useDurableState('sb-template','');
+  const [prompt,setPrompt]=useDurableState('sb-prompt','');
+  const [result,setResult]=useDurableState('sb-result',null);
+  // 进度不单独落盘：「有没有结果」就是完成态，刷新后不会卡在「正在排…」也不会丢结果卡
   const [phase,setPhase]=useWorkspaceState('sb-phase','idle');
-  const [result,setResult]=useWorkspaceState('sb-result',null);
-  const [adoption,setAdoption]=useWorkspaceState('sb-adoption',null);
-  const [draftId,setDraftId]=useWorkspaceState('sb-draft-id','');
-  const [notified,setNotified]=useWorkspaceState('sb-notified',false);
+  const [adoption,setAdoption]=useDurableState('sb-adoption',null);
+  const [draftId,setDraftId]=useDurableState('sb-draft-id','');
+  const [notified,setNotified]=useDurableState('sb-notified',false);
   const [drafts,setDrafts]=useWorkspaceState('sb-drafts',[]);
   const [draftsSource,setDraftsSource]=useWorkspaceState('sb-drafts-source','');
   // 挂载时把上次的草案读回来：sqlite 有就用 sqlite，没有就用本地存的。
@@ -258,10 +260,10 @@ export default function ScheduleBoard(){
         <p><i/><span>正在算交期影响和缺口…</span></p>
       </div>}
 
-      {phase==='done'&&result&&<div className="sb-result" aria-live="polite">
+      {result&&<div className="sb-result" aria-live="polite">
         <div className="sb-result-head">
           <h4>{template?template.title:'排程方案'} · 方案</h4>
-          <span>示例排程 · 未下正式工单</span>
+          <span>草案排程 · 未下正式工单</span>
         </div>
         <p className="sb-headline">{result.headline}</p>
 

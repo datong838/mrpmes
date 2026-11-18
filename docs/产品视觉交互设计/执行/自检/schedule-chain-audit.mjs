@@ -51,6 +51,10 @@ const check = (name, ok, detail = '') => {
   });
   await send('Page.enable'); await send('Runtime.enable');
 
+  // Q59 起排程结果/提示词会跨刷新留着（产品要的行为）。本脚本断言的是「这一次执行后的样子」，
+  // 开跑前先清掉持久状态，避免上一轮留下的结果让「刚进页面」与「执行后」分不清。
+  try { await fetch('http://127.0.0.1:4178/api/chat/state', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({workspaceState: {}})}); } catch {}
+
   // 用计划岗登录：验证采纳人取登录人而不是写死
   await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#workbench`});
   await sleep(1400);

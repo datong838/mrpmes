@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import chatStore from "./scripts/chat-store-plugin.mjs";
+import localStore from "./scripts/local-store-plugin.mjs";
 
 export default defineConfig({
   build: {
@@ -16,5 +16,5 @@ export default defineConfig({
       clientFiles: ["./src/main.jsx"],
     },
   },
-  plugins: [react(), chatStore()],
+  plugins: [react(), localStore()],
 });
