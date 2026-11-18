@@ -279,6 +279,18 @@ export default function ScheduleBoard(){
         </div>
         <p className="sb-headline">{result.headline}</p>
 
+        {result.intent&&<div className="sb-intent" aria-label="排程意图">
+          <div className="sb-intent-head">
+            <strong>这一版按什么排</strong>
+            <span className="sb-intent-tag">{result.intent.label}</span>
+          </div>
+          <div className="sb-intent-cols">
+            <div><h5>为什么这样排</h5><ul>{result.intent.why.map(line=><li key={line}>{line}</li>)}</ul></div>
+            <div className="is-gain"><h5>好处</h5><ul>{result.intent.gain.map(line=><li key={line}>{line}</li>)}</ul></div>
+            <div className="is-cost"><h5>让了什么</h5><ul>{result.intent.cost.map(line=><li key={line}>{line}</li>)}</ul></div>
+          </div>
+        </div>}
+
         {result.metrics&&<div className="sb-metrics" aria-label="关键指标">
           {result.metrics.map(item=><div key={item.label} className={item.tone==='warn'?'is-warn':''}>
             <span>{item.label}</span>
@@ -306,6 +318,20 @@ export default function ScheduleBoard(){
           </table>
         </div>
         <p className="sb-impact"><strong>影响面：</strong>{result.impact}</p>
+
+        {result.alternatives&&<div className="sb-alts" aria-label="其他可选排法">
+          <p className="sb-chart-title"><strong>还可以这样排</strong><span>同一批活的不同侧重，代价不一样；上面这套是当前推荐</span></p>
+          <div className="sb-alt-grid">{result.alternatives.map(alt=><div key={alt.name} className={`sb-alt${alt.recommended?' is-on':''}`}>
+            <div className="sb-alt-head">
+              <strong>{alt.name}</strong>
+              <em>{alt.tag}</em>
+              {alt.recommended&&<span className="sb-alt-badge">上面这套</span>}
+            </div>
+            <ul>{alt.points.map(point=><li key={point}>{point}</li>)}</ul>
+            <p className="sb-alt-cost">代价：{alt.cost}</p>
+            <p className="sb-alt-best">{alt.best}</p>
+          </div>)}</div>
+        </div>}
         <p className="sb-based">{result.based}</p>
         {result.owner&&<p className="sb-owner"><strong>责任岗：</strong>{result.owner}</p>}
         {!adoption&&<div className="sb-actions">

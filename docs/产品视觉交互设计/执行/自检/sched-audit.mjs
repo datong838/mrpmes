@@ -131,11 +131,21 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
     await sleep(260);
     await ev(`document.querySelector('.sb-run')?.click()`);
     await sleep(2400);
-    const shape = await ev(`(()=>{const m=[...document.querySelectorAll('.sb-metrics div')];const ch=[...document.querySelectorAll('.sb-chart-block')];const th=[...document.querySelectorAll('.sb-result thead th')].length;const trs=[...document.querySelectorAll('.sb-result tbody tr')];return {metrics:m.length,charts:ch.length,blocks:ch.map(b=>b.querySelectorAll('.sb-mini-block').length),cols:th,rows:trs.length,aligned:trs.length>0&&trs.every(tr=>tr.children.length===th),owner:(document.querySelector('.sb-owner')?.textContent||'').includes('责任岗')}})()`);
-    const ok = shape.metrics === 4 && shape.charts === 2 && shape.blocks.length === 2 && shape.blocks.every(n => n > 0) && shape.cols >= 3 && shape.aligned && shape.owner;
-    if (!ok) { badTemplates++; templateDetail.push(`${titles[i]}(指标${shape.metrics}/图${shape.charts}/块${JSON.stringify(shape.blocks)}/列${shape.cols}行${shape.rows}/对齐${shape.aligned}/责任岗${shape.owner})`); }
+    const shape = await ev(`(()=>{const m=[...document.querySelectorAll('.sb-metrics div')];const ch=[...document.querySelectorAll('.sb-chart-block')];const th=[...document.querySelectorAll('.sb-result thead th')].length;const trs=[...document.querySelectorAll('.sb-result tbody tr')];return {metrics:m.length,charts:ch.length,blocks:ch.map(b=>b.querySelectorAll('.sb-mini-block').length),cols:th,rows:trs.length,aligned:trs.length>0&&trs.every(tr=>tr.children.length===th),owner:(document.querySelector('.sb-owner')?.textContent||'').includes('责任岗'),intent:(document.querySelector('.sb-intent-tag')?.textContent||''),intentLines:document.querySelectorAll('.sb-intent-cols li').length}})()`);
+    const ok = shape.metrics === 4 && shape.charts === 2 && shape.blocks.length === 2 && shape.blocks.every(n => n > 0) && shape.cols >= 3 && shape.aligned && shape.owner && shape.intent && shape.intentLines >= 4;
+    if (!ok) { badTemplates++; templateDetail.push(`${titles[i]}(指标${shape.metrics}/图${shape.charts}/列${shape.cols}行${shape.rows}/对齐${shape.aligned}/责任岗${shape.owner}/意图${shape.intent||'无'})`); }
   }
-  check('S31 30 张模板都出指标 + 双甘特 + 对齐明细 + 责任岗', badTemplates === 0, badTemplates ? templateDetail.join(' ') : `30 张全通过`);
+  check('S31 30 张模板都出指标 + 双甘特 + 对齐明细 + 责任岗 + 排程意图', badTemplates === 0, badTemplates ? templateDetail.join(' ') : `30 张全通过`);
+
+  // ── 6.6b 多方案对比：换型合并这张带 A/B/C 三套排法 ──
+  await ev(`(()=>{const c=[...document.querySelectorAll('.sb-card')].find(x=>x.textContent.includes('换型合并'));if(c)c.click();return !!c})()`);
+  await sleep(280);
+  await ev(`document.querySelector('.sb-run')?.click()`);
+  await sleep(2500);
+  const alts = await ev(`(()=>({tag:document.querySelector('.sb-intent-tag')?.textContent||'',cards:document.querySelectorAll('.sb-alt').length,on:document.querySelectorAll('.sb-alt.is-on').length,costs:[...document.querySelectorAll('.sb-alt-cost')].map(x=>x.textContent).join(' ') || ''}))()`);
+  check('S31g 换型合并给出 A/B/C 三套排法', alts.cards === 3, `cards=${alts.cards}`);
+  check('S31h 每套都写明代价，且标出当前这套', alts.on === 1 && alts.costs.includes('代价'), alts.costs.slice(0, 30));
+  check('S31i 排程意图写明（换型最少）', alts.tag.includes('换型'), alts.tag);
 
   // ── 6.6 采纳后通报到协作群（Q39）：通报带草案号，并定向交接给班组长 ──
   await ev(`(()=>{const c=[...document.querySelectorAll('.sb-card')].find(x=>x.textContent.includes('设备故障'));if(c)c.click();return !!c})()`);
