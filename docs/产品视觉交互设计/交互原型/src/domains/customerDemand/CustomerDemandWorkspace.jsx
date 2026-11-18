@@ -11,6 +11,9 @@ import { actions, roles, kinds, tasks, route, initialDemandState, demandReducer,
 import "./customerDemand.css";
 // AI 面板的「可编辑提示词 + 执行核对」沿用全站同一套外观，不另造一套。
 import "../../shared/aiReviewLink.css";
+// AI 核对结论与「对照依据」的人工处置都要落到本机留档：切换任务各自记、刷新后仍在。
+import { readDecision, saveDecision, clearDecision, readChoice, saveChoice, clearChoice } from "../../shared/reviewDecisions.js";
+import { aiReviewHandoff } from "../../shared/AiReviewLink.jsx";
 let closeDemandTip = null;
 function Hint({ text: text2, children, className = "" }) {
   const [open, setOpen] = useState(false);
@@ -101,9 +104,46 @@ function Fact({ label, children }) {
   return <div className="cdemand-fact"><small>{label}</small><strong>{children}</strong></div>;
 }
 const statusLabels = { valid: "可用行", invalid: "字段未齐", duplicate_identical: "相同来源、内容相同", duplicate_conflict: "相同来源、内容冲突" };
-function DemandAiExampleChoice({partner}) {
-  const [choice, setChoice] = useState(null);
-  return <div className="cdemand-ai-choice"><strong>对照中的人工选择</strong><p>以下选择只改变对照显示，不采纳建议、不修改当前任务，也不代表已确认。</p><div role="group" aria-label="客户需求对照处理方式"><button type="button" aria-pressed={choice === "reference"} onClick={() => setChoice("reference")}>仅作参考</button><button type="button" aria-pressed={choice === "followup"} onClick={() => setChoice("followup")}>交责任岗核对</button></div><p role="status">{choice === "reference" ? "对照选择：仅作参考。" : choice === "followup" ? "对照选择：交责任岗核对。" : "对照尚未选择。"}</p><small>对照选择在本页面各任务间共用；切换任务会保留，重新载入后不保留。实际办理仍按原按钮进行。</small></div>;
+// 对照依据的人工处置：不是换个显示，而是真的两件事——
+//   仅作参考 = 明确「这条对照不作本次办理依据、不进入核对队列」，留档，可撤销；
+//   交责任岗核对 = 真派一条核对任务到销售协作群（mes-chat-task），状态写明落点，已派出不撤销。
+// 对照原文与候选由当前任务派生（src/cand），不是一份固定文本；处理状态跟着选择走。
+// 按任务建键：切任务各自记、刷新后仍在；对照处置不等于采纳核对结论，也不替代授权/转单。
+function DemandAiExampleChoice({taskKey = 'default', partner = false, roleLabel = '销售', src = '', cand = ''}) {
+  const key = 'cdemand:contrast:' + taskKey;
+  const [choice, setChoice] = useState(() => readChoice(key));
+  const stamp = () => new Date().toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false});
+  const choose = kind => {
+    const record = {kind, by: roleLabel, at: stamp()};
+    saveChoice(key, record);
+    setChoice(record);
+    if (kind === 'followup') {
+      aiReviewHandoff({
+        group: 'sales',
+        title: partner ? '伙伴主档资料对照' : '客户需求资料对照',
+        source: `对照原文：${src}`,
+        suggestion: `对照判断：按这条对照核原件与适用范围。①原文：${src}；②候选：${cand}；③边界：对照不替代本次任务办理。建议：核原件与适用范围后再决定是否采信。`,
+        role: '责任岗'
+      });
+    }
+  };
+  const undo = () => { clearChoice(key); setChoice(null); };
+  const status = !choice
+    ? '对照尚未选择。'
+    : choice.kind === 'reference'
+      ? `已判为仅参考 · ${choice.by} · ${choice.at} · 不作本次办理依据，不进入核对队列`
+      : `已交责任岗核对 · ${choice.by} · ${choice.at} · 已在销售协作群生成核对任务`;
+  const stateLabel = !choice ? 'AI 已生成 · 待责任岗处置' : choice.kind === 'reference' ? '已判为仅参考 · 不作依据' : '已交责任岗核对 · 待处理';
+  const handed = choice?.kind === 'followup';
+  return <div className="cdemand-ai-choice">
+    <dl><div><dt>对照原文</dt><dd>{src}</dd></div><div><dt>对照候选</dt><dd>{cand}</dd></div><div><dt>处理状态</dt><dd>{stateLabel}</dd></div></dl>
+    <strong>对照中的人工选择</strong>
+    <p>对照只决定这条依据怎么处置：判为参考就不作依据；交责任岗会真的派一条核对任务到销售协作群。</p>
+    {!handed && <div role="group" aria-label="客户需求对照处理方式"><button type="button" aria-pressed={choice?.kind === 'reference'} onClick={() => choose('reference')}>仅作参考</button><button type="button" aria-pressed={false} onClick={() => choose('followup')}>交责任岗核对</button></div>}
+    <p role="status" className={"cdemand-ai-choice-state" + (choice?.kind === "followup" ? " is-followup" : "")}>{status}</p>
+    {choice?.kind === 'reference' && <button type="button" className="cdemand-ai-choice-undo" onClick={undo}>撤销「仅作参考」</button>}
+    <small>对照原文与候选跟着当前任务变；人工选择按任务各自留档，刷新后仍在。对照处置不等于采纳核对结论，也不替代本页授权/转单动作。</small>
+  </div>;
 }
 const demandExamples = [
  {id:'XQ-2026-028',customer:'华辰制造',product:'铝型材 A-01',quantity:'20 吨',due:'11 月 28 日',state:'待核对',note:'核对规格、数量与交付要求。'},
@@ -148,6 +188,44 @@ export default function CustomerDemandWorkspace() {
   }}>{actions[key].label}</button></Hint>;
   const open = (name, label, note) => <Hint text={note}><button type="button" className="link" onClick={() => setPanel(name)}>{label}<ArrowRight size={16} /></button></Hint>;
   const partner = task.group === "partner", importing = task.group === "import";
+  // AI 核对结论的处置：采纳只确认核对结论并留档，不等于授权/转单；按任务建键，刷新还在。
+  // 只读岗位（reader）只能查阅，不能代其他岗位采纳——业务上不代他人办理。
+  const aiDecisionKey = 'cdemand:ai:' + c.id;
+  const aiHandoffKey = 'cdemand:ai-handoff:' + c.id;
+  // 结论也要按任务留档：否则刷新后结果消失，采纳记录就成了看不到的孤儿。
+  const aiResultKey = 'cdemand:ai-result:' + c.id;
+  const [aiDecision, setAiDecision] = useState(() => readDecision(aiDecisionKey));
+  const [aiHandoff, setAiHandoff] = useState(() => readChoice(aiHandoffKey));
+  useEffect(() => {
+    setAiDecision(readDecision(aiDecisionKey));
+    setAiHandoff(readChoice(aiHandoffKey));
+    setAiResult(readChoice(aiResultKey)?.text || null);
+  }, [aiDecisionKey, aiHandoffKey, aiResultKey]);
+  const aiRoleName = (roles.find((r) => r.id === c.role)?.label || '责任岗').split(' · ')[0];
+  const aiReadOnly = c.role === 'reader';
+  const aiStamp = () => new Date().toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false});
+  const decideAi = (kind) => {
+    const record = {kind, role: aiRoleName, at: aiStamp()};
+    saveDecision(aiDecisionKey, record);
+    setAiDecision(record);
+  };
+  const undoAi = () => {
+    clearDecision(aiDecisionKey);
+    setAiDecision(null);
+  };
+  const handoffAi = () => {
+    const record = {kind: 'handoff', by: aiRoleName, at: aiStamp()};
+    saveChoice(aiHandoffKey, record);
+    setAiHandoff(record);
+    aiReviewHandoff({group: 'sales', title: 'AI 需求助手核对结论', source: '本次核对范围：' + aiScope, suggestion: aiResult, role: '责任岗'});
+  };
+  const aiStateText = aiDecision
+    ? aiDecision.kind === 'adopt'
+      ? `已采纳 · ${aiDecision.role} · ${aiDecision.at} · 已记入本任务核对台账`
+      : `已退回修改 · ${aiDecision.role} · ${aiDecision.at} · 待补资料后重核`
+    : aiHandoff
+      ? `已转交责任岗核对 · ${aiHandoff.by} · ${aiHandoff.at} · 已在销售协作群生成核对任务`
+      : 'AI 已生成 · 待责任岗处置';
   // AI 助手按当前办理的事项给默认提示词；改了就按改的走，没改就跟着事项变。
   const aiDefaultPrompt = partner
     ? "核对伙伴主档：身份、用途角色、批准与发布边界；草稿不等正式身份，发布不授信用或客户授权。"
@@ -164,6 +242,12 @@ export default function CustomerDemandWorkspace() {
     if (aiBusy) return;
     setAiBusy(true);
     setAiResult(null);
+    // 结论要重算：旧采纳/转交不再适用于新结论，清掉留档，避免「已采纳」挂在旧结论上
+    clearDecision(aiDecisionKey);
+    setAiDecision(null);
+    clearChoice(aiHandoffKey);
+    setAiHandoff(null);
+    clearChoice(aiResultKey);
     setTimeout(() => {
       const body = partner
         ? "① 身份：伙伴编码、法定名称、结算币种与账期须与原件一致，本稿是草稿身份；② 角色：客户、供应商、委外用途按需要勾选，启用角色不等于给信用额度或质量资质；③ 边界：草稿改不了正式主档，发布要独立批准，且不回写历史交易。建议：先核原件与适用范围，再交主数据岗批准发布。"
@@ -174,11 +258,68 @@ export default function CustomerDemandWorkspace() {
             : c.draft
               ? `① 草稿：版本 ${c.draft.version || "尚未保存"}；② 缺项：没有完整报告或独立批准，需求不能成立；③ 边界：草稿不等于正式需求，转单另办。建议：补齐报告与独立批准后再提交。`
               : "① 范围：客户、用途、需求量与来源版本四项；② 缺口：来源版本未核齐、单位未确认的不要写成当前需求；③ 边界：未知内容保留待核，不推算。建议：先补原件与来源，再整理草稿。";
-      setAiResult(`${body}（示例数据，供对照；采纳由责任岗决定）`);
+      const text = `${body}（示例数据，供对照；采纳由责任岗决定）`;
+      setAiResult(text);
+      saveChoice(aiResultKey, {text, at: aiStamp()});
       setAiBusy(false);
     }, 1400);
   };
   const visibleTasks = tasks.filter(item => (taskGroup === "all" || item.group === taskGroup) && (item.title + item.note).includes(filter.trim()));
+  // 「本步 → 下一步」：任务状态只说卡在哪，还要告诉人现在点哪里、谁接手。
+  // 这里只给「打开本步办理」的入口；真正提交仍要过查阅与效力确认两道门，不绕过岗位准入。
+  // 授权已到期的，明确写「现在办不了」，不拿一个点了会被拒的按钮当引导。
+  const nextStep = (() => {
+    const act = key => {
+      const a = actions[key];
+      const owner = roles.find((r) => r.id === a.role)?.label || a.role;
+      return {key, label: a.label, owner, mine: c.role === a.role};
+    };
+    if (c.unknown) return {title: '原回执还没查清', text: '只按原请求号查询，不重发、不换号、不改这次输入。', action: null, panel: 'unknown', cta: '查询原请求号'};
+    if (!c.sourceComplete) return {title: '完整来源还没齐', text: '缺页或没权限，现在不知道还剩多少能转，不能拿 0 顶替。', action: null};
+    if (c.published) return {title: '主档已经发布', text: '读原回执就行；不要重复发布，也不改已经发生的交易。', action: null};
+    if (partner) return c.partnerDraft
+      ? {title: '伙伴草稿已存', text: '草稿改不了正式主档；要有完整报告和别人独立批准才能发布。', action: act('partnerPublish')}
+      : {title: '还没有伙伴草稿', text: '先按原件把身份和用途存成草稿；没有正式档案前不预先造编号。', action: act('partnerCreate')};
+    // 导入任务走「先预览」，不是「存草稿」：预览只证明文件读得进来，不等于正式需求。
+    if (importing) return c.preview
+      ? {title: '预览已经生成', text: '预览只说明文件读得进来，不是正式需求；确认无误后另行走授权。', action: null}
+      : {title: '导入还没预览', text: '按固定模板生成预览，逐行看重复和单位冲突；预览不产生正式需求。', action: act('preview')};
+    if (c.conversions.some((x) => x.current)) return {title: '已经分批转单', text: `还能转 ${t.remaining} 支；订单确认、工程和信用另有负责人，不随转单一起办完。`, action: act('convert')};
+    if (c.demand) {
+      const expired = Date.parse(c.sourceAuthorization.until) < Date.parse('2026-10-26T09:00:00+08:00');
+      return expired
+        ? {title: '转为正式的授权已到期', text: `需求还在、还能转 ${t.remaining} 支，但这张转为正式的授权已到期，现在不能新增转单；等新授权后再办。`, action: null}
+        : {title: '需求已经成立', text: `还能转 ${t.remaining} 支；转单只生成订单和订单行，不替客户确认订单。`, action: act('convert')};
+    }
+    if (c.preview) return {title: '预览已经生成', text: '预览只说明文件读得进来，不是正式需求；先授权，再转单。', action: act('authorize')};
+    if (c.draft) return {title: '已有草稿', text: '草稿还不是正式需求；找别人独立看报告并批准后，才能授权。', action: act('authorize')};
+    return {title: '还没有内容', text: '先把客户、用途、要多少、什么时候要写清楚，存成草稿。', action: act('create')};
+  })();
+  // 资料核对照跟着当前任务走：原文是这张单的事实，候选是本步要核的点，不再是同一段固定文本。
+  const contrast = partner
+    ? {
+        src: `伙伴草稿 ${c.partnerDraft ? 'R' + c.partnerDraft.version : '还没保存'} · ${p.name || '名称未填'} · 账期 ${p.paymentTermsDays || '—'} 天`,
+        cand: '先核身份原件与适用范围；草稿改不了正式主档，发布不授信用或客户授权'
+      }
+    : importing
+      ? {
+          src: `导入文件 ${f.file} · 固定模板 R3 · 重复处理 ${f.duplicatePolicy === 'reject' ? '拒绝重复' : '仅复用内容相同'}`,
+          cand: '逐行核有效、无效与两种重复；预览只证明读得进来，不产生正式需求'
+        }
+      : c.demand
+        ? {
+            src: `正式需求 ${c.demand.id} · ${c.demand.quantity}${c.demand.uom === 'piece' ? ' 支' : ''} · 来源版本 ${c.demand.revision || '当前版'}`,
+            cand: `现在还能转 ${t.remaining} 支；核当前授权是否有效、规格/单位/价政策是否对得上`
+          }
+        : c.draft
+          ? {
+              src: `需求草稿 R${c.draft.version} · ${c.draft.content.quantity} 支 · 客户 ${c.draft.content.customer || '还没定'}`,
+              cand: '核草稿与真实报告、独立批准是否完全一致；不一致不能授权'
+            }
+          : {
+              src: `客户 ${f.customer || '还没定'} · ${f.quantity || '—'} 支 · 来源 ${f.sourceKey || '没填'}`,
+              cand: '先核客户用途与来源版本；拿不准的保留待核，不推算'
+            };
   if (netOpen) return <div><button className="cdraft-entry-button" onClick={() => setNetOpen(false)}>返回原客户需求与转单工作区</button><DemandNetLedgerWorkspace /></div>;
   if (authorizationOpen) return <div><button className="cdraft-entry-button" onClick={() => setAuthorizationOpen(false)}>返回原客户需求与转单工作区</button><button className="cdraft-entry-button" onClick={() => { setAuthorizationOpen(false); setNetOpen(true); }}>查看独立完整剩余数量示例数据</button><DemandAuthorizationWorkspace onOpenDraft={() => { setAuthorizationOpen(false); setFullOpen(true); }} /></div>;
   if (partnerOpen) return <div><button className="cdraft-entry-button" onClick={() => setPartnerOpen(false)}>返回原客户需求与转单工作区</button><PartnerDraftWorkspace /></div>;
@@ -204,7 +345,8 @@ export default function CustomerDemandWorkspace() {
     setTab("task");
   }}><small>{item.group === "partner" ? "伙伴主档" : item.group === "import" ? "导入核对" : "需求办理"}</small><strong>{item.title}</strong><span>{queueStatus(state.cases[item.id])}</span></button></Hint>)}</aside>
   <div className="cdemand-content"><section className="surface cdemand-object"><div className="cdemand-title"><div><small>A法人 / 一厂</small><h2>{task.title}</h2></div>{open("source", "核本次来源与条件", "完整原需求修订、全部正反转单与关闭行，当前权限/源授权/报告/批准分别核，列表一页不冒完整来源。")}</div><div className="cdemand-facts"><Fact label="客户身份">{partner ? p.name : f.customer ? "明远门窗有限公司" : "客户尚未确定"}<small>{partner ? p.code : f.customer || "草稿允许暂未定，不造客户ID"}</small></Fact><Fact label={partner ? "当前正式主档" : "需求效力"}>{partner ? c.partner ? "账期 " + c.partner.paymentTermsDays + " 天" : "尚无正式伙伴" : c.demand ? "已有正式需求" : "仅草稿/尚未建立"}<small>{partner ? c.partner?.id || "保存草稿不先造正式ID" : c.demand?.id || c.draft?.id || "下一结果由本动作产生"}</small></Fact><Fact label={partner ? "变更草稿" : "原需求量"}>{partner ? c.partnerDraft ? "修订 " + c.partnerDraft.version : "尚未保存" : c.demand ? c.demand.quantity + "支" : f.quantity + "支 · 草稿内容"}<small>{partner ? "原批准只适用其固定内容" : c.demand?.revision || "规格可未定；未定不等无要求"}</small></Fact><Fact label="当前任务状态">{queueStatus(c)}<small>{c.unknown ? "原签收未确定，当前可转量未知；只查原key" : c.sourceComplete ? "来源已具备本地原件，仍须本轮复核" : "来源缺页/无权，不能补0"}</small></Fact></div></section>
-  <details className="cdemand-ai ai-block"><summary><span className="cdemand-ai-icon" aria-hidden="true">✦</span><span className="cdemand-ai-title"><strong>{partner ? "AI 伙伴资料助手" : "AI 需求助手"}</strong><small>{partner ? "梳理身份与用途，辅助主数据核对" : "梳理条件，辅助销售核对"}</small></span><span className="cdemand-ai-badge">交互对照</span></summary><div className="cdemand-ai-body"><p className="cdemand-ai-context"><strong>本次关注</strong><span>{c.unknown ? "原转单回执待核，请保留原请求号查询，不能重复转单。" : !c.sourceComplete ? "来源不完整，先核全部原转换和关闭事实，不推算剩余数量。" : c.role === "reader" ? "当前为只读岗位；核原记录，不代其他岗位办理。" : partner ? "伙伴资料由主数据岗位核原身份和草稿；发布不授信用或客户授权。" : importing ? "先核固定文件、模板和逐行结果；预览不产生正式需求。" : c.demand ? "核正式需求、剩余数量和当前授权；转单不等订单确认。" : c.draft ? "核当前草稿及对应报告、独立批准；草稿不等正式需求。" : "核客户用途与原来源，整理草稿；未知内容保留待核。"}</span></p><ol><li><strong>确认资料范围：</strong>{partner ? "核对伙伴身份、申请用途和来源资料。" : "核对本次客户、用途、需求量和来源版本。"}</li><li><strong>查看候选与依据：</strong>{partner ? "对照伙伴原件与草稿；来源不足时保留待核。" : "对照原文和建议；来源不足时保留待核，不把对照写成当前需求。"}</li><li><strong>人工决定：</strong>{partner ? "由主数据责任岗核原件；草稿、批准和发布分别办理。" : "由对应责任岗核对原件；授权、转单和订单承接分别办理。"}</li></ol><details className="cdemand-ai-sample"><summary>查看资料核对照</summary><p>独立对照，与当前任务无关。</p><dl><div><dt>对照原文</dt><dd>资料来源尚未核实</dd></div><div><dt>对照候选</dt><dd>先核原件与适用范围</dd></div><div><dt>处理状态</dt><dd>AI 已生成 · 待责任岗采纳</dd></div></dl><DemandAiExampleChoice partner={partner} /></details><div className="cdemand-ai-foot">
+  <div className="cdemand-next" role="status"><div><small>本步 · {queueStatus(c)}</small><strong>{nextStep.title}</strong><p>{nextStep.text}</p></div>{nextStep.panel === "unknown" ? <button type="button" className="button" onClick={() => setPanel("unknown")}>{nextStep.cta}</button> : nextStep.action ? (nextStep.action.mine ? <button type="button" className="button" onClick={() => { setSelectedAction(nextStep.action.key); setPanel("action"); }}>去办：{nextStep.action.label}</button> : <span className="cdemand-next-role">这一步由「{nextStep.action.owner}」办</span>) : null}</div>
+  <details className="cdemand-ai ai-block"><summary><span className="cdemand-ai-icon" aria-hidden="true">✦</span><span className="cdemand-ai-title"><strong>{partner ? "AI 伙伴资料助手" : "AI 需求助手"}</strong><small>{partner ? "梳理身份与用途，辅助主数据核对" : "梳理条件，辅助销售核对"}</small></span><span className="cdemand-ai-badge">交互对照</span></summary><div className="cdemand-ai-body"><p className="cdemand-ai-context"><strong>本次关注</strong><span>{c.unknown ? "原转单回执待核，请保留原请求号查询，不能重复转单。" : !c.sourceComplete ? "来源不完整，先核全部原转换和关闭事实，不推算剩余数量。" : c.role === "reader" ? "当前为只读岗位；核原记录，不代其他岗位办理。" : partner ? "伙伴资料由主数据岗位核原身份和草稿；发布不授信用或客户授权。" : importing ? "先核固定文件、模板和逐行结果；预览不产生正式需求。" : c.demand ? "核正式需求、剩余数量和当前授权；转单不等订单确认。" : c.draft ? "核当前草稿及对应报告、独立批准；草稿不等正式需求。" : "核客户用途与原来源，整理草稿；未知内容保留待核。"}</span></p><ol><li><strong>确认资料范围：</strong>{partner ? "核对伙伴身份、申请用途和来源资料。" : "核对本次客户、用途、需求量和来源版本。"}</li><li><strong>查看候选与依据：</strong>{partner ? "对照伙伴原件与草稿；来源不足时保留待核。" : "对照原文和建议；来源不足时保留待核，不把对照写成当前需求。"}</li><li><strong>人工决定：</strong>{partner ? "由主数据责任岗核原件；草稿、批准和发布分别办理。" : "由对应责任岗核对原件；授权、转单和订单承接分别办理。"}</li></ol><details className="cdemand-ai-sample"><summary>查看资料核对照</summary><p>对照当前任务的资料原文与候选处理方式；对照不替代本页办理。</p><DemandAiExampleChoice key={c.id} taskKey={c.id} partner={partner} roleLabel={aiRoleName} src={contrast.src} cand={contrast.cand} /></details><div className="cdemand-ai-foot">
               <label className="ai-review-prompt-label">告诉 AI 你要核对什么（可改）
                 <textarea className="ai-review-prompt" rows="3" value={aiPromptValue} onChange={(e) => { setAiPrompt(e.target.value); setAiResult(null); }} aria-label="AI 核对提示词"/>
               </label>
@@ -213,7 +355,7 @@ export default function CustomerDemandWorkspace() {
                 {aiBusy && <span className="mes-chat-typing ai-review-typing" aria-hidden="true"><i/><i/><i/></span>}
               </span>
             </div>
-            {aiResult && <div className="cdemand-ai-result" role="status"><strong>本次核对结果 · {aiScope}</strong><p>{aiResult}</p></div>}
+            {aiResult && <><div className="cdemand-ai-result" role="status"><strong>本次核对结果 · {aiScope}</strong><p>{aiResult}</p></div><div className="cdemand-ai-decision"><p className={"ai-review-line is-state" + (aiDecision ? (aiDecision.kind === "adopt" ? " is-done" : " is-rejected") : "")} role="status"><span>处理状态</span><b>{aiStateText}</b></p>{aiReadOnly ? <p className="cdemand-ai-readonly">当前为只读岗位，只能查阅核对结论；采纳、退回与转交请由对应责任岗操作。</p> : aiDecision ? <button type="button" className="ai-review-undo" onClick={undoAi}>撤销本次{aiDecision.kind === "adopt" ? "采纳" : "退回"}</button> : aiHandoff ? <p className="cdemand-ai-readonly">已在销售协作群生成核对任务，等责任岗处理；这里不再重复派发。</p> : <div className="ai-review-decide"><button type="button" className="is-adopt" onClick={() => decideAi("adopt")}>采纳并记入台账</button><button type="button" className="is-reject" onClick={() => decideAi("reject")}>退回补充</button><button type="button" className="is-handoff" onClick={handoffAi}>转交责任岗核对</button><small>AI 只给建议；采纳只确认核对结论并留档，授权与转单仍按本页动作另办。</small></div>}</div></>}
             <p className="cdemand-ai-foot">来源或读取权限变化时，请重新核对原件。</p></div></details>
   {c.unknown && <section className="surface cdemand-unknown"><h2>原转单回执未知</h2><p>{c.unknown.key} / {c.unknown.input}</p>{open("unknown", "只查询原请求号", "未知不等未执行；保持原需求、原订单与120支输入，不重发或换key。")}</section>}
   {!c.sourceComplete && <p className="cdemand-block">完整转换/关闭来源未齐，现在不知道还剩多少能转；不能只看首屏或空列表就判断可以转。</p>}
