@@ -25,6 +25,12 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
     if (m.method === 'Runtime.exceptionThrown') errors.push(String(m.params?.exceptionDetails?.exception?.description || '').slice(0, 160)); });
   await send('Page.enable'); await send('Runtime.enable');
 
+  // 自检之间会互相影响：别的脚本会把草案改成「已派工」，导致「采纳后落盘」「刷新后仍在」偶发失败。
+  // 开跑前把草案重置成一条基线，让断言可重复。
+  try {
+    await fetch('http://127.0.0.1:4178/api/chat/state', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({scheduleDrafts: [{id: 'SC-DRAFT-20261118-88', at: new Date().toISOString(), templateId: 'N1', title: '基线草案（自检起点）', headline: '自检基线，不代表业务结论。', status: 'draft', events: []}]})});
+  } catch (error) { console.log('基线重置失败（接口不可用时跳过）', error.message); }
+
   let fails = 0; const check = (n, ok, d = '') => { if (!ok) { fails++; console.log(`FAIL ${n} ${d}`); } else console.log(`PASS  ${n}${d ? '  ' + d : ''}`); };
 
   await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#workbench`});
