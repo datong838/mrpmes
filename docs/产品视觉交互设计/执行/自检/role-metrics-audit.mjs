@@ -95,11 +95,22 @@ const check = (name, ok, detail = '') => {
   }
 
   console.log('');
-  check('M1 25 岗都有 3 个口径数字、值非 0、小字写清怎么算', badCard.length === 0, badCard.slice(0, 6).join(' '));
-  check('M2 下拉项数 = 待办条数，且按业务对象分组', badPick.length === 0, badPick.slice(0, 6).join(' '));
+  check('M1 25 岗都有 3 个口径数字、值非 0、小字写清怎么算', badCard.length === 0, badCard.slice(0, 6).join(' '));  check('M2 下拉项数 = 待办条数，且按业务对象分组', badPick.length === 0, badPick.slice(0, 6).join(' '));
   check('M3 点数字 → 待办 tab，筛出行数 = 数字', badFilter.length === 0, badFilter.slice(0, 6).join(' '));
   check('M4 换下拉 → 提示词换成那一单', badPrompt.length === 0, badPrompt.slice(0, 6).join(' '));
   check('M5 全程无运行时报错', errors.length === 0, errors.slice(0, 2).join(' | '));
+
+  // M6 换岗位要清筛选：旧岗的桶（本岗待报价）在新岗没有对应事项，不清会把列表筛成 0 行。
+  await ev(`localStorage.setItem('mes-login-v1', JSON.stringify({person:'口径自检',factory:'一号工厂',role:'ROLE-01',roleName:'销售业务员'}))`);
+  await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#workbench`});
+  await sleep(2600);
+  await ev(`(()=>{document.querySelectorAll('.role-home-metric')[0]?.click();return 1})()`);
+  await sleep(600);
+  const filteredRows = await ev(`document.querySelectorAll('.role-home-role-tasks tbody tr').length`);
+  await ev(`(()=>{const s=[...document.querySelectorAll('select')].find(x=>x.getAttribute('aria-label')==='岗位视图');if(!s)return 0;s.value='ROLE-06';s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+  await sleep(900);
+  const afterSwitch = await ev(`(()=>({rows:document.querySelectorAll('.role-home-role-tasks tbody tr').length,chip:!!document.querySelector('.role-home-bucket-chip')}))()`);
+  check('M6 换岗位后筛选清空、列表回到全部', filteredRows > 0 && afterSwitch.rows === 3 && !afterSwitch.chip, `切换前 ${filteredRows} 行 → 切换后 ${afterSwitch.rows} 行，提示条 ${afterSwitch.chip ? '仍在' : '已清'}`);
 
   const pass = results.filter(r => r.ok).length;
   console.log(`\n结果 ${pass}/${results.length} 通过 ｜ 运行错误 ${errors.length}`);
