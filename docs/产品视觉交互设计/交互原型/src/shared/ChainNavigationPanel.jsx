@@ -128,10 +128,7 @@ export function BusinessChainNavigation({ route, parentRoute }) {
     { key: 'outcome', tag: '结果', label: '达成结果', value: triplet.outcome, href: next?.href || null, navText: next ? '下一步 →' : '本链末' }
   ];
 
-  // 单页样板：客户需求的业务链导航里，蓝底小徽章改为「无底色 + 加粗蓝字」。
-  // 用范围 class 锁在这一页，其它页保持原样，先看效果再决定是否推广。
-  const flatBadge = route === 'customer-demand' ? ' bcn-flat-badge' : '';
-  return <div className={'bcn-groups' + flatBadge}>
+  return <div className="bcn-groups">
     {isTab ? <section className="bcn-flow bcn" aria-label="本域办理流程 · 页级步骤">
       <div className="bcn-flow-row">
         <div className="bcn-flow-label">
