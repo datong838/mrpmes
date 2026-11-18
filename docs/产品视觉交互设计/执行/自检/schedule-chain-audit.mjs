@@ -100,8 +100,8 @@ const check = (name, ok, detail = '') => {
   // ── C6 派工页看到这条草案
   await send('Page.navigate', {url: `http://127.0.0.1:4178/?v=${Date.now()}#dispatch-commitments`});
   await sleep(4000);
-  const r6 = await ev(`(()=>({card:!!document.querySelector('.dispatch-draft-ref'),text:(document.querySelector('.dispatch-draft-ref')?.textContent||'').slice(0,80)}))()`);
-  check('C6 派工页显示待派工的排程草案', r6.card && r6.text.includes('草案'), r6.text.slice(0, 50));
+  const r6 = await ev(`(()=>({card:!!document.querySelector('.dispatch-plan-panel'),text:(document.querySelector('.dispatch-plan-panel')?.textContent||'').slice(0,120)}))()`);
+  check('C6 派工页显示「排程方案 → 派工任务」面板（草案在内）', r6.card && r6.text.includes('排程方案') && r6.text.includes('草案'), r6.text.slice(0, 60));
 
   // ── C7 草案在 sqlite 里
   const state = await ev(`(async()=>{const r=await fetch('/api/chat/state',{cache:'no-store'});const j=await r.json();const list=j.scheduleDrafts||[];return {n:list.length,last:list.slice(-1)[0]?.id||''}})()`);

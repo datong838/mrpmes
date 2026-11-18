@@ -1,10 +1,12 @@
 import {DesignTool} from '../../shared/DesignReviewTools';
 import {useWorkspaceSnapshot} from '../../shared/WorkspaceSession';
-import {loadScheduleDrafts} from '../../shared/scheduleStore.js';
+import {loadScheduleDrafts, updatePlan, mergeSeedPlans, PLAN_STATUS, planEvent, EVENT_LABEL, makeTaskId} from '../../shared/scheduleStore.js';
+import {readLogin, staffLabel} from '../../shared/loginSession.js';
 import ProductionReleasedHandoff from '../productionSources/ProductionReleasedHandoff.jsx';
 import React,{useCallback,useEffect,useLayoutEffect,useRef,useState}from'react';import{useWorkspaceReducer}from'../../shared/WorkspaceSession';import{cases}from'./dispatchFixtures';import{initial,reducer,readCase,visibleTasks,routeSteps,successors,collectionState,rowsOf,subset,resourceView,materialView,concerns}from'./dispatchModel';import ContextHint from '../../shared/ContextHint';import'./dispatchCommitments.css';
 const labels={equipment:'设备',mold:'实体模具',person:'实际人员',team:'班组',pool:'容量池'},tabs=[['overview','任务分解'],['resources','资源预约与占用'],['materials','材料预留与领用'],['conditions','开工待核条件'],['handoffs','跨岗责任交接'],['sources','来源完整性']];
 const at=x=>x?x.replace('2026-','').replace('T',' ').replace(':00+08:00','（东八区）'):'未取得时点';
+const formatAt=x=>{const d=new Date(x||Date.now());if(Number.isNaN(d.getTime()))return '—';const pad=v=>String(v).padStart(2,'0');return `${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
 function Tip({text}){return <ContextHint text={text} className="dispatch-tip" tabIndex={0}><span aria-hidden="true">ⓘ</span></ContextHint>;}
 
 function Original({value,label='展开原记录与技术标识'}){return <details className="dispatch-original"><summary>{label}</summary><p>以下保留只读原字段与合成标识，用于核对来源；不是业务命令或真实服务回执。</p><pre>{JSON.stringify(value,null,2)}</pre></details>;}
@@ -56,8 +58,77 @@ export default function DispatchCommitmentsWorkspace(){
  const [sourceMode,setSourceMode]=useState('actual');
  // 排程草案 → 派工 的衔接点：排程台采纳后写的是草案（不是派工任务），这里把最近一条显示出来，
  // 说明「草案不等于开工依据」，避免客户以为采纳就自动下派工。
- const [scheduleDraft,setScheduleDraft]=useState(null);
- useEffect(()=>{let alive=true;loadScheduleDrafts().then(payload=>{if(alive)setScheduleDraft((payload.list||[]).slice(-1)[0]||null)}).catch(()=>{});return()=>{alive=false}},[]);
+ // 方案状态链：草案 → 评审中 → 已通过 → 已派工。只有「已通过」能生成派工任务。
+ const [plans,setPlans]=useState([]);
+ const operatorName=staffLabel(readLogin()?.person)||'计划员';
+ useEffect(()=>{let alive=true;loadScheduleDrafts().then(payload=>{if(alive)setPlans(mergeSeedPlans(payload.list||[]))}).catch(()=>{});return()=>{alive=false}},[]);
+ const movePlan=(plan,patch)=>setPlans(current=>updatePlan(current,plan.id,patch));
+ const submitPlan=plan=>movePlan(plan,{status:'reviewing',events:[...(plan.events||[]),planEvent('submitted',operatorName,'提交生产主管评审')]});
+ const approvePlan=plan=>movePlan(plan,{status:'approved',events:[...(plan.events||[]),planEvent('approved',operatorName,'同意，按此派工')]});
+ const returnPlan=plan=>movePlan(plan,{status:'draft',events:[...(plan.events||[]),planEvent('returned',operatorName,'退回补充资源与交期说明')]});
+ const dispatchPlan=plan=>{
+   const existing=(plans||[]).flatMap(item=>item.tasks||[]);
+   const tasks=['挤压 · 1# 线 · 白班 · 4 单','矫直 · 2# 线 · 中班 · 跟随完工','时效 · 时效炉 · 白班 · 满 8 小时'].map((text,index)=>{
+     const [op,line,shift,scope]=text.split(' · ');
+     return {id:makeTaskId(existing,index),op,line,shift,scope,status:'pending'};
+   });
+   movePlan(plan,{status:'dispatched',tasks,events:[...(plan.events||[]),planEvent('dispatched',operatorName,'生成 '+tasks.length+' 条派工任务，待班组长接单')]});
+ };
  const showIndependent=new URLSearchParams(window.location.search).get('designReview')==='1'&&sourceMode==='independent';
- return <><DesignTool title="派工来源设计验证"><div className="dispatch-toolbar released-source-tabs" role="group" aria-label="派工来源"><button className="button" aria-pressed={sourceMode==='actual'} onClick={()=>setSourceMode('actual')}>本会话原生产单</button><button className="button" aria-pressed={sourceMode==='independent'} onClick={()=>setSourceMode('independent')}>查看独立条件案例</button></div></DesignTool>{!showIndependent?<>{scheduleDraft&&<section className="dispatch-draft-ref"><div><h2>待派工的排程草案</h2><p>{scheduleDraft.id} · {scheduleDraft.title}</p><p className="dispatch-muted">这是排程台采纳后写入的草案（计划口径），不等于派工任务，也没有下派工；按下面的任务逐条确认后，才形成现场开工依据。</p></div><a className="button" href="#planning">回排程台看这一版草案</a></section>}<ProductionReleasedHandoff productionSource={productionSource} releaseLedger={releaseLedger} order={order}/><DispatchHandoffExample/></>:<IndependentDispatchCommitmentsWorkspace/>}</>;
+ return <><DesignTool title="派工来源设计验证"><div className="dispatch-toolbar released-source-tabs" role="group" aria-label="派工来源"><button className="button" aria-pressed={sourceMode==='actual'} onClick={()=>setSourceMode('actual')}>本会话原生产单</button><button className="button" aria-pressed={sourceMode==='independent'} onClick={()=>setSourceMode('independent')}>查看独立条件案例</button></div></DesignTool>{!showIndependent?<>{<section className="dispatch-plan-panel" aria-label="排程方案到派工任务">
+      <div className="dispatch-plan-head">
+        <div>
+          <h2>排程方案 → 派工任务</h2>
+          <p className="dispatch-muted">同一条链路的不同阶段：草案要先评审通过成为正式方案，才能生成派工任务。方案是计划口径，任务是现场执行依据。</p>
+        </div>
+        <a className="button" href="#planning">去排程台出方案</a>
+      </div>
+      {plans.length===0
+        ? <p className="dispatch-muted">还没有排程方案。到排程台选一个场景执行并采纳后，草案会出现在这里。</p>
+        : <ul className="dispatch-plan-list">{(function(){const ordered=[...plans].sort((a,b)=>(a.status==='dispatched'?1:0)-(b.status==='dispatched'?1:0));return ordered.slice(0,4);})().map(plan=>{
+          const meta=PLAN_STATUS[plan.status]||PLAN_STATUS.draft;
+          const events=plan.events||[];
+          const last=events.slice(-1)[0];
+          const tasks=plan.tasks||[];
+          return <li key={plan.id} className={'dispatch-plan is-'+plan.status}>
+            <div className="dispatch-plan-title">
+              <strong>{plan.id}</strong>
+              <span className={'dispatch-plan-badge is-'+plan.status}>{meta.label}</span>
+              <span className="dispatch-plan-name">{plan.title}</span>
+            </div>
+            <p className="dispatch-plan-headline">{plan.headline}</p>
+            <p className="dispatch-plan-meta">
+              {meta.hint}
+              {last?<> · 最近：{EVENT_LABEL[last.type]||last.type} · {last.by} · {formatAt(last.at)}</>:null}
+            </p>
+            <div className="dispatch-plan-actions">
+              {plan.status==='draft'&&<button type="button" className="button primary" onClick={()=>submitPlan(plan)}>提交评审</button>}
+              {plan.status==='reviewing'&&<>
+                <button type="button" className="button primary" onClick={()=>approvePlan(plan)}>评审通过</button>
+                <button type="button" className="button" onClick={()=>returnPlan(plan)}>退回草案</button>
+              </>}
+              {plan.status==='approved'&&<button type="button" className="button primary" onClick={()=>dispatchPlan(plan)}>生成派工任务</button>}
+              {plan.status==='dispatched'&&<span className="dispatch-plan-done">已生成 {tasks.length} 条派工任务 · 等班组长接单</span>}
+            </div>
+            {tasks.length>0&&<div className="dispatch-plan-tasks">
+              <table>
+                <thead><tr><th>派工任务</th><th>工序</th><th>产线</th><th>班次</th><th>范围</th><th>状态</th></tr></thead>
+                <tbody>{tasks.map(task=><tr key={task.id}>
+                  <td>{task.id}</td><td>{task.op}</td><td>{task.line}</td><td>{task.shift}</td><td>{task.scope}</td><td>待接单</td>
+                </tr>)}</tbody>
+              </table>
+            </div>}
+            {events.length>0&&<details className="dispatch-plan-events">
+              <summary>事件记录 {events.length} 条</summary>
+              <ol>{events.map((event,index)=><li key={index}>
+                <span>{formatAt(event.at)}</span>
+                <strong>{EVENT_LABEL[event.type]||event.type}</strong>
+                <em>{event.by}</em>
+                {event.note?<small>{event.note}</small>:null}
+              </li>)}</ol>
+            </details>}
+          </li>;
+        })}</ul>}
+      {plans.filter(plan=>plan.status==='dispatched').length>0&&<p className="dispatch-plan-more">已派工的方案 {plans.filter(plan=>plan.status==='dispatched').length} 条只保留事件记录，不再重复派工</p>}
+    </section>}<ProductionReleasedHandoff productionSource={productionSource} releaseLedger={releaseLedger} order={order}/><DispatchHandoffExample/></>:<IndependentDispatchCommitmentsWorkspace/>}</>;
 }
