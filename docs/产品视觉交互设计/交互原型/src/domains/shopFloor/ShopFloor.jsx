@@ -1,15 +1,24 @@
 import React,{useState} from 'react';
 import './shopFloor.css';
+import {readChoice, saveChoice} from '../../shared/reviewDecisions.js';
+import {readLogin} from '../../shared/loginSession.js';
 const tasks=[
  {id:'SC-2026-101',product:'铝型材 A-01',process:'挤压',machine:'挤压机 EX-01',team:'一车间 · 甲班',plan:'100 支',reported:'0 支',state:'待开工',note:'查看生产单、设备和物料准备情况。',next:'班组长确认物料齐套与设备点检后开工，首件交质检确认。'},
  {id:'SC-2026-102',product:'铝型材 B-02',process:'时效',machine:'时效炉 HT-02',team:'一车间 · 甲班',plan:'100 支',reported:'60 支',state:'作业中',note:'查看当前工序的报工数量与现场记录。',next:'完成剩余 40 支后报工，转切割工序并核对炉温记录。'},
  {id:'SC-2026-103',product:'铝型材 C-03',process:'切割',machine:'切割机 CUT-03',team:'二车间 · 乙班',plan:'80 支',reported:'0 支',state:'待确认',note:'查看设备状态及生产任务的准备情况。',next:'先核设备点检与刀模状态，再由乙班班组长确认开工。'},
 ];
 function SfTable(){
-  const [sel,setSel]=React.useState(tasks[0].id),[q,setQ]=React.useState(''),[st,setSt]=React.useState('全部');
+  const [sel,setSel]=React.useState(tasks[0].id),[q,setQ]=React.useState(''),[st,setSt]=React.useState('全部');   const [preview,setPreview]=React.useState(false);
   const tone={'待开工':'info','作业中':'warning','待确认':'danger'};
   const rows=tasks.filter(t=>(st==='全部'||t.state===st)&&(!q.trim()||`${t.id}${t.product}${t.process}${t.machine}`.includes(q.trim())));
   const cur=tasks.find(t=>t.id===sel)||tasks[0];
+   // 交接留档：按工序卡建键；只记「这张卡交给谁」，不替对方受理。
+   const handoffKey='shopfloor:handoff:'+cur.id;
+   const [handed,setHanded]=React.useState(()=>readChoice(handoffKey));
+   React.useEffect(()=>{setHanded(readChoice(handoffKey));},[handoffKey]);
+   const nextOwner=(cur.next||'').match(/(班组长|质检员|质检|仓储|计划员|设备员|工艺员|统计员|发货员)/)?.[1] || '下一责任岗';
+   const stamp=()=>new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+   const me=readLogin()?.person||'当前经办';
   const pick=(id)=>{setSel(id);if(window.matchMedia('(max-width:768px)').matches)requestAnimationFrame(()=>document.getElementById('sf-detail')?.scrollIntoView({behavior:'smooth',block:'start'}));};
   return <main className="qj-page">
     <header className="qj-page-head"><div><p>生产现场 / 班组任务</p><h1>本班工序卡 · 生产任务</h1><span className="qj-badge" data-tone="warning">甲班 · 共 {tasks.length} 项工序卡 · 1 项作业中</span></div><a className="qj-btn" href="#workbench">返回我的工作</a></header>
@@ -38,7 +47,8 @@ function SfTable(){
         <div><dt>班组</dt><dd>{cur.team}</dd></div><div><dt>计划数量</dt><dd>{cur.plan}</dd></div>
         <div><dt>已完 / 已报数量</dt><dd>{cur.reported}</dd></div><div><dt>下一步</dt><dd>{cur.next}</dd></div>
       </dl>
-      <footer className="qj-actions"><button type="button">保存草稿</button><button type="button">提交报工</button><button type="button">退回上一岗</button><button type="button">预览交接单</button><button type="button" className="qj-primary">进入报工工作区 →</button></footer>
+      {preview&&<div className="qj-receipt"><strong>交接单预览 · {cur.id}</strong><dl className="qj-fieldgrid"><div><dt>工序</dt><dd>{cur.process}</dd></div><div><dt>设备 / 班组</dt><dd>{cur.machine} / {cur.team}</dd></div><div><dt>计划 / 已报</dt><dd>{cur.plan} / {cur.reported}</dd></div><div><dt>下一步</dt><dd>{cur.next}</dd></div></dl><small>这是本地预览，不等于下一岗已受理；受理与报工在报工工作区各自留痕。</small></div>}
+      <footer className="qj-actions"><button type="button" onClick={()=>setPreview(v=>!v)}>{preview?'收起交接单预览':'预览交接单'}</button>{handed?<span className="qj-handed" role="status">已交接 · {handed.by} · {handed.at} → {handed.to}</span>:<button type="button" onClick={()=>{const r={by:me,at:stamp(),to:nextOwner};saveChoice(handoffKey,r);setHanded(r)}}>记下已交接给{nextOwner}</button>}<a className="qj-primary" href="#reporting">进入报工工作区 →</a></footer>
     </section>
   </main>;
 }

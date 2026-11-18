@@ -1,9 +1,11 @@
 import React from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
+import {readChoice, saveChoice} from '../../shared/reviewDecisions.js';
+import {readLogin} from '../../shared/loginSession.js';
 import './operationsBoard.css';
 const views={production:{label:'生产',metric:'今日生产',value:'12.6',unit:'吨',change:'今日计划 15 吨',bars:[48,62,53,72,67,84,72],tasks:[['挤压机 EX-01','生产中','铝型材 A-01 · 3.2 吨'],['时效炉 HT-02','待开始','铝型材 B-02 · 2.4 吨'],['挤压机 EX-03','待确认','铝型材 C-03 · 1.8 吨']],href:'#production',action:'进入生产工作区',basis:'统计区间 2026-11-14 00:00–24:00；按挤压、时效工序的合格报工产出计，不含期初在制、返工与报废。',source:'来源：当班报工记录 · 最近刷新 10:30',complete:'完整性：3 个班组已上传，2 个班组延迟上传。'},delivery:{label:'交付',metric:'今日发货',value:'8.4',unit:'吨',change:'今日待发 10 吨',bars:[38,51,60,55,73,69,84],tasks:[['华辰制造','待发货','销售订单 XS-2026-018 · 4 吨'],['德信工业','配货中','销售订单 XS-2026-021 · 2.4 吨'],['远航科技','待确认','销售订单 XS-2026-026 · 2 吨']],href:'#shipping',action:'进入发货工作区',basis:'统计区间 2026-11-14 00:00–24:00；按仓库发货过账计，不含已拣未发、在途与客户未签收。',source:'来源：发货过账记录 · 最近刷新 10:25',complete:'完整性：2 张发货单待补签收，1 张待补磅单。'}};
 function OpTable(){
-  const [sel,setSel]=React.useState('p1'),[q,setQ]=React.useState(''),[st,setSt]=React.useState('全部状态');
+  const [sel,setSel]=React.useState('p1'),[q,setQ]=React.useState(''),[st,setSt]=React.useState('全部状态');   const [preview,setPreview]=React.useState(false);
   const rows0=[
     {id:'p1',metric:'今日生产',basis:'统计区间 11-14；按挤压、时效合格报工产出计，不含期初在制、返工与报废',value:'12.6 吨',state:'完成 84%',tone:'success',owner:'计划员 何静'},
     {id:'p2',metric:'今日发货',basis:'统计区间 11-14；按仓库发货过账计，不含已拣未发、在途与客户未签收',value:'8.4 吨',state:'待发 10 吨',tone:'warning',owner:'仓储发货 周敏'},
@@ -13,6 +15,13 @@ function OpTable(){
   ];
   const rows=rows0.filter(r=>(st==='全部状态'||r.state===st)&&(!q.trim()||`${r.metric}${r.basis}${r.owner}`.includes(q.trim())));
   const cur=rows0.find(r=>r.id===sel)||rows0[0];
+   // 交接留档：按指标卡建键；只记「这张卡交给谁」，不替对方受理。
+   const handoffKey='opboard:handoff:'+cur.id;
+   const [handed,setHanded]=React.useState(()=>readChoice(handoffKey));
+   React.useEffect(()=>{setHanded(readChoice(handoffKey));},[handoffKey]);
+   const nextOwner=(cur.owner||'下一责任岗').split(' ')[0];
+   const stamp=()=>new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+   const me=readLogin()?.person||'当前经办';
   return <main className="qj-page">
     <header className="qj-page-head"><div><p>经营工作台 / 今日概览</p><h1>经营与生产概览</h1><span className="qj-badge" data-tone="warning">今日生产 12.6 / 15 吨 · 发货 8.4 / 10 吨</span></div><a className="qj-btn" href="#management-task-route">返回经营路线</a></header>
     <dl className="qj-fieldgrid qj-docmeta">
@@ -42,7 +51,8 @@ function OpTable(){
         <div><dt>统计口径</dt><dd>{cur.basis}</dd></div><div><dt>状态</dt><dd>{cur.state}</dd></div>
         <div><dt>责任岗</dt><dd>{cur.owner}</dd></div><div><dt>数据来源</dt><dd>当班报工 / 发货过账记录 · 最近刷新 10:30</dd></div>
       </dl>
-      <footer className="qj-actions"><button type="button">保存草稿</button><button type="button">提交复核</button><button type="button">退回上一岗</button><button type="button">预览报表</button><button type="button" className="qj-primary">进入对应工作区 →</button></footer>
+      {preview&&<div className="qj-receipt"><strong>报表摘要 · ZB-2026-114</strong><dl className="qj-fieldgrid"><div><dt>指标</dt><dd>{cur.metric}</dd></div><div><dt>本期值</dt><dd>{cur.value}</dd></div><div><dt>统计口径</dt><dd>{cur.basis}</dd></div><div><dt>责任岗</dt><dd>{cur.owner}</dd></div></dl><small>这是指标摘要，不是财务收入；未过账记录、期初在制、返工与报废不并入。</small></div>}
+      <footer className="qj-actions"><button type="button" onClick={()=>setPreview(v=>!v)}>{preview?'收起报表摘要':'预览报表'}</button>{handed?<span className="qj-handed" role="status">已交接 · {handed.by} · {handed.at} → {handed.to}</span>:<button type="button" onClick={()=>{const r={by:me,at:stamp(),to:nextOwner};saveChoice(handoffKey,r);setHanded(r)}}>记下已交接给{nextOwner}</button>}<a className="qj-primary" href="#management-overview">进入对应工作区 →</a></footer>
     </section>
   </main>;
 }
