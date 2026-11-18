@@ -81,13 +81,13 @@ export const navigation=[
  },
  {
   "id": "account-access",
-  "name": "账号角色范围与限时委托",
+  "name": "账号与权限",
   "short": "权限",
   "description": "员工与账号分开，按准确角色、范围、有效窗与独立依据办理派任、有限委托及紧急访问。"
  },
  {
   "id": "configuration",
-  "name": "受控配置导入与终端同步",
+  "name": "配置与终端",
   "short": "配置",
   "description": "按规则、主资料、受控导入、终端与消息各自责任办理；草稿、批准、发布和实际执行分别留据。"
  },

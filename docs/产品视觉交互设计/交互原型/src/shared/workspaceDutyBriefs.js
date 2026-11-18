@@ -345,14 +345,14 @@ export const workspaceDutyBriefs={
   "query": "outputJob.get;outputArtifact.get"
  },
  "ADM-01": {
-  "name": "账号角色范围与限时委托",
+  "name": "账号与权限",
   "role": "ROLE-24",
   "detail": "账号/员工映射、动作范围字段状态、审批分权、有效窗和撤权；delegation.grantLimited;delegation.revoke",
   "boundary": "管理员不自授薪资资金权；角色维护/限时紧急访问合同G14",
   "query": "employee.detail"
  },
  "ADM-02": {
-  "name": "受控配置导入与终端同步",
+  "name": "配置与终端",
   "role": "ROLE-24",
   "detail": "类型化导入预览、目标命令版本/来源、重复冲突、原回执和终端协商；import.preview;import.commitValidated",
   "boundary": "不开放任意表名/SQL；原子单元不能perItem拆半；U23参数详情另建",
