@@ -64,9 +64,6 @@ export default function DesignVersions() {
    <p className="si-note">{current.note}</p>
    <footer className="si-actions">
     <button type="button" onClick={()=>setSaved(true)}>{saved?'草稿已保存':'保存草稿'}</button>
-    <button type="button" className="si-primary">提交复核</button>
-    <button type="button">退回上一岗</button>
-    <button type="button">预览明细</button>
     <button type="button" onClick={()=>open(current.href)}>{current.action} →</button>
    </footer>
   </section>
