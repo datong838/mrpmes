@@ -1,14 +1,24 @@
-import React,{useState} from 'react';
+import React,{useState,useEffect} from 'react';
 import './orderBatchReviewDemo.css';
+import {readChoice, saveChoice} from '../../shared/reviewDecisions.js';
+import {readLogin} from '../../shared/loginSession.js';
 
 const branchCases=[{id:'short',label:'① 首批少交',no:'XS-2026-018-B1',qty:'计划 12 吨 / 实交 9 吨',date:'2026-11-18',status:'少交 3 吨 · 待补交',actions:'确认实交 9 吨；尾批排 11 吨；按实交结算',owner:'销售跟单 → 仓储发货'},{id:'delay',label:'② 尾批延期',no:'XS-2026-018-B2',qty:'计划 8 吨 / 实交 0 吨',date:'2026-12-05（原 11-28）',status:'客户改期 · 待确认',actions:'登记改期；重排 12-05；保留原价',owner:'销售跟单 → 生产计划'},{id:'diff',label:'③ 分批差异待核',no:'XS-2026-018-B2',qty:'计划 8 吨 / 实收 7.6 吨',date:'2026-11-28',status:'短少 0.4 吨 · 待核',actions:'暂缓结算；封存磅单；发起差异核对',owner:'仓储收货 → 质量/财务'},{id:'cancel',label:'④ 客户取消剩余批',no:'XS-2026-018-B3',qty:'计划 8 吨 / 实交 0 吨',date:'—',status:'余量待关闭 · 待回执',actions:'关闭余量；转库存或转他单；出具回执',owner:'销售跟单 → 计划/仓储'}];
 function ObrTable(){
   const [sel,setSel]=React.useState('short');
   const [q,setQ]=React.useState('');
   const [st,setSt]=React.useState('全部状态');
+  const [receipt,setReceipt]=React.useState(false);
   const tone={short:'warning',delay:'warning',diff:'danger',cancel:'info'};
   const rows=branchCases.filter(r=>(st==='全部状态'||r.status.includes(st))&&(!q.trim()||`${r.no}${r.label}${r.owner}${r.actions}`.includes(q.trim())));
   const cur=branchCases.find(r=>r.id===sel)||branchCases[0];
+  // 交接留档：按批次建键；只记「这一批交给了谁」，不替对方受理。
+  const handoffKey='orderbatch:handoff:'+cur.no;
+  const [handed,setHanded]=React.useState(()=>readChoice(handoffKey));
+  useEffect(()=>{setHanded(readChoice(handoffKey));},[handoffKey]);
+  const nextOwner=(cur.owner.split('→').pop()||cur.owner).trim();
+  const stamp=()=>new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+  const me=readLogin()?.person||'当前经办';
   return <main className="qj-page">
     <header className="qj-page-head">
       <div><p>销售订单 / 分批交付</p><h1>订单分批交付 · 批次明细</h1><span className="qj-badge" data-tone="warning">订单 XS-2026-018 · 4 条异常分支 · 共 20 吨</span></div>
@@ -51,8 +61,11 @@ function ObrTable(){
         <div><dt>关联订单</dt><dd>XS-2026-018</dd></div>
         <div><dt>单据状态</dt><dd>待责任岗办理</dd></div>
       </dl>
+      {receipt&&<div className="qj-receipt"><strong>回执预览 · {cur.no}</strong><dl className="qj-fieldgrid"><div><dt>计划 / 实交</dt><dd>{cur.qty}</dd></div><div><dt>交期</dt><dd>{cur.date}</dd></div><div><dt>状态</dt><dd>{cur.status}</dd></div><div><dt>接手</dt><dd>{cur.owner}</dd></div></dl><small>这是本地预览，不等于客户或仓储已经签收；实际回执以对方确认为准。</small></div>}
       <footer className="qj-actions">
-        <button type="button">保存草稿</button><button type="button">提交办理</button><button type="button">退回上一岗</button><button type="button">预览回执</button><button type="button" className="qj-primary">进入发货工作区 →</button>
+        <button type="button" onClick={()=>setReceipt(v=>!v)}>{receipt?'收起回执预览':'预览回执'}</button>
+        {handed?<span className="qj-handed" role="status">已交接 · {handed.by} · {handed.at} → {handed.to}</span>:<button type="button" onClick={()=>{const record={by:me,at:stamp(),to:nextOwner,batch:cur.no};saveChoice(handoffKey,record);setHanded(record);}}>记下已交接给{nextOwner}</button>}
+        <a className="qj-primary" href="#shipping">进入发货工作区 →</a>
       </footer>
     </section>
   </main>;

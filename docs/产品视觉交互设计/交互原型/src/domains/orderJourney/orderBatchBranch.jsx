@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './orderBatchBranch.css';
+import {readChoice, saveChoice} from '../../shared/reviewDecisions.js';
+import {readLogin} from '../../shared/loginSession.js';
 
 export const batchBranches = [
  {id:'short',label:'① 首批少交',batch:'XS-2026-018-B1',plan:'12 吨',actual:'9 吨',due:'2026-11-18',status:'少交 3 吨 · 待补交',actions:'确认实交 9 吨；尾批排 11 吨；通知客户与财务按实交结算',owner:'销售跟单 → 仓储发货',next:'仓储核尾批库存，生产计划重排 3 吨；财务只按 9 吨确认已交付，不代表已收款。'},
@@ -17,9 +19,17 @@ const boundaries = [
 export default function BatchBranchBlock({title='分批交付异常分支',focus}) {
   const [active,setActive]=useState(focus||'short');
   const [q,setQ]=useState('');
+  const [receipt,setReceipt]=useState(false);
   const tone={short:'warning',delay:'warning',diff:'danger',cancel:'info'};
   const rows=batchBranches.filter(r=>!q.trim()||`${r.batch}${r.label}${r.owner}${r.status}`.includes(q.trim()));
   const cur=batchBranches.find(item=>item.id===active)||batchBranches[0];
+  // 交接留档：按批次建键，换批次各自独立、刷新后仍在；只记「这一批交给了谁」，不替对方受理。
+  const handoffKey='orderbatch:handoff:'+cur.batch;
+  const [handed,setHanded]=useState(()=>readChoice(handoffKey));
+  useEffect(()=>{setHanded(readChoice(handoffKey));},[handoffKey]);
+  const nextOwner=(cur.owner.split('→').pop()||cur.owner).trim();
+  const stamp=()=>new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+  const me=readLogin()?.person||'当前经办';
   return <section className="qj-page" aria-label="分批交付异常分支">
     <div className="qj-titlebar"><h2>{title}</h2><span>批次 XS-2026-018 · 共 20 吨 · 共 {rows.length} 条</span></div>
     <div className="qj-filter">
@@ -53,8 +63,11 @@ export default function BatchBranchBlock({title='分批交付异常分支',focus
         <div><dt>下一步责任岗</dt><dd>{cur.owner}</dd></div>
         <div><dt>下一步</dt><dd>{cur.next}</dd></div>
       </dl>
+      {receipt&&<div className="qj-receipt"><strong>回执预览 · {cur.batch}</strong><dl className="qj-fieldgrid"><div><dt>计划 / 实交</dt><dd>{cur.plan} / {cur.actual}</dd></div><div><dt>交期</dt><dd>{cur.due}</dd></div><div><dt>状态</dt><dd>{cur.status}</dd></div><div><dt>接手</dt><dd>{cur.owner}</dd></div></dl><p>{cur.next}</p><small>这是本地预览，不等于客户或仓储已经签收；实际回执以对方确认为准。</small></div>}
       <footer className="qj-actions">
-        <button type="button">保存草稿</button><button type="button">提交办理</button><button type="button">退回上一岗</button><button type="button">预览回执</button><button type="button" className="qj-primary">进入发货工作区 →</button>
+        <button type="button" onClick={()=>setReceipt(v=>!v)}>{receipt?'收起回执预览':'预览回执'}</button>
+        {handed?<span className="qj-handed" role="status">已交接 · {handed.by} · {handed.at} → {handed.to}</span>:<button type="button" onClick={()=>{const record={by:me,at:stamp(),to:nextOwner,batch:cur.batch};saveChoice(handoffKey,record);setHanded(record);}}>记下已交接给{nextOwner}</button>}
+        <a className="qj-primary" href="#shipping">进入发货工作区 →</a>
       </footer>
     </div>
   </section>;
