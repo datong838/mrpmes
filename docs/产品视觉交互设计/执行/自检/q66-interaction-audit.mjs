@@ -59,9 +59,10 @@ const PROBE = String.raw`(()=>{
   const text=(main.innerText||'').replace(/\s+/g,' ');
   // 有“待办/待处理”语义却一个可点按钮都没有
   const todoWords=/待办理|待处理|待核对|待审批|待确认|卡在|下一步/.test(text);
-  // 出现“采纳/建议”却无采纳类按钮
-  const adoptWords=/采纳|建议/.test(text);
-  const adoptBtn=[...main.querySelectorAll('button')].some(b=>/采纳|退回|转交/.test(b.textContent||''));
+  // 只有「AI 已出结论文本」才算缺口；业务里正常出现的“建议”二字不报（2026-11-19 修正误报）
+  const conclusion=main.querySelectorAll('.ai-sug-head, .cdemand-ai-result').length;
+  const adoptWords=conclusion>0;
+  const adoptBtn=main.querySelectorAll('.ai-review-decide, .ai-review-undo, .cdemand-ai-decision').length>0;
   return {dead, buttons, links, deadLinks, todoWords, adoptWords, adoptBtn, h1:(document.querySelector('h1')?.textContent||'').trim()};
 })()`;
 
