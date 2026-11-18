@@ -463,10 +463,27 @@ export function App() {
   // 旅程页「进入…」：把这一页正在看的单号按待办同款通道带给落地页，
   // 落地页的交接条要么写「本页已定位 X」，要么诚实写「本工作区没有 X 的资料」——
   // 以前什么也不带，点进去静默换成工作区自己的示例单，客户会以为看的是同一张。
+  // 记下这一下点在哪：同一页里既有「环节办理入口」，也有相关单据行的「打开」，
+  // 带的单号必须是「点到的那一行」的，不能一律用卡点那张（否则从 SH-2026-036 那行跳过去，
+  // 交接条却写 JY-2026-036，等于又造一个错）。
+  const lastExitClick=useRef(null);
+  useEffect(()=>{
+    const onClick=event=>{lastExitClick.current=event.target;};
+    document.addEventListener('click',onClick,true);
+    return ()=>document.removeEventListener('click',onClick,true);
+  },[]);
   const publishJourneyStep=(fromRoute,href)=>{
     const cfg=journeyStuck[fromRoute];
     if(!cfg||!href)return;
-    const doc=(String(cfg.scope||'').match(/[A-Z]{2,3}-\d{4}-\d{3}/)||[])[0];
+    const DOC=/[A-Z]{2,3}-\d{4}-\d{3}/;
+    const el=lastExitClick.current;
+    // 取号顺序：点到的那一行（tr/li）→ 它所在的环节详情（section）→ 本页配置里的示例单
+    const row=el&&el.closest?el.closest('tr,li'):null;
+    const sec=el&&el.closest?el.closest('section'):null;
+    const local=(row?(String(row.innerText||'').match(DOC)||[])[0]:'')
+      ||(el?(String(el.textContent||'').match(DOC)||[])[0]:'')
+      ||(sec?(String(sec.innerText||'').match(DOC)||[])[0]:'');
+    const doc=local||(String(cfg.scope||'').match(DOC)||[])[0];
     if(!doc)return;
     setNavigationState('role-task-handoff',{href:'#'+href,document:doc,title:cfg.chain,roleName:cfg.stuck.owner,status:'本页正在跟进这一段',sourceLabel:'旅程页环节',returnHref:'#'+fromRoute,returnLabel:'返回跟进页'});
   };

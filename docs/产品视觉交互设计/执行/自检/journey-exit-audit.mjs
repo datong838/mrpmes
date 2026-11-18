@@ -90,6 +90,7 @@ const NO_DOC = ['quality-exception-journey', 'maintenance-journey', 'equipment-f
       await sleep(1600);
       const list = await ev(CANDIDATES);
       if (!Array.isArray(list) || !list.length) return {clicked: null, dest: null, attempts};
+      const pageDocs = await ev('(()=>{const t=document.querySelector("main")?.innerText||"";return [...new Set(t.match(/[A-Z]{2,3}-\\d{4}-\\d{3}/g)||[])]})()');
       const item = list[round];
       if (!item) break;
       await ev('(()=>{const el=document.querySelector(\'[data-jexit="' + item.index + '"]\');if(el)el.click();return el?1:0})()');
@@ -99,18 +100,22 @@ const NO_DOC = ['quality-exception-journey', 'maintenance-journey', 'equipment-f
         + 'unmatched:!!document.querySelector(".task-context.is-role-task.is-unmatched")}})()');
       attempts.push(item.label + '→' + dest.hash);
       if (dest.hash === '#' + route) continue;
-      if (dest.bar) return {clicked: item, dest, attempts};
+      if (dest.bar) return {clicked: item, dest, attempts, pageDocs};
       if (!wantBar) return {clicked: item, dest, attempts};
     }
     return {clicked: null, dest: null, attempts};
   };
 
   for (const [route, doc] of Object.entries(WITH_DOC)) {
-    const {clicked, dest} = await visit(route, true);
+    const {clicked, dest, pageDocs} = await visit(route, true);
     const bar = dest?.bar || '';
-    const okBar = !!bar && bar.includes(doc) && bar.includes('返回跟进页') && (bar.includes('已定位') || bar.includes('没有'));
-    rows.push({route, doc, label: clicked?.label || '没有可点的环节出口', to: dest?.hash || '', verdict: okBar ? (dest.unmatched ? '如实说明不在本工作区' : '已定位') : '缺失'});
-    check('E1 ' + route + ' 出口带交接条', okBar, (clicked?.label || '没有可点的环节出口') + ' → ' + (dest?.hash || '') + ' | ' + bar.slice(0, 60));
+    const barDoc = (bar.match(/[A-Z]{2,3}-\d{4}-\d{3}/) || [])[0] || '';
+    // 判据不是「等于配置里那张」，而是「这条单确实来自刚才那一页」——
+    // 从相关单据行跳过去时，带的应该是那一行的单号，不是卡点那张。
+    const fromPage = !!barDoc && Array.isArray(pageDocs) && pageDocs.includes(barDoc);
+    const okBar = !!bar && fromPage && bar.includes('返回跟进页') && (bar.includes('已定位') || bar.includes('没有'));
+    rows.push({route, doc: barDoc || doc, label: clicked?.label || '没有可点的环节出口', to: dest?.hash || '', verdict: okBar ? (dest.unmatched ? '如实说明不在本工作区' : '已定位') : '缺失'});
+    check('E1 ' + route + ' 出口带交接条', okBar, (clicked?.label || '没有可点的环节出口') + ' → ' + (dest?.hash || '') + ' | ' + (barDoc || '无单号') + ' | ' + bar.slice(0, 44));
   }
   for (const route of NO_DOC) {
     const {dest} = await visit(route, false);
