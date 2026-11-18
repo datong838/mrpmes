@@ -74,7 +74,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
 
   // ── 4. 模板与提示词 ──
   const cards = await ev(`(()=>({n:document.querySelectorAll('.sb-card').length,titles:[...document.querySelectorAll('.sb-card strong')].map(x=>x.textContent)}))()`);
-  check('S11 16 张场景模板', cards.n === 16, cards.titles.join('、'));
+  check('S11 21 张场景模板', cards.n === 21, cards.titles.join('、'));
   check('S12 覆盖预排/请假/交接班/撤单四类高频场景', ['预排','请假','交接班','撤单'].every(word => cards.titles.some(t => t.includes(word))), '');
   const beforePrompt = await ev(`document.getElementById('schedule-prompt')?.value||''`);
   check('S13 未选模板时输入框为空', beforePrompt === '', beforePrompt.slice(0, 20));
@@ -135,7 +135,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
     const ok = shape.metrics === 4 && shape.charts === 2 && shape.blocks.length === 2 && shape.blocks.every(n => n > 0) && shape.cols >= 3 && shape.aligned && shape.owner;
     if (!ok) { badTemplates++; templateDetail.push(`${titles[i]}(指标${shape.metrics}/图${shape.charts}/块${JSON.stringify(shape.blocks)}/列${shape.cols}行${shape.rows}/对齐${shape.aligned}/责任岗${shape.owner})`); }
   }
-  check('S31 16 张模板都出指标 + 双甘特 + 对齐明细 + 责任岗', badTemplates === 0, badTemplates ? templateDetail.join(' ') : `16 张全通过`);
+  check('S31 21 张模板都出指标 + 双甘特 + 对齐明细 + 责任岗', badTemplates === 0, badTemplates ? templateDetail.join(' ') : `21 张全通过`);
 
   // ── 6.6 采纳后通报到协作群（Q39）：通报带草案号，并定向交接给班组长 ──
   await ev(`(()=>{const c=[...document.querySelectorAll('.sb-card')].find(x=>x.textContent.includes('设备故障'));if(c)c.click();return !!c})()`);
@@ -166,7 +166,7 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   const narrow = await ev(`(()=>{const el=document.querySelector('.sb');const scroll=document.querySelector('.sb-scroll');return {pageOverflow:document.documentElement.scrollWidth-innerWidth,sbOverflow:el?el.scrollWidth-el.clientWidth:null,canScroll:scroll?scroll.scrollWidth>scroll.clientWidth:false,cards:document.querySelectorAll('.sb-card').length}})()`);
   check('S32 390 无整页溢出', narrow.pageOverflow <= 1, `overflow=${narrow.pageOverflow}`);
   check('S33 390 甘特改为容器内横向滚动', narrow.canScroll === true, `scrollable=${narrow.canScroll}`);
-  check('S34 390 模板卡仍在', narrow.cards === 16, `cards=${narrow.cards}`);
+  check('S34 390 模板卡仍在', narrow.cards === 21, `cards=${narrow.cards}`);
 
   // ── 8. 整页重载后草案还在（sqlite 真落盘）──
   await send('Emulation.clearDeviceMetricsOverride');
