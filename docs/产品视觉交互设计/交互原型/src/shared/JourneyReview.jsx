@@ -15,11 +15,13 @@ export default function JourneyReview({chain, stuck, next, role = '责任岗', s
   const run = () => {
     setBusy(true);
     setTimeout(() => {
+      // 有些链的下一环还是同一岗位（如人事办完仍由人事草算），不能写成「不替代他自己的判定」
+      const sameRole = role && next.owner.includes(role);
       setResult({
         scope: `${chain}共 4 个环节，本次核对只看「${stuck.name}」这一段，取数与上面的流程条同源。`,
-        stuck: `当前卡在「${stuck.state}」：${stuck.name}由「${stuck.owner}」办理，还没转入「${next.name}」。卡点不在数量，而在${stuck.blocker || '放行依据'}。`,
+        stuck: `当前卡在「${stuck.state}」：${stuck.name}由「${stuck.owner}」办理，还没转入「${next.name}」。具体卡点是${stuck.blocker || '放行依据还没出'}。`,
         gap: `要往下走还差：${stuck.missing || '上一环的放行结论与本次核对记录'}。补齐后由「${next.owner}」接单，这一步不需要你代办。`,
-        edge: `核对不等于放行；${role}的核对建议不替代${next.owner}的判定，也不代表单据已变更。`,
+        edge: `核对不等于放行；${sameRole ? '这份建议只说明还差什么，不代表该项已办完、也不代表单据已变更。' : `这份建议不替代${next.owner}的判定，也不代表单据已变更。`}`,
       });
       setBusy(false);
     }, 900);

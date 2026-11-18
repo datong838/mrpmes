@@ -1,7 +1,6 @@
 import React, {useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import '../orderJourney/orderJourney.css';
-import JourneyReview from '../../shared/JourneyReview.jsx';
 import './qualityJourney.css';
 
 const steps=[
@@ -98,7 +97,6 @@ export default function QualityJourney({onOpen,onBack}){
       <button type="button" onClick={()=>onBack?onBack():(window.location.hash='#workbench')}>返回我的工作</button>
     </header>
 
-    <JourneyReview chain="来料质量链" role="检验员" scope="JY-2026-036 · 1,000 千克 · 华源材料" stuck={{name:'检验记录',state:'已测待判',owner:'检验员 李岚',blocker:'YP-03 缺测 + 判定未复核',missing:'质量负责人对实测值的判定结论'}} next={{name:'处置与放行',owner:'质量负责人'}}/>
     <section className="oj-order" aria-label="来料批次概况">
       <div><span>来料检验单</span><strong>JY-2026-036</strong><small>收货批次 SH-2026-036</small></div>
       <div><span>来料</span><strong>6063 铝棒</strong><small>华源材料 · 1,000 千克</small></div>
