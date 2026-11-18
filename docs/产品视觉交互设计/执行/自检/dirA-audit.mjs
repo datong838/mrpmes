@@ -23,7 +23,13 @@ const ev = async e => { const r = await send('Runtime.evaluate', {expression: e,
   await send('Page.enable'); await send('Runtime.enable');
 
   // 群聊消息落在 sqlite 里，上一轮跑完会留下 taskcard；不先清场，S8 会把历史卡当成这次出的卡。
-  try { await fetch('http://127.0.0.1:4178/api/chat/reset', {method: 'POST'}); } catch (error) { console.log('清场失败（接口不可用时跳过）', error.message); }
+  // 只清群聊消息：/reset 是全清，会把排程草案一起删掉（演示数据被自检清空）。
+  try {
+    const before = await (await fetch('http://127.0.0.1:4178/api/chat/state', {cache: 'no-store'})).json();
+    const keep = {messages: {}};
+    if (before && before.ok && Array.isArray(before.handoffs)) keep.handoffs = before.handoffs;
+    await fetch('http://127.0.0.1:4178/api/chat/state', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(keep)});
+  } catch (error) { console.log('清场失败（接口不可用时跳过）', error.message); }
 
   let fails = 0; const total = [];
   const check = (n, ok, d = '') => { total.push(n); if (!ok) { fails++; console.log(`FAIL ${n} ${d}`); } else console.log(`PASS  ${n}${d ? '  ' + d : ''}`); };

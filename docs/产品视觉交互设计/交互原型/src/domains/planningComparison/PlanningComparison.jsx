@@ -1,6 +1,139 @@
-import React from 'react';
+// 排程方案比较：与排程台的「情景对比（交期 vs 换型）」读同一份数据。
+// 以前这页写死 SC-2026-026 / EX-01 / 11-15，跟排程台今天的排程对不上；现在两边同源。
+import React, {useEffect, useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
+import {scheduleScenarios} from '../planningScheduling/scheduleScenarios';
+import MiniGantt from '../planningScheduling/MiniGantt.jsx';
+import {loadScheduleDrafts, saveScheduleDrafts, makeDraftId} from '../../shared/scheduleStore.js';
+import {readLogin, staffLabel} from '../../shared/loginSession.js';
 import '../orderChangePreview/orderChangePreview.css';
+import '../planningScheduling/scheduleBoard.css';
 import './planningComparison.css';
-const plans={a:{name:'方案 A · 按交期优先',machine:'挤压机 EX-01',start:'11 月 15 日 08:00',finish:'11 月 16 日 16:00',note:'优先安排临近交期的生产单，需核对早班人员。'},b:{name:'方案 B · 按设备负荷',machine:'挤压机 EX-03',start:'11 月 16 日 08:00',finish:'11 月 17 日 16:00',note:'使用负荷较低的设备，预计完成时间较晚。'}};
-export default function PlanningComparison({onOpen}){const [id,setId]=useWorkspaceState('planning-comparison-choice','a');const plan=plans[id]||plans.a;return <main className="oc-preview"><header><div><p>生产计划 / 排程方案</p><h1>比较生产排程方案</h1><span>本次案例 · 查看设备、时间与交期安排。</span></div><a href="#planning-journey">返回计划跟进</a></header><section className="oc-order"><div><span>生产单</span><strong>SC-2026-026</strong><small>铝型材 A-01</small></div><div><span>计划数量</span><strong>100 支</strong><small>核对资料</small></div><div><span>要求交期</span><strong>11 月 20 日</strong><small>等待计划员核对</small></div></section><section className="plan-compare-list" aria-label="候选排程方案"><h2>候选排程方案</h2><p>并列查看设备与时间，选择方案查看核对事项。</p><div className="plan-compare-scroll"><table><thead><tr><th>方案</th><th>设备</th><th>计划开始</th><th>计划完成</th><th>操作</th></tr></thead><tbody>{Object.entries(plans).map(([key,value])=><tr key={key}><th>{value.name}</th><td>{value.machine}</td><td>{value.start}</td><td>{value.finish}</td><td><button type="button" aria-pressed={id===key} onClick={()=>setId(key)}>{id===key?'已选择':'查看详情'}</button></td></tr>)}</tbody></table></div></section><div className="oc-columns"><section className="oc-card"><h2>选择排程方案</h2><p>以下是两种独立核对安排，选择后查看右侧详情。</p><label>排程方案<select value={id} onChange={event=>setId(event.target.value)}><option value="a">方案 A · 按交期优先</option><option value="b">方案 B · 按设备负荷</option></select></label><div className="oc-next"><strong>方案说明</strong><p>{plan.note}</p></div><small>选择只改变本地核对，不代表已批准或下发生产计划。</small></section><section className="oc-card"><h2>{plan.name}</h2><table><thead><tr><th>项目</th><th>对照安排</th></tr></thead><tbody><tr><td>生产设备</td><td>{plan.machine}</td></tr><tr><td>计划开始</td><td>{plan.start}</td></tr><tr><td>计划完成</td><td>{plan.finish}</td></tr><tr><td>计划数量</td><td>100 支</td></tr></tbody></table><div className="oc-next"><strong>下一步</strong><p>计划员核对设备、人员与物料，再进入计划工作区查看实际安排。</p></div><small>进入工作区后请重新选择生产单；本核对方案不会自动带入。</small><a href="#planning" onClick={()=>onOpen?.('planning')}>查看生产计划工作区 →</a></section></div></main>}
+
+const scenario = scheduleScenarios.find(item => item.id === 'P3');
+const result = scenario ? scenario.result : null;
+
+const formatAt = iso => {
+  const date = new Date(iso || Date.now());
+  if (Number.isNaN(date.getTime())) return '—';
+  const pad = value => String(value).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+export default function PlanningComparison({onOpen}) {
+  const [choice, setChoice] = useWorkspaceState('planning-comparison-choice', 'A');
+  const [drafts, setDrafts] = useState([]);
+  const [adoption, setAdoption] = useState(null);
+  const [draftId, setDraftId] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    loadScheduleDrafts().then(payload => { if (alive) setDrafts(payload.list || []); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  if (!result) return <main className="oc-preview"><header><div><h1>比较生产排程方案</h1></div></header><p>排程场景数据未加载。</p></main>;
+
+  const sides = [
+    {key: 'A', alt: result.alternatives[0], chart: result.chart.before, label: result.chart.beforeLabel, hint: result.chart.beforeHint},
+    {key: 'B', alt: result.alternatives[1], chart: result.chart.after, label: result.chart.afterLabel, hint: result.chart.afterHint},
+  ];
+  const picked = sides.find(item => item.key === choice) || sides[0];
+
+  // 采纳只是写排程草案：不下派工、不改正式工单，跟排程台一条边界。
+  const adopt = () => {
+    const id = makeDraftId(drafts);
+    const record = {
+      id,
+      at: new Date().toISOString(),
+      templateId: 'P3',
+      title: `情景对比（交期 vs 换型）· 方案 ${picked.key}`,
+      headline: `${result.headline} 本次采纳：方案 ${picked.key} · ${picked.alt.name}`,
+      owner: result.owner,
+      status: 'draft',
+    };
+    const next = [...drafts, record];
+    setDrafts(next);
+    saveScheduleDrafts(next);
+    setDraftId(id);
+    // 采纳人取登录人，不能写死（换人登录后仍显示张工就是信息不自洽）。
+    setAdoption({by: staffLabel(readLogin()?.person) || '计划员', time: '刚刚'});
+  };
+  const undo = () => { setAdoption(null); setDraftId(''); };
+
+  return <main className="oc-preview pc-page">
+    <header>
+      <div>
+        <p>生产计划 / 排程方案</p>
+        <h1>比较生产排程方案</h1>
+        <span>本次对比：1# 挤压线 4 个订单。下图是<b>当天开工顺序</b>（白班 08:00–中班 24:00，无夜班）；整批完工 A 在 11-27、B 在 11-28，两套差别只在换模与加班。</span>
+      </div>
+      <a href="#planning" onClick={() => onOpen?.('planning')}>返回排程台</a>
+    </header>
+
+    <section className="pc-summary" aria-label="对比结论">
+      <p><strong>结论：</strong>{result.headline}</p>
+      <p className="pc-summary-meta">这一版的口径：{result.intent.label} · {result.based}</p>
+    </section>
+
+    <section className="pc-choices" aria-label="候选排程方案">
+      {sides.map(side => <button type="button" key={side.key} className={`pc-choice${choice === side.key ? ' is-on' : ''}`} aria-pressed={choice === side.key} onClick={() => setChoice(side.key)}>
+        <span className="pc-choice-head">
+          <strong>{side.label}</strong>
+          <em>{side.alt.tag}</em>
+          {choice === side.key && <b>当前选中</b>}
+        </span>
+        <span className="pc-choice-hint">{side.hint}</span>
+        <ul>{side.alt.points.map(point => <li key={point}>{point}</li>)}</ul>
+        <span className="pc-choice-cost">代价：{side.alt.cost}</span>
+        <span className="pc-choice-best">适用：{side.alt.best}</span>
+      </button>)}
+    </section>
+
+    <section className="pc-charts" aria-label="两套方案的设备占用">
+      <div className="sb-chart">
+        {sides.map(side => <div className="sb-chart-block" key={side.key}>
+          <p className="sb-chart-title"><strong>{side.label}</strong><span>{side.hint}</span></p>
+          <MiniGantt resources={result.chart.resources} data={side.chart}/>
+        </div>)}
+        {result.chart.caption && <p className="sb-chart-caption">{result.chart.caption}</p>}
+        <p className="sb-chart-legend"><span className="sb-dot is-planned">未改动</span><span className="sb-dot is-changed">与另一套不同</span></p>
+      </div>
+    </section>
+
+    <section className="pc-metrics" aria-label="关键指标">
+      {result.metrics.map(item => <div key={item.label} className={item.tone === 'warn' ? 'is-warn' : 'is-ok'}>
+        <span>{item.label}</span>
+        <strong>{item.value}</strong>
+      </div>)}
+    </section>
+
+    <section className="oc-card pc-detail">
+      <h2>差在哪</h2>
+      <div className="sb-table-scroll">
+        <table>
+          <thead><tr>{result.detail.columns.map((name, index) => <th key={name + index}>{name}</th>)}</tr></thead>
+          <tbody>{result.detail.rows.map((row, index) => <tr key={`${row[0]}-${index}`}>
+            {result.detail.columns.map((_, cellIndex) => <td key={cellIndex}>{row[cellIndex] ?? '—'}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p className="sb-impact"><strong>影响面：</strong>{result.impact}</p>
+      <p className="sb-owner"><strong>责任岗：</strong>{result.owner}</p>
+    </section>
+
+    <section className="oc-card pc-actions" aria-live="polite">
+      {!adoption ? <>
+        <p>选「{picked.label}」后可以采纳为排程草案；采纳只是写草案，不下派工、不改正式工单。</p>
+        <button type="button" className="pc-adopt" onClick={adopt}>采纳方案 {picked.key} 为草案</button>
+      </> : <>
+        <strong>已采纳 · 方案 {picked.key} · {adoption.by} · {adoption.time}</strong>
+        <p>已写入排程草案 {draftId}，没有下派工、没有改动正式工单。派工仍到「派工交接」办理。</p>
+        <button type="button" className="pc-undo" onClick={undo}>撤销采纳</button>
+      </>}
+      {drafts.length > 0 && <p className="pc-drafts">本机最近一条草案：{drafts[drafts.length - 1].id} · {formatAt(drafts[drafts.length - 1].at)}</p>}
+    </section>
+
+    <p className="pc-foot">两套方案读的都是排程台的同一份数据；换个场景请回 <a href="#planning" onClick={() => onOpen?.('planning')}>排程台</a> 选模板。</p>
+  </main>;
+}

@@ -1,5 +1,8 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useRef} from 'react';
+import {useWorkspaceState} from '../../shared/WorkspaceSession';
+import {readLogin, staffLabel} from '../../shared/loginSession.js';
 import {scheduleLines,scheduleScenarios,scheduleCrews,crewLoad,crewState,SHIFT,stateLabel,blockGeometry} from './scheduleScenarios';
+import MiniGantt from './MiniGantt.jsx';
 import {loadScheduleDrafts,saveScheduleDrafts,makeDraftId} from '../../shared/scheduleStore.js';
 import './scheduleBoard.css';
 
@@ -20,38 +23,21 @@ const hours=[8,10,12,14,16,18,20,22,24];
 
 // 结果里的对比甘特：一根 08:00–24:00 的轴，一资源一行。
 // 只画块和订单短号，完整信息在 title 里——结果区是给人快速看「哪里动了」，不是替代总览。
-function MiniGantt({resources,data}){
-  return <div className="sb-mini">
-    <div className="sb-mini-hours" aria-hidden="true">{[8,12,16,20,24].map(hour=><span key={hour} style={{left:`${((hour-8)/16)*100}%`}}>{hour}:00</span>)}</div>
-    {resources.map(resource=><div className="sb-mini-row" key={resource.id}>
-      <span className="sb-mini-name">{resource.name}</span>
-      <div className="sb-mini-track">
-        {data.filter(block=>block.r===resource.id).map((block,index)=>{
-          const left=((block.s-8)/16)*100;
-          const width=((block.e-block.s)/16)*100;
-          return <div key={`${resource.id}-${index}`} className={`sb-mini-block is-${block.k||'planned'}`} style={{left:`${left}%`,width:`${width}%`}} title={`${block.o} · ${block.s}:00–${block.e}:00`}>
-            {width>11&&<span>{block.o}</span>}
-          </div>;
-        })}
-        <span className="sb-mini-now" aria-hidden="true"/>
-      </div>
-    </div>)}
-  </div>;
-}
-
 export default function ScheduleBoard(){
-  const [view,setView]=useState('day');
-  const [lineId,setLine]=useState('EX-01');
-  const [crewId,setCrew]=useState('day-a');
-  const [templateId,setTemplateId]=useState('');
-  const [prompt,setPrompt]=useState('');
-  const [phase,setPhase]=useState('idle');
-  const [result,setResult]=useState(null);
-  const [adoption,setAdoption]=useState(null);
-  const [draftId,setDraftId]=useState('');
-  const [notified,setNotified]=useState(false);
-  const [drafts,setDrafts]=useState([]);
-  const [draftsSource,setDraftsSource]=useState('');
+  // 采纳/退回的人取当前登录人：原来写死「张工(计划)」，换成李伟登录仍显示张工，属于信息不自洽。
+  const operator=staffLabel(readLogin()?.person)||'计划员';
+  const [view,setView]=useWorkspaceState('sb-view','day');
+  const [lineId,setLine]=useWorkspaceState('sb-line','EX-01');
+  const [crewId,setCrew]=useWorkspaceState('sb-crew','day-a');
+  const [templateId,setTemplateId]=useWorkspaceState('sb-template','');
+  const [prompt,setPrompt]=useWorkspaceState('sb-prompt','');
+  const [phase,setPhase]=useWorkspaceState('sb-phase','idle');
+  const [result,setResult]=useWorkspaceState('sb-result',null);
+  const [adoption,setAdoption]=useWorkspaceState('sb-adoption',null);
+  const [draftId,setDraftId]=useWorkspaceState('sb-draft-id','');
+  const [notified,setNotified]=useWorkspaceState('sb-notified',false);
+  const [drafts,setDrafts]=useWorkspaceState('sb-drafts',[]);
+  const [draftsSource,setDraftsSource]=useWorkspaceState('sb-drafts-source','');
   // 挂载时把上次的草案读回来：sqlite 有就用 sqlite，没有就用本地存的。
   useEffect(()=>{
     let alive=true;
@@ -105,9 +91,9 @@ export default function ScheduleBoard(){
     setDrafts(next);
     saveScheduleDrafts(next);
     setDraftId(id);
-    setAdoption({state:'adopted',time:'刚刚',by:'张工(计划)'});
+    setAdoption({state:'adopted',time:'刚刚',by:operator});
   };
-  const returnIt=()=>setAdoption({state:'returned',time:'刚刚',by:'张工(计划)'});
+  const returnIt=()=>setAdoption({state:'returned',time:'刚刚',by:operator});
   const undo=()=>{setAdoption(null);setDraftId('');setNotified(false);};
   // 采纳后才通报：执行过程的探索不发群，避免刷屏；通报同时定向交接给班组长（复用三向交接）。
   const notify=()=>{
@@ -338,6 +324,7 @@ export default function ScheduleBoard(){
           <button type="button" className="sb-adopt" onClick={adopt}>采纳为排程草案</button>
           <button type="button" onClick={()=>{setPhase('idle');setResult(null);inputRef.current?.focus();}}>换个目标重排</button>
           <button type="button" onClick={returnIt}>退回（说明原因）</button>
+          {templateId==='P3'&&<a className="sb-compare-link" href="#planning-comparison">在方案比较页展开 →</a>}
         </div>}
         {adoption&&adoption.state==='adopted'&&<div className="sb-adoption is-adopted" role="status">
           <strong>已采纳 · {adoption.by} · {adoption.time}</strong>
@@ -346,6 +333,7 @@ export default function ScheduleBoard(){
             {!notified
               ? <button type="button" className="sb-notify" onClick={notify}>通报到生产协作群</button>
               : <span className="sb-notified">已通报 · 班组岗会收到「@ 你的交接」提醒</span>}
+            <a className="sb-next-step" href="#dispatch-commitments">下一步：去派工交接逐条确认 →</a>
             <button type="button" onClick={undo}>撤销采纳</button>
           </div>
         </div>}
