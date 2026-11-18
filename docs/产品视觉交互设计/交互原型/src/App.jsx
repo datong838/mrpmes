@@ -358,27 +358,30 @@ const PeopleQualificationsWorkspace = lazy(() => import('./domains/peopleQualifi
 const TransportDeliveryWorkspace = lazy(() => import('./domains/transportDelivery/TransportDeliveryWorkspace'));
 
 const navigation = [
-  { id:'workbench', name:'我的工作', short:'首页', icon:House, description:'从本人待办、异常和跨岗交接开始。' },
-  { id:'customer-demand', name:'客户与需求', short:'需求', icon:FileText, description:'编制需求、核独立批准、分批转入已有订单，客户身份与信用授权分开核。' },
-  { id:'product-specification', name:'产品与工程', short:'工程', icon:Wrench, description:'编制固定图纸与定义版的技术草稿；基础身份发布与技术整包发布分开。' },
-  { id:'planning', name:'计划与排程', short:'计划', icon:CalendarBlank, description:'核任务来源、冻结输入、比较仿真，再核对正式释放条件。' },
-  { id:'production', name:'生产执行', short:'生产', icon:ClipboardText, description:'登记真实现场执行和报工，分清实际占用与计划预约。' },
-  { id:'tooling', name:'模具与工装', short:'模具', icon:GearSix, description:'模具定义、技术验收、实际保管、占用与维修寿命分别核；ready不等到位或可开机。' },
-  { id:'equipment', name:'设备与资源', short:'设备', icon:Wrench, description:'设备定义、计划能力、实际投用与技术资格分开办理；发布能力不清占用、不发开机指令。' },
-  { id:'warehouse', name:'物料与仓储', short:'物料', icon:Cube, description:'核实物、来源、质量与分量，预约不代表已经领料。' },
-  { id:'quality', name:'质量与处置', short:'质量', icon:ShieldCheck, description:'保留原检验，处置批准与实际用途放行分两步。' },
-  { id:'procurement', name:'采购与供应', short:'采购', icon:FileText, description:'逐行核需求、审核指定报价修订，采购和实收分责办理。' },
-  { id:'finance', name:'资金与核销', short:'资金', icon:Buildings, description:'核真实款与真实债务，分别看核销、用途、余额与原估值。' },
-  { id:'people', name:'人事与资格', short:'人事', icon:Users, description:'员工档案、有效任职、合同与作业资格分开办理；行政归口不代真实雇主，资格不代开工许可。' },
-  { id:'document-review', name:'文件与知识', short:'文件', icon:FileText, description:'上传检疫、正式修订、独立审阅、发布与当前读取分开；文件票据不授业务执行权。' },
-  { id:'account-access', name:'账号角色范围与限时委托', short:'权限', icon:Users, description:'员工与账号分开，按准确角色、范围、有效窗与独立依据办理派任、有限委托及紧急访问。' },
-  { id:'configuration', name:'受控配置导入与终端同步', short:'配置', icon:GearSix, description:'按规则、主资料、受控导入、终端与消息各自责任办理；草稿、批准、发布和实际执行分别留据。' },
-  { id:'correction-recovery', name:'审计恢复与安全诊断', short:'恢复', icon:ShieldCheck, description:'按独立已批计划办理有限更正；临时占用须分别核会话结束、原命令终态和当前守卫。' },
-  { id:'reports', name:'报表与经营', short:'报表', icon:ChartBar, description:'先看计算方式、截止时间和资料是否完整，再进入有权限的来源。' },
-  { id:'collaboration', name:'跨岗协同', short:'协同', icon:ShareNetwork, description:'看清前岗已完成什么、本岗接什么、下一步交给谁。' },
-  { id:'messages', name:'任务消息', short:'消息', icon:Tray, description:'查看与当前任务相关的提醒；已通知不代表业务已完成。' },
-  { id:'customer-service', name:'企业服务与模型额度', short:'服务', icon:Info, description:'查看本企业服务、升级需求与模型额度；各项权限和费用分别核对。' },
+  { id:'workbench', name:'我的工作', short:'首页', group:'me', icon:House, description:'从本人待办、异常和跨岗交接开始。' },
+  { id:'messages', name:'任务消息', short:'消息', group:'me', icon:Tray, description:'查看与当前任务相关的提醒；已通知不代表业务已完成。' },
+  { id:'collaboration', name:'跨岗协同', short:'协同', group:'me', icon:ShareNetwork, description:'看清前岗已完成什么、本岗接什么、下一步交给谁。' },
+  { id:'customer-demand', name:'客户与需求', short:'需求', group:'biz', icon:FileText, description:'编制需求、核独立批准、分批转入已有订单，客户身份与信用授权分开核。' },
+  { id:'product-specification', name:'产品与工程', short:'工程', group:'biz', icon:Wrench, description:'编制固定图纸与定义版的技术草稿；基础身份发布与技术整包发布分开。' },
+  { id:'planning', name:'计划与排程', short:'计划', group:'biz', icon:CalendarBlank, description:'核任务来源、冻结输入、比较仿真，再核对正式释放条件。' },
+  { id:'procurement', name:'采购与供应', short:'采购', group:'biz', icon:FileText, description:'逐行核需求、审核指定报价修订，采购和实收分责办理。' },
+  { id:'warehouse', name:'物料与仓储', short:'物料', group:'biz', icon:Cube, description:'核实物、来源、质量与分量，预约不代表已经领料。' },
+  { id:'production', name:'生产执行', short:'生产', group:'biz', icon:ClipboardText, description:'登记真实现场执行和报工，分清实际占用与计划预约。' },
+  { id:'quality', name:'质量与处置', short:'质量', group:'biz', icon:ShieldCheck, description:'保留原检验，处置批准与实际用途放行分两步。' },
+  { id:'finance', name:'资金与核销', short:'资金', group:'biz', icon:Buildings, description:'核真实款与真实债务，分别看核销、用途、余额与原估值。' },
+  { id:'tooling', name:'模具与工装', short:'模具', group:'resource', icon:GearSix, description:'模具定义、技术验收、实际保管、占用与维修寿命分别核；ready不等到位或可开机。' },
+  { id:'equipment', name:'设备与资源', short:'设备', group:'resource', icon:Wrench, description:'设备定义、计划能力、实际投用与技术资格分开办理；发布能力不清占用、不发开机指令。' },
+  { id:'people', name:'人事与资格', short:'人事', group:'resource', icon:Users, description:'员工档案、有效任职、合同与作业资格分开办理；行政归口不代真实雇主，资格不代开工许可。' },
+  { id:'document-review', name:'文件与知识', short:'文件', group:'resource', icon:FileText, description:'上传检疫、正式修订、独立审阅、发布与当前读取分开；文件票据不授业务执行权。' },
+  { id:'account-access', name:'账号角色范围与限时委托', short:'权限', group:'govern', icon:Users, description:'员工与账号分开，按准确角色、范围、有效窗与独立依据办理派任、有限委托及紧急访问。' },
+  { id:'configuration', name:'受控配置导入与终端同步', short:'配置', group:'govern', icon:GearSix, description:'按规则、主资料、受控导入、终端与消息各自责任办理；草稿、批准、发布和实际执行分别留据。' },
+  { id:'correction-recovery', name:'审计恢复与安全诊断', short:'恢复', group:'govern', icon:ShieldCheck, description:'按独立已批计划办理有限更正；临时占用须分别核会话结束、原命令终态和当前守卫。' },
+  { id:'reports', name:'报表与经营', short:'报表', group:'summary', icon:ChartBar, description:'先看计算方式、截止时间和资料是否完整，再进入有权限的来源。' },
+  { id:'customer-service', name:'企业服务与模型额度', short:'服务', group:'summary', icon:Info, description:'查看本企业服务、升级需求与模型额度；各项权限和费用分别核对。' },
 ];
+// 菜单分五段：顺序按「一件活从接单走到收钱」排，与岗位目录的「岗位出场顺序」不是同一套口径。
+// 采购在仓储之前、生产在备料之后、质量在产出之后、资金在质量之后，避免出现「先收货再采购」这种读起来反了的顺序。
+const navGroups = [['me','我的'],['biz','业务办理'],['resource','资源与支撑'],['govern','治理'],['summary','汇总与商业']];
 const groupTasks = {
   production:[['核实 EQ-2026-01 的真实现场状态','班组长','实际状态与未清占用分别核对'],['接好明日挤压任务','实际作业员工','正式排程后仍核当前开工条件']],
   warehouse:[['核对 MAT-102 的可用范围','仓管与质量','实物、质量用途与净预约分开'],['准备本次任务的物料接力','仓管','预留不是领料，受领不冒耗用']],
@@ -629,8 +632,8 @@ export function App() {
     <aside className="sidebar" aria-label="主导航">
       <a className="brand" href="#workbench" aria-label="新MES 我的工作"><span className="brand-symbol"><Factory size={23} weight="duotone"/></span>{!collapsed&&<span><strong>新MES</strong><small>制造协同工作空间</small></span>}</a>
       <div className="nav-toggle"><IconButton icon={SidebarSimple} label={collapsed?'展开导航':'收拢导航'} onClick={()=>setCollapsed(v=>!v)} aria-expanded={!collapsed}/></div>
-      {!collapsed&&<div className="nav-group-label">工作空间</div>}
-      <nav>{navigation.map(item=>{const Icon=item.icon;return <Hint key={item.id} text={`${item.name}：${item.description}`} className="nav-hint"><a href={`#${item.id}`} className={`nav-item ${activeDomainId===item.id?'active':''}`} aria-current={activeDomainId===item.id?'page':undefined} aria-label={item.name}><Icon size={23} weight={activeDomainId===item.id?'duotone':'regular'}/><span>{collapsed?item.short:item.name}</span></a></Hint>;})}</nav>
+      
+      <nav>{navGroups.flatMap(([key,label])=>[!collapsed&&<div key={`group-${key}`} className="nav-group-label">{label}</div>,...navigation.filter(item=>item.group===key).map(item=>{const Icon=item.icon;return <Hint key={item.id} text={`${item.name}：${item.description}`} className="nav-hint"><a href={`#${item.id}`} className={`nav-item ${activeDomainId===item.id?'active':''}`} aria-current={activeDomainId===item.id?'page':undefined} aria-label={item.name}><Icon size={23} weight={activeDomainId===item.id?'duotone':'regular'}/><span>{collapsed?item.short:item.name}</span></a></Hint>;})])}</nav>
       <div className="sidebar-bottom"><Hint text="个人显示偏好：导航可展开或收拢，不改变业务权限。"><button className="nav-item" onClick={()=>open('settings','显示与工作偏好')}><GearSix size={23}/><span>{collapsed?'设置':'显示与偏好'}</span></button></Hint></div>
     </aside>
     <main className="workspace">
