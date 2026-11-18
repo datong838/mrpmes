@@ -6,7 +6,7 @@ export const journeyStuck = {
     chain: '订单交付链',
     role: '销售跟单',
     scope: 'XS-2026-018 · 共 20 吨 · 4 条分支',
-    stuck: {name: '首批交付', state: '少交 3 吨 · 待补交', owner: '销售跟单', blocker: '实交 9 吨与计划 12 吨的差额未与客户确认', missing: '客户对补交时间的书面确认'},
+    stuck: {name: '首批少交', state: '少交 3 吨 · 待补交', owner: '销售跟单', blocker: '实交 9 吨与计划 12 吨的差额未与客户确认', missing: '客户对补交时间的书面确认'},
     next: {name: '补交与结算', owner: '销售跟单 · 财务'},
   },
   'engineering-journey': {
@@ -20,15 +20,15 @@ export const journeyStuck = {
     chain: '生产需求与排程链',
     role: '计划员',
     scope: 'SC-2026-101 · 100 支',
-    stuck: {name: '余量跟进', state: '待查看', owner: '计划员', blocker: '已完成 60 支、待安排 40 支，余量未确认', missing: '余量核实结论与重新安排方案'},
-    next: {name: '派工与执行', owner: '生产主管'},
+    stuck: {name: '物料准备', state: '待核对', owner: '计划员', blocker: '齐套缺 1 项挤压坯料，未确认能否开排', missing: '齐套核对结论'},
+    next: {name: '排程安排', owner: '排程员'},
   },
   'production-journey': {
     chain: '生产执行链',
     role: '生产主管',
     scope: 'SC-2026-026 · 100 支',
-    stuck: {name: '计划排程', state: '已安排待开工', owner: '生产主管', blocker: '排程已安排但班组未接单', missing: '班组接单与首件确认'},
-    next: {name: '报工与完工', owner: '班组长'},
+    stuck: {name: '生产报工', state: '待核对', owner: '现场班组', blocker: '完工数量已报，回执与产出工时未核对', missing: '报工回执核对结论'},
+    next: {name: '完工检验与交接', owner: '质量负责人'},
   },
   'quality-journey': {
     chain: '来料质量链',
@@ -97,7 +97,7 @@ export const journeyStuck = {
     chain: '能源读数与用量链',
     role: '能源管理员',
     scope: 'DB-2026-01A · 本期 12,000 kWh',
-    stuck: {name: '一车间用电读数', state: '待确认', owner: '能源管理员 何静', blocker: '较上期 +6.4%，异常原因未说明', missing: '读数复核与异常说明'},
+    stuck: {name: '抄表与读数', state: '待确认', owner: '能源管理员 何静', blocker: '较上期 +6.4%，异常原因未说明', missing: '读数复核与异常说明'},
     next: {name: '用量分摊', owner: '能源管理员'},
   },
   'complaint-journey': {
