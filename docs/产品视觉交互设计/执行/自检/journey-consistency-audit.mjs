@@ -76,9 +76,14 @@ const ROUTES = ['complaint-journey', 'correction-journey', 'document-journey', '
   let mismatch = 0;
   rows.forEach(r => {
     if (r.__err) { console.log(r.route.padEnd(28), 'ERR', r.__err); return; }
-    const found = r.stuckName && (r.isBranch ? r.inText : (r.hitFirst || r.stepNames.some(n => n.includes(r.stuckName))));
+    // 有些页的流程条按钮不带状态文字（只有编号+环节名），不能当成「全部完成」
+    const hasStateText = r.stepNames.some(t => /待|已|作/.test(t));
+    const allDone = hasStateText && !r.firstPending;
+    const lastStep = r.stepNames.length ? r.stepNames[r.stepNames.length - 1].slice(2) : '';
+    // 全流程已走完时没有「待」可判，此时卡点必须落在最后一步（说明「走完了、下一步在外面」）
+    const found = r.stuckName && (r.isBranch ? r.inText : (allDone ? lastStep.includes(r.stuckName) : (r.hitFirst || r.stepNames.some(n => n.includes(r.stuckName)))));
     if (!found && r.stuckName) mismatch++;
-    console.log(r.route.padEnd(28), (r.stuckName + '·' + r.stuckState).padEnd(22), found ? (r.isBranch ? '分支型·正文可见' : '第一个待办') : '不一致', found ? '' : '| 应为: ' + (r.firstPending || r.stepNames.slice(0, 3).join('/')));
+    console.log(r.route.padEnd(28), (r.stuckName + '·' + r.stuckState).padEnd(22), found ? (r.isBranch ? '分支型·正文可见' : allDone ? '已全部完成·卡点=最后一步' : '第一个待办') : '不一致', found ? '' : '| 应为: ' + (r.firstPending || r.stepNames.slice(0, 3).join('/')));
   });
   console.log('\nAI 卡点不在流程条里的页：', mismatch, '/', rows.length);
   console.log('运行错误', errors.length, errors.slice(0, 2).join(' | '));
