@@ -23,11 +23,18 @@ function OutputPlanTask({production,intake,order}){
  const[area,setArea]=useWorkspaceState('pln07-report-area:'+order,'definition');
  const[s,dispatch]=useWorkspaceReducer('pln06-output-plan:'+order,outputPlanReducer,initialOutputPlan),send=a=>dispatch({...a,production,start,life}),view=readSameOrderOutputPlan(production,start,life,s),receipt=confirmedOutputPlan(s),locked=!!s.pending||s.receipts.length>0;
  const reportSteps=[
-  {no:1,label:'核并发布产出要求',hint:receipt?'要求第 '+(receipt.plan?.revisionNo||'—')+' 版已发布':'核工程批准、主产槽与完成算法',state:receipt?'done':'current',anchor:'output-definition'},
-  {no:2,label:'登记实际产出、材料与工时',hint:receipt?'按真实执行与实测登记':'先发布产出要求',state:receipt?'current':'todo',anchor:'output-report'},
-  {no:3,label:'班组复核与更正',hint:receipt?'报工后交班组复核':'报工登记后进入复核',state:'todo',anchor:'output-report'}];
+  {no:1,label:'核并发布产出要求',hint:receipt?'要求第 '+(receipt.plan?.revisionNo||'—')+' 版已发布':'核工程批准、主产槽与完成算法',state:receipt?'done':'current',anchor:'output-definition',area:'definition'},
+  {no:2,label:'登记实际产出、材料与工时',hint:receipt?'按真实执行与实测登记':'先发布产出要求',state:receipt?'current':'todo',anchor:'output-report',area:'report'},
+  {no:3,label:'班组复核与更正',hint:receipt?'报工后交班组复核':'报工登记后进入复核',state:'todo',anchor:'output-report',area:'report'}];
+ // 第 2—3 步在「实际报工」办理区里：先切办理区再定位，否则目标被 hidden 包住、点了没反应。
+ const goStep=step=>{
+  const to=id=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});
+  if(step.area==='report'&&!receipt){to('output-definition');return;}
+  if(step.area&&step.area!==area){setArea(step.area);setTimeout(()=>to(step.anchor),80);return;}
+  to(step.anchor);
+ };
  return <main className="report-workspace output-plan-workspace"><ReportPrepAiHint/><header className="report-heading"><div><small>生产单报工 · 产出要求</small><h1>{area==='report'?'本单挤压报工':'挤压产出要求'}</h1></div><a className="button" href="#workbench">返回岗位工作台</a><DesignTool title="本单产出要求设计来源"><p>沿本会话原生产来源、执行与独立工程批准；业务资料，不连接正式MES。</p></DesignTool></header>
-<WorkbenchActionBar title={receipt?'登记本单实际报工':'先核并发布本单产出要求'} description={receipt?'已发布的产出要求只定义应产什么；本次按真实执行、实测产出、在手材料和两段劳动登记实际发生。':'先核工程批准、主产槽、单位和完成算法，再发布要求版；要求版不等于实际产量。'} primary={{label:receipt?'去登记实际报工':'去核产出要求',onClick:()=>{const to=receipt?'report':'definition';setArea(to);setTimeout(()=>document.getElementById(to==='report'?'output-report':'output-definition')?.scrollIntoView({behavior:'smooth',block:'start'}),80);}}} upstream={{label:'现场执行',href:'#production'}} downstream={{label:'采样与检验',href:'#inspection'}} note="报工、质量检验、余料退库和工资分别办理；本页登记不自动生成可用库存或质量放行。"/><ExecutionStepper steps={reportSteps} title="本单报工与纠正" goal="先定应产什么，再按真实执行登记产出、材料与工时" note="要求版只定义应产什么；实际产出、耗料与劳动在本页登记，质量判定与工资另办。"/>
+<WorkbenchActionBar title={receipt?'登记本单实际报工':'先核并发布本单产出要求'} description={receipt?'已发布的产出要求只定义应产什么；本次按真实执行、实测产出、在手材料和两段劳动登记实际发生。':'先核工程批准、主产槽、单位和完成算法，再发布要求版；要求版不等于实际产量。'} primary={{label:receipt?'去登记实际报工':'去核产出要求',onClick:()=>{const to=receipt?'report':'definition';setArea(to);setTimeout(()=>document.getElementById(to==='report'?'output-report':'output-definition')?.scrollIntoView({behavior:'smooth',block:'start'}),80);}}} upstream={{label:'现场执行',href:'#production'}} downstream={{label:'采样与检验',href:'#inspection'}} note="报工、质量检验、余料退库和工资分别办理；本页登记不自动生成可用库存或质量放行。"/><ExecutionStepper steps={reportSteps} onStepClick={goStep} title="本单报工与纠正" goal="先定应产什么，再按真实执行登记产出、材料与工时" note="要求版只定义应产什么；实际产出、耗料与劳动在本页登记，质量判定与工资另办。"/>
  <nav className="business-work-areas" aria-label="本单报工办理"><button type="button" aria-pressed={area==='definition'} onClick={()=>setArea('definition')}>产出要求</button><button type="button" aria-pressed={area==='report'} disabled={!receipt} onClick={()=>setArea('report')}>实际报工</button></nav>
  <section id="output-definition" hidden={area!=='definition'}><div className="ui-panel"><div className="ui-panel-head"><h2>输出要求与报工全程</h2><span>办理前 · 要求版 ≠ 实际产量</span></div><p className="ui-hint">工程岗核同工序完整产出槽、单位、完成算法、当前影响及独立批准，再发布要求版。现场岗沿真实执行、实测产出和在手材料报工。发布要求只定义“应产什么”，没有实际产出、耗料或劳动；质量、计划完成和工资分别办理。</p></div>
  <section className="surface report-section"><header><h2>本单挤压工序</h2><span>{s.pending?'原发布待核':receipt?'输出要求初版已发布':'待核输出要求'}</span></header><dl className="output-plan-facts"><div><dt>生产单</dt><dd>{intake.productionOrderId}</dd></div><div><dt>生产工序</dt><dd>挤压 · 原计划100支</dd></div><div><dt>来源生产回执</dt><dd>{intake.receiptId}</dd></div><div><dt>本次发布内容</dt><dd>主产要求与完成依据，不是实际产量</dd></div></dl>
