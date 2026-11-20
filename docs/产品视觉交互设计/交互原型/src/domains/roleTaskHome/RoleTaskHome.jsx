@@ -99,6 +99,6 @@ export default function RoleTaskHome(){
  <div className="role-home-mobile-link">{['ROLE-03','ROLE-05','ROLE-11','ROLE-14','ROLE-19','ROLE-24','ROLE-25'].includes(role.id)&&<a className="button" href="#approval-center">查看待审阅事项</a>}{['ROLE-03','ROLE-05','ROLE-11','ROLE-14','ROLE-19','ROLE-24','ROLE-25'].includes(role.id)&&<a className="button" href="#mobile-approvals">查看审阅任务</a>}</div>
  <nav className="role-home-modes" aria-label="我的工作入口">{modes.map(([key,label])=><button key={key} aria-pressed={prefs.mode===key} onClick={()=>set('mode',key)}>{label}</button>)}</nav>
  {prefs.mode==='tasks'&&<>{taskList}{catalog}</>}{prefs.mode==='objects'&&taskList}{prefs.mode==='workspaces'&&catalog}
- <section className="surface role-home-personal"><h2>个人事项</h2>{data.unassignedPages.map(p=><Hint key={p.id} text="按费用来源、受益人与独立批准办理；支付情况另行核对。"><a className="button" href={p.href}>{p.name.replace(/控制台$/,'')}</a></Hint>)}</section>
+ {data.unassignedPages.length>0&&<section className="surface role-home-personal"><h2>个人事项</h2>{data.unassignedPages.map(p=><Hint key={p.id} text="按费用来源、受益人与独立批准办理；支付情况另行核对。"><a className="button" href={p.href}>{p.name.replace(/控制台$/,'')}</a></Hint>)}</section>}
  </section>;
 }
