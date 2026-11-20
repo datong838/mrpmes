@@ -205,7 +205,7 @@ export const domainPaths={
    },
    {
     "route": "improvement-cases",
-    "title": "跨域决策与改进闭环",
+    "title": "跨部门决策与改进闭环",
     "hint": "计划、本人接责、措施、领域原结果、独立验证与关闭各自形成事实；本页不代原领域办理。",
     "handoff": ""
    },

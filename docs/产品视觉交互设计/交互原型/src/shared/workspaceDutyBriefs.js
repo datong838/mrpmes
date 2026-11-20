@@ -373,7 +373,7 @@ export const workspaceDutyBriefs={
   "query": "financialDocument.list;costCalculation.list"
  },
  "MGT-02": {
-  "name": "跨域决策与改进闭环",
+  "name": "跨部门决策与改进闭环",
   "role": "ROLE-25",
   "detail": "异常责任、限定决策、措施接收、验证与成效对照",
   "boundary": "批准建议不自动执行所有域；任务转交与完成分开；G15",

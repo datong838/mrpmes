@@ -20,7 +20,7 @@ export const flowDefinitions=[
  {id:'equipment',name:'设备、维修、复验与能源',desc:'报障、接责、维修、独立复验与恢复分步；换表读数分段确认。',pages:['EQ-01','EQ-02','EQ-03'],support:['ENE-01','ENE-02','WH-02','FIN-05'],branches:[['ENE-01','ENE-02']]},
  {id:'energy',name:'能源计量、分摊与估值',desc:'原观察、确认、覆盖用量、互斥预算与量价分别保留；调价不重耗物量。',pages:['ENE-01','ENE-02','FIN-05'],support:['EQ-01','DOC-01'],branches:[['ENE-01','ENE-02']]},
  {id:'platform',name:'文件、知识、输出与平台治理',desc:'文件清洁不等发布，文章不等实时事实；参数保存不等规则生效。',pages:['DOC-01','DOC-02','DOC-03','ADM-02','ADM-01','ADM-03'],support:['MGT-02','MGT-01']},
- {id:'improvement',name:'经营风险与跨域改进闭环',desc:'获权指标解释与异常登记、措施、独立验证；套保记录不发交易或付款。',pages:['MGT-01','MGT-03','MGT-02'],support:['FIN-05','DOC-02','ADM-01']},
+ {id:'improvement',name:'经营风险与跨部门改进闭环',desc:'获权指标解释与异常登记、措施、独立验证；套保记录不发交易或付款。',pages:['MGT-01','MGT-03','MGT-02'],support:['FIN-05','DOC-02','ADM-01']},
  {id:'correction',name:'跨域纠正、未知与恢复',desc:'先固定原事实与影响；各域独立处理后继责任，unknown沿原请求号对账。',pages:['SHOP-02','QLT-03','WH-03','FIN-05','HR-02','FIN-06'],support:['ADM-03','MGT-02']}
 ];
 // 首页省略了商业、派工、质量与结算节点，连线必须单独解释，不能继承完整主干的数组下标。
@@ -87,7 +87,7 @@ export const workspaceShortTitles={
  "ADM-02": "配置与终端",
  "ADM-03": "审计恢复与安全诊断",
  "MGT-01": "经营指标与风险解释",
- "MGT-02": "跨域决策与改进闭环",
+ "MGT-02": "跨部门决策与改进闭环",
  "MGT-03": "价格敞口套保与资金计划",
  "FIN-07": "费用与员工报销控制台"
 };
