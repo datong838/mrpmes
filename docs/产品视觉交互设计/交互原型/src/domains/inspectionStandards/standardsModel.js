@@ -50,7 +50,7 @@ export function chosenMethodStatus(c, method) {
 function formIssue(c, key) {
   const f = c.resources[key].form;
   if (key === "plan") {
-    if (!/^\d{1,3}(\.\d{1,6})?$/.test(f.lower)) return "下限须为本合成案例的非负十进制值，最多六位小数。";
+    if (!/^\d{1,3}(\.\d{1,6})?$/.test(f.lower)) return "下限须为本业务数据的非负十进制值，最多六位小数。";
     if (!/^[1-9]\d{0,2}$/.test(f.sampleSize)) return "本例样本数为1—999正整数；不据此更改企业采样政策。";
     if (!f.reason.trim()) return "写明来源适用与解析依据。";
     if (f.method === "new" && !c.resources.method.publications.length) return "所选新方法尚未发布，不能当正式methodRevision。";

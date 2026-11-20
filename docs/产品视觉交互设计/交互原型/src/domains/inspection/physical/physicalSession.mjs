@@ -43,9 +43,9 @@ function project(v){
   return p;
 }
 export function initialPhysicalSession({origin='existing',scenario='shared'}={}){
-  if(!['existing','new'].includes(origin))throw Error('未知独立合成案例。');
+  if(!['existing','new'].includes(origin))throw Error('未知独立业务数据。');
   const owner={},aggregate=origin==='existing'?makeExistingAggregate(scenario):null;
-  const v={owner,nonce:crypto.randomUUID(),generation:0,permissionEpoch:0,confirmationEpoch:0,confirmedFrame:null,kind:origin==='existing'?'reserve':'record',scenario,actorKey:origin==='existing'?'operator':'collector',end:'desktop',mode:'normal',reason:'记录本独立合成案例的完整实际来源；不发设备指令，不代检验放行。',readAllowed:true,executeAllowed:true,payload:null,source:null,at:S.observedAt,actualAggregate:clone(aggregate),confirmedAggregate:clone(aggregate),observedHeads:heads(aggregate),active:null,activeRecord:null,originals:new Map(),history:[],events:new Map(),transitions:new WeakMap(),inFlight:null,sequence:0,error:'',notice:''};
+  const v={owner,nonce:crypto.randomUUID(),generation:0,permissionEpoch:0,confirmationEpoch:0,confirmedFrame:null,kind:origin==='existing'?'reserve':'record',scenario,actorKey:origin==='existing'?'operator':'collector',end:'desktop',mode:'normal',reason:'记录本独立业务数据的完整实际来源；不发设备指令，不代检验放行。',readAllowed:true,executeAllowed:true,payload:null,source:null,at:S.observedAt,actualAggregate:clone(aggregate),confirmedAggregate:clone(aggregate),observedHeads:heads(aggregate),active:null,activeRecord:null,originals:new Map(),history:[],events:new Map(),transitions:new WeakMap(),inFlight:null,sequence:0,error:'',notice:''};
   prepare(v);owners.set(owner,v);return project(v);
 }
 export function physicalView(s){const v=owners.get(s?.owner);return v?project(v):{owner:null,readable:false,error:'原owner不可读；新owner或归档不能自签恢复。',pending:null};}

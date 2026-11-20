@@ -3,7 +3,7 @@ import "./equipmentSurface.css";
 
 const toneClass = (value) => (value ? ` is-${value}` : "");
 
-export function WorkSurface({ eyebrow, title, lead, meta = [], summary = [], actions, narrow, back = { href: "#workbench", label: "返回我的工作" }, children }) {
+export function WorkSurface({ eyebrow, title, lead, meta = [], summary = [], actions, narrow, split = false, back = { href: "#workbench", label: "返回我的工作" }, children }) {
   return (
     <main className={`pw-page${narrow ? " is-narrow" : ""}`}>
       <header className="pw-head">
@@ -29,7 +29,7 @@ export function WorkSurface({ eyebrow, title, lead, meta = [], summary = [], act
           ))}
         </section>
       ) : null}
-      <div className="pw-body">{children}</div>
+      <div className={`pw-body${split ? " is-split" : ""}`}>{children}</div>
     </main>
   );
 }
@@ -43,16 +43,17 @@ export function Split({ main, side }) {
   );
 }
 
-export function Queue({ title, note, count, rows, value, onChange, columns = ["单号", "对象", "数量 / 读数", "责任岗", "状态"], footer }) {
+export function Queue({ title, note, count, rows, value, onChange, columns = ["单号", "对象", "数量 / 读数", "责任岗", "状态"], footer, fold = false }) {
+  const Wrap = fold ? "details" : "section", Head = fold ? "summary" : "header";
   return (
-    <section className="pw-card">
-      <header className="pw-card-head">
+    <Wrap className="pw-card" {...(fold ? {} : {})}>
+      <Head className="pw-card-head">
         <div>
           <h2>{title}</h2>
           {note ? <p>{note}</p> : null}
         </div>
         <span className="pw-count">{count || `${rows.length} 项`}</span>
-      </header>
+      </Head>
       <div className="pw-table">
         <div className="pw-tr pw-th" aria-hidden="true">{columns.map((column) => <span key={column}>{column}</span>)}</div>
         {rows.map((row) => (
@@ -66,7 +67,7 @@ export function Queue({ title, note, count, rows, value, onChange, columns = ["�
         ))}
       </div>
       {footer ? <p className="pw-card-note">{footer}</p> : null}
-    </section>
+    </Wrap>
   );
 }
 

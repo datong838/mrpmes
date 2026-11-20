@@ -1,5 +1,5 @@
 import {utc6,instant} from './physicalCodec.mjs';
-const requireAt=value=>{if(!utc6(value))throw new TypeError('合成案例时点必须是真实UTC6。');return instant(value);};
+const requireAt=value=>{if(!utc6(value))throw new TypeError('业务数据时点必须是真实UTC6。');return instant(value);};
 export function addPhysicalMicros(value,delta){
   const total=requireAt(value)+BigInt(delta);let ms=total/1000n,tail=total%1000n;
   if(tail<0n){ms--;tail+=1000n;}

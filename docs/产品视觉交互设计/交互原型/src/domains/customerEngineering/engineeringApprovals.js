@@ -3,7 +3,7 @@ const records={
   "apply": {
     "id": "DEMO-INDEPENDENT-APPROVAL-apply",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.applyVerifiedDecision",
@@ -128,7 +128,7 @@ const records={
   "conditional": {
     "id": "DEMO-INDEPENDENT-APPROVAL-conditional",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.applyVerifiedDecision",
@@ -279,7 +279,7 @@ const records={
   "otherHold": {
     "id": "DEMO-INDEPENDENT-APPROVAL-otherHold",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.applyVerifiedDecision",
@@ -417,7 +417,7 @@ const records={
   "applyAdverse": {
     "id": "DEMO-INDEPENDENT-APPROVAL-applyAdverse",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.applyVerifiedDecision",
@@ -556,7 +556,7 @@ const records={
   "stale": {
     "id": "DEMO-INDEPENDENT-APPROVAL-stale",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.applyVerifiedDecision",
@@ -681,7 +681,7 @@ const records={
   "revoked": {
     "id": "DEMO-INDEPENDENT-APPROVAL-revoked",
     "status": "revoked",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.applyVerifiedDecision",
@@ -806,7 +806,7 @@ const records={
   "missing": {
     "id": "DEMO-INDEPENDENT-APPROVAL-missing",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.applyVerifiedDecision",
@@ -931,7 +931,7 @@ const records={
   "case-suspend": {
     "id": "DEMO-INDEPENDENT-APPROVAL-case-suspend",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.changeCaseAvailability",
@@ -1059,7 +1059,7 @@ const records={
   "case-release_hold": {
     "id": "DEMO-INDEPENDENT-APPROVAL-case-release_hold",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.changeCaseAvailability",
@@ -1210,7 +1210,7 @@ const records={
   "case-invalidate_verification": {
     "id": "DEMO-INDEPENDENT-APPROVAL-case-invalidate_verification",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.changeCaseAvailability",
@@ -1387,7 +1387,7 @@ const records={
   "case-supersede": {
     "id": "DEMO-INDEPENDENT-APPROVAL-case-supersede",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.changeCaseAvailability",
@@ -1530,7 +1530,7 @@ const records={
   "case-discharge_all_conditions": {
     "id": "DEMO-INDEPENDENT-APPROVAL-case-discharge_all_conditions",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerConfirmation.changeCaseAvailability",
@@ -1737,7 +1737,7 @@ const records={
   "activate": {
     "id": "DEMO-INDEPENDENT-APPROVAL-activate",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerAuthority.activate",
@@ -1863,7 +1863,7 @@ const records={
   "wrongPurpose": {
     "id": "DEMO-INDEPENDENT-APPROVAL-wrongPurpose",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerAuthority.activate",
@@ -1989,7 +1989,7 @@ const records={
   "authority-suspend": {
     "id": "DEMO-INDEPENDENT-APPROVAL-authority-suspend",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerAuthority.changeAvailability",
@@ -2117,7 +2117,7 @@ const records={
   "authority-release_hold": {
     "id": "DEMO-INDEPENDENT-APPROVAL-authority-release_hold",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerAuthority.changeAvailability",
@@ -2257,7 +2257,7 @@ const records={
   "authority-revoke": {
     "id": "DEMO-INDEPENDENT-APPROVAL-authority-revoke",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerAuthority.changeAvailability",
@@ -2383,7 +2383,7 @@ const records={
   "authority-supersede": {
     "id": "DEMO-INDEPENDENT-APPROVAL-authority-supersede",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerAuthority.changeAvailability",
@@ -2529,7 +2529,7 @@ const records={
   "authority-reject": {
     "id": "DEMO-INDEPENDENT-APPROVAL-authority-reject",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:00:00.000000Z",
     "intent": {
       "command": "customerAuthority.changeAvailability",

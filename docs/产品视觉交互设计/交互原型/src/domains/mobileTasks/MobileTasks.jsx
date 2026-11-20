@@ -15,9 +15,9 @@ export default function MobileTasks(){
  {handoff&&<section className="surface handoff-review-card" aria-label="移动接续">
    <h2>{sample.number} · {sample.inspection}</h2>
    <p>交接说明：{handoff.note}</p>
-   {handoff.reply?<><p role="status">本地核对记录已交回：{handoff.reply}</p><a className="qj-btn" href="#cross-device-handoff-demo">回桌面查看核对记录</a></>:<>
+   {handoff.reply?<><p role="status">业务核对记录已交回：{handoff.reply}</p><a className="qj-btn" href="#cross-device-handoff-demo">回桌面查看核对记录</a></>:<>
      <label>移动核对备注<textarea rows="2" value={reply} onChange={e=>setReply(e.target.value)}/></label>
-     <div className="qj-actions"><button type="button" disabled={!reply.trim()} onClick={()=>setHandoff({...handoff,reply:reply.trim()})}>交回本地核对记录</button></div>
+     <div className="qj-actions"><button type="button" disabled={!reply.trim()} onClick={()=>setHandoff({...handoff,reply:reply.trim()})}>交回业务核对记录</button></div>
    </>}
  </section>}
  </TodoTable>;

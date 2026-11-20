@@ -37,7 +37,7 @@ export async function captureDemandAuthorizationPreparation(handle){
   const digest=await hashDemand(before.fixed.head.body),after=observe(p);
   if(generation!==p.generation||after.state!=='readable'||!same(before.frame,after.frame)){p.error='读取摘要期间草稿、准备或权限已变化；没有采纳旧帧。';return {ok:false,state:'changed_during_read',reason:p.error};}
   if(digest!==before.fixed.head.localContentDigest){p.error='本地头的正文摘要与实际已收原文不一致。';return {ok:false,state:'local_digest_mismatch',reason:p.error};}
-  p.capture=freeze({generation,frame:copy(before.frame),original:copy(before.fixed),localContentDigest:digest,scope:'真实本地草稿原件读取；不证明正式codec、完整物理行、报告、批准或授权事务'});p.error='';return {ok:true,state:'captured_local_draft',generation};
+  p.capture=freeze({generation,frame:copy(before.frame),original:copy(before.fixed),localContentDigest:digest,scope:'真实草稿原件读取；不证明正式codec、完整物理行、报告、批准或授权事务'});p.error='';return {ok:true,state:'captured_local_draft',generation};
  }finally{p.inflight=false;}
 }
 export function refreshDemandAuthorizationPreparation(handle){const p=preparations.get(handle);if(!p)return false;p.generation++;p.ack=null;p.error='';return true;}

@@ -15,7 +15,7 @@ export default function PurchaseRevisionDemo() {
   const current = prices.find(item=>item.id===selected);
   return <main className="pvr-page">
     <header className="pvr-header"><div><p>采购与供应 / 价格修订</p><h1>查看采购价格调整</h1><span>分别核对已生效原价、拟调整价格及未来适用日期。</span></div><a href="#purchase-journey">返回采购跟进</a></header>
-    <div className="pvr-notice">以下为本地价格资料；本页只试算未来价格，不提交修订，也不改变已生效价格。</div>
+    <div className="pvr-notice">以下为价格资料；本页只试算未来价格，不提交修订，也不改变已生效价格。</div>
     <section className="pvr-summary"><div><span>采购资料</span><strong>CG-2026-019</strong><small>价格版本 2 · 华源材料</small></div><div><span>物料</span><strong>6063 铝棒</strong><small>供应商：华源材料</small></div><div><span>当前关注</span><strong>未来价格待核</strong><small>采购主管与财务核对 · 已到货历史保留原价</small></div></section>
     <section className="pvr-note"><strong>修订与原单的关系</strong><p>原采购单 CG-2026-019 v1 已生效并继续执行，已到货批次仍按 v1 原价结算。本次修订只生成 v2 替代版本：v1 记录保留，原单不作废、不删除；v2 未确认前不得用于任何批次。</p><p className="pvr-assist-row"><button className="ui-assist-hint" type="button" onClick={()=>{window.dispatchEvent(new CustomEvent('mes-chat-open',{detail:{theme:'revision-not-void'}}));}}>？助手提示</button><small>修订≠原单作废 的多主题规则</small></p></section>
     <div className="pvr-layout"><section className="pvr-card"><h2>选择价格资料</h2><p>查看原价和拟调整草稿。</p><div className="pvr-options" aria-label="价格资料">{prices.map(item=><button key={item.id} type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}><span>{item.label}</span><small>{item.price}</small></button>)}</div><div className="pvr-history"><strong>已到货历史</strong><p>已到货批次按原价格结算，本页草稿不改变历史价格。</p></div></section>

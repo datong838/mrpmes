@@ -14,7 +14,7 @@ export function freeze(value){
 export function canonical(value){
   if(value===null||typeof value==='string'||typeof value==='boolean')return JSON.stringify(value);
   if(typeof value==='number'){
-    if(!Number.isSafeInteger(value))throw new TypeError('本地原件只接受安全整数；定点量和版本保原字符串。');
+    if(!Number.isSafeInteger(value))throw new TypeError('原件只接受安全整数；定点量和版本保原字符串。');
     return JSON.stringify(value);
   }
   if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';

@@ -40,7 +40,7 @@ export default function EnergySharingDemo({ onBack }) {
         { label: "总表与分表差", value: "1,000 kWh", note: "8.3% · 公共与损耗", tone: "warn" },
         { label: "状态", value: "未发布", note: "待能源主管批准", tone: "warn" },
       ]}
-    >
+      >
       <Queue title="分摊对象" note="点选车间查看比例依据。" rows={rows} value={active} onChange={setActive} columns={["分摊单", "车间与依据", "比例", "责任岗", "状态"]} footer="比例来自分表读数；公共与损耗单列，不按车间比例二次摊入。" />
       <Panel title="试算比例与金额" note="比例改动只影响本页试算；单价由成本岗确认，不在本页定价。" aside={<span className="pw-count">未发布</span>}>
         <Fields

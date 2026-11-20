@@ -69,7 +69,7 @@ export function blocked(c, action) {
   if (action === "start") return c.attempt?.status !== "reserved" ? "只记录原reserved尝试的实际开始。" : c.role !== "measurer" ? "由测量责任岗核实际开始。" : "";
   if (action === "cancel") return c.attempt?.status !== "reserved" ? "开始、失败或未知都不能取消成未开始。" : !c.cancelProof ? "须具备确证未开始与封锁后续派发的两份原证据。" : c.role !== "measurer" ? "由获权状态报告视图办理。" : "";
   if (action === "outcome") return c.attempt?.status !== "started" ? "先核实际开始；未知尝试另走原尝试取证。" : c.role !== "measurer" ? "由实际测量/报告视图记录。" : "";
-  if (action === "observe") return c.observations.length ? "本包不覆盖已有原值；复测候选来自本地案例。" : c.attempt?.status !== "completed" || c.attempt.effect === "unknown" || !c.attempt.operator ? "物理效果或实际操作者未齐，不能冒实测原值。" : !/^\d{1,3}(\.\d{1,6})?$/.test(c.draftValue) ? "请输入本案例非负十进制原值，最多六位小数。" : c.role !== "measurer" ? "由真实记录责任岗录入。" : "";
+  if (action === "observe") return c.observations.length ? "已有原值不能覆盖；复测须另有原尝试与批准。" : c.attempt?.status !== "completed" || c.attempt.effect === "unknown" || !c.attempt.operator ? "物理效果或实际操作者未齐，不能冒实测原值。" : !/^\d{1,3}(\.\d{1,6})?$/.test(c.draftValue) ? "请输入本案例非负十进制原值，最多六位小数。" : c.role !== "measurer" ? "由真实记录责任岗录入。" : "";
   if (action === "submit") return c.id === "changed" ? "当前来源变化，保历史并回完整准备。" : !c.sourceRead ? "先看固定来源与全部候选。" : !c.observations.length ? "本包该分支尚无可提交原观察，不能制造结果。" : !c.selectionReason.trim() ? "填写本次选择理由。" : c.choice === "DEMO-OBS-02" && (!c.choiceApproval || c.role !== "reviewer") ? "采用复测值须另有结果选择批准，由获权视图核；复测执行批准不替代。" : c.role === "collector" ? "采样视图不提交检验结果。" : c.collectionStatus !== "active" || c.piece.custody === "disposed" ? "当前样件/采样采用条件变化，不能沿旧准备提交。" : c.versions.at(-1)?.chosen === c.choice && c.versions.length ? "当前选择已记录，本包不重复出生同一结果集。" : "";
   if (["transfer", "retention", "dispose", "availability", "amend"].includes(action)) return c.role !== "collector" ? "由采样保管责任岗核原责任。" : physicalOpen ? "原尝试尚未终结，先核原逐件效果。" : c.managementProof !== action ? "先查看对应原证据、影响快照与已有批准。" : c.piece.custody === "disposed" ? "本样件已处置，不伪恢复。" : "";
   return "";
@@ -83,13 +83,13 @@ function reduceCase(c, a) {
   }
   const error = blocked(c, a.type);
   if (error) return fail(c, error);
-  if (a.type === "collect") return ok(c, { collection: true }, "本地模拟采样登记：collection、piece、requirement/use分别留身份，未启动测量。");
+  if (a.type === "collect") return ok(c, { collection: true }, "试算采样登记：collection、piece、requirement/use分别留身份，未启动测量。");
   if (a.type === "reserve") return ok(c, { attempt: { id: "DEMO-ATTEMPT-01", key: "DEMO-EXEC-01", status: "reserved", effect: null, operator: null, outcomeRevision: 0 }, piece: { ...c.piece, physical: "reserved" } }, "只准备原尝试；没有启动仪器。");
   if (a.type === "start") return ok(c, { attempt: { ...c.attempt, status: "started" }, piece: { ...c.piece, custody: "in_operation" } }, "记录合成既有实际开始及受控人工派工依据；没有发送仪器指令。");
   if (a.type === "cancel") return ok(c, { attempt: { ...c.attempt, status: "cancelled", effect: "not_started" }, piece: { ...c.piece, physical: "available", custody: "in_storage" }, history: [...c.history, { kind: "cancel_before_start", key: c.attempt.key }] }, "原尝试确证未开始，按原fence证据取消；不是失败测量。");
   if (a.type === "outcome") {
     const effect = c.draftEffect, unknown = effect === "unknown", operator = c.draftOperator === "unknown" ? null : "陈工";
-    return ok(c, { attempt: { ...c.attempt, status: unknown ? "unknown" : c.draftFailed ? "failed" : "completed", effect, operator, outcomeRevision: 1 }, piece: { ...c.piece, physical: unknown ? "unknown" : effect === "consumed" ? "consumed" : effect === "damaged" ? "unusable" : "available" }, history: [...c.history, { kind: "piece_outcome", effect, operator, reporter: "林工", revision: 1 }] }, "逐件实际效果已在本地记录；完成/失败与物理消耗、实际身份分轴。");
+    return ok(c, { attempt: { ...c.attempt, status: unknown ? "unknown" : c.draftFailed ? "failed" : "completed", effect, operator, outcomeRevision: 1 }, piece: { ...c.piece, physical: unknown ? "unknown" : effect === "consumed" ? "consumed" : effect === "damaged" ? "unusable" : "available" }, history: [...c.history, { kind: "piece_outcome", effect, operator, reporter: "林工", revision: 1 }] }, "逐件实际效果已在当前记录；完成/失败与物理消耗、实际身份分轴。");
   }
   if (a.type === "query") return ok(c, { queried: true }, "原事件查询仍未确认；未查到不授权重发。");
   if (a.type === "reconcile") return ok(c, { attempt: { ...c.attempt, status: "completed", effect: "consumed", operator: "陈工", outcomeRevision: c.attempt.outcomeRevision + 1 }, piece: { ...c.piece, physical: "consumed" }, history: [...c.history, { kind: "original_reconciliation", key: c.attempt.key, previousRevision: c.attempt.outcomeRevision, effect: "consumed", operator: "陈工", reporter: "林工" }] }, "按预置合成原事件证据追加原效果：已消耗。原key与旧unknown保留，未重新测量。");
@@ -100,7 +100,7 @@ function reduceCase(c, a) {
     const incomplete = c.id === "missing";
     const failing = Number(chosen.value) < 0.9;
     const revision = { id: `DEMO-RESULTSET-0${c.versions.length + 1}`, mode: c.versions.length ? "correction" : "initial", previous: c.versions.at(-1)?.id || null, chosen: c.choice, knownFailure: c.observations.some((o) => Number(o.value) < 0.9), state: incomplete ? "incomplete" : failing ? "rejected" : "accepted", missing: incomplete ? "硬度：instrument_unavailable / whole_characteristic / no_physical_sample" : null };
-    return ok(c, { versions: [...c.versions, revision] }, "本地模拟新结果集与选择映射已登记；消费判定解释另层，未放行库存。");
+    return ok(c, { versions: [...c.versions, revision] }, "试算新结果集与选择映射已登记；消费判定解释另层，未放行库存。");
   }
   if (a.type === "transfer") return ok(c, { piece: { ...c.piece, custody: "in_storage", keeper: "王工", location: "中心留样柜 B-01" }, history: [...c.history, { kind: "confirmed_storage", receipt: "DEMO-HANDOVER-08" }] }, "按已确认收据移交保管；物理状态保持。");
   if (a.type === "retention") return c.retentionExtended ? fail(c, "本次延期已登记，不重复追加。") : ok(c, { piece: { ...c.piece, retention: "2026-11-09T18:00:00+08:00" }, retentionExtended: true, history: [...c.history, { kind: "extend_retention", approval: "DEMO-RETENTION-APPROVAL-08" }] }, "延期已登记；消耗/不可用状态不变，未再生样件。");

@@ -7,6 +7,8 @@ import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useId
 import { ArrowRight, Info, X, ListChecks, Warning, Check } from "@phosphor-icons/react";
 import { useWorkspaceReducer, useWorkspaceState } from "../../shared/WorkspaceSession";
 import { DesignTool } from "../../shared/DesignReviewTools";
+import Pager from "../../shared/Pager.jsx";
+import {useDurableState} from "../../shared/durableState";
 import { actions, roles, tasks, initialOrdersState, ordersReducer, current, status, seriesTotals, bindingIssue, validate, draftBusiness, canonical, dec, fmt } from "./orderModel";
 import { approvalDocuments } from "./orderApprovals";
 import { uiText, commandLabel, orderName, batchName, readableRoute as route, actionExplanation } from "./orderPresentation";
@@ -96,10 +98,98 @@ function Detail({ title, close, children }) {
   useEffect(() => {
     ref.current?.querySelector("button:not(:disabled)")?.focus();
   }, [title]);
-  return <div className="sorder-detail-layer"><div className="sorder-scrim" aria-hidden="true" onClick={close} /><section className="sorder-detail" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}><header><div><small>订单、批次与商业条款 · 合成资料</small><h2 id={id}>{title}</h2></div><Hint text="保留当前任务与记录，关闭详情返回原位置。"><button type="button" className="sorder-close" aria-label="关闭订单详情" onClick={close}><X size={22} /></button></Hint></header><div className="sorder-detail-body">{children}</div></section></div>;
+  return <div className="sorder-detail-layer"><div className="sorder-scrim" aria-hidden="true" onClick={close} /><section className="sorder-detail" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}><header><div><small>订单、批次与商业条款 · 业务资料</small><h2 id={id}>{title}</h2></div><Hint text="保留当前任务与记录，关闭详情返回原位置。"><button type="button" className="sorder-close" aria-label="关闭订单详情" onClick={close}><X size={22} /></button></Hint></header><div className="sorder-detail-body">{children}</div></section></div>;
 }
 function Fact({ label, children }) {
   return <div className="sorder-fact"><small>{label}</small><strong>{children}</strong></div>;
+}
+const ORDER_REGISTER = [
+ {no:'XS-2026-041',customer:'明远门窗',item:'铝型材 6063',qty:'300 支',batches:'2 批',due:'12-05',state:'履约中',open:'120 支'},
+ {no:'XS-2026-042',customer:'德信工业',item:'工业散热型材',qty:'11 吨',batches:'1 批',due:'12-28',state:'已排产',open:'11 吨'},
+ {no:'XS-2026-043',customer:'金鹏幕墙',item:'幕墙立柱 6063-T5',qty:'340 支',batches:'3 批',due:'12-20',state:'履约中',open:'180 支'},
+ {no:'XS-2026-044',customer:'海联装饰',item:'装饰线条 6063',qty:'520 支',batches:'2 批',due:'12-18',state:'待确认',open:'520 支'},
+ {no:'XS-2026-045',customer:'华辰制造',item:'铝型材 A-01',qty:'20 吨',batches:'2 批',due:'11-28',state:'履约中',open:'8 吨'},
+ {no:'XS-2026-046',customer:'锐驰机电',item:'电机外壳型材',qty:'5 吨',batches:'1 批',due:'12-09',state:'已排产',open:'5 吨'},
+ {no:'XS-2026-047',customer:'新华建材',item:'门窗型材 6063',qty:'280 支',batches:'2 批',due:'12-24',state:'履约中',open:'160 支'},
+ {no:'XS-2026-048',customer:'恒达建工',item:'脚手架型材',qty:'14 吨',batches:'3 批',due:'12-22',state:'待确认',open:'14 吨'},
+ {no:'XS-2026-049',customer:'金鹏幕墙',item:'隔热断桥型材',qty:'12 吨',batches:'2 批',due:'12-02',state:'逾期风险',open:'4 吨'},
+ {no:'XS-2026-050',customer:'明远门窗',item:'纱窗型材',qty:'160 支',batches:'1 批',due:'12-26',state:'已排产',open:'160 支'},
+ {no:'XS-2026-051',customer:'海联装饰',item:'铝型材 B-02',qty:'260 支',batches:'2 批',due:'12-06',state:'履约中',open:'90 支'},
+ {no:'XS-2026-052',customer:'德信工业',item:'阳极氧化型材',qty:'9 吨',batches:'2 批',due:'12-15',state:'已完工',open:'0 吨'},
+ {no:'XS-2026-053',customer:'华辰制造',item:'6061 工业型材',qty:'6 吨',batches:'1 批',due:'11-30',state:'履约中',open:'2 吨'},
+ {no:'XS-2026-054',customer:'恒达建工',item:'幕墙横梁 6063',qty:'200 支',batches:'2 批',due:'12-11',state:'已排产',open:'200 支'},
+ {no:'XS-2026-055',customer:'新华建材',item:'铝型材 6063',qty:'420 支',batches:'3 批',due:'12-10',state:'履约中',open:'160 支'},
+ {no:'XS-2026-056',customer:'锐驰机电',item:'设备底座型材',qty:'4 吨',batches:'1 批',due:'12-13',state:'待确认',open:'4 吨'},
+ {no:'XS-2026-057',customer:'金鹏幕墙',item:'幕墙立柱 6063',qty:'150 支',batches:'1 批',due:'12-19',state:'已排产',open:'150 支'},
+ {no:'XS-2026-058',customer:'海联装饰',item:'装饰线条 6061',qty:'340 支',batches:'2 批',due:'12-23',state:'履约中',open:'140 支'},
+ {no:'XS-2026-059',customer:'明远门窗',item:'推拉门型材',qty:'240 支',batches:'2 批',due:'12-27',state:'待确认',open:'240 支'},
+ {no:'XS-2026-060',customer:'德信工业',item:'散热器型材',qty:'8 吨',batches:'2 批',due:'12-30',state:'已排产',open:'8 吨'}, {no:'XS-2026-061',customer:'海联装饰',item:'阳极氧化型材',qty:'5 吨',batches:'2 批',due:'12-10',state:'履约中',open:'1 吨'},
+ {no:'XS-2026-062',customer:'锐驰机电',item:'铝型材 B-02',qty:'271 支',batches:'3 批',due:'12-15',state:'已排产',open:'95 支'},
+ {no:'XS-2026-063',customer:'新华建材',item:'装饰线条 6063',qty:'480 支',batches:'1 批',due:'12-20',state:'待确认',open:'480 支'},
+ {no:'XS-2026-064',customer:'明远门窗',item:'铝型材 6063',qty:'218 支',batches:'2 批',due:'12-25',state:'已完工',open:'0 支'},
+ {no:'XS-2026-065',customer:'德信工业',item:'幕墙立柱 6063-T5',qty:'10 吨',batches:'3 批',due:'12-03',state:'逾期风险',open:'4 吨'},
+ {no:'XS-2026-066',customer:'华辰制造',item:'工业散热型材',qty:'6 吨',batches:'1 批',due:'12-08',state:'履约中',open:'3 吨'},
+ {no:'XS-2026-067',customer:'恒达建工',item:'铝型材 A-01',qty:'10 吨',batches:'2 批',due:'12-13',state:'已排产',open:'2 吨'},
+ {no:'XS-2026-068',customer:'金鹏幕墙',item:'隔热断桥型材',qty:'12 吨',batches:'3 批',due:'12-18',state:'待确认',open:'12 吨'},
+ {no:'XS-2026-069',customer:'海联装饰',item:'阳极氧化型材',qty:'7 吨',batches:'1 批',due:'12-23',state:'已完工',open:'0 吨'},
+ {no:'XS-2026-070',customer:'锐驰机电',item:'铝型材 B-02',qty:'206 支',batches:'2 批',due:'12-28',state:'逾期风险',open:'82 支'},
+ {no:'XS-2026-071',customer:'新华建材',item:'装饰线条 6063',qty:'536 支',batches:'3 批',due:'12-06',state:'履约中',open:'188 支'},
+ {no:'XS-2026-072',customer:'明远门窗',item:'铝型材 6063',qty:'192 支',batches:'1 批',due:'12-11',state:'已排产',open:'96 支'},
+ {no:'XS-2026-073',customer:'德信工业',item:'幕墙立柱 6063-T5',qty:'6 吨',batches:'2 批',due:'12-16',state:'待确认',open:'6 吨'},
+ {no:'XS-2026-074',customer:'华辰制造',item:'工业散热型材',qty:'8 吨',batches:'3 批',due:'12-21',state:'已完工',open:'0 吨'},
+ {no:'XS-2026-075',customer:'恒达建工',item:'铝型材 A-01',qty:'6 吨',batches:'1 批',due:'12-26',state:'逾期风险',open:'2 吨'},
+ {no:'XS-2026-076',customer:'金鹏幕墙',item:'隔热断桥型材',qty:'5 吨',batches:'2 批',due:'12-04',state:'履约中',open:'1 吨'},
+ {no:'XS-2026-077',customer:'海联装饰',item:'阳极氧化型材',qty:'9 吨',batches:'3 批',due:'12-09',state:'已排产',open:'3 吨'},
+ {no:'XS-2026-078',customer:'锐驰机电',item:'铝型材 B-02',qty:'262 支',batches:'1 批',due:'12-14',state:'待确认',open:'262 支'},
+ {no:'XS-2026-079',customer:'新华建材',item:'装饰线条 6063',qty:'331 支',batches:'2 批',due:'12-19',state:'已完工',open:'0 支'},
+ {no:'XS-2026-080',customer:'明远门窗',item:'铝型材 6063',qty:'207 支',batches:'3 批',due:'12-24',state:'逾期风险',open:'83 支'},
+ {no:'XS-2026-081',customer:'德信工业',item:'幕墙立柱 6063-T5',qty:'12 吨',batches:'1 批',due:'12-02',state:'履约中',open:'6 吨'},
+ {no:'XS-2026-082',customer:'华辰制造',item:'工业散热型材',qty:'10 吨',batches:'2 批',due:'12-07',state:'已排产',open:'2 吨'},
+ {no:'XS-2026-083',customer:'恒达建工',item:'铝型材 A-01',qty:'17 吨',batches:'3 批',due:'12-12',state:'待确认',open:'17 吨'},
+ {no:'XS-2026-084',customer:'金鹏幕墙',item:'隔热断桥型材',qty:'7 吨',batches:'1 批',due:'12-17',state:'已完工',open:'0 吨'},
+ {no:'XS-2026-085',customer:'海联装饰',item:'阳极氧化型材',qty:'5 吨',batches:'2 批',due:'12-22',state:'逾期风险',open:'2 吨'},
+ {no:'XS-2026-086',customer:'锐驰机电',item:'铝型材 B-02',qty:'318 支',batches:'3 批',due:'12-27',state:'履约中',open:'111 支'},
+ {no:'XS-2026-087',customer:'新华建材',item:'装饰线条 6063',qty:'387 支',batches:'1 批',due:'12-05',state:'已排产',open:'194 支'},
+ {no:'XS-2026-088',customer:'明远门窗',item:'铝型材 6063',qty:'181 支',batches:'2 批',due:'12-10',state:'待确认',open:'181 支'},
+ {no:'XS-2026-089',customer:'德信工业',item:'幕墙立柱 6063-T5',qty:'8 吨',batches:'3 批',due:'12-15',state:'已完工',open:'0 吨'},
+ {no:'XS-2026-090',customer:'华辰制造',item:'工业散热型材',qty:'3 吨',batches:'1 批',due:'12-20',state:'逾期风险',open:'1 吨'},
+ {no:'XS-2026-091',customer:'恒达建工',item:'铝型材 A-01',qty:'13 吨',batches:'2 批',due:'12-25',state:'履约中',open:'3 吨'},
+ {no:'XS-2026-092',customer:'金鹏幕墙',item:'隔热断桥型材',qty:'9 吨',batches:'3 批',due:'12-03',state:'已排产',open:'3 吨'},
+ {no:'XS-2026-093',customer:'海联装饰',item:'阳极氧化型材',qty:'7 吨',batches:'1 批',due:'12-08',state:'待确认',open:'7 吨'},
+ {no:'XS-2026-094',customer:'锐驰机电',item:'铝型材 B-02',qty:'253 支',batches:'2 批',due:'12-13',state:'已完工',open:'0 支'},
+ {no:'XS-2026-095',customer:'新华建材',item:'装饰线条 6063',qty:'443 支',batches:'3 批',due:'12-18',state:'逾期风险',open:'177 支'},
+ {no:'XS-2026-096',customer:'明远门窗',item:'铝型材 6063',qty:'196 支',batches:'1 批',due:'12-23',state:'履约中',open:'98 支'},
+ {no:'XS-2026-097',customer:'德信工业',item:'幕墙立柱 6063-T5',qty:'14 吨',batches:'2 批',due:'12-28',state:'已排产',open:'3 吨'},
+ {no:'XS-2026-098',customer:'华辰制造',item:'工业散热型材',qty:'5 吨',batches:'3 批',due:'12-06',state:'待确认',open:'5 吨'},
+ {no:'XS-2026-099',customer:'恒达建工',item:'铝型材 A-01',qty:'9 吨',batches:'1 批',due:'12-11',state:'已完工',open:'0 吨'},
+ {no:'XS-2026-100',customer:'金鹏幕墙',item:'隔热断桥型材',qty:'11 吨',batches:'2 批',due:'12-16',state:'逾期风险',open:'4 吨'},
+];
+function OrderRegister(){
+ const [page,setPage]=useState(1);
+ const [stateFilter,setStateFilter]=useState('全部');
+ const [keyword,setKeyword]=useState('');
+ const PAGE=10;
+ const kw=keyword.trim().toLowerCase();
+ const [sort,setSort]=useDurableState('sales.order.register.sort.v1',{key:'due',dir:'asc'});
+ const filtered=ORDER_REGISTER.filter(item=>(stateFilter==='全部'||item.state===stateFilter)&&(!kw||[item.no,item.customer,item.item].some(value=>value.toLowerCase().includes(kw))));
+ const sorted=[...filtered];
+ if(sort.key==='due')sorted.sort((a,b)=>String(a.due).localeCompare(String(b.due)));
+ if(sort.key==='no')sorted.sort((a,b)=>Number(String(a.no).split('-').pop())-Number(String(b.no).split('-').pop()));
+ if(sort.dir==='desc')sorted.reverse();
+ const toggleSort=key=>{setSort(current=>current.key===key?{key,dir:current.dir==='asc'?'desc':'asc'}:{key,dir:'asc'});setPage(1);};
+ const sortMark=key=>sort.key===key?(sort.dir==='asc'?'▲':'▼'):'';
+ const pages=Math.max(1,Math.ceil(sorted.length/PAGE));
+ const pageNo=Math.min(page,pages);
+ const rows=sorted.slice((pageNo-1)*PAGE,pageNo*PAGE);
+ const openCount=filtered.filter(item=>item.state!=='已完工').length;
+ const resetFilters=()=>{setStateFilter('全部');setKeyword('');setPage(1);};
+ return <section className="surface sorder-register" aria-label="在制订单清单">
+  <header className="sorder-register-head"><div><h2>在制订单清单</h2><p>本厂 {ORDER_REGISTER.length} 单在制与待确认；未履约量为承诺量减净履约与净关闭，逐批以其自身记录为准。</p></div><span>共 {filtered.length} 单 · 未结 {openCount} 单</span></header>
+  <div className="sorder-register-filters"><label className="sorder-register-field">状态<select value={stateFilter} onChange={event=>{setStateFilter(event.target.value);setPage(1);}}>{["全部","履约中","已排产","待确认","已完工","逾期风险"].map(option=><option value={option} key={option}>{option==='全部'?'全部状态':option}</option>)}</select></label><label className="sorder-register-field">查找<input value={keyword} onChange={event=>{setKeyword(event.target.value);setPage(1);}} placeholder="订单号、客户或产品"/></label>{(stateFilter!=='全部'||kw)&&<button type="button" className="sorder-register-reset" onClick={resetFilters}>清除筛选</button>}</div>
+  <div className="sorder-table-wrap"><table><thead><tr><th><button type="button" className={`sorder-sort${sort.key==='no'?' is-on':''}`} aria-sort={sort.key==='no'?(sort.dir==='asc'?'ascending':'descending'):'none'} onClick={()=>toggleSort('no')}>订单号<span aria-hidden="true">{sortMark('no')}</span></button></th><th>客户</th><th>产品及数量</th><th>交付批次</th><th><button type="button" className={`sorder-sort${sort.key==='due'?' is-on':''}`} aria-sort={sort.key==='due'?(sort.dir==='asc'?'ascending':'descending'):'none'} onClick={()=>toggleSort('due')}>交期<span aria-hidden="true">{sortMark('due')}</span></button></th><th>未履约量</th><th>状态</th></tr></thead>
+   <tbody>{rows.map(item=><tr key={item.no}><td>{item.no}</td><td>{item.customer}</td><td>{item.item} · {item.qty}</td><td>{item.batches}</td><td>{item.due}</td><td>{item.open}</td><td>{item.state}</td></tr>)}</tbody></table></div>
+  {filtered.length?<Pager page={pageNo} pages={pages} total={filtered.length} unit="单" size={PAGE} label="订单清单分页" onChange={setPage}/>:<p className="sorder-register-empty" role="status">没有符合筛选条件的订单，<button type="button" className="sorder-register-reset" onClick={resetFilters}>清除筛选</button></p>}
+ </section>;
 }
 export default function SalesOrdersWorkspace() {
   const [localOrderLifecycleOpen,setLocalOrderLifecycleOpen]=useWorkspaceState("sales.order.local.lifecycle.open.v1",false);
@@ -164,6 +254,7 @@ export default function SalesOrdersWorkspace() {
   return <div className="sorder-workspace"><div className="sorder-main" inert={!!panel}>
  <header className="sorder-heading"><div><small>销售工作台 · 订单与批次交付</small><h1>订单与分批交付</h1><p className="ui-hint">订单稿件、商业条款和交付批次分别核对。确认交付承诺不代表已经完成生产或发货。</p></div></header>
  <section className="surface sorder-object"><div className="sorder-title"><div><small>当前选中事项</small><h2>订单与交付概览</h2></div></div><div className="sorder-table-wrap"><table><thead><tr><th>客户</th><th>订单</th><th>当前事项</th><th>产品及数量</th><th>交付批次</th><th>查看</th></tr></thead><tbody><tr><td>明远门窗</td><td>{c.order?orderName(c.order):"订单尚未形成"}</td><td>{uiText(task.title)}</td><td>{c.order?.lines?.length?c.order.lines.map((item,index)=><div key={item.id}>{index===0?"型材订单行":index===1?"支架订单行":`订单行 ${index+1}`} · {item.quantity} 支</div>):"订单行待核"}</td><td>{c.unknown?"确认结果待核":!c.source.complete?"批次资料待核":c.series.length?`${c.series.filter(item=>item.status==="active").length} 个有效批次`:"尚无已确认批次"}</td><td><button type="button" className="button secondary" onClick={()=>{setTab("batches");requestAnimationFrame(()=>document.querySelector(".sorder-tabs")?.scrollIntoView({behavior:"smooth",block:"start"}));}}>查看批次</button></td></tr></tbody></table></div><p><strong>下一步：</strong>{c.unknown?"先核对本次确认结果，再继续查看批次。":({draft:"核对客户、产品与订单行资料。",materialize:"核对订单资料与当前版本。",confirm:"查看各交付批次及数量安排。",terms:"核对当前价格条款与适用范围。",history:"查看已有交付记录及后续事项。"})[task.kind]||"查看当前订单资料。"}</p></section>
+ <OrderRegister/>
  <details className="surface sorder-other"><summary>其他订单办理入口</summary><p>分别核对所选资料与办理条件，再进入对应步骤。</p><div className="sorder-other-grid"><article><h2>从草稿到分批确认</h2><p>沿已收草稿核对、独立审核、形成订单并确认交付批次。</p><button className="button secondary" onClick={()=>setLocalOrderLifecycleOpen(true)}>办理订单与分批</button></article><article><h2>核对形成订单的资料</h2><p>查看已收草稿的订单行、引用和需补齐的资料。</p><button className="button secondary" onClick={()=>setMaterializationSourceOpen(true)}>核对订单资料</button></article><article><h2>编制或修改订单草稿</h2><p>根据客户原件填写完整订单行，保存后交后续办理。</p><button className="button secondary" onClick={()=>{setDraftReturnToLifecycle(false);setCompleteOrderDraftOpen(true);}}>进入订单草稿</button></article></div></details>
  <div className="sorder-toolbar"><p>当前办理岗位：{roles.find(([id])=>id===c.role)?.[1] || '岗位待核'}</p><p><Info size={18} />查阅不代替独立批准。</p></div><DesignTool title="订单办理岗位"><label className="sorder-field">切换核查岗位<select value={c.role} onChange={(e) => dispatch({ type: "role", id: e.target.value })}>{roles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><p>切换只用于核查本地交互，不授予实际业务权限。</p></DesignTool>
  <p className="ui-state">办理全程与岗位职责：当前在「{c.unknown ? "确认结果待核" : status(state.cases[c.id])}」；准备订单 → 独立审核 → 逐批承诺 → 履约跟踪，每一步的资料、责任岗与完成证据分别核对。</p>
@@ -188,7 +279,7 @@ export default function SalesOrdersWorkspace() {
  {tab === "batches" && <section className="surface sorder-editor"><h2>逐批核对承诺与未履约数量</h2><p>同一批次、同一订单行、同一计量单位：未履约量＝承诺量－净履约量－净关闭量。确认承诺不代表已经完工，也不代替实物发货许可。</p>{c.unknown || !c.source.complete ? <p role="status">{c.unknown ? "上次确认结果尚未确定，请先查询原记录；不能推断批次是否存在或未履约量。" : "批次或履约来源未读齐，请联系跟单人员核对原件；不能判断是否存在承诺或给出完整未履约量。"}已有原记录保留，核齐后再查看。</p> : c.series.length ? <><div className="sorder-table-wrap"><table><thead><tr><th>交付批次</th><th>当前状态 / 交期</th><th>承诺量</th><th>净履约量</th><th>净关闭量</th><th>未履约量</th></tr></thead><tbody>{c.series.map((s) => {
     const t = seriesTotals(s);
     return <tr key={s.id}><td><button type="button" className="button secondary" aria-pressed={selectedBatch === s.id} onClick={() => setSelectedBatch(s.id)}>{batchName(s.clientBatchKey)}</button></td><td>{t.active ? "当前有效" : "历史退役"}<small>{s.dueOn}</small></td><td>{t.Q}支</td><td>{t.F}支</td><td>{t.C}支</td><td>{t.R}支<small>{t.active ? "当前未履约量，不代表可立即发货" : "仅查历史，不算当前可执行量"}</small></td></tr>;
-  })}</tbody></table></div>{c.series.filter(s => s.id === selectedBatch).map(s => { const totals = seriesTotals(s); return <section className="sorder-history" aria-label="交付批次详情" key={s.id}><h3>{batchName(s.clientBatchKey)} · 交付批次详情</h3><p>交期：{s.dueOn}；状态：{totals.active ? "当前有效" : "历史退役"}。</p><p>承诺 {totals.Q} 支，净履约 {totals.F} 支，净关闭 {totals.C} 支，未履约 {totals.R} 支。</p><small>本地记录；查看不改变承诺或发货状态。</small></section>; })}<Fact label="有效批次未履约合计">{sum()}</Fact>{c.series.map((s) => <article className="sorder-history" key={s.id}><h3>{batchName(s.clientBatchKey)} · 原履约记录</h3><p>发货{s.ship}支－错误反向{s.reverseShipment}支－获准退回并恢复承诺{s.actualReturnReopen}支＝净履约{seriesTotals(s).F}支。</p><p>原关闭{s.closed}支－原恢复{s.reopened}支＝净关闭{seriesTotals(s).C}支。普通实际退回{s.ordinaryReturn}支单独保留，不自动恢复承诺。</p><p>承诺原记录保持不变，当前交付批次为第{s.version}版。</p><OriginalOrderRecord data={s} /></article>)}</> : <p>{c.unknown ? "上次确认结果尚未确定，不能认定没有批次或承诺量为零。" : "本事项尚未确认新的交付批次。不能用订单形成结果或报工数量推算承诺与未发量。"}</p>}{!c.unknown && c.source.complete && !c.series.length && <button type="button" className="button secondary" onClick={() => setTab("task")}>返回当前办理事项</button>}</section>}
+  })}</tbody></table></div>{c.series.filter(s => s.id === selectedBatch).map(s => { const totals = seriesTotals(s); return <section className="sorder-history" aria-label="交付批次详情" key={s.id}><h3>{batchName(s.clientBatchKey)} · 交付批次详情</h3><p>交期：{s.dueOn}；状态：{totals.active ? "当前有效" : "历史退役"}。</p><p>承诺 {totals.Q} 支，净履约 {totals.F} 支，净关闭 {totals.C} 支，未履约 {totals.R} 支。</p><small>当前记录；查看不改变承诺或发货状态。</small></section>; })}<Fact label="有效批次未履约合计">{sum()}</Fact>{c.series.map((s) => <article className="sorder-history" key={s.id}><h3>{batchName(s.clientBatchKey)} · 原履约记录</h3><p>发货{s.ship}支－错误反向{s.reverseShipment}支－获准退回并恢复承诺{s.actualReturnReopen}支＝净履约{seriesTotals(s).F}支。</p><p>原关闭{s.closed}支－原恢复{s.reopened}支＝净关闭{seriesTotals(s).C}支。普通实际退回{s.ordinaryReturn}支单独保留，不自动恢复承诺。</p><p>承诺原记录保持不变，当前交付批次为第{s.version}版。</p><OriginalOrderRecord data={s} /></article>)}</> : <p>{c.unknown ? "上次确认结果尚未确定，不能认定没有批次或承诺量为零。" : "本事项尚未确认新的交付批次。不能用订单形成结果或报工数量推算承诺与未发量。"}</p>}{!c.unknown && c.source.complete && !c.series.length && <button type="button" className="button secondary" onClick={() => setTab("task")}>返回当前办理事项</button>}</section>}
  {tab === "terms" && <section className="surface sorder-editor"><h2>商业条款与计量口径</h2>{c.order ? c.order.lines.map((l, i) => <article className="sorder-history" key={l.id}><h3>{i === 0 ? "型材订单行" : "支架订单行"} · 第{l.version}版</h3><div className="sorder-compare"><Fact label="约定实际量">{l.quantity}支<small>约定支数：{l.contractPieces ?? "未填写"}；约定重量：{l.contractWeight === null ? "未填写，不表示零公斤" : l.contractWeight + "公斤"}</small></Fact><Fact label="当前商业条款">第{l.termsNo}版<small>原接受和承诺不自动改用新条款</small></Fact><Fact label="单位价">{l.unitPrice === null ? "不适用，不是零元" : l.unitPrice + "元/支"}</Fact><Fact label="固定总额">{l.fixedTotalAmount === null ? "不适用，不是零元" : l.fixedTotalAmount + "元"}</Fact></div><OriginalOrderRecord data={l} /></article>) : <p>正式订单与商业条款尚未形成，暂时没有可查的正式条款记录。</p>}<p>订单与报价的计价依据须按已批准规则对应。查看当前条款不会改变历史接受和承诺采用的版本。</p></section>}
  {tab === "history" && <section className="surface sorder-editor"><h2>本步结果与下一责任</h2>{c.history.length ? c.history.map((h) => <article className="sorder-history" key={h.key}><OrderResultSummary entry={h} /></article>) : <p>本事项尚无新办理结果，已有原记录不表示本轮已经完成。</p>}{open("handoff", "查看下一步由谁办理", "形成订单、确认承诺、计划、生产、发货和结算分别由对应责任岗位承接。")}</section>}
  {(c.error || c.notice) && <p className={c.error ? "sorder-block" : "sorder-feedback"} role="status">{uiText(c.error || c.notice)}</p>}

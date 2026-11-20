@@ -44,10 +44,10 @@ export function quoteDraftBodyErrors(body,s){
  const errors=quoteSchemaErrors(catalog.identities.create.roles.nativeRequest.schema.properties.payload,body);
  if(errors.length)return errors;
  const pairs=[['legalEntityId',p.legalEntity.id],['customerId',p.customer.id],['actualAuthorEmployeeId',p.actualAuthor.id],['publishPolicyRevisionId',p.policies.publish.id],['draftPolicyRevisionId',p.policies.draft.id]];
- for(const [k,v]of pairs)if(body[k]!==v)errors.push(k+'：须引用当前本地原件；原作者不能用当前操作者替代。');
- if(body.currencyCode!==p.market.currencyCode)errors.push('本地来源只交CNY币种依据，不能猜汇率。');
+ for(const [k,v]of pairs)if(body[k]!==v)errors.push(k+'：须引用当前原件；原作者不能用当前操作者替代。');
+ if(body.currencyCode!==p.market.currencyCode)errors.push('当前来源只交CNY币种依据，不能猜汇率。');
  if(compareQuoteInstants(body.validFrom,body.validUntil)>=0)errors.push('报价有效起点必须早于终点。');
- if(body.previousQuoteRevision&&!eq(body.previousQuoteRevision,{id:p.previousQuoteRevision.id,expectedVersion:p.previousQuoteRevision.version}))errors.push('原报价固定版引用不等当前本地原件。');
+ if(body.previousQuoteRevision&&!eq(body.previousQuoteRevision,{id:p.previousQuoteRevision.id,expectedVersion:p.previousQuoteRevision.version}))errors.push('原报价固定版引用不等当前原件。');
  const lineKeys=new Set();
  for(const l of body.lines){
   if(lineKeys.has(l.clientLineKey))errors.push('clientLineKey重复，不能覆盖原行。');lineKeys.add(l.clientLineKey);
@@ -86,7 +86,7 @@ export async function submitQuoteDraft(s){
   const record=freeze({key,identity:{unit:idn.unit,av:idn.av,command:idn.command},nativeRequest,nativeResponse,pureBusiness,currentLogical,head,priorHead,sourceOriginals:clone(c.source),localCodec:{code:QUOTE_LOCAL_CODEC,requestDigest,formalConformance:false,meaning:'新完整业务内容解释摘要，不是已注册报价codec/五角色签发'},qualification:{published:false,approved:false,customerAccepted:false,orderCreated:false,formal137:false}});
   o.head=head;o.records.set(key,record);invalidate(o);
   if(o.input.delivery==='unknown')o.pending=freeze({key,identity:clone(record.identity),requestDigest});else{o.observed=head;o.received.add(key);}
-  return state(o,'',o.pending?'本地草稿已保存一次，投递未知；保原身份与原请求号核结果。':'收到报价草稿第'+version+'版；下一步由独立审价与发布负责。');
+  return state(o,'',o.pending?'草稿已保存一次，投递未知；保原身份与原请求号核结果。':'收到报价草稿第'+version+'版；下一步由独立审价与发布负责。');
  }finally{o.inflight=false;}
 }
 export function readQuoteOriginal(s,locator){const o=own(s);if(!readable(o))return o?state(o,'今天不可读原结果，保原定位。'):{error:'原拥有者已结束。'};if(!fresh(s,o)||!o.pending||!locator||!eq(locator,o.pending))return state(o,'只能使用本事项当前待核原身份与原请求号。');const r=o.records.get(o.pending.key);if(!r||r.localCodec.requestDigest!==o.pending.requestDigest)return state(o,'原回执尚未取得，继续保未知。');o.received.add(o.pending.key);o.pending=null;o.observed=o.head;invalidate(o);return state(o,'','已读原结果，没有重新保存或推进版本。');}

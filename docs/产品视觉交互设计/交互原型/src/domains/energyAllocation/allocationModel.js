@@ -204,7 +204,7 @@ function reduceCase(c, a) {
     patch = { adjustments: [...c.adjustments, v] };
     R = { ...R, adjustmentId: id, originalLineSourceId: l.sourceId, sourceUseId: c.run.sourceUse, kind: v.kind, amountDelta: v.amountDelta, quantityDelta: "0" };
   }
-  return { ...c, ...patch, confirmation: null, error: "", notice: "本步本地合成结果已记；原量价不覆盖，净效力另列，无仪器/资金或二次耗量。", history: [...c.history, { id, action: a.type, command: actions[a.type].code, result: R, input: structuredClone(c.form), before: balances(c) }] };
+  return { ...c, ...patch, confirmation: null, error: "", notice: "本步业务资料结果已记；原量价不覆盖，净效力另列，无仪器/资金或二次耗量。", history: [...c.history, { id, action: a.type, command: actions[a.type].code, result: R, input: structuredClone(c.form), before: balances(c) }] };
 }
 export function allocationReducer(s, a) {
   if (a.type === "begin_review_session") return { ...s, cases: Object.fromEntries(Object.entries(s.cases).map(([id, c]) => [id, { ...c, sourceRead: false, confirmation: null }])) };

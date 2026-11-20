@@ -110,9 +110,9 @@ export function saveLocal(s, options = {}) {
   const errors = validate(s); if (errors.length) return { ...s, lastNotice: errors.join('\n') };
   if (options.scenario && !['ready', 'lost'].includes(options.scenario)) return { ...s, lastNotice: scenarioNotes[options.scenario] };
   const archive = localOriginals.get(s.localOwnerId);
-  if (!archive) return { ...s, lastNotice: '本地原包保存依据不可用；原历史与未知保持，不从公开状态重建原件。请使用新的独立评审会话。' };
+  if (!archive) return { ...s, lastNotice: '原包保存依据不可用；原历史与未知保持，不从公开状态重建原件。请使用新的独立评审会话。' };
   const previous = s.saved.at(-1);
-  if (previous && (!archive.has(previous.key) || canonical(archive.get(previous.key).record) !== canonical(previous))) return { ...s, lastNotice: '当前草稿头与本地保存原件不一致；保留编辑，不覆盖历史或重建原结果。' };
+  if (previous && (!archive.has(previous.key) || canonical(archive.get(previous.key).record) !== canonical(previous))) return { ...s, lastNotice: '当前草稿头与保存原件不一致；保留编辑，不覆盖历史或重建原结果。' };
   const expected = options.expectedVersion ?? previous?.draftVersion;
   if (previous && expected !== previous.draftVersion) return { ...s, lastNotice: '草稿版本冲突：保留本次编辑，先比较当前头；没有新版本保存。' };
   const body = bodyFromForm(s), action = previous ? 'revise' : 'create', business = createBusiness(s, action);
@@ -120,8 +120,8 @@ export function saveLocal(s, options = {}) {
   if (archive.has(key)) return { ...s, lastNotice: '本会话原请求号已存在；只查原尝试，不以同键覆盖或另造结果。' };
   const record = { kind: 'local-author-record-not-contract-R', draftId: previous?.draftId || uid(61), draftVersion: previous ? String(BigInt(previous.draftVersion) + 1n) : '1', body: copy(body), contentDigest: digest(body), identity: identities[action], business: copy(business), references: references(body), key, formalObjectsCreated: false, savedAt: new Date().toISOString(), reason: s.reason };
   archive.set(key, { key, action, business: copy(business), record: copy(record), priorHistoryCanonical: canonical(s.saved) });
-  if (options.scenario === 'lost') return { ...s, pending: { key, action, business: copy(business), record }, lastNotice: '本地保存回显丢失；原身份、输入和键已冻结，只能查询原尝试。' };
-  return { ...s, saved: [...s.saved, record], lastNotice: `本地编制版本 ${record.draftVersion} 已保存；尚无完整合同R，不代表正式领域writer已执行。` };
+  if (options.scenario === 'lost') return { ...s, pending: { key, action, business: copy(business), record }, lastNotice: '保存回显丢失；原身份、输入和键已冻结，只能查询原尝试。' };
+  return { ...s, saved: [...s.saved, record], lastNotice: `编制中版本 ${record.draftVersion} 已保存；尚无完整合同R，不代表正式领域writer已执行。` };
 }
 export function queryOriginal(s, canRead = true) {
   if (!s.pending) return { ...s, lastNotice: '没有待核的原尝试。' };
@@ -140,17 +140,17 @@ export function queryOriginal(s, canRead = true) {
       pending.record.contentDigest === digest(pending.record.body) &&
       canonical(pending.record.business) === canonical(original.business));
   } catch { consistent = false; }
-  if (!consistent) return { ...s, lastNotice: '原请求号、身份、完整输入或本地保存原件不一致，或原保存依据已不可读；保持结果未知，不接受损坏包、不换键或重造结果。' };
-  return { ...s, saved: [...s.saved, copy(original.record)], pending: null, lastNotice: `已读回原请求号 ${original.key} 的本地编制记录，未重复保存。` };
+  if (!consistent) return { ...s, lastNotice: '原请求号、身份、完整输入或保存原件不一致，或原保存依据已不可读；保持结果未知，不接受损坏包、不换键或重造结果。' };
+  return { ...s, saved: [...s.saved, copy(original.record)], pending: null, lastNotice: `已读回原请求号 ${original.key} 的编制中记录，未重复保存。` };
 }
 export const scenarioNotes = {
-  ready: '本地合成观察可读，可编制并保存本地版本。',
+  ready: '业务资料观察可读，可编制并保存本地版本。',
   missing: '工单B来源未完整取得：不可当作无需求或0；由来源责任岗补齐。',
   stale: '引用工单版本已变化：保留原观察及编辑，先比较再明确重选，不自动套最新版。',
   conflict: '草稿当前头竞争：先核原版本和当前头；保留编辑，不覆盖他人修订。',
-  denied: '本例模拟撤回读取范围：隐藏正文、引用与历史；只保原请求号对账入口。',
+  denied: '本例撤回读取范围：隐藏正文、引用与历史；只保原请求号对账入口。',
   offline: '离线仅可保留本次会话编辑，不能确认领域保存或提交。',
-  lost: '模拟本地保存回显丢失，冻结本次输入/身份/键；仅原请求号查询。',
+  lost: '保存回显丢失，冻结本次输入/身份/键；仅原请求号查询。',
 };
 export function hasUnsaved(s) {
   const current = s.saved.at(-1);

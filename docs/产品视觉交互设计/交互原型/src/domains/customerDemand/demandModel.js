@@ -240,6 +240,6 @@ export function demandReducer(s, a) {
   n.history = [...c.history, { command: actions[a.type].command, key: "DEMO-" + c.id + "-" + a.type + "-" + (c.history.length + 1), input, result }];
   n.confirmation = null;
   n.read = false;
-  n.notice = actions[a.type].label + "的本地合成结果已保留；后继职责另行办理。";
+  n.notice = actions[a.type].label + "的业务资料结果已保留；后继职责另行办理。";
   return put();
 }

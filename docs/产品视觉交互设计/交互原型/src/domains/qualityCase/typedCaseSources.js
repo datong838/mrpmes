@@ -8,11 +8,11 @@ const reference=(n,version)=>({id:caseUid(n),expectedVersion:version});
 const document=(n,label,body)=>({id:caseUid(n),label,revision:'1',body,byteDigest:sha256(body),uploaded:true,readScope:{tenantId:caseUid(1),legalEntityId:caseUid(2),partnerId:caseUid(10)},state:'available'});
 export const typedSources=freeze({
  kind:'independent_typed_synthetic_case_sources.v1',label:'SYN-Q3-QLT04-TYPED-1 本地客诉原件集',tenantId:caseUid(1),legalEntityId:caseUid(2),observedAt:'2026-10-27T12:00:00.000001Z',
- partner:{...reference(10,'7'),label:'合成客户QA',active:true,legalEntityId:caseUid(2),readable:true},
+ partner:{...reference(10,'7'),label:'客户QA',active:true,legalEntityId:caseUid(2),readable:true},
  item:{...reference(11,'9007199254740993'),label:'合成6063型材',active:true,readable:true,uomId:caseUid(12)},
  uom:{id:caseUid(12),label:'支',dimension:'count',precision:0,active:true},
  lot:{...reference(13,'6'),label:'SYN-Q3-QLT04-LOT-13',itemId:caseUid(11),partnerId:caseUid(10),identified:true,readable:true},
- documents:[document(14,'SYN-Q3-客户原反馈-v1','合成客户QA原反馈：2026-10-25 09:00+08:00，100支中8支表面划伤；批次未明确，不先定责。'),document(15,'SYN-Q3-客户照片说明-v1','客户原始照片说明：8支可见划伤，拍摄资料只支持原客户反馈，不代质量检验通过。')],
+ documents:[document(14,'SYN-Q3-客户原反馈-v1','客户QA原反馈：2026-10-25 09:00+08:00，100支中8支表面划伤；批次未明确，不先定责。'),document(15,'SYN-Q3-客户照片说明-v1','客户原始照片说明：8支可见划伤，拍摄资料只支持原客户反馈，不代质量检验通过。')],
  compiler:{accountId:caseUid(3),employeeId:caseUid(4),personId:caseUid(104),label:'合成客诉编制员',duty:'quality_case_compile',tenantId:caseUid(1),legalEntityId:caseUid(2),partnerId:caseUid(10),validFrom:'2026-10-01',validUntil:'2026-11-01',state:'effective'},
  registrar:{accountId:caseUid(5),employeeId:caseUid(6),personId:caseUid(106),label:'合成客诉登记岗',duty:'quality_case_register',tenantId:caseUid(1),legalEntityId:caseUid(2),partnerId:caseUid(10),validFrom:'2026-10-01',validUntil:'2026-11-01',state:'effective'},
  reviewer:{accountId:caseUid(7),employeeId:caseUid(8),personId:caseUid(108),label:'合成客诉独立审阅员',duty:'quality_case_review',tenantId:caseUid(1),legalEntityId:caseUid(2),partnerId:caseUid(10),validFrom:'2026-10-01',validUntil:'2026-11-01',state:'effective'},
@@ -20,12 +20,12 @@ export const typedSources=freeze({
  policy:{id:caseUid(16),label:'SYN-Q3-客诉编制政策-v1',revision:'1',draftKind:'quality_case',state:'published',tenantId:caseUid(1),legalEntityId:caseUid(2),partnerId:caseUid(10),allowedCompilers:[caseUid(3)],allowedRegistrars:[caseUid(5)],validFrom:'2026-10-01',validUntil:'2026-11-01'},
  readGrant:{id:caseUid(17),tenantId:caseUid(1),legalEntityId:caseUid(2),partnerId:caseUid(10),accountIds:[caseUid(3),caseUid(5)],state:'effective'},
  personRelations:[{accountId:caseUid(3),employeeId:caseUid(4),personId:caseUid(104),kind:'synthetic_natural_person_relation',state:'effective'},{accountId:caseUid(5),employeeId:caseUid(6),personId:caseUid(106),kind:'synthetic_natural_person_relation',state:'effective'},{accountId:caseUid(7),employeeId:caseUid(8),personId:caseUid(108),kind:'synthetic_natural_person_relation',state:'effective'}],
- boundary:'独立新建指定合成来源；不映射/变更旧DEMO原件bytes、摘要或批准，不是企业发行来源。',
+ boundary:'独立新建指定业务来源；不映射/变更旧DEMO原件bytes、摘要或批准，不是企业发行来源。',
 });
-export function typedBody(){return {partner:reference(10,'7'),item:reference(11,'9007199254740993'),reportedAt:'2026-10-25T09:00:00+08:00',totalQuantity:{value:'100',uomId:caseUid(12)},defectQuantity:{value:'8',uomId:caseUid(12)},description:'合成客户QA反馈100支中8支表面划伤；批次待准确识别，不先判责任。',ownerUserId:caseUid(9),evidenceRevisionIds:[caseUid(14),caseUid(15)],draftPolicyRevisionId:caseUid(16)};}
+export function typedBody(){return {partner:reference(10,'7'),item:reference(11,'9007199254740993'),reportedAt:'2026-10-25T09:00:00+08:00',totalQuantity:{value:'100',uomId:caseUid(12)},defectQuantity:{value:'8',uomId:caseUid(12)},description:'客户QA反馈100支中8支表面划伤；批次待准确识别，不先判责任。',ownerUserId:caseUid(9),evidenceRevisionIds:[caseUid(14),caseUid(15)],draftPolicyRevisionId:caseUid(16)};}
 const body=typedBody(),bodyHash=bytesDigest(body);
 const draft={id:caseUid(20),version:'5',revision:caseUid(21),body,digest:bodyHash,registered:false};
-const dependency={id:caseUid(22),draft:draft.id,revision:draft.revision,contentDigest:bodyHash,customerVersion:'7',itemVersion:'9007199254740993',scope:'合成客户QA/6063/原反馈两原件全集',members:{partner:typedSources.partner,item:typedSources.item,uom:typedSources.uom,documents:typedSources.documents,policy:typedSources.policy},tenantId:caseUid(1),legalEntityId:caseUid(2)};
+const dependency={id:caseUid(22),draft:draft.id,revision:draft.revision,contentDigest:bodyHash,customerVersion:'7',itemVersion:'9007199254740993',scope:'客户QA/6063/原反馈两原件全集',members:{partner:typedSources.partner,item:typedSources.item,uom:typedSources.uom,documents:typedSources.documents,policy:typedSources.policy},tenantId:caseUid(1),legalEntityId:caseUid(2)};
 const dependencyDigest=bytesDigest(dependency);
 const report={id:caseUid(23),draft:draft.id,revision:draft.revision,contentDigest:bodyHash,dependencySnapshotId:dependency.id,dependencyDigest,outcome:'passed',independentReviewer:caseUid(8),complete:true,checks:[{code:'partner_item_source_versions',sourceIds:[typedSources.partner.id,typedSources.item.id],passed:true},{code:'original_claim_documents_scope',sourceIds:typedSources.documents.map(d=>d.id),passed:true},{code:'quantity_same_dimension',sourceIds:[typedSources.uom.id],passed:true},{code:'compiler_scope_and_policy',sourceIds:[typedSources.compiler.accountId,typedSources.compiler.employeeId,typedSources.compiler.personId,typedSources.policy.id],passed:true}]};
 const reportDigest=bytesDigest(report);

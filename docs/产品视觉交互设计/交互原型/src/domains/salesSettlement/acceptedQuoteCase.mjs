@@ -31,7 +31,7 @@ export function createAcceptedQuoteCase(profile='unit'){
  const v={head:'',preparations:new Map(),originals:new Map(),inFlight:false};vault.set(s.caseId,v);return store(s,v);
 }
 export function initialAcceptedQuoteSelection(s){const a=s.acceptances;return s.sources.map((src,i)=>({sourceId:src.id,quantity:i===0?'50.000000':'40.000000',selected:true,bindings:a.map((c,j)=>({acceptanceId:c.id,quantity:s.profile==='split_prices'?(i===j?(i===0?'50.000000':'40.000000'):'0.000000'):(i===0?(j===0?'30.000000':'20.000000'):'20.000000'),selected:s.profile!=='split_prices'||i===j}))}));}
-export const initialAcceptedQuoteIntent=()=>({businessDate:'2026-10-28',issuedOn:'2026-10-28',dueOn:'2026-11-27',effectiveOn:'2026-10-28',reason:'核对原交付及已接受原价税；同一次确认内联来源桥，本地合成'});
+export const initialAcceptedQuoteIntent=()=>({businessDate:'2026-10-28',issuedOn:'2026-10-28',dueOn:'2026-11-27',effectiveOn:'2026-10-28',reason:'核对原交付及已接受原价税；同一次确认内联来源桥，业务资料'});
 function ledger(s){
  if(!s.sourceReadComplete||!s.sourceHistoryComplete||!s.acceptanceHistoryComplete||!s.policyCandidatesComplete)throw Error('来源或双向完整历史未采齐，当前额度未知');
  if(s.policy.samePriorityConflict)throw Error('同优先政策冲突，不能只选一个policy ID');

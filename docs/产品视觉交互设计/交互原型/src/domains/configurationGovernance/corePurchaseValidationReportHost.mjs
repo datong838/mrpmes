@@ -27,7 +27,7 @@ export function startPurchaseValidationReportHost({port,ready,htmlPath=new URL('
   const url=new URL(req.url,'http://127.0.0.1:'+port);
   if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(html);return;}
   if(!url.pathname.startsWith('/api/')){send(res,404,{message:'此本地入口不存在。'});return;}
-  if(!context){send(res,503,{message:bootError?'本地来源准备失败，原会话未被重建。':'本地来源正在准备，请稍后重试。'});return;}
+  if(!context){send(res,503,{message:bootError?'当前来源准备失败，原会话未被重建。':'当前来源正在准备，请稍后重试。'});return;}
   if(req.headers.origin&&req.headers.origin!=='http://127.0.0.1:'+port){send(res,403,{message:'此操作仅供当前本地会话。'});return;}
   const session=sessionFor(req,res),f=context.fixture,reports=context.reports;
   if(req.method==='GET'&&url.pathname==='/api/state'){send(res,200,state(session));return;}

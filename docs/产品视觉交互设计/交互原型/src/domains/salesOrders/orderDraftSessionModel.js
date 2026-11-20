@@ -31,7 +31,7 @@ export async function startOrderDraft(context,{kind='mixed'}={}){
  const c=contexts.get(context);if(!c||!c.reader||c.state!=='current'||!Object.hasOwn(orderDraftKinds,kind))return {error:'先取得可读当前来源，并选已声明订单分支。'};
  const p=c.source,sourceBefore=observation(c),number=++c.sequence,clientOrderNo=kind==='long_keys'?'客'.repeat(2000-String(number).length)+number:'LOCAL-CUSTOMER-ORDER-'+number;
  const body={legalEntity:ref(p.legalEntity),site:ref(p.site),customer:ref(p.customer),customerOrderNo:clientOrderNo,orderedOn:'2026-10-28',currencyCode:'CNY',lines:(kind==='mixed'?['unit_piece','fixed_total']:[kind==='long_keys'?'unit_piece':kind]).map((k,i)=>lineExample(p,k,i+1)),customerEvidenceRevisionIds:[],draftPolicyRevisionId:p.draftPolicy.id};if(kind==='long_keys')body.lines[0].clientLineKey='行'.repeat(1999)+'1';
- const content={schema:'order-draft.local-customer-document.1',kind:'local_input_document',legalEntity:body.legalEntity,site:body.site,customer:body.customer,customerOrderNo:body.customerOrderNo,orderedOn:body.orderedOn,currencyCode:body.currencyCode,originalRequestedLines:clone(body.lines),meaning:'本应用新建的合成客户来源文件；候选数量/价格修订不改原客户文件，不证明客户已同意、真实上传、批准或确认。'},evidence={id:uid(),name:'本地客户订单原件-'+number,content,contentDigest:await hashOrder(content),origin:'application_created_local_document',localFileComplete:true,enterpriseUploadVerified:false};
+ const content={schema:'order-draft.local-customer-document.1',kind:'local_input_document',legalEntity:body.legalEntity,site:body.site,customer:body.customer,customerOrderNo:body.customerOrderNo,orderedOn:body.orderedOn,currencyCode:body.currencyCode,originalRequestedLines:clone(body.lines),meaning:'本应用新建的客户来源文件；候选数量/价格修订不改原客户文件，不证明客户已同意、真实上传、批准或确认。'},evidence={id:uid(),name:'本地客户订单原件-'+number,content,contentDigest:await hashOrder(content),origin:'application_created_local_document',localFileComplete:true,enterpriseUploadVerified:false};
  if(!c.reader||c.state!=='current'||!eq(sourceBefore,observation(c)))return {error:'建立本地文件期间来源或读取代次变化，未建立事项。'};
  body.customerEvidenceRevisionIds=[evidence.id];
  const o={context,sources:freeze({...clone(p),customerEvidence:[evidence]}),lineOrigins:new Map(body.lines.map(l=>[l.clientLineKey,l.item.id])),caseId:'订单事项'+number,localId:uid(),reader:true,author:true,authority:0,rev:0,prep:0,input:{bodyText:JSON.stringify(body,null,2),businessDate:'2026-10-28',reason:'按本地完整客户原件编制订单草稿',delivery:'known'},read:null,confirmed:false,head:null,observed:null,records:new Map(),received:new Set(),pending:null,inflight:false};owners.set(o,o);return state(o);
@@ -44,7 +44,7 @@ export function orderDraftBodyErrors(body,s){
  const o=own(s);if(!readable(o))return ['当前不能读取原订单来源。'];const p=o.sources;
  try{canonicalOrder(body);}catch(e){return [e.message];}
  const errors=orderSchemaErrors(catalog.identities.create.roles.nativeRequest.schema.properties.payload,body);if(errors.length)return errors;
- for(const key of ['legalEntity','site','customer'])if(!eq(body[key],ref(p[key])))errors.push(key+'：须为今天本地原件的准确ID与字符串CAS版本。');
+ for(const key of ['legalEntity','site','customer'])if(!eq(body[key],ref(p[key])))errors.push(key+'：须为今天原件的准确ID与字符串CAS版本。');
  if(body.customerOrderNo!==p.customerEvidence[0].content.customerOrderNo)errors.push('客户来源号须等本事项原文件；更换来源另建事项，不改签原文件。');
  if(!p.draftPolicy.allowedCurrencyCodes.includes(body.currencyCode))errors.push('币种须有已交本地启用来源，不按语言猜币种。');
  if(body.draftPolicyRevisionId!==p.draftPolicy.id)errors.push('订单草稿政策来源不符。');
@@ -85,7 +85,7 @@ export async function submitOrderDraft(s){
   const record=freeze({key,identity:{unit:idn.unit,av:idn.av,command:idn.command},nativeRequest,nativeResponse,pureBusiness,currentLogical,head,priorHead,sourceOriginals:clone(o.sources),localCodec:{code:ORDER_LOCAL_CODEC,requestDigest,formalConformance:false,meaning:'新完整业务内容解释摘要；revise采用本次替代全文摘要，不冒正式注册codec/五角色签发'},qualification:{materialized:false,confirmedOrder:false,commercialTermsPublished:false,commitmentCreated:false,formal137:false}});
   o.head=head;o.records.set(key,record);for(const l of body.lines)if(!o.lineOrigins.has(l.clientLineKey))o.lineOrigins.set(l.clientLineKey,l.item.id);invalidate(o);
   if(o.input.delivery==='unknown')o.pending=freeze({key,identity:clone(record.identity),requestDigest});else{o.observed=head;o.received.add(key);}
-  return state(o,'',o.pending?'本地草稿已保存一次，投递未知；保原身份与原请求号核结果。':'收到订单草稿第'+version+'版；下一步分别核完整来源、订单物化、确认与承诺，尚无正式订单。');
+  return state(o,'',o.pending?'草稿已保存一次，投递未知；保原身份与原请求号核结果。':'收到订单草稿第'+version+'版；下一步分别核完整来源、订单物化、确认与承诺，尚无正式订单。');
  }finally{o.inflight=false;}
 }
 export function readOrderOriginal(s,locator){const o=own(s);if(!readable(o))return o?state(o,'今天不可读原结果，保原定位。'):{error:'原拥有者已结束。'};if(!fresh(s,o)||!o.pending||!locator||!eq(locator,o.pending))return state(o,'只能使用本事项当前待核原身份与原请求号。');const r=o.records.get(o.pending.key);if(!r||r.localCodec.requestDigest!==o.pending.requestDigest)return state(o,'原回执尚未取得，继续保未知。');o.received.add(o.pending.key);o.pending=null;o.observed=o.head;invalidate(o);return state(o,'','已读原结果，没有重新保存或推进版本。');}

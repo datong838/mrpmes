@@ -56,5 +56,5 @@ test('all prerequisite scenarios block local save without changing candidate his
   for(const condition of ['denied','missing','changed','conflict','offline'])assert.equal(saveQuotationCandidate(initial,{condition}).candidates.length,0);
 });
 const result={scope:'local quotation material semantics and raw-byte hash; not full 477/485 schema, service, approval or all-client acceptance',checks,ordinaryReferences:quoteEvents.map(e=>ordinaryReference(loadQuoteEvent(initial,e.key))),businessExamples:[first.candidates[0].business,secondRecord.business]};
-if(process.argv[2]){writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n');const dir=join(process.argv[2],'..','合成原件');mkdirSync(dir,{recursive:true});for(const e of quoteEvents)writeFileSync(join(dir,e.original.label),e.original.bytes,'utf8');}
+if(process.argv[2]){writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n');const dir=join(process.argv[2],'..','原件');mkdirSync(dir,{recursive:true});for(const e of quoteEvents)writeFileSync(join(dir,e.original.label),e.original.bytes,'utf8');}
 console.log(JSON.stringify({passed:checks.length,scope:result.scope}));

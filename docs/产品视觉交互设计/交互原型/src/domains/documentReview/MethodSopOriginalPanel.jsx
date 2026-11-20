@@ -2,6 +2,7 @@ import SopPublicationScenario from './SopPublicationScenario.jsx';
 import React,{useMemo,useRef,useState,useEffect} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {createMethodSopByteReader161,readMethodSopByteProgress161,checkMethodSopNextPart161,recoverMethodSopPartResult161,verifyMethodSopWholeBytes161,readVerifiedMethodSopOriginal161} from './methodSopByteReader161.js';
+import OriginalFacts from '../../shared/OriginalFacts.jsx';
 const message={current_received_method_draft_required:'请先保存本稿，并核清上次保存结果。',current_read_required:'当前原件不可读，恢复读取后再核原稿。',source_or_read_changed:'核对期间来源或读取范围变化，请保留原稿后重新核对。',original_part_result_pending:'上一段核对结果尚未收到，请先核对本次原文段结果。',all_original_parts_required:'原文尚未全部分段核对，不能确认完整。',operation_inflight:'正在核对，请等本次结果。'};
 export default function MethodSopOriginalPanel({instruments,task,methodId,readAllowed,parentTick,draftReady,delivery='known',role,endpoint}){
  const [owner,setOwner]=useWorkspaceState('quality.method-sop-byte-owner:'+methodId,null),[tick,setTick]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[original,setOriginal]=useState(null),running=useRef(false);
@@ -24,7 +25,7 @@ export default function MethodSopOriginalPanel({instruments,task,methodId,readAl
  {pending&&<p role="status">第{progress.pending.partNo}段结果待核，暂不继续下一段。</p>}{verified&&<p role="status">完整字节与原摘要一致；扫描、批准与发布状态请核下方申请。</p>}
  <div className="emt-actions"><button disabled={busy||pending||verified||progress?.receivedParts>=progress?.totalParts} onClick={()=>run('next')}>核对下一段原文</button><button disabled={busy||!pending} onClick={()=>run('recover')}>核对本次原文段结果</button><button disabled={busy||pending||verified} onClick={()=>run('whole')}>核对完整原文</button><button disabled={busy||!verified} onClick={openOriginal}>查看已核操作规程原文</button>{original&&<button onClick={()=>setOriginal(null)}>收起操作规程原文</button>}</div>
  {original&&verified&&<article aria-label="已核操作规程原文"><h5>{original.title}</h5>{original.body?<><p>{original.body.sopBody}</p><h5>原稿检验窗口说明</h5><p>{original.body.windowProtocol}</p></>:<pre>{original.utf8Bytes}</pre>}<details><summary>核本次完整原文和字节摘要</summary><p>原修订和字节仅作本次原件核对，不等于已取得现行规范使用资格。</p><pre>{JSON.stringify({revisionId:original.revisionId,sha256:original.sha256,utf8Bytes:original.utf8Bytes},null,2)}</pre></details></article>}
- <details><summary>核原文段记录与未办理事项</summary><pre>{JSON.stringify(progress,null,2)}</pre></details></>}
+ <details><summary>核原文段记录与未办理事项</summary><OriginalFacts value={progress}/><pre>{JSON.stringify(progress,null,2)}</pre></details></>}
  </>}{busy&&<p role="status">正在核对原文字节，请保留当前页面。</p>}{notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="emt-error">{error}</p>}
  <SopPublicationScenario instruments={instruments} task={task} byteOwner={owner} methodId={methodId} readAllowed={readAllowed&&!denied&&!ended} verified={verified} role={role} endpoint={endpoint} delivery={delivery}/>
  </section>;

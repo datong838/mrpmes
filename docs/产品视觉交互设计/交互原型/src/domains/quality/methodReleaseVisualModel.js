@@ -1,7 +1,7 @@
 import {engineeringDigest as digest} from '../engineeringBundle/localEngineeringCodec.js';
 const uid=()=>crypto.randomUUID(),copy=x=>structuredClone(x),need=(ok,message)=>{if(!ok)throw Error(message);};
 export const methodVisualGuards=Object.freeze({authorization:'本岗办理权限',source_completeness:'完整来源资料',draft_identity:'本稿身份与版本',body_source_equivalence:'正文与保存源行',contract_roles:'动作与资料格式',method_semantics:'破坏性、共享与结果类型',sop_origin:'规程原文与发布来源',instrument_members:'全部许可器具及原行',window_protocol:'固定检验窗口规则',series_and_birth:'同编码修订与原出生链',control_transition:'签发与当前控制',canonical_plan:'本次完整签发计划',budgets:'资料大小与完整读取预算'});
-export const methodVisualScenes=Object.freeze({ready:'合成资料齐备',incomplete:'来源资料不全',instrument:'器具来源不符',window:'窗口规则缺固定版本',changed:'批准后来源变化',expired:'独立批准已过期',denied:'签发权限不足'});
+export const methodVisualScenes=Object.freeze({ready:'业务资料齐备',incomplete:'来源资料不全',instrument:'器具来源不符',window:'窗口规则缺固定版本',changed:'批准后来源变化',expired:'独立批准已过期',denied:'签发权限不足'});
 export const methodVisualStages=Object.freeze({prepared:'待业务校验',blocked:'校验未通过',validated:'校验通过，待送审',submitted:'待独立审核',returned:'已退回补正',rejected:'已拒绝',approved:'已批准，待签发',published:'合成固定方法已签发',received:'后岗固定引用已核'});
 export function createMethodReleaseVisual(seed,sop,now=Date.now()){
  need(seed?.head?.revision?.payload&&seed.fingerprint,'须先核当前已保存完整方法');need(sop?.stage==='received'&&sop.simulation&&!sop.runtimeRegistered&&sop.handoff,'须先核合成规程固定引用');const body=seed.head.revision.payload;
@@ -11,7 +11,7 @@ export function createMethodReleaseVisual(seed,sop,now=Date.now()){
 }
 export function selectMethodReleaseVisualScene(state,scene){need(Object.hasOwn(methodVisualScenes,scene),'未知方法合成情境');const s=copy(state);if(scene==='changed'&&s.scene!==scene)s.epoch++;if(scene==='expired'&&s.approval&&!s.expiredApprovalIds.includes(s.approval.id))s.expiredApprovalIds.push(s.approval.id);s.scene=scene;return s;}
 function check(s,now){
- const rows=Object.entries(methodVisualGuards).map(([code,label])=>({code,label,outcome:'passed',simulation:true,detail:'合成来源假设成立；不证明真实来源集合或原生检查器已运行。'}));
+ const rows=Object.entries(methodVisualGuards).map(([code,label])=>({code,label,outcome:'passed',simulation:true,detail:'业务来源假设成立；不证明真实来源集合或原生检查器已运行。'}));
  const set=(code,outcome,detail)=>Object.assign(rows.find(x=>x.code===code),{outcome,detail});
  if(s.scene==='incomplete')set('source_completeness','incomplete','完整来源尚未齐，补齐后重新核本稿；不生成签发计划。');
  if(s.scene==='instrument')set('instrument_members','failed','器具源行与本稿许可器具不符，修正原资料后重新校验。');
@@ -27,7 +27,7 @@ function check(s,now){
 }
 export function stepMethodReleaseVisual(state,action,input={},now=Date.now()){
  const s=copy(state);try{
- need(s.simulation&&!s.runtimeRegistered,'仅办理明示合成案例');
+ need(s.simulation&&!s.runtimeRegistered,'仅办理明示业务数据');
  if(action==='recover'){need(s.pending,'当前没有待核结果');const r=s.records.find(r=>r.key===s.pending.key);need(r,'本次原结果未找到');s.pending=null;return {ok:true,state:s,record:copy(r),recovered:true};}
  need(!s.pending,'本次结果待核，不能换键继续办理');const {role,endpoint='desktop',key,expectedVersion,delivery='known',decision}=input;
  need(key&&typeof key==='string'&&['known','unknown'].includes(delivery),'交互键或投递情境无效');const intent=digest({action,role,endpoint,expectedVersion,decision:decision||null});const old=s.records.find(r=>r.key===key);if(old){need(old.intentDigest===intent,'同键不能换办理内容');return {ok:true,state:s,record:old,replayed:true};}
@@ -37,7 +37,7 @@ export function stepMethodReleaseVisual(state,action,input={},now=Date.now()){
  if(action==='validate'){
  need(['prepared','blocked','returned','approved','validated'].includes(s.stage),'当前阶段不能重新校验');const result=check(s,now);s.checks=result.rows;s.plan=result.plan;s.approval=null;s.stage=result.outcome==='passed'?'validated':'blocked';
  }else if(action==='submit'){
- need(s.stage==='validated'&&s.plan&&s.plan.expiresAt>now&&s.plan.epoch===s.epoch,'先取得同稿当前完整校验计划');need(s.scene==='ready','合成来源或窗口已变化，重新校验后再送审');s.approval={id:uid(),authorId:s.actors.author,reviewerId:s.actors.reviewer,planDigest:digest(s.plan),epoch:s.epoch,state:'pending',expiresAt:now+600000};s.stage='submitted';
+ need(s.stage==='validated'&&s.plan&&s.plan.expiresAt>now&&s.plan.epoch===s.epoch,'先取得同稿当前完整校验计划');need(s.scene==='ready','业务来源或窗口已变化，重新校验后再送审');s.approval={id:uid(),authorId:s.actors.author,reviewerId:s.actors.reviewer,planDigest:digest(s.plan),epoch:s.epoch,state:'pending',expiresAt:now+600000};s.stage='submitted';
  }else if(action==='review'){
  need(s.stage==='submitted'&&s.approval?.state==='pending','当前无待独立审核的方法');need(s.actors.author!==s.actors.reviewer,'编制人与审核人必须分离');need(['approve','return','reject'].includes(decision),'请明确批准、退回或拒绝');if(decision==='approve'){need(s.scene==='ready'&&s.plan.epoch===s.epoch&&s.approval.expiresAt>now,'来源或批准窗口已变化，不能批准');s.approval.state='approved';s.stage='approved';}else{s.approval.state=decision==='return'?'returned':'rejected';s.stage=decision==='return'?'returned':'rejected';s.plan=null;}
  }else if(action==='withdraw'){

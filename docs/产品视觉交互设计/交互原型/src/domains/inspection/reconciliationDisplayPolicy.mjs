@@ -8,6 +8,6 @@ export function reconciliationDisplayPolicy(view){
 }
 export function reconciliationStatusText(view,{stageLabel='',progress='',busy=false}={}){
  const p=reconciliationDisplayPolicy(view);
- const label=p.full?stageLabel:p.desktopStartup?'准备本地演练':p.summary?'当前仅提供获准摘要':p.locator?'当前仅提供获准操作定位':'当前用途暂无可展示资料';
+ const label=p.full?stageLabel:p.desktopStartup?'准备业务演练':p.summary?'当前仅提供获准摘要':p.locator?'当前仅提供获准操作定位':'当前用途暂无可展示资料';
  return label+((busy||view.busy===true)?' · 正在处理':'')+(p.full&&progress?' · '+progress:'');
 }

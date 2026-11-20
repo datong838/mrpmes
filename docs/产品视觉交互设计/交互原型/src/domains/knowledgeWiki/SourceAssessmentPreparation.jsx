@@ -24,5 +24,5 @@ export default function SourceAssessmentPreparation({draft,savedBody,locked}){
  {fields.map(([key,label])=><label key={key} style={{display:'block',marginBlock:'0.75rem'}}>{label}<textarea aria-label={label} value={state.fields[key]} disabled={locked} maxLength={2000} rows={2} style={{display:'block',width:'100%'}} onChange={e=>setState(x=>({...x,fields:{...x.fields,[key]:e.target.value}}))}/></label>)}
  <button type="button" className="button" disabled={locked||!savedBody} onClick={save}>保存本稿核定资料</button>
  <p role="status">{!savedBody?'当前文章有未保存修改，已保存资料只对应原草稿版本。':bound?(dirty?'资料有未保存修改；已保存版本仍保留。':state.saved.complete?'本版资料已整理，尚未发送给来源责任岗。':'本版资料已保存，仍有项目待补，尚未发送给来源责任岗。'):'尚未整理本版来源核定资料。'}{!complete&&' 未填写的项目保持待补。'}</p>
- <p>资料只保存在当前本地核对会话，重新加载后不保留；此操作不形成受控来源评估、独立批准或送审资格。草稿换版后需重新整理对应资料。</p></section>;
+ <p>资料只保存在当前业务核对会话，重新加载后不保留；此操作不形成受控来源评估、独立批准或送审资格。草稿换版后需重新整理对应资料。</p></section>;
 }

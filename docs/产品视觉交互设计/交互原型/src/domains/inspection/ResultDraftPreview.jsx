@@ -199,7 +199,7 @@ export default function ResultDraftPreview(){
     <header><div><a href="http://127.0.0.1:8790/#inspection">← 返回采样与测量工作区</a><p>质量与处置 / 已收原值 / 结果草稿准备</p><h1>逐件选原件，完整编装结果草稿</h1></div><span className="qvalue-local">LOCAL 独立页面 · 不提交结果</span></header>
     <p className="qvalue-intro">先核真实来源，再由责任岗明确缺测、检查准备岗逐项选择。原值受理、结果草稿、批准和质量放行分别办理；返回工作区不会转移当前职责。</p>
     <ol className="qvalue-route"><li>核实样与全部来源</li><li>明确缺测责任原件</li><li>逐用途选择本集观察</li><li>核草稿缺项并接力</li></ol>
-    <div className="qvalue-status" role="status">{busy?'正在读取同一活源或核本次操作，请保留字段与原请求号。':!view?'正在读取本地结果草稿任务。':!readable?'当前来源不可读，成员、候选、责任与原件已遮蔽；本地填写仍保留。':`当前是${roleNames[view.role]??'未识别职责'}。本页只声明原件和编装草稿，没有提交、批准或放行。`}</div>
+    <div className="qvalue-status" role="status">{busy?'正在读取同一活源或核本次操作，请保留字段与原请求号。':!view?'正在读取本地结果草稿任务。':!readable?'当前来源不可读，成员、候选、责任与原件已遮蔽；页面填写仍保留。':`当前是${roleNames[view.role]??'未识别职责'}。本页只声明原件和编装草稿，没有提交、批准或放行。`}</div>
     {error&&<p className="qvalue-error" role="alert">{readable?error:'当前连接或读取未完成。保留原稿和原声明键，重新读取真实来源。'}</p>}
     {readable&&diagnostic&&<details className="qvalue-controls"><summary>本次拒绝的开发依据 · 原接口诊断</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{diagnostic}</pre></details>}
     <button disabled={busy} onClick={()=>request('view')}>{view?'重新读取当前来源 · 保留填写':'重新连接任务'}</button>

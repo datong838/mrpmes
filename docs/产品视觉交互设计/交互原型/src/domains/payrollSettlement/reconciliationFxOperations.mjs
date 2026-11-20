@@ -6,7 +6,7 @@ import {evaluatePayrollConversionContent,projectOriginalCurrencyPartition,conver
 import {reconciliationCommandRevisionId,reconciliationProfile} from './reconciliationFxIdentity.mjs';
 import {assertReconciliationLocalRow} from './reconciliationLocalTables.mjs';
 const copy=x=>structuredClone(x),same=(a,b)=>canonical(a)===canonical(b);
-export function assertLocalRateObservation(value){const m=typeof value==='string'&&/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.exec(value);if(!m||!dateOnly(m[1])||+m[2]>23||+m[3]>59||+m[4]>59||!Number.isFinite(Date.parse(value)))throw Error('合成资料观察时刻须真实带时区日期');return value;}
+export function assertLocalRateObservation(value){const m=typeof value==='string'&&/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.exec(value);if(!m||!dateOnly(m[1])||+m[2]>23||+m[3]>59||+m[4]>59||!Number.isFinite(Date.parse(value)))throw Error('业务资料观察时刻须真实带时区日期');return value;}
 export function assertPrivateAppendHistory(data,initialRows,snapshotRefs,resolve,controls=null,initialControls=null){
  const ordered=initialRows.map(a=>a.id),known=new Set(ordered),expectedRows=copy(initialRows);let expectedControls=initialControls&&copy(initialControls);
  for(let i=0;i<snapshotRefs.length;i++){

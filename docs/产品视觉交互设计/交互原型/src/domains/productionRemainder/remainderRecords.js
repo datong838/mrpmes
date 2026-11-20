@@ -3299,7 +3299,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-close",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-close",
     "intent": {
       "command": "schedule.closeRemaining",
@@ -3642,7 +3642,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-change",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-change",
     "intent": {
       "command": "schedule.change",
@@ -4036,7 +4036,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-changeConditional",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-changeConditional",
     "intent": {
       "command": "schedule.change",
@@ -4436,7 +4436,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-changeCandidate",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-changeCandidate",
     "intent": {
       "command": "schedule.change",
@@ -4830,7 +4830,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-changeResource",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-changeResource",
     "intent": {
       "command": "schedule.change",
@@ -5224,7 +5224,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-changeMaterial",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-changeMaterial",
     "intent": {
       "command": "schedule.change",
@@ -5618,7 +5618,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-changeCustomer",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-changeCustomer",
     "intent": {
       "command": "schedule.change",
@@ -6012,7 +6012,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-changeOldEmployee",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-changeOldEmployee",
     "intent": {
       "command": "schedule.change",
@@ -6406,7 +6406,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-expired",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-expired",
     "intent": {
       "command": "schedule.closeRemaining",
@@ -6749,7 +6749,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-newActual",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-newActual",
     "intent": {
       "command": "schedule.closeRemaining",
@@ -7092,7 +7092,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-closeAll",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-closeAll",
     "intent": {
       "command": "schedule.closeRemaining",
@@ -7435,7 +7435,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-closeNoMaterial",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-closeNoMaterial",
     "intent": {
       "command": "schedule.closeRemaining",
@@ -7748,7 +7748,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-closeFormerEmployee",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-closeFormerEmployee",
     "intent": {
       "command": "schedule.closeRemaining",
@@ -8091,7 +8091,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-reopen",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-reopen",
     "intent": {
       "command": "schedule.reopen",
@@ -8435,7 +8435,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-reopenSplit",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-reopenSplit",
     "intent": {
       "command": "schedule.reopen",
@@ -8790,7 +8790,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-reopenStale",
     "status": "approved",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-reopenStale",
     "intent": {
       "command": "schedule.reopen",
@@ -9134,7 +9134,7 @@ const approvals={
     "id": "DEMO-REMAINDER-INDEPENDENT-APPROVAL-revoked",
     "status": "revoked",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
-    "reviewer": "陆正 · 独立复核人（合成）",
+    "reviewer": "陆正 · 独立复核人",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-revoked",
     "intent": {
       "command": "schedule.closeRemaining",

@@ -63,7 +63,7 @@ export function readExecutionLifecycle(start,s){
 export function lifecycleFrame(start,s){return canonical({read:readExecutionLifecycle(start,s),reason:s.reason,canRead:s.canRead,canWrite:s.canWrite});}
 function stateFact(c,resourceId,key,at,state){const r=c.resourceStates.find(x=>x.resourceId===resourceId);r.version=inc(r.version);r.constraintsEpoch=inc(r.constraintsEpoch);r.state=state;r.observationId=key+'-OBS-'+resourceId;r.observedAt=at;return clone(r);}
 function clearHold(c,h,key,at,evidenceId){h.active=false;h.phaseId=c.phase.id;h.version=inc(h.version);h.actualEnd=at;const resolution={id:key+'-CLEAR-'+h.id,holdId:h.id,clearedAt:at,evidenceRevisionId:evidenceId};c.resolutions.push(resolution);const fact={id:key+'-FACT-'+h.id,kind:'clear',executionId:c.execution.id,phaseId:c.phase.id,holdId:h.id,resourceId:h.resourceId,mode:h.mode,quantity:h.quantity,uomId:h.uomId,resolutionId:resolution.id,occurredAt:at,assignmentResourceIds:clone(h.assignmentResourceIds)};c.facts.push(fact);h.currentPhaseFactId=fact.id;stateFact(c,h.resourceId,key,at,'unknown');return {resolution,fact};}
-function suggestNextLifecycle(s,start){
+export function suggestNextLifecycle(s,start){
  if(s.pending)return s;const view=projectExecutionLifecycle(start,s);if(view.status!=='ready')return s;const c=view.current,active=c.holds.filter(h=>h.active);let key=s.eventKey;
  if(c.execution.endedAt){key=Object.entries(fixture.events).find(([,e])=>e.kind==='clear'&&active.some(h=>h.resourceId===e.resourceId))?.[0]||key;}
  else if(c.phase.kind==='setup')key='production';

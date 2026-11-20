@@ -22,10 +22,10 @@ export default function EnergyReviewWalkthrough({ onOpen, onBack }) {
 
   return (
     <WorkSurface
-      eyebrow="客户联合评审 / 能源与成本"
+      eyebrow="业务路线 / 能源与成本"
       title="从抄表到成本交接"
-      lead="沿一张真实单据链看待核点：换表分段、缺读处理、分摊口径与成本接入各自确认，评审时可逐项指出尚未确定的部分。"
-      meta={["评审范围：一厂电、天然气", "参与岗位：能源、现场、成本", "期间：2026-11"]}
+      lead="沿一张真实单据链看待核点：换表分段、缺读处理、分摊口径与成本接入各自确认，核对时可逐项指出尚未确定的部分。"
+      meta={["核对范围：一厂电、天然气", "参与岗位：能源、现场、成本", "期间：2026-11"]}
       back={{ href: "#energy-journey", label: "返回能源跟进" }}
       actions={<button type="button" className="pw-back" onClick={() => onBack && onBack()}>返回上一页</button>}
       summary={[
@@ -38,18 +38,18 @@ export default function EnergyReviewWalkthrough({ onOpen, onBack }) {
       <Split
         main={
           <>
-            <Queue title="当前待办与评审环节" note="每环节列出当前数据与尚未确认的事项；编号可在原单据中逐条回查。" rows={stages} value={active} onChange={setActive} columns={["单号", "环节与当前数据", "数量 / 用量", "责任岗", "状态"]} footer="评审环节之间的数据不自动关联，进入对应页面需重新选择计量点或期间。" />
-            <Panel title={current.name} note="本环节在评审时需要确认的要点。" aside={<a className="pw-back" href={current.href} onClick={() => onOpen && onOpen(current.href.slice(1))}>{current.action}</a>}>
+            <Queue title="当前待办与核对环节" note="每环节列出当前数据与尚未确认的事项；编号可在原单据中逐条回查。" rows={stages} value={active} onChange={setActive} columns={["单号", "环节与当前数据", "数量 / 用量", "责任岗", "状态"]} footer="核对环节之间的数据不自动关联，进入对应页面需重新选择计量点或期间。" />
+            <Panel title={current.name} note="本环节在核对时需要确认的要点。" aside={<a className="pw-back" href={current.href} onClick={() => onOpen && onOpen(current.href.slice(1))}>{current.action}</a>}>
               <Facts rows={[["当前数据", current.note], ["数量 / 用量", `${current.amount}（${current.amountNote}）`], ["责任岗", current.owner], ["状态", current.status]]} />
               <ul className="pw-notices">
-                {focus[active].map((item) => <li key={item} className="pw-notice is-info"><strong>{item}</strong><p>评审时请确认该项在页面上可核对、可追溯，且不被下一步结果替代。</p></li>)}
+                {focus[active].map((item) => <li key={item} className="pw-notice is-info"><strong>{item}</strong><p>核对时请确认该项在页面上可核对、可追溯，且不被下一步结果替代。</p></li>)}
               </ul>
             </Panel>
           </>
         }
         side={
           <>
-            <Panel title="评审未确定事项" note="如实保留待定状态。">
+            <Panel title="核对未确定事项" note="如实保留待定状态。">
               <Facts
                 rows={[
                   ["新表 11-25 读数", "缺读，待现场补抄"],
@@ -61,7 +61,7 @@ export default function EnergyReviewWalkthrough({ onOpen, onBack }) {
             </Panel>
             <Notices
               items={[
-                { title: "记录可追溯", text: "每条读数保留抄表人、时间与来源表计，评审可逐条打开原值。", tone: "info" },
+                { title: "记录可追溯", text: "每条读数保留抄表人、时间与来源表计，核对可逐条打开原值。", tone: "info" },
                 { title: "缺读不当零", text: "缺读段在页面上明确标注，不显示 0 kWh，也不显示估算值。", tone: "danger" },
                 { title: "比例与成本分离", text: "比例与用量确认后，金额仍需成本会计按结算单价计算。", tone: "warn" },
               ]}

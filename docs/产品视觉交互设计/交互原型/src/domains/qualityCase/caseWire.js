@@ -21,7 +21,7 @@ export function originalResponse(action,request,result,n,completedAt){
  }
  return {schemaVersion:'mes.command-response.design.428.1',actionVariantKey:av,status:'completed',receipt:outerReceipt,result:domain};
 }
-export function attemptOriginal(action,request,result,n,at,owner){return {action,owner,key:request.idempotencyKey,request,response:originalResponse(action,request,result,n,at),requestPin:pins['urn:mrpmes:envelope428:logical-'+request.actionVariantKey],responsePin:pins['urn:mrpmes:envelope428:response-'+request.actionVariantKey],sourceOriginals:{sourceSet:structuredClone(typedSources),approvedOriginal:action==='register'?structuredClone(typedRegister):null},boundary:'仅本owner本地合成原尝试；设计候选原B/R结构，非发行producer',sourceGuardAndBodyAdoptionComplete:false};}
+export function attemptOriginal(action,request,result,n,at,owner){return {action,owner,key:request.idempotencyKey,request,response:originalResponse(action,request,result,n,at),requestPin:pins['urn:mrpmes:envelope428:logical-'+request.actionVariantKey],responsePin:pins['urn:mrpmes:envelope428:response-'+request.actionVariantKey],sourceOriginals:{sourceSet:structuredClone(typedSources),approvedOriginal:action==='register'?structuredClone(typedRegister):null},boundary:'仅本owner业务资料原尝试；设计候选原B/R结构，非发行producer',sourceGuardAndBodyAdoptionComplete:false};}
 // Opaque owner capabilities and original future results stay in module closure, not reducer state.
 // This is a local prototype vault, not enterprise IAM or persistent server storage.
 const ownerVault=new WeakMap();

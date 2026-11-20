@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {emptyReportAudit,stepReportAudit,validateOriginalReport} from './reworkReportAuditModel.js';
+import OriginalFacts from '../../shared/OriginalFacts.jsx';
 export default function ReworkReportAudit({report,canRead,canWrite}){
  const [v,setV]=useWorkspaceState('production.rework.report-audit:'+report.id,()=>({state:emptyReportAudit(),role:'claimant',actor:'',compiler:'',evidenceRef:'',evidenceDigest:'',reason:'',reviewNote:'',unknown:false,read:true}));const [error,setError]=useState('');const s=v.state,read=canRead&&v.read;
  let originalError='';try{validateOriginalReport(report);}catch(e){originalError=e.message;}
@@ -12,5 +13,5 @@ export default function ReworkReportAudit({report,canRead,canWrite}){
  {!read?<p role="status">补记声明与证据已遮蔽，恢复后只查同次。</p>:s.pending?<><p role="status">补记结果待核，不能换编号重记。</p><button onClick={()=>run('recover')}>查询本报告原补记结果</button></>:<>
  {s.records.map(r=><section key={r.id}><h4>已追加编制人后补声明</h4><p>声明原编制员工：{r.compiler}；独立核查：{r.reviewedBy}。本次记录时刻：{r.recordedAt}。</p><p className="rework-preparation-readonly">证据：{r.evidenceRef}；原字节摘要：{r.evidenceDigest}。</p><p>{r.reviewNote}</p><strong>这是事后核查声明；原报告、耗用、产出、劳动和原检验均不改。</strong></section>)}
  {!s.records.length&&<><div className="msv-form"><label>补记责任岗<select aria-label="返工报工补记责任岗" value={v.role} onChange={e=>setV({...v,role:e.target.value,actor:'',reviewNote:''})}><option value="claimant">原编制声明岗</option><option value="reviewer">独立补记复核岗</option></select></label>{field('actor','本次补记员工编号')}{field('compiler','所声明原报工编制员工编号',v.role==='claimant')}{field('evidenceRef','原编制证据引用',v.role==='claimant')}{field('evidenceDigest','原编制证据原字节摘要',v.role==='claimant')}{field('reason','本次编制补记原因',v.role==='claimant')}</div><button disabled={v.role!=='claimant'||!canWrite} onClick={()=>run('claim')}>提出本报告编制补记声明</button>{s.draft&&<p role="status">本份编制声明已提出，待不同员工独立核查。</p>}{field('reviewNote','本份编制补记独立核查意见',v.role==='reviewer')}<label className="msv-checkbox"><input aria-label="演练编制补记结果中断" type="checkbox" checked={v.unknown} onChange={e=>setV({...v,unknown:e.target.checked})}/>演练编制补记结果中断</label><button disabled={v.role!=='reviewer'||!s.draft||!canWrite} onClick={()=>run('confirm')}>独立核查并追加本份编制补记</button></>}
- <details><summary>本报告编制补记原记录（{s.records.length}）</summary><pre>{JSON.stringify(s,null,2)}</pre></details></>}{error&&read&&<p role="alert" className="msv-alert">{error}</p>}</details>;
+ <details><summary>本报告编制补记原记录（{s.records.length}）</summary><OriginalFacts value={s}/><pre>{JSON.stringify(s,null,2)}</pre></details></>}{error&&read&&<p role="alert" className="msv-alert">{error}</p>}</details>;
 }

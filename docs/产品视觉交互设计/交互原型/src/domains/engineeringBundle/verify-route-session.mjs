@@ -7,7 +7,7 @@ import {shapeIssues} from '../configurationGovernance/schemaCheck.js';
 const catalog=JSON.parse(await readFile(new URL('./routeContractCatalog.json',import.meta.url)));
 const checked=s=>({...s,read:true,ack:true});
 const withBody=(s,fn)=>{const b=JSON.parse(s.bodyText);fn(b);return {...s,bodyText:JSON.stringify(b)};};
-let s=initialRouteSession(),noAck=await submitRoute(s);assert.equal(noAck.history.length,0);assert.match(noAck.error,/全部合成原件/);
+let s=initialRouteSession(),noAck=await submitRoute(s);assert.equal(noAck.history.length,0);assert.match(noAck.error,/全部原件/);
 s=await submitRoute(checked(s));assert.equal(s.draft.version,'1');assert.equal(s.history.length,1);
 const original=structuredClone(s.history[0]);
 s=withBody(s,b=>{b.steps[0].standardMinutes='99999999999999.000001';b.steps[0].parameters[0].numberValue='-0.000001';b.steps[0].parameters[2].booleanValue=false;b.steps[1].parameters[1].textValue='复核🔧中文与false，保留完整输入';});

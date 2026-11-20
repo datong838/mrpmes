@@ -32,11 +32,11 @@ export function readOperationEnvironment(s,token){
   const parsed=parseOperationBody(s),changedFields=previous?['code','name','categoryCode','inventoryNormalization'].filter(k=>stable(definition(previous.head.body)[k])!==stable(saved[k])):[];
   data={...common,savedDefinition:saved,savedVersion:last?.head.version||null,comparisonBaseVersion:previous?.head.version||null,changedFields,hasUnsavedInput:!!last&&(!!parsed.error||stable(parsed.body)!==stable(last.head.body)),pending:current.pending,publication:'not_proven'};
  }else if(view.environment==='mobile'){
-  data={...common,taskLabel:'核对当前合成案例的工程草稿',subject:saved?{code:saved.code,name:saved.name}:null,savedVersion:last?.head.version||null,pending:current.pending,remaining:['核当前原件和已保存版本','补齐独立审核及发布材料','由后岗按实际任务重新核准入'],publication:'not_proven'};
+  data={...common,taskLabel:'核对当前业务数据的工程草稿',subject:saved?{code:saved.code,name:saved.name}:null,savedVersion:last?.head.version||null,pending:current.pending,remaining:['核当前原件和已保存版本','补齐独立审核及发布材料','由后岗按实际任务重新核准入'],publication:'not_proven'};
  }else if(view.environment==='touch'){
   data={...common,taskBinding:'missing',publishedEngineeringBasis:'missing',scanner:'synthetic_case_code_only',pending:current.pending};
  }else if(view.environment==='management'){
-  data={...common,scopeLabel:'当前单一合成案例',draftObjectCount:last?1:current.pending?null:0,deliveredRevisionCount:String(h.length),pending:current.pending,enterpriseTotals:'not_requested',publication:'not_proven'};
+  data={...common,scopeLabel:'当前单一业务数据',draftObjectCount:last?1:current.pending?null:0,deliveredRevisionCount:String(h.length),pending:current.pending,enterpriseTotals:'not_requested',publication:'not_proven'};
  }else if(view.environment==='device'){
   data={...common,viewer:'human_review_of_adapter_boundary',binding:'not_connected',capture:'not_received',cloudReceipt:'not_observed',domainProcessing:'not_proven',deviceEffect:'not_proven',formalOfflineSubmission:'not_authorized'};
  }

@@ -72,7 +72,7 @@ export function makeRecordBatchQualityBusiness(token,physicalBusiness){
 }
 export function defaultRecordBatchQualityBusiness(token,furnace='F1'){
   const o=owners.get(token);if(!readable(o))return{status:'unavailable',business:null};const v=conversionBatchSourceView(o.sourceOwner),f=v.furnaces.find(f=>f.key===furnace);if(!f)return{status:'incomplete',business:null};
-  return makeRecordBatchQualityBusiness(token,{policyRevisionId:null,reason:'根新明订local prospective整份保留资格核对；本地原件不授企业执行。',conversionOrder:v.conversionOrder,subcontractOrder:v.subcontractOrder,sourceNamespace:f.sourceNamespace,sourceEventKey:f.sourceEventKey,supplierBatchReference:f.supplierBatchReference,occurredAt:f.occurredAt,physicalEvidence:f.physicalEvidence,inputs:batchInputsForFurnace(o.sourceOwner,furnace),qualityIntent:null});
+  return makeRecordBatchQualityBusiness(token,{policyRevisionId:null,reason:'根新明订local prospective整份保留资格核对；原件不授企业执行。',conversionOrder:v.conversionOrder,subcontractOrder:v.subcontractOrder,sourceNamespace:f.sourceNamespace,sourceEventKey:f.sourceEventKey,supplierBatchReference:f.supplierBatchReference,occurredAt:f.occurredAt,physicalEvidence:f.physicalEvidence,inputs:batchInputsForFurnace(o.sourceOwner,furnace),qualityIntent:null});
 }
 function queryOrdinary(o,frame,input,part){
   if(o.condition!=='ready')return{status:'incomplete',rows:null};

@@ -35,7 +35,7 @@ export function openSubcontractCustodySources(){
   observe(o,'original_credit_and_current_portions',{credit:o.credit,uomId:o.uomId,custodyPartnerId:o.supplierId,ownershipPartnerId:o.ownerPartnerId,meaning:'same-lot other credit is not this original credit'});
   observe(o,'direct_create_purchase_component',{sourceBindingId:o.sourceBindingId,available:o.sourceAvailable,purchaseSupplierId:o.purchaseSupplierId,custodyPartnerId:o.supplierId,origin:o.origin,uomId:o.uomId,scope:'LOCAL准备组件初始标签，非现场实际事件；后由指定alias关联原件，该id不是receipt_source_binding实体'});initializeDispatchDomain(o);initializeDirectDomain(o);initializeActualDomain(o);owners.set(token,o);return token;
 }
-export const custodyConditions={ready:'完整本地来源可读',missing_credit:'原credit当前分量缺页',missing_allocations:'原回收归属集合缺页',missing_reservations:'本库预约集合缺页',denied:'当前撤读',offline:'离线保留输入'};
+export const custodyConditions={ready:'完整当前来源可读',missing_credit:'原credit当前分量缺页',missing_allocations:'原回收归属集合缺页',missing_reservations:'本库预约集合缺页',denied:'当前撤读',offline:'离线保留输入'};
 export function setSubcontractCustodyCondition(token,condition){const o=owners.get(token);if(!o||!Object.hasOwn(custodyConditions,condition))return false;if(o.condition!==condition){o.condition=condition;o.epoch++;o.sourceEpoch++;}return true;}
 export function setSubcontractCustodyRole(token,role){const o=owners.get(token);if(!o||!['coordinator','reviewer','warehouse','commercial'].includes(role))return false;if(o.role!==role){o.role=role;o.epoch++;}return true;}
 export function revokeSubcontractCustodyIssuer(token){const o=owners.get(token);if(!o)return false;issuers.delete(o.issuer);o.epoch++;o.sourceEpoch++;return true;}

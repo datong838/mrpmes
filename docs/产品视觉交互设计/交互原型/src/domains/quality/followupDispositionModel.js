@@ -36,7 +36,7 @@ export function applyFollowupDisposition(s,action,{fields:f,role,note,decision},
     need(n>0n&&n<=remaining&&n<=isolated,'本次处置不得超过缺陷未处置量或当前隔离量');
     need(quantity(f.followupIsolated)===isolated&&quantity(f.followupUnassigned)===remaining,'当前隔离或未处置量与既有原记录不符，请补完整后继，不在这里改账');
     text(f.followupEvidence,'本次当前来源及处置证据');text(f.followupConditions,'本次处置附加条件');text(f.followupReason,'本次处置原因');
-    need(f.followupConfirmed===true,'请明确当前来源、完整后继与本次处置范围为合成核对');
+    need(f.followupConfirmed===true,'请明确当前来源、完整后继与本次处置范围为业务核对');
     if(f.followupType==='rework')text(f.followupOperation,'指定返工工序任务编号',100);
     else need(!f.followupOperation,'报废或退供不得夹带返工工序任务');
     s.followupDraft={id:s.followupDraft?.id||crypto.randomUUID(),draftVersion:String(BigInt(s.followupDraft?.draftVersion||'0')+1n),type:f.followupType,purpose:followupTypes[f.followupType].purpose,quantity:String(n),unit:'支',operation:f.followupType==='rework'?f.followupOperation:null,conditions:f.followupConditions,reason:f.followupReason,evidence:f.followupEvidence,isolated:String(isolated),unassigned:String(remaining),binding:current,compilerId:s.actors[role],createdAt:new Date(now).toISOString(),simulation:true,nativeSourcesVerified:false,runtimeRegistered:false,businessFactsWritten:false};

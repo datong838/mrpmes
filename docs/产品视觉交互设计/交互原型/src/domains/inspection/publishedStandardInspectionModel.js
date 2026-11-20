@@ -1,7 +1,7 @@
 import {digest} from '../inspectionStandards/planCodec.js';
 const copy=x=>structuredClone(x),need=(v,m)=>{if(!v)throw Error(m);};
 export const preparationScenes={ready:'本批合成条件齐备',lot:'批次适用范围未核齐',qualification:'计划检验员资格未核齐',duplicate:'本批已有同用途任务',period:'任务业务期间关闭',method:'固定方法当前暂停',denied:'本次开立权限撤回',read_denied:'本次任务读取撤回'};
-export const preparationStages={editing:'待填写批次安排',draft:'完整草稿已保存',validated:'准备核对通过',approved:'独立批准，待开立',opened:'检验任务已开立（合成）'};
+export const preparationStages={editing:'待填写批次安排',draft:'完整草稿已保存',validated:'准备核对通过',approved:'独立批准，待开立',opened:'检验任务已开立'};
 export function readPublishedStandard(offer,producer,source){
  need(offer?.profile==='quality.standard-inspection.offer.1'&&offer.simulation,'尚未接到本次固定标准');
  const s=producer?.case,p=s?.publication;

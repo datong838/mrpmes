@@ -106,6 +106,7 @@ export function AiRoleReview({roleId, role, group = groupOfRole(roleId), compact
         </optgroup>)}
       </select>
     </label>}
+    {focus&&<p className="ai-review-why"><strong>为什么要核</strong>本岗正在办「{focus.document} · {focus.title||'当前单据'}」，当前状态为「{focus.status||'待核'}」；先核原文与当前状态是否一致，避免按旧版本或缺来源继续办理。</p>}
     <p>按{role}岗位执行核对。核对建议由 AI 生成，采纳与登记由责任岗决定。</p>
     <label className="ai-review-prompt-label">核对任务提示词（可编辑）
       <textarea className="ai-review-prompt" rows={Math.min(8, Math.max(3, (prompt.match(/\n/g) || []).length + 1))} value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
@@ -125,12 +126,14 @@ export function AiRoleReview({roleId, role, group = groupOfRole(roleId), compact
 
 // 工作区版 AI 核对块（方向 B 第二轮）：按工作区剧本给出可编辑提示词、单据原文与具体结论。
 // 与岗位版同一套三段结构与采纳动线，区别只是剧本粒度是工作区而不是岗位。
-export function AiWorkspaceReview({ws, group = 'production', role = '责任岗'}) {
-  const script = workspaceReviewScripts[ws];
+export function AiWorkspaceReview({ws, group = 'production', role = '责任岗', script: inline}) {
+  const script = inline || workspaceReviewScripts[ws];
   const [prompt, setPrompt] = useState(script ? script.prompt : '');
   const [dirty, setDirty] = useState(false);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const inlineKey = inline ? String(inline.title || '') + '|' + String(inline.prompt || '') : '';
+  useEffect(() => { if (inline) { setPrompt(inline.prompt || ''); setDirty(false); setResult(null); } }, [inlineKey]);
   if (!script) return null;
   const run = () => {
     setBusy(true);
@@ -142,6 +145,7 @@ export function AiWorkspaceReview({ws, group = 'production', role = '责任岗'}
     }, 1400);
   };
   return <>
+    {script.why&&<p className="ai-review-why"><strong>为什么要核</strong>{script.why}</p>}
     <label className="ai-review-prompt-label">核对任务提示词（可编辑）
       <textarea className="ai-review-prompt" rows={Math.min(8, Math.max(3, (prompt.match(/\n/g) || []).length + 1))} value={prompt} onChange={e => {setPrompt(e.target.value); setDirty(true);}} aria-label="核对任务提示词"/>
     </label>
@@ -155,3 +159,13 @@ export function AiWorkspaceReview({ws, group = 'production', role = '责任岗'}
   </>;
 }
 
+
+// 六步链路统一 AI 面板：紧凑标题、统一说明、同一套采纳/退回/转交闭环。
+export function AiReviewPanel({ws, group='production', role='责任岗', title, note, className='', script: inline}) {
+  const script = inline || workspaceReviewScripts[ws];
+  return <details className={`ai-panel ai-block${className ? ' ' + className : ''}`}>
+    <summary><span>AI 辅助核对 · {title || script?.title || '当前任务'}</span><small>可改提示词 · 结论由责任岗采纳</small></summary>
+    <AiWorkspaceReview ws={ws} group={group} role={role} script={inline}/>
+    {note && <p className="ai-panel-note">{note}</p>}
+  </details>;
+}

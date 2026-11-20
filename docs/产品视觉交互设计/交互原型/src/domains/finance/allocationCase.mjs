@@ -62,7 +62,7 @@ function checkCaseOriginals(s) {
 // grants or production source writers. Every transition requires the full private head.
 export function transitionCase(s,operation) {
   const frame=deepFreeze(clone({state:s,operation})),owner=checkCaseOriginals(frame.state);
-  if(owner.inFlight)throw Error('原尝试正在封存，不能同时变更本地来源或准入');
+  if(owner.inFlight)throw Error('原尝试正在封存，不能同时变更当前来源或准入');
   const out=clone(frame.state),op=frame.operation;
   if(op.type==='gate'){
     if(!['ready','missing','expired','offline'].includes(op.value))throw Error('未知模拟准入状态');out.gate=op.value;

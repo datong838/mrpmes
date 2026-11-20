@@ -87,11 +87,11 @@ export function routeBodyIssue(body,s){
   }
  }
  const pending=new Map(body.steps.map(x=>[x.clientLineKey,new Set(x.predecessorKeys)]));while(pending.size){const ready=[...pending].filter(([,p])=>!p.size).map(([k])=>k);if(!ready.length)return '工序图形成循环，请检查前后关系。';ready.forEach(k=>pending.delete(k));for(const p of pending.values())ready.forEach(k=>p.delete(k));}
- if(s){const src=localRouteSources({...s,reader:true}),known=new Set(src.map(x=>x.id));const refs=[];const collect=(v,k='')=>{if(Array.isArray(v))v.forEach(x=>collect(x));else if(v&&typeof v==='object')Object.entries(v).forEach(([key,x])=>collect(x,key));else if(typeof v==='string'&&(k==='id'||/Id$/.test(k)))refs.push(v);};collect(body);if(refs.some(id=>!known.has(id)))return '存在本地合成源目录以外的引用，先补准确原件，不能靠新UUID通过。';
+ if(s){const src=localRouteSources({...s,reader:true}),known=new Set(src.map(x=>x.id));const refs=[];const collect=(v,k='')=>{if(Array.isArray(v))v.forEach(x=>collect(x));else if(v&&typeof v==='object')Object.entries(v).forEach(([key,x])=>collect(x,key));else if(typeof v==='string'&&(k==='id'||/Id$/.test(k)))refs.push(v);};collect(body);if(refs.some(id=>!known.has(id)))return '存在业务资料源目录以外的引用，先补准确原件，不能靠新UUID通过。';
   const baseline=owner(s).baseline;if(body.draftPolicyRevisionId!==baseline.draftPolicyRevisionId)return '草稿政策引用的来源角色不符，不能用规格或其他UUID代政策。';const baseSpec=owner(s).specs['specDraft'in body?'draft':'formal'],chosenSpec=body.specRevision||body.specDraft;
   if(stable(chosenSpec)!==stable(baseSpec))return '本会话尚无所选规格的完整原件或版本，不能只改版本或引用种类。';
   for(const x of body.steps){const sourceStep=baseline.steps.find(t=>t.operationType.id===x.operationType.id);if(!sourceStep||stable(x.operationType)!==stable(sourceStep.operationType)||x.parameterProfileRevisionId!==sourceStep.parameterProfileRevisionId)return '工序类型、真实版本与参数清单修订不匹配。';
-   if(x.allowSubcontract&&!sourceStep.allowSubcontract)return '当前合成来源没有本工序可委外资格，不能靠勾选代资格。';
+   if(x.allowSubcontract&&!sourceStep.allowSubcontract)return '当前业务来源没有本工序可委外资格，不能靠勾选代资格。';
    if(!owner(s).profileReader&&x.parameters.length!==sourceStep.parameters.length)return '本源参数清单的必要集合不完整，先补齐每项定义。';
    if(owner(s).profileReader){const m=readRouteProfileMembers(owner(s).profileReader,{tenantId:owner(s).tenantId,step:x});if(m.state!=='fixed_received')return '本路线参数与实际发布清单成员不符，先核必填、固定定义修订和当前读取资格。';for(const value of x.parameters){const def=owner(s).profileDefinitions.find(d=>d.definitionId===value.definitionId);if(def?.allowedTextValues.length&&!def.allowedTextValues.includes(value.textValue))return '参数取值不在本清单定义的允许选项内。';}}
    for(const p of x.parameters){const def=sourceStep.parameters.find(t=>t.definitionId===p.definitionId);if(!def||p.definitionRevisionId!==def.definitionRevisionId||p.valueKind!==def.valueKind||p.uomId!==def.uomId)return '参数定义原版、类型或单位不符合当前工序清单。';}
@@ -105,7 +105,7 @@ export function routeSessionIssue(s){
  const authority=observeAuthority(s);if(!s.reader||!s.author||!authority.reader||!authority.author)return '当前读取或编制权限不足，保留输入与原尝试，恢复授权后重新核对。';
  if(o.pending||s.unknown)return '原保存结果未知，只能按原身份和原请求号查原结果。';
  if(s.source!=='current')return '来源已过期，请取得当前原件并重新核对，不能自动切换版本。';
- if(!s.read||!s.ack)return '请先查看全部合成原件，并确认本次完整内容。';
+ if(!s.read||!s.ack)return '请先查看全部原件，并确认本次完整内容。';
  const day=new Date(s.businessDate+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(s.businessDate)||!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==s.businessDate)return '业务日期无效。';
  if(length(s.reason)<1||length(s.reason)>2000||!s.reason.trim())return '本次原因需要1至2000个字符。';
  const p=parseRouteBody(s);if(p.error)return p.error;const issue=routeBodyIssue(p.body,s);if(issue)return issue;

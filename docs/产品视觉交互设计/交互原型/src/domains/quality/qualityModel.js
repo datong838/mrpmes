@@ -21,7 +21,7 @@ export const route = [
   { title: '核原事实', who: '质量与仓储', summary: '看原值、原判定、实际隔离范围和当前缺项。', result: '原检验与实物范围可追；未知项明确责任。', boundary: '原值不修改，检验不通过不能被让步决定改成合格。' },
   { title: '整理处置意见', who: '林工 · 编制', summary: '明确方式、数量、用途与依据，先保存本地意见。', result: '拟处置范围及条件可供独立审阅；尚无正式效力。', boundary: '这是交互原型内的编制步骤，不新增领域命令或假批准。' },
   { title: '独立审阅处置', who: '周工 · 质量责任岗', summary: '核相同原对象、依据、用途及独立责任。', result: '处置决定；不改变原判定或隔离库存。', boundary: '批准不是放行。返工、报废、退供的实际执行由各自责任岗办理。' },
-  { title: '另办用途放行', who: '赵工 · 获权放行岗', summary: '按当前来源、已批准范围与真实余额，再执行部分放行。', result: '真实设计中的放行记录、库存转移及限定用途；此处仅本地模拟。', boundary: '普通 releaseQuantity 有库存转移效力；不是发货、实际耗用，也不等无限用途合格。' },
+  { title: '另办用途放行', who: '赵工 · 获权放行岗', summary: '按当前来源、已批准范围与真实余额，再执行部分放行。', result: '真实设计中的放行记录、库存转移及限定用途；此处仅试算。', boundary: '普通 releaseQuantity 有库存转移效力；不是发货、实际耗用，也不等无限用途合格。' },
   { title: '交接与保留余量', who: '质量交仓储 / 下游岗位', summary: '核实际结果、剩余隔离量及当前用途限制。', result: '原判定、批准、放行、库存结果分别可追。', boundary: '下游实际使用仍重核全部条件。未放行余量继续隔离，不能默认整批可用。' },
 ];
 const MICRO = 1000000n;
@@ -49,7 +49,7 @@ export function createScenario(id = 'normal') {
 export function draftIssue(state) {
   const amount = quantityMicros(state.draft.quantity);
   if (amount === null || amount <= 0n) return '请输入大于 0、最多六位小数的 kg 数量。';
-  if (amount > 600n * MICRO) return '拟处置量不能超过本合成案例的隔离范围 600 kg。';
+  if (amount > 600n * MICRO) return '拟处置量不能超过本业务数据的隔离范围 600 kg。';
   if (state.draft.disposition === 'concession' && amount > 300n * MICRO) return '现有客户依据最多支持 300 kg；扩大范围须另行取得依据。';
   if (state.draft.conditions.trim().length === 0 || state.draft.conditions.length > 2000) return '请写清适用条件（1—2000 字）；备注不能代替正式证据。';
   return '';
@@ -72,7 +72,7 @@ export function releaseIssue(state) {
   if (state.release) return '本次已放行，不能重复登记。剩余隔离量另有责任。';
   if (state.unknown) return scenarioIssue(state);
   if (!state.approval) return '处置尚未批准，不能执行用途放行。';
-  if (state.approval.disposition !== 'concession') return '本首版只模拟让步后的部分用途放行；此处置的实际执行交原责任岗。';
+  if (state.approval.disposition !== 'concession') return '本首版只演示让步后的部分用途放行；此处置的实际执行交原责任岗。';
   if (state.persona !== 'releaser') return '需切换到用途放行的当前责任视图。';
   return scenarioIssue(state);
 }
@@ -99,7 +99,7 @@ export function qualityReducer(state, action) {
     if (error) return { ...state, error };
     const amount = quantityMicros(state.approval.quantity);
     if (amount === null || amount <= 0n || amount > 300n * MICRO) return { ...state, error: '原批准量不满足本案例边界。' };
-    return { ...state, release: { id: 'DEMO-RELEASE-QLT-01', receipt: 'DEMO-RECEIPT-QLT-01', attempt: 'DEMO-KEY-QLT-RELEASE-01', inventoryTxn: 'DEMO-INV-QLT-01', quantity: formatQuantity(amount), remaining: formatQuantity(600n * MICRO - amount), purpose: 'specified_customer', customer: '华辰', sourceLocation: '隔离库 A-03', destinationLocation: '受限可用库 A-05' }, error: '', notice: '本地模拟部分放行已登记；保留用途限制，尚未发货或耗用。' };
+    return { ...state, release: { id: 'DEMO-RELEASE-QLT-01', receipt: 'DEMO-RECEIPT-QLT-01', attempt: 'DEMO-KEY-QLT-RELEASE-01', inventoryTxn: 'DEMO-INV-QLT-01', quantity: formatQuantity(amount), remaining: formatQuantity(600n * MICRO - amount), purpose: 'specified_customer', customer: '华辰', sourceLocation: '隔离库 A-03', destinationLocation: '受限可用库 A-05' }, error: '', notice: '试算部分放行已登记；保留用途限制，尚未发货或耗用。' };
   }
   if (action.type === 'query') return state.unknown ? { ...state, queried: true, error: '', notice: '查询仍未确认。原 key 保留，未触发再次放行。' } : state;
   return state;

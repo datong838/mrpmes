@@ -61,7 +61,7 @@ function ObrTable(){
         <div><dt>关联订单</dt><dd>XS-2026-018</dd></div>
         <div><dt>单据状态</dt><dd>待责任岗办理</dd></div>
       </dl>
-      {receipt&&<div className="qj-receipt"><strong>回执预览 · {cur.no}</strong><dl className="qj-fieldgrid"><div><dt>计划 / 实交</dt><dd>{cur.qty}</dd></div><div><dt>交期</dt><dd>{cur.date}</dd></div><div><dt>状态</dt><dd>{cur.status}</dd></div><div><dt>接手</dt><dd>{cur.owner}</dd></div></dl><small>这是本地预览，不等于客户或仓储已经签收；实际回执以对方确认为准。</small></div>}
+      {receipt&&<div className="qj-receipt"><strong>回执预览 · {cur.no}</strong><dl className="qj-fieldgrid"><div><dt>计划 / 实交</dt><dd>{cur.qty}</dd></div><div><dt>交期</dt><dd>{cur.date}</dd></div><div><dt>状态</dt><dd>{cur.status}</dd></div><div><dt>接手</dt><dd>{cur.owner}</dd></div></dl><small>这是页面预览，不等于客户或仓储已经签收；实际回执以对方确认为准。</small></div>}
       <footer className="qj-actions">
         <button type="button" onClick={()=>setReceipt(v=>!v)}>{receipt?'收起回执预览':'预览回执'}</button>
         {handed?<span className="qj-handed" role="status">已交接 · {handed.by} · {handed.at} → {handed.to}</span>:<button type="button" onClick={()=>{const record={by:me,at:stamp(),to:nextOwner,batch:cur.no};saveChoice(handoffKey,record);setHanded(record);}}>记下已交接给{nextOwner}</button>}

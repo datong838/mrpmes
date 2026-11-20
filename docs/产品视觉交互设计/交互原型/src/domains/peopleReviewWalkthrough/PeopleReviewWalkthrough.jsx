@@ -12,10 +12,10 @@ export default function PeopleReviewWalkthrough() {
   const [selected,setSelected] = useState('people');
   const current = stages.find(item=>item.id===selected);
   return <main className="prw-page">
-    <header className="prw-header"><div><p>客户联合评审 / 人员与薪资</p><h1>从人员资料到工资核对</h1><span>按岗位查看任职、工资来源、审核支付和本人疑问。</span></div><a href="#review-walkthrough">返回联合评审</a></header>
-    <div className="prw-notice">本路线为客户评审对照；各页面资料独立，进入后需重新选择人员或期间，不表示数据已自动关联。</div>
+    <header className="prw-header"><div><p>业务路线 / 人员与薪资</p><h1>从人员资料到工资核对</h1><span>按岗位查看任职、工资来源、审核支付和本人疑问。</span></div><a href="#review-walkthrough">返回业务路线</a></header>
+    <div className="prw-notice">本路线为业务对照；各页面资料独立，进入后需重新选择人员或期间，不表示数据已自动关联。</div>
     <section className="prw-summary"><div><span>查看范围</span><strong>人员与薪资</strong><small>四个代表环节</small></div><div><span>参与岗位</span><strong>人事、财务、员工本人</strong><small>分别查看各自资料</small></div><div><span>资料说明</span><strong>独立对照</strong><small>不自动带入单据或人员</small></div></section>
-    <div className="prw-layout"><section className="prw-card"><h2>评审环节</h2><p>选择一个环节查看重点。</p><div className="prw-options" aria-label="人员薪资评审环节">{stages.map((item,index)=><button key={item.id} type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}><span>{String(index+1).padStart(2,'0')}　{item.label}</span><small>{item.role}</small></button>)}</div></section>
+    <div className="prw-layout"><section className="prw-card"><h2>业务环节</h2><p>选择一个环节查看重点。</p><div className="prw-options" aria-label="人员薪资业务环节">{stages.map((item,index)=><button key={item.id} type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}><span>{String(index+1).padStart(2,'0')}　{item.label}</span><small>{item.role}</small></button>)}</div></section>
       <section className="prw-card prw-detail" aria-live="polite"><div className="prw-detail-head"><div><p className="prw-kicker">{current.label} / {current.role}</p><h2>{current.title}</h2></div><span>页面查看</span></div><p className="prw-description">{current.detail}</p><h3>查看重点</h3><ul>{current.facts.map(item=><li key={item}>{item}</li>)}</ul><div className="prw-next"><strong>进入后请重新选择资料</strong><p>各页面使用独立对照，不会自动带入人员或工资期间。</p><a href={current.href}>{current.action} →</a></div></section></div>
   </main>;
 }

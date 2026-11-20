@@ -72,7 +72,7 @@ function OjTable({onOpen}){
         <div><dt>单据状态</dt><dd>待责任岗办理</dd></div>
       </dl>
       <footer className="qj-actions">
-        <button type="button" onClick={()=>showPreview('已保存本地核对草稿')}>保存核对草稿</button>
+        <button type="button" onClick={()=>showPreview('已保存业务核对草稿')}>保存核对草稿</button>
         <button type="button" onClick={()=>showPreview('拟交下一责任岗')}>预览交接</button>
         <a className="qj-btn" href={destination[0]} onClick={()=>onOpen?.(destination[0].slice(1))}>查看{destination[1]}案例 →</a>
       </footer>

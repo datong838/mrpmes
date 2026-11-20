@@ -5,7 +5,7 @@ import {checkSavedSamplingMethodDraft161,samplingMethodDraftReadFingerprint161} 
 import React,{useEffect,useMemo,useState,useRef} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {readLocalEngineeringExactMethodDraft,defaultLocalEngineeringExactMethodDraftBody,runLocalEngineeringMethodTask} from './localEngineeringMethodTask.js';
-const errorText={actual_current_author_required:'当前编制权限已变化。请由签发岗核准恢复后，再由编制岗继续。',original_result_pending:'上次保存结果仍待核，请先核对上次方法草稿保存结果。',draft_cas_conflict:'草稿已变化，本地填写保留；请重新读取当前草稿版本。',instrument_source_key_rebound:'原器具行不能改绑其他器具，请保留原行关系。',instrument_source_unknown_or_duplicate:'许可器具、原行键或顺序重复，请逐项核对。',actual_selected_method_source_required:'样件单位、操作规程或许可器具不属于本次实际来源。'};
+const errorText={actual_current_author_required:'当前编制权限已变化。请由签发岗核准恢复后，再由编制岗继续。',original_result_pending:'上次保存结果仍待核，请先核对上次方法草稿保存结果。',draft_cas_conflict:'草稿已变化，页面填写保留；请重新读取当前草稿版本。',instrument_source_key_rebound:'原器具行不能改绑其他器具，请保留原行关系。',instrument_source_unknown_or_duplicate:'许可器具、原行键或顺序重复，请逐项核对。',actual_selected_method_source_required:'样件单位、操作规程或许可器具不属于本次实际来源。'};
 export default function ExactMethodDraftPanel({task,methodId,originalCode,role,endpoint,readAllowed,reason,businessDate,delivery,instruments,unitName,sopName,parentTick}){
  const [savedCheck,setSavedCheck]=useState(null),[checkError,setCheckError]=useState(null),[sourceObservation,setSourceObservation]=useState(null),[checking,setChecking]=useState(false);
  const [tick,setTick]=useState(0),[busy,setBusy]=useState(false),[ack,setAck]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),running=useRef(false);

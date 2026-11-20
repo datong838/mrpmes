@@ -25,7 +25,7 @@ export async function explicitLocalReconciliationSource(input,store){
  const prior=evidence.localInitialAllocationSet[0],oldStatement=initial.statements.find(s=>s.id===old.id),oldBasis=initial.bases.find(b=>b.id===old.basisId),statements=origin.original.effect.objects.payroll_employee_statement;
  if(prior.id!=='19300000-0000-4000-8000-000000000033'||prior.paymentId!==oldPayment.id||prior.statementId!==old.id||prior.payrollAmount!=='70.0000'||!oldStatement||!oldBasis||statements.length!==2||statements.reduce((a,s)=>a+decimal(s.net_payable_amount),0n)!==27900000n)throw Error('具名原allocation或发布责任与完整来源不符');
  const tenant=initial.run.tenant_id,legal=oldStatement.legal_entity_id,currency=oldStatement.currency_code,employeeIds=statements.map(s=>s.employee_id),actor=sid(1),time='2026-10-28T13:00:00.000000+08:00',date='2026-10-28';
- if(currency!=='CNY'||new Set(employeeIds).size!==2||!employeeIds.includes(old.employeeId)||oldStatement.liability_root_id!==old.id||oldBasis.primary_statement_id!==old.id)throw Error('具名合成来源员工/原币/原责任不符');
+ if(currency!=='CNY'||new Set(employeeIds).size!==2||!employeeIds.includes(old.employeeId)||oldStatement.liability_root_id!==old.id||oldBasis.primary_statement_id!==old.id)throw Error('具名业务来源员工/原币/原责任不符');
  const fixtureKey='LOCAL-CLEARING-80-70:'+origin.reader.publicationCaseId;
  const policy=await store.add('policy',{profileCode:reconciliationProfile,fixtureKey,tenantId:tenant,legalEntityId:legal,currencyCode:currency,threeIndependentNaturalPersonsRequired:true,allocationKeepsOriginalStatement:true,refundRequiresNewIncoming:true,paymentVersionIsImmutableTechnicalAnchor:true,formalPolicyIssued:false});
  const policyId=sid(20),roundingId=sid(21),algorithmId=sid(22),commandId=sid(23),bankAccountId=sid(24);

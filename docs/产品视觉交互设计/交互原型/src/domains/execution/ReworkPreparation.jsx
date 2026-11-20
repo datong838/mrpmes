@@ -4,6 +4,7 @@ import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {digest} from '../inspectionStandards/planCodec.js';
 import {emptyReworkPreparation,emptyPreparationFields,preparationBinding,preparationKinds,preparationStages,stepReworkPreparation} from './reworkPreparationModel.js';
 import './reworkPreparation.css';
+import OriginalFacts from '../../shared/OriginalFacts.jsx';
 
 export default function ReworkPreparation({current,receipt,readCurrent,canWrite}){
   const [saved,setSaved]=useWorkspaceState('production.rework.preparation:'+current.decision.id,()=>({state:emptyReworkPreparation(),fields:emptyPreparationFields(),role:'compiler',endpoint:'desktop',person:'',employeeCode:'',note:'',delivery:'known'}));
@@ -59,7 +60,7 @@ export default function ReworkPreparation({current,receipt,readCurrent,canWrite}
       {(s.stage==='submitted'||(s.stage==='approved'&&saved.role==='compiler'&&saved.endpoint==='desktop'))&&<><label>{s.stage==='approved'?'另开返工准备修订原因':'返工准备独立复核意见'}<textarea aria-label="返工准备独立意见或修订原因" value={saved.note} disabled={busy} maxLength={500} onChange={e=>setSaved({...saved,note:e.target.value})}/></label><div className="msv-actions">{s.stage==='submitted'?<><button disabled={!reviewable||dirty||stale} onClick={()=>run('approve')}>批准本版返工准备（演练）</button><button disabled={!reviewable} onClick={()=>run('return')}>退回本版返工准备</button></>:<button disabled={saved.role!=='compiler'||saved.endpoint!=='desktop'||!canWrite} onClick={()=>run('revise')}>保留原批准另开准备修订</button>}</div></>}
       {s.approval?.state==='returned'&&<p role="status">本版已退回：{s.approval.note}；修改后重新保存、核对和送审。</p>}
       {s.stage==='approved'&&<section className="same-followup-decision"><h3>本版准备批准原记录</h3><p className="rework-preparation-readonly">独立复核意见：{s.approval.note}</p><p>本版{ s.body.fields.quantity}支，原质量决定不改。排程输入、候选独审与安排在下方分别办理；现场仍须另核实际开工条件。</p><strong>本准备批准本身不生成派工、预约、预留、领料、实际执行或复检。</strong></section>}
-      <details><summary>本次准备稿、历次批准与原办理记录（{s.records.length}）</summary><pre>{JSON.stringify(s,null,2)}</pre></details>
+      <details><summary>本次准备稿、历次批准与原办理记录（{s.records.length}）</summary><OriginalFacts value={s}/><pre>{JSON.stringify(s,null,2)}</pre></details>
       {s.stage==='approved'&&stale&&<p role="status" className="msv-alert">本版准备来源已变化，排程明细与当前操作暂不展示；先补正或另开准备修订。</p>}
       {s.stage==='approved'&&!stale&&<ReworkSchedule preparation={s} current={current} receipt={receipt} readCurrent={readCurrent} canWrite={canWrite}/>}
     </>}{error&&<p role="alert" className="msv-alert">{error}</p>}

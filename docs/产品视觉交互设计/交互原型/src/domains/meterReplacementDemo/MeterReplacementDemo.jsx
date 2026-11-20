@@ -36,7 +36,7 @@ export default function MeterReplacementDemo({ onBack }) {
         { label: "新表起值", value: "120 kWh", note: "检定后启用", tone: "info" },
         { label: "新表段", value: "缺读", note: "11-25 未抄", tone: "danger" },
       ]}
-    >
+      >
       <Queue title="分段读数记录" note="点选一条查看原始值与来源。" rows={segments} value={active} onChange={setActive} columns={["表计", "分段与日期", "读数", "记录岗", "状态"]} footer="两条表计记录各自独立，换表日不重复计用量；检定证书与铅封记录另行归档。" />
       <Panel title="试填新表后续读数" note="试填只在本页换算分段用量，不改表计记录、不替换缺读状态。" aside={<span className="pw-count">NEW · DB-2026-02</span>}>
         <Fields

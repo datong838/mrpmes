@@ -15,7 +15,7 @@ export const quoteIdentity = {
 };
 export const quoteMaterial = {
   legalEntityId: id(1), siteId: id(2), supplierId: id(3), itemId: id(4), kg: id(5), piece: id(6), policyId: id(7), pricePolicy: id(8), roundingPolicy: id(9), commercialPolicy: id(10),
-  supplierName: '合成资料供方 · 来价核对',
+  supplierName: '业务资料供方 · 来价核对',
   original: { label: 'Q4-SYN-QUOTE-ORIGINAL-01.txt', bytes: 'Q4本地来价原件\n供方参考号 SYN-20261027-01\n6063铝棒，生产用途，按采购行数量分档，kg计价，CNY，含税13%。\n100≤量<500：18.5000；500≤量<1000：18.2000。\n有效窗[2026-10-27T08:00:00+08:00,2026-11-01T00:00:00+08:00)。\n用于原型核对，不是供应商真实承诺、批准或报价许可。\n', documentId: id(20), documentRevisionId: id(21), observedLifecycleVersion: '9007199254740993' },
   terms: { label: 'Q4-SYN-QUOTE-TERMS-01.json', schemaRevisionId: id(30), documentRevisionId: id(31), body: { provenance: 'Q4 independent synthetic terms, not an issued commercial contract', payment: '待合同岗确认', freight: '待供方明确', currency: 'CNY', taxBasis: 'inclusive', taxRate: '0.130000', scopeInterpretation: { purpose:'production', tierBasis:'order_line_quantity', sourceLine:'各指定原件第3行，逐档数量与价格见第4行' } } },
 };
@@ -27,7 +27,7 @@ export function quoteOriginal(s) { return quoteEvents.find(x => x.key === s?.sou
 export function loadQuoteEvent(s, key) {
   if (s.pending) return s;
   const event = quoteEvents.find(x => x.key === key); if (!event) return s;
-  return { ...s, sourceEventKey:event.key, supplierReference:event.reference, receivedAt:event.receivedAt, scopes:[ { ...scopeLine(1), unitPrice:event.prices[0], sourceLocator:event.original.label+' 第4行，第1价档' }, { ...scopeLine(2), minQuantity:'500.000000',maxQuantity:'1000.000000',unitPrice:event.prices[1],sourceLocator:event.original.label+' 第4行，第2价档' } ], nextScope:3, notice:'已明确选用该本地来源事件作为本次编制起点；历史候选保留。' };
+  return { ...s, sourceEventKey:event.key, supplierReference:event.reference, receivedAt:event.receivedAt, scopes:[ { ...scopeLine(1), unitPrice:event.prices[0], sourceLocator:event.original.label+' 第4行，第1价档' }, { ...scopeLine(2), minQuantity:'500.000000',maxQuantity:'1000.000000',unitPrice:event.prices[1],sourceLocator:event.original.label+' 第4行，第2价档' } ], nextScope:3, notice:'已明确选用该当前来源事件作为本次编制起点；历史候选保留。' };
 }
 export function ordinaryReference(s) {
   const o = quoteOriginal(s);
@@ -200,7 +200,7 @@ export function saveQuotationCandidate(s, options = {}) {
   let result;
   if(options.condition==='lost'||owner.condition==='lost'){
     owner.pending={key,record:clone(record)};
-    result={...s,pending:clone(owner.pending),notice:'本地保存回显未知：原身份、完整业务和键已冻结，不是正式报价命令结果。'};
+    result={...s,pending:clone(owner.pending),notice:'保存回显未知：原身份、完整业务和键已冻结，不是正式报价命令结果。'};
   }else{
     owner.history=[...owner.history,clone(record)];
     result={...s,candidates:clone(owner.history),notice:`本地候选v${n}已保留，尚无正式报价许可或采购采用。`};
@@ -224,4 +224,4 @@ export function readQuotationOriginal(s, condition) {
   const result={...s,candidates:clone(owner.history),pending:null,notice:`已只读回原本地键${original.key}，未再追加候选。`};
   return rememberOperation(s,callKey,owner,result);
 }
-export const quoteConditions = { ready:'本地合成原件可读，字节SHA与大小可核；当前仍缺正式来源准入。', denied:'读取撤回：遮蔽原件、条款、价档和候选历史，保原未知键。', missing:'原件当前来源不完整：不能仅凭摘要当原件已核，保输入待补。', changed:'原件当前观察已变化：对比原生命周期与内容；不把新字节套旧摘要。', conflict:'最新来价观察冲突：先核完整revision/event集合，不只核许可头。', offline:'离线只保会话编辑，不确认正式登记、追加或外部消息。', lost:'模拟本地候选回显丢失，原请求号查询前冻结编辑。' };
+export const quoteConditions = { ready:'原件可读，字节SHA与大小可核；当前仍缺正式来源准入。', denied:'读取撤回：遮蔽原件、条款、价档和候选历史，保原未知键。', missing:'原件当前来源不完整：不能仅凭摘要当原件已核，保输入待补。', changed:'原件当前观察已变化：对比原生命周期与内容；不把新字节套旧摘要。', conflict:'最新来价观察冲突：先核完整revision/event集合，不只核许可头。', offline:'离线只保会话编辑，不确认正式登记、追加或外部消息。', lost:'本地候选回显丢失，原请求号查询前冻结编辑。' };

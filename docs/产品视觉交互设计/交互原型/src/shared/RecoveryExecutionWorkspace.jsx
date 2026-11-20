@@ -3,6 +3,7 @@ import {useTaskJourney} from './TaskJourney';
 import {initialRecoveryExecution,recoveryExecutionCommand} from './recoveryExecutionModel';
 import {taskHref} from './taskRoute';
 import Hint from './ContextHint';
+import OriginalFacts from './OriginalFacts.jsx';
 const localTime=iso=>Number.isFinite(Date.parse(iso))?new Date(Date.parse(iso)+8*3600000).toISOString().slice(0,16):'';
 export default function RecoveryExecutionWorkspace(){
   const {planning:p,setPlanning}=useTaskJourney(),[read,setRead]=useState(false),[ack,setAck]=useState(false),[busy,setBusy]=useState(false),[initialError,setInitialError]=useState('');
@@ -17,12 +18,12 @@ export default function RecoveryExecutionWorkspace(){
   const update=patch=>{setRead(false);setAck(false);setPlanning(old=>({...old,onsite:{...old.onsite,...patch,error:''}}));};
   const edit=(key,value)=>update({form:{...s.form,[key]:value}});
   async function run(command){if(busy)return;setBusy(true);const captured=p;try{const next=await recoveryExecutionCommand(captured,command);setPlanning(old=>old===captured?next:{...old,onsite:{...old.onsite,error:'办理期间当前来源变化，保留原事实，请重新核对。'}});setRead(false);setAck(false);}finally{setBusy(false);}}
-  if(s.unknown)return <section className="surface task-journey"><h1>原实际开始结果待核</h1><p>只核本次原开始提交，不换键再开始；原发生时刻和资源范围保留。</p><details><summary>核对原开始身份与输入摘要</summary><pre>{JSON.stringify(s.unknown,null,2)}</pre></details><button className="button" disabled={busy} onClick={()=>run('query')}>查询本次原开始回执</button>{s.error&&<p role="alert">{s.error}</p>}{back}</section>;
+  if(s.unknown)return <section className="surface task-journey"><h1>原实际开始结果待核</h1><p>只核本次原开始提交，不换键再开始；原发生时刻和资源范围保留。</p><details><summary>核对原开始身份与输入摘要</summary><OriginalFacts value={s.unknown}/><pre>{JSON.stringify(s.unknown,null,2)}</pre></details><button className="button" disabled={busy} onClick={()=>run('query')}>查询本次原开始回执</button>{s.error&&<p role="alert">{s.error}</p>}{back}</section>;
   const firstAssignment=p.release.assignments[0];
   const firstExecution=s.executions[firstAssignment.id];
   const sharedResourceHasLiveHold=a.resources.some(r=>s.states.some(x=>x.resourceId===r.resource_id&&x.complete&&x.holds.length>0));
   const startFields=<div className="planning-fields"><label>业务日期<input type="date" disabled={busy||!!execution||index!==0} value={s.form.businessDate} onChange={e=>edit('businessDate',e.target.value)}/></label><label>实际开始时刻 · 北京时间<input type="datetime-local" disabled={busy||!!execution||index!==0} value={localTime(s.form.startedAt)} onChange={e=>edit('startedAt',e.target.value?e.target.value+':00+08:00':'')}/></label><label>实际作业人<input readOnly value="林舟 · 本案实际员工"/></label><label>首次实际阶段<input readOnly value="准备／换模"/></label><label>本次事实原因<input value={s.form.reason} disabled={busy||!!execution||index!==0} onChange={e=>edit('reason',e.target.value)}/></label></div>;
-  return <section className="task-journey"><header><small>现场执行 / 本次真实新安排接收 · 本地合成</small><h1>核清本案现场，再登记实际开始</h1></header><div className="task-boundary"><strong>页面范围</strong><p>本次从同一恢复意图实际生成的两项新安排接力。计划预约、现场占用、报工与耗料分别记录。</p></div>
+  return <section className="task-journey"><header><small>现场执行 / 本次真实新安排接收 · 业务资料</small><h1>核清本案现场，再登记实际开始</h1></header><div className="task-boundary"><strong>页面范围</strong><p>本次从同一恢复意图实际生成的两项新安排接力。计划预约、现场占用、报工与耗料分别记录。</p></div>
     <div className="task-boundary"><strong>本例现场时钟：2026年10月27日08:05（北京时间）</strong><p>独立现场观察07:59，首项实际准备开始证据08:00、见证记录08:02。新的现场原件有自己的人员、资格、客户用途和准备阶段材料政策，未使用昨日冻结idle或旧工作区证据。</p></div>
     <section className="surface task-source"><div className="planning-toolbar"><label>本次实际新安排<select aria-label="本案现场安排" disabled={busy} value={s.selected} onChange={e=>update({selected:e.target.value})}>{p.release.assignments.map((x,i)=><option value={x.id} key={x.id}>安排{i+1} · {x.quantity}支 · {s.executions[x.id]?'已登记准备开始':'尚未开始'}</option>)}</select></label><label>核对办理职责<select aria-label="本案现场职责" disabled={busy} value={s.role} onChange={e=>update({role:e.target.value})}><option value="recorder">现场记录岗</option><option value="reader">只读查看</option></select></label>{back}</div>
       <div className="planning-facts"><div><small>当前本项主量</small><strong>{a.quantity}支</strong></div><div><small>本项实际执行</small><strong>{execution?'准备阶段已开始':'尚未开始'}</strong></div><div><small>本案两项已开始</small><strong>{Object.keys(s.executions).length}／2</strong></div><div><small>恢复额度仍已采纳</small><strong>{p.current.capacity.used}支</strong></div></div>

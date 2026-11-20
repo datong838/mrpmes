@@ -31,7 +31,7 @@ function validateFacts(source,f,now){
  }
  const balances=new Set();for(const m of f.materials){const original=b.materials.find(x=>x.id===m.id);need(original&&original.balanceCode===m.balanceCode&&!balances.has(m.balanceCode.trim()),'材料来源余额不符或重复');balances.add(m.balanceCode.trim());text(m.version,`${m.balanceCode}来源版本`);need(m.unit===original.unit&&m.eligible===true&&m.complete===true&&Array.isArray(m.reservations),'材料原单位、货权用途资格或完整预留未确认');let reserved=0n;const ids=new Set();for(const row of m.reservations){text(row.id,'材料预留原编号');need(!ids.has(row.id),'材料预留原编号重复');ids.add(row.id);reserved+=decimal(row.quantity);}need(decimal(m.quantity)-reserved>=decimal(original.quantity),`${m.balanceCode}当前未预留可用量不足`);}
  if(f.captureRelease===true)validateReworkReleaseCapture(source,f,now);
- need(f.confirmed===true,'明确核本轮全部合成来源；该确认不代企业来源或独立批准');
+ need(f.confirmed===true,'明确核本轮全部业务来源；该确认不代企业来源或独立批准');
  return {start,end,rate};
 }
 // One explicitly selected operation; all its resources and materials remain in the candidate.

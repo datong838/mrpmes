@@ -52,7 +52,7 @@ export function issue(c, a) {
     if (c.equipment || !c.draft) return "先有可审阅原草稿，不能重复转换。";
     if (JSON.stringify(c.draft.content) !== JSON.stringify(definition(c))) return "有未保存定义变化，先保存修订，不沿旧摘要。";
   }
-  if (["resource", "commission"].includes(a) && !c.equipment) return "先发布真实设备定义，不把本地编制当正式equipment。";
+  if (["resource", "commission"].includes(a) && !c.equipment) return "先发布真实设备定义，不把编制中当正式equipment。";
   if (a === "resource" && c.resource) return "本设备已有独立resource，不拿equipment.id代填新resource。";
   if (a === "pool" && c.pool) return "本独立容量池已登记。";
   if (a === "pool" && !c.form.poolName.trim()) return "明确独立池名称/原单位。";
@@ -109,7 +109,7 @@ function reduceCase(c, a) {
   if (a.type === "calendar") patch = { resource: { ...c.resource, version: bump(c.resource.version), epoch: bump(c.resource.epoch) }, calendar: { id: "YR-2026-008", parentCapacity: c.capacity.id, mode: c.capacity.mode, from: c.form.from, until: c.form.until, interval: { kind: "working", workCapacity: c.form.workCapacity, holdAllowed: true, holdCapacity: c.form.holdCapacity, source: "ZB-2026-008 / v3" }, impact: "完整影响由服务原范围核；本例不据静态页面报0" } };
   if (a.type === "commission") patch = { commission: { id: "TY-2026-008", stage: "commissioning_recorded_pending_qualification", kind: "new_install", actualAt: c.form.actualAt }, qualification: { id: "ZG-2026-008", version: "1", state: "unknown", restoration: null } };
   if (a.type === "restrict") patch = { restriction: { id: "XZ-2026-008", scope: "ZY-2026-002", machineCommand: false }, qualification: { id: c.qualification?.id || "ZG-2026-008", version: c.qualification ? bump(c.qualification.version) : "1", state: "restricted", restoration: null } };
-  return { ...c, ...patch, confirmation: null, history: [...c.history, { ...result, reference: patch.equipment?.publishedRevision || patch.resource?.id || patch.pool?.id || patch.commission?.id || patch.restriction?.id || patch.draft?.revision }], error: "", notice: a.type === "commission" ? "投用事实已记，仍待独立验收/资格；未发机器命令或二次领料。" : a.type === "resource" ? "生产资源已登记，actualState仍unknown，不当停机/空闲/ready。" : a.type === "calendar" ? "工作日历已记；是可计划窗口，不是已保养/已完成维修或清现实hold。" : "本动作本地合成结果已记；其它状态/责任不自动代办。" };
+  return { ...c, ...patch, confirmation: null, history: [...c.history, { ...result, reference: patch.equipment?.publishedRevision || patch.resource?.id || patch.pool?.id || patch.commission?.id || patch.restriction?.id || patch.draft?.revision }], error: "", notice: a.type === "commission" ? "投用事实已记，仍待独立验收/资格；未发机器命令或二次领料。" : a.type === "resource" ? "生产资源已登记，actualState仍unknown，不当停机/空闲/ready。" : a.type === "calendar" ? "工作日历已记；是可计划窗口，不是已保养/已完成维修或清现实hold。" : "本动作业务资料结果已记；其它状态/责任不自动代办。" };
 }
 export function equipmentCareReducer(s, a) {
   if (a.type === "begin_review_session") return { ...s, cases: Object.fromEntries(Object.entries(s.cases).map(([id, c]) => [id, { ...c, sourceRead: false, confirmation: null }])) };

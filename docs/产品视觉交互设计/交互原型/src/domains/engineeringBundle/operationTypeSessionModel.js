@@ -22,7 +22,7 @@ export function setOperationSource(s,state){
  const o=owners.get(s?.owner);if(!o)return deny(s,'工序类型原作者会话已结束。');
  if(!['current','stale'].includes(state))return deny(s,'未知来源状态。');
  o.source={state,revision:o.source.revision+1};
- return {...s,sourceRevision:o.source.revision,read:false,ack:false,error:'',notice:state==='current'?'当前合成来源重新核到一致。':'来源已变化，旧输入保留，先核准确原件。'};
+ return {...s,sourceRevision:o.source.revision,read:false,ack:false,error:'',notice:state==='current'?'当前业务来源重新核到一致。':'来源已变化，旧输入保留，先核准确原件。'};
 }
 export function operationSource(s){return clone(owners.get(s?.owner)?.source||{state:'missing',revision:null});}
 export function operationSessionAvailable(s){return owners.has(s?.owner);}
@@ -36,7 +36,7 @@ export async function initialOperationSession(){
   capabilityPolicy:{name:'本案例执行与库存关联政策',original:{id:uid(),tenantId,contractCode:'synthetic.operation.capability.1',allowedCategories:categories,allowInventoryNormalization:true,grantsResourceQualification:false}},
   sourcePolicy:{name:'本案例工序类型编制政策',original:{id:uid(),tenantId,contractCode:'synthetic.operation.draft.1',allowedCategories:categories,scope:'synthetic_only'}},
  };
- for(const value of Object.values(sources)){value.origin='指定合成原件，不是正式政策或批准';value.digest=await contentHash(value.original);}
+ for(const value of Object.values(sources)){value.origin='指定原件，不是正式政策或批准';value.digest=await contentHash(value.original);}
  const id=uid(),body={code:'SYN-HEAT',name:'时效',categoryCode:'heat',capabilityPolicyRevisionId:sources.capabilityPolicy.original.id,sourcePolicyRevisionId:sources.sourcePolicy.original.id};
  owners.set(id,{tenantId,actorId,sources:freeze(clone(sources)),authority:{reader:true,author:true,revision:0},source:{state:'current',revision:0},head:null,pending:null,inflight:false,sequence:0,originals:new Map(),delivered:new Set(),explanations:new Map(),invalidatedExplanations:new Set(),explanationSequence:0,inputRevision:0});
  return {owner:id,bodyText:JSON.stringify(body,null,2),businessDate:'2026-10-27',reason:'按指定合成类别和政策编制工序类型草稿',mode:'create',draft:null,delivery:'known',read:false,ack:false,authorityRevision:0,sourceRevision:0,unknown:null,selected:null,error:'',notice:'',busy:false};

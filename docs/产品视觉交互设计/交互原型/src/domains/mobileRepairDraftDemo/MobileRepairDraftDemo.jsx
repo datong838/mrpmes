@@ -32,7 +32,7 @@ export default function MobileRepairDraftDemo({ onBack }) {
         { label: "领用备件", value: "4 件", note: "O 型圈 φ32" },
         { label: "复验", value: "待安排", note: "非本人复验", tone: "warn" },
       ]}
-    >
+      >
       <Queue title="我的工单" note="点选要记录的工单。" rows={mine} value={active} onChange={setActive} columns={["工单号", "设备与现象", "停机", "责任岗", "状态"]} />
       <Panel title="WX-2026-041 · 挤压机 EX-01" note="字段按现场实际填写，未填写的项目不会按默认值提交。" aside={<span className="pw-count">记录草稿</span>}>
         <Fields

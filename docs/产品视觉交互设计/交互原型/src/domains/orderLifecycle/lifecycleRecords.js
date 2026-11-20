@@ -1024,7 +1024,7 @@ const approvals={
   "apply": {
     "id": "DEMO-LIFECYCLE-APPROVAL-apply",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-apply",
     "intent": {
@@ -1619,7 +1619,7 @@ const approvals={
   "stale": {
     "id": "DEMO-LIFECYCLE-APPROVAL-stale",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-stale",
     "intent": {
@@ -2214,7 +2214,7 @@ const approvals={
   "newExecution": {
     "id": "DEMO-LIFECYCLE-APPROVAL-newExecution",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-newExecution",
     "intent": {
@@ -2809,7 +2809,7 @@ const approvals={
   "customerHold": {
     "id": "DEMO-LIFECYCLE-APPROVAL-customerHold",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-customerHold",
     "intent": {
@@ -3404,7 +3404,7 @@ const approvals={
   "engineeringHold": {
     "id": "DEMO-LIFECYCLE-APPROVAL-engineeringHold",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-engineeringHold",
     "intent": {
@@ -3881,7 +3881,7 @@ const approvals={
   "retireBlocked": {
     "id": "DEMO-LIFECYCLE-APPROVAL-retireBlocked",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-retireBlocked",
     "intent": {
@@ -4476,7 +4476,7 @@ const approvals={
   "revoked": {
     "id": "DEMO-LIFECYCLE-APPROVAL-revoked",
     "status": "revoked",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-revoked",
     "intent": {
@@ -5071,7 +5071,7 @@ const approvals={
   "missing": {
     "id": "DEMO-LIFECYCLE-APPROVAL-missing",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-missing",
     "intent": {
@@ -5666,7 +5666,7 @@ const approvals={
   "pause": {
     "id": "DEMO-LIFECYCLE-APPROVAL-pause",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-pause",
     "intent": {
@@ -6026,7 +6026,7 @@ const approvals={
   "close": {
     "id": "DEMO-LIFECYCLE-APPROVAL-close",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-close",
     "intent": {
@@ -6414,7 +6414,7 @@ const approvals={
   "closeAll": {
     "id": "DEMO-LIFECYCLE-APPROVAL-closeAll",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-closeAll",
     "intent": {
@@ -6829,7 +6829,7 @@ const approvals={
   "closeZero": {
     "id": "DEMO-LIFECYCLE-APPROVAL-closeZero",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-closeZero",
     "intent": {
@@ -7199,7 +7199,7 @@ const approvals={
   "reopen": {
     "id": "DEMO-LIFECYCLE-APPROVAL-reopen",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-reopen",
     "intent": {
@@ -7592,7 +7592,7 @@ const approvals={
   "reopenSplit": {
     "id": "DEMO-LIFECYCLE-APPROVAL-reopenSplit",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-reopenSplit",
     "intent": {
@@ -8007,7 +8007,7 @@ const approvals={
   "reopenCustomerHold": {
     "id": "DEMO-LIFECYCLE-APPROVAL-reopenCustomerHold",
     "status": "approved",
-    "approver": "方正 · 独立审查人（合成）",
+    "approver": "方正 · 独立审查人",
     "approvedAt": "2026-10-26T02:50:00.000000Z",
     "reviewReportId": "DEMO-INDEPENDENT-REVIEW-reopenCustomerHold",
     "intent": {

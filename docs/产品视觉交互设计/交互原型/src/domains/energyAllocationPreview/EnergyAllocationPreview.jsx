@@ -119,7 +119,7 @@ export default function EnergyAllocationPreview({ onOpen, onBack }) {
               <PreviewBlock
                 title={preview ? `对比结论 · ${basis}` : "对比结论"}
                 empty="切换口径后生成对比预览。"
-                note="对比结果仅用于评审；正式分摊需能源主管批准后发布。"
+                note="对比结果仅用于核对；正式分摊需能源主管批准后发布。"
                 rows={preview ? [
                   ["口径", basis],
                   ["挤压车间", `${list[0].rate}% · ${Math.round(total * list[0].rate) / 100} kWh · ${money((total * list[0].rate * unit) / 100)} 元`],

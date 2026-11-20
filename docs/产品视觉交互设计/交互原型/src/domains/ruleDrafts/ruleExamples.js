@@ -1,7 +1,7 @@
 // Named bounded business examples, not enterprise defaults, signed capabilities or live authority.
 import {digest} from './ruleHash.js';
 export const syntheticArtifacts={};
-function artifactDigest(name){const body={name,scope:'华星一厂规则编制合成原件',purpose:'只供草稿设计演示，不是签名或批准',revision:4};syntheticArtifacts[name]=body;return digest(body);}
+function artifactDigest(name){const body={name,scope:'华星一厂规则编制原件',purpose:'只供草稿设计演示，不是签名或批准',revision:4};syntheticArtifacts[name]=body;return digest(body);}
 const references=new Map();export function I(name){if(!references.has(name))references.set(name,{id:`ad020000-0000-4000-8000-${String(references.size+1).padStart(12,'0')}`,name,version:'4'});return references.get(name).id;}
 export const R=name=>({id:I(name),expectedVersion:'4'}),Q=(v,u='千克')=>({value:v,uomId:I(u+'计量单位')}),D=name=>({documentRevisionId:I(name+'原件'),schemaRevisionId:I(name+'结构'),digest:artifactDigest(name)});
 export const examples={

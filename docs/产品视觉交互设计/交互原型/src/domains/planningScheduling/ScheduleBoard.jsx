@@ -1,10 +1,11 @@
-import React,{useEffect,useRef} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import {useDurableState} from '../../shared/durableState';
 import {readLogin, staffLabel} from '../../shared/loginSession.js';
 import {scheduleLines,scheduleScenarios,scheduleCrews,crewLoad,crewState,SHIFT,stateLabel,blockGeometry} from './scheduleScenarios';
 import MiniGantt from './MiniGantt.jsx';
 import {loadScheduleDrafts,saveScheduleDrafts,makeDraftId} from '../../shared/scheduleStore.js';
+import Pager from '../../shared/Pager.jsx';
 import './scheduleBoard.css';
 
 // 排程台：先看今天的实际安排（总览 / 按车间两种看法），
@@ -30,6 +31,12 @@ export default function ScheduleBoard(){
   const [view,setView]=useWorkspaceState('sb-view','day');
   const [lineId,setLine]=useWorkspaceState('sb-line','EX-01');
   const [crewId,setCrew]=useWorkspaceState('sb-crew','day-a');
+  const [crewScope,setCrewScope]=useWorkspaceState('sb-crew-scope','crew');
+  const [flatScope,setFlatScope]=useWorkspaceState('sb-flat-scope','line');
+  const [flatState,setFlatState]=useWorkspaceState('sb-flat-state','全部');
+  const [flatPage,setFlatPage]=useState(1);
+  const [crewMachine,setCrewMachine]=useWorkspaceState('sb-crew-machine','全部');
+  const [crewAssist,setCrewAssist]=useWorkspaceState('sb-crew-assist',false);
   const [templateId,setTemplateId]=useDurableState('sb-template','');
   // 场景分类只管「展开哪一组卡片」，是界面筛选态，跟着会话走，不进持久化账本。
   const [scenarioGroup,setScenarioGroup]=useWorkspaceState('sb-scenario-group','正常');
@@ -56,9 +63,77 @@ export default function ScheduleBoard(){
   const current=scheduleLines.find(item=>item.id===lineId)||scheduleLines[0];
   const template=scheduleScenarios.find(item=>item.id===templateId)||null;
   const totalLoad=scheduleLines.reduce((sum,item)=>sum+item.load,0);
+  // 全部产线任务：把 6 条线的块摊平成一张可筛可翻的清单，用于跨线看冲突与缺口。
+  const FLAT_PAGE=10;
+  const flatAll=scheduleLines.flatMap(line=>line.blocks.map(block=>({...block,lineId:line.id,lineName:line.name,workshop:line.workshop,crew:line.crew})));
+  const flatFiltered=flatAll.filter(block=>flatState==='全部'||block.state===flatState);
+  const flatPages=Math.max(1,Math.ceil(flatFiltered.length/FLAT_PAGE));
+  const flatPageNo=Math.min(flatPage,flatPages);
+  const flatRows=flatFiltered.slice((flatPageNo-1)*FLAT_PAGE,flatPageNo*FLAT_PAGE);
+ // 按车间小计：块数与块时长分开算，让"挤压满负荷、后工序有缺口"一眼看出来。
+ const workshopSubtotals=Object.values(flatAll.reduce((acc,block)=>{
+   const key=block.workshop||'未分车间';
+   acc[key]=acc[key]||{workshop:key,count:0,hours:0,blocked:0};
+   acc[key].count+=1;
+   acc[key].hours+=Math.max(0,block.end-block.start);
+   if(block.state==='blocked')acc[key].blocked+=1;
+   return acc;
+ },{}));
+ // 按状态小计：与车间小计同口径（全量 24 块），点一格就把下面的清单筛到该状态。
+ const stateSubtotals=Object.keys(stateLabel).map(key=>({key,label:stateLabel[key],count:0,hours:0})).reduce((acc,item)=>({...acc,[item.key]:item}),{});
+ flatAll.forEach(block=>{
+   const cell=stateSubtotals[block.state];
+   if(!cell)return;
+   cell.count+=1;
+   cell.hours+=Math.max(0,block.end-block.start);
+ });
+ const stateCells=Object.values(stateSubtotals).filter(item=>item.count>0);
   const crew=scheduleCrews.find(item=>item.id===crewId)||scheduleCrews[0];
   const crewHours=crew.members.reduce((sum,member)=>sum+crewLoad(member),0);
-
+  const crewMachines=[...new Set(crew.members.flatMap(member=>Object.keys(member.skills)))];
+  // 全部班组：4 个班 13 人摊平看，跨班借调才看得出谁满、谁有余量、谁会开哪台机。
+  const allMembers=scheduleCrews.flatMap(item=>item.members.map(member=>({...member,crewId:item.id,crewName:item.name,capability:item.capability,shiftWindow:item.window})));
+  const allCapacity=scheduleCrews.reduce((sum,item)=>sum+item.capability*item.members.length,0);
+  const allLoad=allMembers.reduce((sum,member)=>sum+crewLoad(member),0);
+  const allStates=allMembers.map(member=>crewState(member,member.capability));
+  const countTone=tone=>allStates.filter(state=>state.tone===tone).length;
+  const toneNames=tone=>allMembers.filter((member,index)=>allStates[index].tone===tone).map(member=>member.name).join('、');
+  // 按设备筛人：「会」才算能独立顶岗，「需带教」默认不算，可手动放开。
+  const canOperate=member=>crewMachine==='全部'||member.skills[crewMachine]==='会'||(crewAssist&&member.skills[crewMachine]==='需带教');
+  const qualifiedMembers=allMembers.filter(canOperate);
+  const qualifiedLoad=qualifiedMembers.reduce((sum,member)=>sum+crewLoad(member),0);
+  const qualifiedCapacity=qualifiedMembers.reduce((sum,member)=>sum+member.capability,0);
+  // 小计跟着筛选走：筛完只剩 4 人就别再说 13 人的账，否则上下两处对不上。
+  const qualifiedStates=qualifiedMembers.map(member=>crewState(member,member.capability));
+  const qTone=tone=>qualifiedStates.filter(state=>state.tone===tone).length;
+  const qualifiedDay=qualifiedMembers.filter(member=>member.shiftWindow.startsWith('08')).length;
+  const qualifiedShifts=scheduleCrews.filter(item=>item.members.some(canOperate)).length;
+  const qNames=tone=>qualifiedMembers.filter((member,index)=>qualifiedStates[index].tone===tone).map(member=>member.name).join('、');
+  const machines=[...new Set(allMembers.flatMap(member=>Object.keys(member.skills)))];
+  const dayHeads=scheduleCrews.filter(item=>item.window.startsWith('08')).reduce((sum,item)=>sum+item.members.length,0);
+  // 一行一个人：本班明细和全部班组共用同一套行，避免两处画法漂移。
+  const crewRow=(member,capability,key)=>{
+    const state=crewState(member,capability);
+    return <div className="sb-crew-row" key={key}>
+      <div className="sb-crew-name"><strong>{member.name}</strong><small>{member.role}</small></div>
+      <div className="sb-crew-track">
+        {member.tasks.map((task,index)=>{
+          const geo=blockGeometry({start:task.s,end:task.e});
+          const narrow=geo.width<18;
+          // data-short：2 小时以内的块在窄屏只留色块，硬塞文字只会剩下「0.」这种碎字
+          return <div key={`${key}-${index}`} className={`sb-block is-${task.k||'planned'}`} style={{left:`${geo.left}%`,width:`${geo.width}%`}} data-short={task.e-task.s<=2?'1':undefined} title={`${task.r} · ${task.o} · ${task.s}:00–${task.e}:00`}>
+            <b>{narrow?`${task.o} · ${task.e-task.s}h`:task.o}</b>
+            {!narrow&&<small>{task.s}:00–{task.e}:00 · {task.r}</small>}
+          </div>;
+        })}
+        <span className="sb-nowline" aria-hidden="true"/>
+      </div>
+      <div className={`sb-crew-load is-${state.tone}`}>
+        <strong>{state.load} / {capability} 小时</strong>
+        <small>{state.label}</small>
+      </div>
+    </div>;
+  };
   const pickTemplate=item=>{
     setTemplateId(item.id);
     setScenarioGroup(item.group);
@@ -118,10 +193,10 @@ export default function ScheduleBoard(){
       <div>
         <p className="sb-eyebrow">计划与排程 · 排程台</p>
         <h2>今天怎么排，先看再让 AI 排</h2>
-        <p className="sb-sub">两班制，白班 08:00–16:00、中班 16:00–24:00，没有夜班。以下是 11 月 18 日的实际安排。</p>
+        <p className="sb-sub">两班制，白班 08:00–16:00、中班 16:00–24:00，没有夜班。挤压、氧化、喷涂、包装四个车间共 6 条线，以下是 11 月 18 日的实际安排。</p>
       </div>
       <div className="sb-summary">
-        <div><span>三条线今日负荷</span><strong>{totalLoad} 小时</strong></div>
+        <div><span>{scheduleLines.length} 条线今日负荷</span><strong>{totalLoad} 小时</strong></div>
         <div><span>逾期风险</span><strong className="is-warn">1 单</strong></div>
         <div><span>等料</span><strong className="is-warn">1 单</strong></div>
       </div>
@@ -166,8 +241,19 @@ export default function ScheduleBoard(){
           <div><span>今日负荷</span><strong>{current.load} 小时 / 两班 16 小时</strong></div>
           <div><span>可用余量</span><strong>{Math.max(0,16-current.load)} 小时</strong></div>
         </div>
+        <div className="sb-scope" role="group" aria-label="查看范围">
+          <button type="button" aria-pressed={flatScope==='line'} onClick={()=>setFlatScope('line')}>本线明细</button>
+          <button type="button" aria-pressed={flatScope==='all'} onClick={()=>setFlatScope('all')}>全部产线任务（{flatAll.length} 块）</button>
+        </div>
+        {flatScope==='all'&&<div className="sb-workshop-total" role="group" aria-label="按车间小计">{workshopSubtotals.map(item=><div className="sb-workshop-cell" key={item.workshop}><span>{item.workshop}</span><strong>{item.count} 块 · {item.hours} 小时</strong>{item.blocked>0&&<small>{item.blocked} 块不可用</small>}</div>)}</div>}
+        {flatScope==='all'&&<div className="sb-chip-row" role="group" aria-label="按状态小计与筛选">
+          <span>按状态</span>
+          <button type="button" className="sb-chip" aria-pressed={flatState==='全部'} onClick={()=>{setFlatState('全部');setFlatPage(1);}}>全部<strong>{flatAll.length} 块</strong></button>
+          {stateCells.map(item=><button type="button" key={item.key} className="sb-chip" aria-pressed={flatState===item.key} onClick={()=>{setFlatState(flatState===item.key?'全部':item.key);setFlatPage(1);}} title={`只看「${item.label}」的块`}><i className={`sb-dot is-${item.key}`} aria-hidden="true"/>{item.label}<strong>{item.count} 块 · {item.hours} 小时</strong></button>)}
+        </div>}
+        {flatScope==='all'&&<p className="sb-flat-count">共 {flatFiltered.length} 块 · 本页 {flatRows.length} 块{flatState!=='全部'?` · 只看「${stateLabel[flatState]}」`:''}</p>}
         <div className="sb-table-scroll">
-          <table>
+          {flatScope==='line'?<table>
             <thead><tr><th>时间</th><th>订单</th><th>任务</th><th>状态</th><th>说明</th></tr></thead>
             <tbody>{current.blocks.map(block=><tr key={block.id}>
               <td>{block.start}:00–{block.end}:00</td>
@@ -176,53 +262,90 @@ export default function ScheduleBoard(){
               <td><span className={`sb-tag is-${block.state}`}>{stateLabel[block.state]}</span></td>
               <td>{block.note}</td>
             </tr>)}</tbody>
-          </table>
+          </table>:<table>
+            <thead><tr><th>产线</th><th>时间</th><th>订单</th><th>任务</th><th>状态</th><th>说明</th></tr></thead>
+            <tbody>{flatRows.map(block=><tr key={`${block.lineId}-${block.id}`}>
+              <td>{block.lineName}<small className="sb-flat-sub">{block.crew}</small></td>
+              <td>{block.start}:00–{block.end}:00</td>
+              <td>{block.order}</td>
+              <td>{block.task}</td>
+              <td><span className={`sb-tag is-${block.state}`}>{stateLabel[block.state]}</span></td>
+              <td>{block.note}</td>
+            </tr>)}</tbody>
+          </table>}
         </div>
+        {flatScope==='all'&&<Pager page={flatPageNo} pages={flatPages} total={flatFiltered.length} unit="块" size={FLAT_PAGE} label="全部产线任务分页" onChange={setFlatPage}/>}
         <p className="sb-hint">这里只显示安排，改安排要点下面的场景让 AI 排；AI 排完由你采纳，采纳也只是写草案。</p>
       </div>
     </div>}
 
     {view==='crew'&&<div className="sb-crew-view">
-      <div className="sb-line-pick" role="tablist" aria-label="选择班组">
-        {scheduleCrews.map(item=><button type="button" key={item.id} role="tab" aria-selected={crewId===item.id} onClick={()=>setCrew(item.id)}>{item.name}</button>)}
+      <div className="sb-scope" role="group" aria-label="班组查看范围">
+        <button type="button" aria-pressed={crewScope==='crew'} onClick={()=>setCrewScope('crew')}>本班明细</button>
+        <button type="button" aria-pressed={crewScope==='all'} onClick={()=>setCrewScope('all')}>全部班组（{scheduleCrews.length} 班 · {allMembers.length} 人）</button>
       </div>
-      <p className="sb-crew-window">当班窗口 {crew.window} · 每人可用 {crew.capability} 小时 · 当班合计 {crewHours} 小时</p>
-      <div className="sb-crew-list">
-        {crew.members.map(member=>{
-          const state=crewState(member,crew.capability);
-          return <div className="sb-crew-row" key={member.id}>
-            <div className="sb-crew-name"><strong>{member.name}</strong><small>{member.role}</small></div>
-            <div className="sb-crew-track">
-              {member.tasks.map((task,index)=>{
-                const geo=blockGeometry({start:task.s,end:task.e});
-                const narrow=geo.width<18;
-                return <div key={`${member.id}-${index}`} className={`sb-block is-${task.k||'planned'}`} style={{left:`${geo.left}%`,width:`${geo.width}%`}} title={`${task.r} · ${task.o} · ${task.s}:00–${task.e}:00`}>
-                  <b>{narrow?`${task.o} · ${task.e-task.s}h`:task.o}</b>
-                  {!narrow&&<small>{task.s}:00–{task.e}:00 · {task.r}</small>}
-                </div>;
-              })}
-              <span className="sb-nowline" aria-hidden="true"/>
-            </div>
-            <div className={`sb-crew-load is-${state.tone}`}>
-              <strong>{state.load} / {crew.capability} 小时</strong>
-              <small>{state.label}</small>
-            </div>
-          </div>;
-        })}
-      </div>
-      <div className="sb-skill">
-        <p className="sb-chart-title"><strong>技能矩阵</strong><span>谁能开哪台机；「需带教」等于不能独立顶岗</span></p>
-        <div className="sb-table-scroll">
-          <table>
-            <thead><tr><th>人员</th>{['EX-01','EX-02','EX-03'].map(id=><th key={id}>{id}</th>)}</tr></thead>
-            <tbody>{crew.members.map(member=><tr key={member.id}>
-              <td>{member.name} · {member.role}</td>
-              {['EX-01','EX-02','EX-03'].map(id=><td key={id}><span className={`sb-skill-tag is-${member.skills[id]==='会'?'yes':member.skills[id]==='需带教'?'assist':'no'}`}>{member.skills[id]}</span></td>)}
-            </tr>)}</tbody>
-          </table>
+      {crewScope==='crew'?<>
+        <div className="sb-line-pick" role="tablist" aria-label="选择班组">
+          {scheduleCrews.map(item=><button type="button" key={item.id} role="tab" aria-selected={crewId===item.id} onClick={()=>setCrew(item.id)}>{item.name}</button>)}
         </div>
-      </div>
-      <p className="sb-crew-hint"><strong>顶岗提示：</strong>{crew.hint}</p>
+        <p className="sb-crew-window">当班窗口 {crew.window} · 每人可用 {crew.capability} 小时 · 当班合计 {crewHours} 小时</p>
+        <div className="sb-crew-list">{crew.members.map(member=>crewRow(member,crew.capability,member.id))}</div>
+        <div className="sb-skill">
+          <p className="sb-chart-title"><strong>技能矩阵</strong><span>谁能开哪台机；「需带教」等于不能独立顶岗</span></p>
+          <div className="sb-table-scroll">
+            <table>
+              <thead><tr><th>人员</th>{crewMachines.map(id=><th key={id}>{id}</th>)}</tr></thead>
+              <tbody>{crew.members.map(member=><tr key={member.id}>
+                <td>{member.name} · {member.role}</td>
+                {crewMachines.map(id=><td key={id}><span className={`sb-skill-tag is-${member.skills[id]==='会'?'yes':member.skills[id]==='需带教'?'assist':'no'}`}>{member.skills[id]||'不涉及'}</span></td>)}
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+        <p className="sb-crew-hint"><strong>顶岗提示：</strong>{crew.hint}</p>
+      </>:<>
+        <div className="sb-chip-row" role="group" aria-label="按设备筛人">
+          <span>能开</span>
+          <button type="button" className="sb-chip" aria-pressed={crewMachine==='全部'} onClick={()=>setCrewMachine('全部')}>全部设备<strong>{allMembers.length} 人</strong></button>
+          {machines.map(id=>{
+            const able=allMembers.filter(member=>member.skills[id]==='会'||(crewAssist&&member.skills[id]==='需带教')).length;
+            return <button type="button" key={id} className="sb-chip" aria-pressed={crewMachine===id} onClick={()=>setCrewMachine(crewMachine===id?'全部':id)}>{id}<strong>{able} 人</strong></button>;
+          })}
+          <label className="sb-assist-toggle"><input type="checkbox" checked={crewAssist} onChange={event=>setCrewAssist(event.target.checked)}/>含「需带教」</label>
+        </div>
+        <div className="sb-workshop-total" role="group" aria-label={crewMachine==='全部'?'全部班组小计':`能开 ${crewMachine} 的人员小计`}>
+          <div className="sb-workshop-cell"><span>班组 / 人数</span><strong>{qualifiedShifts} 班 · {qualifiedMembers.length} 人</strong><small>白班 {qualifiedDay} 人 · 中班 {qualifiedMembers.length-qualifiedDay} 人</small></div>
+          <div className="sb-workshop-cell"><span>当班可用</span><strong>{qualifiedCapacity} 小时</strong><small>每人 8 小时，两班制</small></div>
+          <div className="sb-workshop-cell"><span>已排负荷</span><strong>{qualifiedLoad} 小时</strong><small>余量 {Math.max(0,qualifiedCapacity-qualifiedLoad)} 小时</small></div>
+          <div className="sb-workshop-cell"><span>满负荷 / 有余量</span><strong>{qTone('full')} / {qTone('idle')} 人</strong><small>{qTone('over')>0?`${qTone('over')} 人超载`:'没有超载'}</small></div>
+        </div>
+        <div className="sb-crew-list">{scheduleCrews.map(item=>{
+          const list=item.members.filter(canOperate);
+          const listLoad=list.reduce((sum,member)=>sum+crewLoad(member),0);
+          const listCap=item.capability*list.length;
+          return <div className="sb-crew-group" key={item.id}>
+            <p className="sb-crew-group-head">
+              <strong>{item.name}</strong>
+              <small>{item.window} · {crewMachine==='全部'?`${item.members.length} 人`:`${list.length}/${item.members.length} 人能开 ${crewMachine}`}{list.length?` · 合计 ${listLoad}/${listCap} 小时 · 余量 ${Math.max(0,listCap-listLoad)} 小时`:''}</small>
+              <button type="button" className="sb-crew-jump" onClick={()=>{setCrew(item.id);setCrewScope('crew');}}>看这班明细 →</button>
+            </p>
+            {list.length?list.map(member=>crewRow(member,item.capability,`${item.id}-${member.id}`)):<p className="sb-crew-empty">本班无人能顶 {crewMachine}，要排只能外借或改期。</p>}
+          </div>;
+        })}</div>
+        <div className="sb-skill is-all">
+          <p className="sb-chart-title"><strong>{crewMachine==='全部'?'全员技能矩阵':'技能矩阵'}</strong><span>{crewMachine==='全部'?'跨班借调先看这一列有没有「会」；「需带教」不能独立顶岗':`只列能开 ${crewMachine} 的 ${qualifiedMembers.length} 人${crewAssist?'（含需带教）':''}；「需带教」不能独立顶岗`}</span></p>
+          <div className="sb-table-scroll">
+            <table>
+              <thead><tr><th>人员 · 班组</th>{machines.map(id=><th key={id}>{id}</th>)}</tr></thead>
+              <tbody>{qualifiedMembers.map(member=><tr key={`${member.crewId}-${member.id}`}>
+                <td>{member.name} · {member.crewName}</td>
+                {machines.map(id=><td key={id}><span className={`sb-skill-tag is-${member.skills[id]==='会'?'yes':member.skills[id]==='需带教'?'assist':'no'}`}>{member.skills[id]||'不涉及'}</span></td>)}
+              </tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+        <p className="sb-crew-hint"><strong>{crewMachine==='全部'?'跨班借调提示：':'借调提示：'}</strong>{crewMachine==='全部'?`${scheduleCrews.length} 个班摊开共 ${allMembers.length} 人，当班可用 ${allCapacity} 小时、已排 ${allLoad} 小时；满负荷 ${countTone('full')} 人（${toneNames('full')||'无'}），有余量 ${countTone('idle')} 人（${toneNames('idle')||'无'}）。要临时插单只能找有余量的人或从另一班借——借人前先看技能矩阵，别把「需带教」当「会」。`:`能开 ${crewMachine} 的 ${qualifiedMembers.length} 人分布在 ${qualifiedShifts} 个班，当班可用 ${qualifiedCapacity} 小时、已排 ${qualifiedLoad} 小时；满负荷 ${qTone('full')} 人（${qNames('full')||'无'}），有余量 ${qTone('idle')} 人（${qNames('idle')||'无'}）。${qualifiedMembers.length?'要临时插单就在这些人里挑，别把「需带教」当「会」。':`没有一个班能顶，只能外借、改期，或先补培训。`}`}</p>
+      </>}
     </div>}
 
     <section className="sb-scenarios" aria-label="排程场景模板">

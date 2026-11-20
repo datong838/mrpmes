@@ -58979,7 +58979,7 @@ var node_path_default = { dirname: (p) => p.slice(0, p.lastIndexOf("/")) || "/",
 // local-host:node:url
 var fileURLToPath = (x) => decodeURIComponent(new URL(x).pathname);
 
-// docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/本地原件运行/physicalOriginRegistry.mjs
+// docs/产品视觉交互设计/执行/任务队列/Q3/P11.02/采样与测量完整原包/离线候选/原件运行/physicalOriginRegistry.mjs
 var NS2 = "PhysicalStorageOriginRegistry.local.1";
 var owners4 = /* @__PURE__ */ new WeakMap();
 var authorities4 = /* @__PURE__ */ new WeakMap();

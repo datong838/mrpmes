@@ -22,7 +22,7 @@ function summary(issues, audit) {
 // authorizePrivateRead is a fresh independent read observation, not permanent
 // authority conferred by a historical capture. No App/UI imports this module yet.
 export function createCoreDraftCollector({ readSourceFrame, authorizePrivateRead = () => false }) {
-  if (typeof readSourceFrame !== 'function' || typeof authorizePrivateRead !== 'function') throw Error('缺独立本地来源reader');
+  if (typeof readSourceFrame !== 'function' || typeof authorizePrivateRead !== 'function') throw Error('缺独立当前来源reader');
   const originals = new WeakMap();
   function capture(selector) {
     let fixed;

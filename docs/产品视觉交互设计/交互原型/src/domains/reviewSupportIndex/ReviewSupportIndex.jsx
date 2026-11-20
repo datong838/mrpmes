@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import './reviewSupportIndex.css';
+import React from 'react';
+import BusinessDirectory from '../../shared/BusinessDirectory.jsx';
 
 const entries = [
   {id:'tooling',name:'模具管理',description:'查看模具资料、保管交接和维护跟进。',href:'#tooling-journey',action:'查看模具跟进'},
@@ -14,11 +14,5 @@ const entries = [
 ];
 
 export default function ReviewSupportIndex() {
-  const [query,setQuery] = useState('');
-  const results = entries.filter(item=>[item.name,item.description].some(value=>value.includes(query.trim())));
-  return <main className="rsi-page">
-    <header className="rsi-header"><div><p>客户评审 / 支持业务</p><h1>查看支持业务页面</h1><span>按主题进入现有工作路线和代表画面。</span></div><a href="#review-portal">返回评审入口</a></header>
-    <div className="rsi-notice">这里汇集可查看的代表性对照，不表示所有业务页面或交互均已完成。各页面资料独立，进入后请重新选择单据。</div>
-    <section className="rsi-card"><div className="rsi-heading"><div><h2>支持业务入口</h2><p>选择主题查看相关页面。</p></div><span aria-live="polite">{results.length} 个入口</span></div><label className="rsi-search">查找主题<input value={query} onChange={event=>setQuery(event.target.value)} placeholder="例如：模具、结算、能源" /></label>{results.length ? <div className="rsi-grid">{results.map(item=><article key={item.id}><div className="rsi-icon" aria-hidden="true">{item.name.slice(0,1)}</div><div><h3>{item.name}</h3><p>{item.description}</p><a href={item.href}>{item.action} →</a></div></article>)}</div> : <div className="rsi-empty"><strong>没有找到相关主题</strong><p>试试其他业务名称。</p><button type="button" onClick={()=>setQuery('')}>查看全部入口</button></div>}</section>
-  </main>;
+  return <BusinessDirectory eyebrow="业务浏览 / 支持业务" title="查看支持业务页面" description="按主题进入现有工作路线和代表画面。" note="这里汇集可查看的代表性业务对照，不表示所有业务页面或交互均已完成。各页面资料独立，进入后请重新选择单据。" entries={entries} searchPlaceholder="例如：模具、结算、能源" backLabel="返回浏览入口"/>;
 }

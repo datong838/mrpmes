@@ -38,7 +38,7 @@ export default function MeterReadingDemo({ onBack }) {
         { label: "缺读", value: "1 次", note: "11-13 换表当日" },
         { label: "本期用电", value: "12,000 kWh", note: "一车间已确认" },
       ]}
-    >
+      >
       <Queue title="我的抄表任务" note="点选计量点后填写本次读数。" rows={points} value={active} onChange={setActive} columns={["计量点", "位置与表计", "上次读数", "责任岗", "状态"]} />
       <Panel title="填写本次读数" note="按表盘实际数字抄录，不做换算以外的修正。" aside={<span className="pw-count">倍率 80</span>}>
         <Fields

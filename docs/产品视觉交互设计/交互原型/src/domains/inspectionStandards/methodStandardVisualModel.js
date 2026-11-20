@@ -1,6 +1,6 @@
 import {digest,fixed} from './planCodec.js';
 const uid=()=>crypto.randomUUID(),copy=x=>structuredClone(x),need=(ok,message)=>{if(!ok)throw Error(message);};
-export const standardVisualScenes={ready:'合成资料齐备',missing:'标准定义来源未齐',checker:'五项校验材料未齐',suspended:'固定方法暂停使用',retired:'固定方法已退役',changed:'批准后来源变化',expired:'独立批准过期',denied:'发布权限不足',read_denied:'本次标准读取受限'};
+export const standardVisualScenes={ready:'业务资料齐备',missing:'标准定义来源未齐',checker:'五项校验材料未齐',suspended:'固定方法暂停使用',retired:'固定方法已退役',changed:'批准后来源变化',expired:'独立批准过期',denied:'发布权限不足',read_denied:'本次标准读取受限'};
 export const standardVisualStages={editing:'待编制',draft:'已保存草稿',blocked:'校验未通过',validated:'校验通过，待送审',submitted:'待独立审核',returned:'退回补正',rejected:'已拒绝',approved:'已批准，待发布',published:'合成标准已发布'};
 export function createMethodStandardVisual(source,now=Date.now()){
  const m=source?.method;need(m?.stage==='received'&&m.simulation&&!m.runtimeRegistered&&m.publication&&m.handoff,'须先收到同方法合成固定引用');need(m.body.applicableValueKinds.includes('numeric'),'本入口只接允许数值记录的固定方法');need(source.fingerprint===m.sourceFingerprint&&source.unitLabel&&source.characteristicLabel,'当前完整方法、特性与计量单位来源未齐');

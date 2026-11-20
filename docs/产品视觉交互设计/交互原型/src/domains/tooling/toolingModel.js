@@ -30,7 +30,7 @@ export function taskStatus(c) {
 export function formIssue(c) {
   const f = c.form;
   if (!f.code.trim() || f.code.length > 64) return "填写真实模具码（最多64字符），不以位置或名称猜身份。";
-  if (!/^[1-9]\d{0,9}$/.test(f.cavityCount) || Number(f.cavityCount) > 2147483647) return "明确正整数腔数；未知保持本地编制，不默认1。";
+  if (!/^[1-9]\d{0,9}$/.test(f.cavityCount) || Number(f.cavityCount) > 2147483647) return "明确正整数腔数；未知保持编制中，不默认1。";
   if (f.receivedOn && (!/^\d{4}-\d{2}-\d{2}$/.test(f.receivedOn) || Number.isNaN(Date.parse(f.receivedOn)))) return "receivedOn为真实date或NULL，不补午夜时间。";
   if (!f.reason.trim()) return "说明原依据与本次登记原因。";
   return "";

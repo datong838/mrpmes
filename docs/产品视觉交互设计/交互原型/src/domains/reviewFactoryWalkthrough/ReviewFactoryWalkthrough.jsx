@@ -20,10 +20,10 @@ export default function ReviewFactoryWalkthrough() {
   const [selected,setSelected] = useState('purchase');
   const current = stages.find(item=>item.id===selected);
   return <main className="rfw-page">
-    <header className="rfw-header"><div><p>客户联合评审 / 工厂业务路线</p><h1>从来料到现场与交付</h1><span>按岗位查看采购、收货、检验、生产和仓储页面。</span></div><a href="#review-walkthrough">返回联合评审</a></header>
+    <header className="rfw-header"><div><p>业务路线 / 工厂业务路线</p><h1>从来料到现场与交付</h1><span>按岗位查看采购、收货、检验、生产和仓储页面。</span></div><a href="#review-walkthrough">返回业务路线</a></header>
     <div className="rfw-notice">本路线以 SH-2026-016 作为来料查看线索；各画面为独立对照，进入后需重新选择单据，不表示数据已全链连通。</div>
-    <section className="rfw-summary"><div><span>评审线索</span><strong>SH-2026-016</strong><small>6063 铝棒 · 来料对照</small></div><div><span>参与岗位</span><strong>采购、仓储、质量、现场</strong><small>按各自页面查看</small></div><div><span>查看方式</span><strong>逐环节进入</strong><small>单据需在各页面重新选择</small></div></section>
-    <div className="rfw-layout"><section className="rfw-card"><h2>评审环节</h2><p>选择岗位环节查看重点。</p><div className="rfw-options" aria-label="评审环节">{stages.map((item,index)=><button key={item.id} type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}><span>{String(index+1).padStart(2,'0')}　{item.label}</span><small>{item.role}</small></button>)}</div></section>
+    <section className="rfw-summary"><div><span>业务线索</span><strong>SH-2026-016</strong><small>6063 铝棒 · 来料对照</small></div><div><span>参与岗位</span><strong>采购、仓储、质量、现场</strong><small>按各自页面查看</small></div><div><span>查看方式</span><strong>逐环节进入</strong><small>单据需在各页面重新选择</small></div></section>
+    <div className="rfw-layout"><section className="rfw-card"><h2>业务环节</h2><p>选择岗位环节查看重点。</p><div className="rfw-options" aria-label="业务环节">{stages.map((item,index)=><button key={item.id} type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}><span>{String(index+1).padStart(2,'0')}　{item.label}</span><small>{item.role}</small></button>)}</div></section>
       <section className="rfw-card rfw-detail" aria-live="polite"><div className="rfw-detail-head"><div><p className="rfw-kicker">{current.label} / {current.role}</p><h2>{current.title}</h2></div><span>页面查看</span></div><p className="rfw-description">{current.detail}</p><h3>查看重点</h3><ul>{current.facts.map(item=><li key={item}>{item}</li>)}</ul><div className="rfw-next"><strong>进入后请重新选择单据</strong><p>当前路线不会向目标页面自动带入批次或生产单。</p><a href={current.href}>{current.action} →</a><p><a href={examples[current.id][1]}>{examples[current.id][0]} →</a></p></div></section></div>
   </main>;
 }

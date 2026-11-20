@@ -11,7 +11,7 @@ export default function CaseLifecycleWorkspace(){
  const [inspectedMeasure,setInspectedMeasure]=React.useState(null);
  const[s,dispatch]=useWorkspaceReducer('quality-case.lifecycle.typed.v1',lifeReducer,initialLife),f=s.form,c=lifeCase(s),ms=lifeMeasures(s),checks=lifeChecks(s),m=lifeMeasure(s),sample=lifeSample(s),errors=lifeErrors(s),original=readLife(s),locked=!!s.pending,observing=['management','device'].includes(s.end);
  const set=(key,value)=>dispatch({type:'set',key,value}),edit=(key,value)=>dispatch({type:'form',key,value});
- if(!lifeReadable(s))return <section className="qlife"><h2>客诉生命周期原件当前不可读</h2><p>客户、措施、样本、完整输入响应和历史均遮蔽。恢复受权后再按原请求号核对。</p>{s.pending&&<p>原请求号：{s.pending.key}</p>}<DesignTool title="客诉原件读取恢复"><button onClick={()=>{set('readAllowed',true);set('mode','normal');}}>观察到当前读权已恢复（合成）</button></DesignTool></section>;
+ if(!lifeReadable(s))return <section className="qlife"><h2>客诉生命周期原件当前不可读</h2><p>客户、措施、样本、完整输入响应和历史均遮蔽。恢复受权后再按原请求号核对。</p>{s.pending&&<p>原请求号：{s.pending.key}</p>}<DesignTool title="客诉原件读取恢复"><button onClick={()=>{set('readAllowed',true);set('mode','normal');}}>观察到当前读权已恢复</button></DesignTool></section>;
  return <section className="qlife" aria-label="客诉措施验证与受控关案完整原包">
   <header><p>客诉跟进 · 措施与验证</p><h2>客诉措施执行、独立验证与受控关案</h2><p>新计划、原项完成、独立效果和受控关案分别留原件。关案不代办退款、库存或质量放行。</p></header>
   <details><summary>整件事怎么办</summary><ol><li>选准确开放客诉，核原措施、本人职责与当前版本。</li><li>新措施只登记计划；完成原项须保原计划并引用实际执行证据。</li><li>独立验证人核固定政策、完整逐件样本与复发情况。无效/暂不能确定保原结论。</li><li>核全部强制措施、独立有效验证、本案客户回应、商业处理与精确批准，再关案。</li><li>原结果未知先保原请求号查询；纠正或新增措施另有真实意图，不改旧原件。</li></ol></details>

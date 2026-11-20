@@ -25,7 +25,7 @@ export function planningSources(h) {
     resources: planResources.map(r => ({ ...r, version: '1', constraintsEpoch: '4', scopeRecord: 'DEMO-RECOVERY5-COMPLETE-' + r.type,
       bookings: [], activeHolds: [], bookingAbsenceRecord: 'DEMO-RECOVERY5-BOOKING-ABSENCE-' + r.type, currentObservation: 'DEMO-RECOVERY5-OBS-' + r.type,
       qualification: 'DEMO-RECOVERY5-QUALIFICATION-' + r.type, currentState: 'idle', actualObservedAt: '2026-10-26T03:05:00Z' })),
-    material: { id: 'DEMO-RECOVERY5-STOCK-BALANCE', version: '9', stock: '100', otherReserved: '20', available: '80', uomId: 'DEMO-UOM-KG', qualifiedUse: 'DEMO-RECOVERY5-MATERIAL-QUALITY-R2', recipe: { id: 'DEMO-RECOVERY5-RECIPE-R7', kgPerPiece: '2', scope: '本指定合成例，不是全企业公式' } },
+    material: { id: 'DEMO-RECOVERY5-STOCK-BALANCE', version: '9', stock: '100', otherReserved: '20', available: '80', uomId: 'DEMO-UOM-KG', qualifiedUse: 'DEMO-RECOVERY5-MATERIAL-QUALITY-R2', recipe: { id: 'DEMO-RECOVERY5-RECIPE-R7', kgPerPiece: '2', scope: '本指定本页，不是全企业公式' } },
     customer: { applicationId: 'DEMO-RECOVERY5-CUSTOMER-USE', revision: '3', scope: 'DEMO-RECOVERY5-CUSTOMER-SCOPE', eligibility: 'eligible' },
     policies: { scheduling: 'DEMO-RECOVERY5-SCHEDULE-POLICY-R4', completion: 'DEMO-RECOVERY5-COMPLETION-POLICY-R3', algorithm: 'DEMO-RECOVERY5-ALGORITHM-R2', reservation: 'DEMO-RECOVERY5-RESERVATION-POLICY-R2', start: 'DEMO-RECOVERY5-START-POLICY-R5' },
     lineage: { originalClosure: h.originalClosure, oldAssignment: h.oldAssignment, oldBalance: h.oldBalance, priorIntent: h.priorIntent, newIntent: h.line,

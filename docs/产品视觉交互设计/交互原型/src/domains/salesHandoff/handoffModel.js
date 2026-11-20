@@ -59,7 +59,7 @@ function source(node,status='clear',note='已读到指定原件，仍按各责�
 }
 const clone=o=>JSON.parse(JSON.stringify(o));
 function makeSnapshot(id){
- const s={id,company:'华星精密制造（合成企业）',site:'一厂',customer:'江城门窗（合成客户）',order:'华星销售单2026-1026-06',line:'隔热型材 / 第1行',lineId:uid(1),readViewId:uid(900),asOf:AS_OF,knowledgeCut:'2026-10-26T09:32:00+08:00',complete:true,permissionGeneration:'6'.repeat(64),executionAuthorized:false,actionHints:[],note:CASES.find(x=>x.id===id).note,
+ const s={id,company:'华星精密制造',site:'一厂',customer:'江城门窗',order:'华星销售单2026-1026-06',line:'隔热型材 / 第1行',lineId:uid(1),readViewId:uid(900),asOf:AS_OF,knowledgeCut:'2026-10-26T09:32:00+08:00',complete:true,permissionGeneration:'6'.repeat(64),executionAuthorized:false,actionHints:[],note:CASES.find(x=>x.id===id).note,
  batches:[batch('甲',100,45,0,0,20,5),batch('乙',80,10,0,0,0,0)],
  retired:[{id:'旧乙',q:60,unit:'kg',status:'retired',note:'原60 kg批次已退役，保原应用和历史，不计当前承诺。'}],
  ordinaryReturn:10,

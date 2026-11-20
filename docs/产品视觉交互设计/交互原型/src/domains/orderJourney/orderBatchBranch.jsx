@@ -63,7 +63,7 @@ export default function BatchBranchBlock({title='分批交付异常分支',focus
         <div><dt>下一步责任岗</dt><dd>{cur.owner}</dd></div>
         <div><dt>下一步</dt><dd>{cur.next}</dd></div>
       </dl>
-      {receipt&&<div className="qj-receipt"><strong>回执预览 · {cur.batch}</strong><dl className="qj-fieldgrid"><div><dt>计划 / 实交</dt><dd>{cur.plan} / {cur.actual}</dd></div><div><dt>交期</dt><dd>{cur.due}</dd></div><div><dt>状态</dt><dd>{cur.status}</dd></div><div><dt>接手</dt><dd>{cur.owner}</dd></div></dl><p>{cur.next}</p><small>这是本地预览，不等于客户或仓储已经签收；实际回执以对方确认为准。</small></div>}
+      {receipt&&<div className="qj-receipt"><strong>回执预览 · {cur.batch}</strong><dl className="qj-fieldgrid"><div><dt>计划 / 实交</dt><dd>{cur.plan} / {cur.actual}</dd></div><div><dt>交期</dt><dd>{cur.due}</dd></div><div><dt>状态</dt><dd>{cur.status}</dd></div><div><dt>接手</dt><dd>{cur.owner}</dd></div></dl><p>{cur.next}</p><small>这是页面预览，不等于客户或仓储已经签收；实际回执以对方确认为准。</small></div>}
       <footer className="qj-actions">
         <button type="button" onClick={()=>setReceipt(v=>!v)}>{receipt?'收起回执预览':'预览回执'}</button>
         {handed?<span className="qj-handed" role="status">已交接 · {handed.by} · {handed.at} → {handed.to}</span>:<button type="button" onClick={()=>{const record={by:me,at:stamp(),to:nextOwner,batch:cur.batch};saveChoice(handoffKey,record);setHanded(record);}}>记下已交接给{nextOwner}</button>}

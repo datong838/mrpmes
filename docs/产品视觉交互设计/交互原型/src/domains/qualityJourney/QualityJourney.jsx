@@ -128,7 +128,7 @@ export default function QualityJourney({onOpen,onBack}){
       </tr>)}</tbody></table></div>
       <p className="qj-hint">{current.boundary}</p>
       <footer className="qj-actions">
-        <button type="button" onClick={()=>setReviewDraft('已保存本地核对草稿')}>保存核对草稿</button>
+        <button type="button" onClick={()=>setReviewDraft('已保存业务核对草稿')}>保存核对草稿</button>
         <button type="button" onClick={()=>setReviewDraft('拟提交复核')}>预览提交复核</button>
         {current.id!=='inspection'&&<button type="button" onClick={()=>setReviewDraft('拟退回上一环节')}>预览退回</button>}
         <button type="button" className="qj-primary" onClick={()=>open(current.href)}>{current.action} →</button>

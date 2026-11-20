@@ -17,7 +17,7 @@ export default function CrossDeviceHandoffDemo(){
       {handoff&&<p>发起说明：{handoff.note}</p>}
       {handoff?.reply&&<p role="status">移动核对：{handoff.reply}</p>}
       <div className="qj-actions">
-        {!handoff&&<button type="button" disabled={!note.trim()} onClick={()=>setHandoff({note:note.trim()})}>发起本地交接</button>}
+        {!handoff&&<button type="button" disabled={!note.trim()} onClick={()=>setHandoff({note:note.trim()})}>发起交接</button>}
         {handoff&&!handoff.reply&&<a className="qj-btn" href="#mobile-tasks">到移动端待办里接着办</a>}
       </div>
     </section>

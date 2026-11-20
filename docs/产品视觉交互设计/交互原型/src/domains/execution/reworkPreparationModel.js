@@ -26,7 +26,7 @@ function validateBody(b,current){
   need(['required','none'].includes(f.materialMode),'明确是否另需投入材料，空白不等无耗用');
   if(f.materialMode==='none'){need(f.materials.length===0,'无额外材料不能夹带投入行');text(f.noMaterialPolicy,'BOM及无额外材料适用政策');}
   else{need(f.materials.length>0,'逐行列出本次额外投入材料');const seen=new Set();for(const row of f.materials){text(row.code,'投入材料批次',100);text(row.balanceCode,'投入材料来源余额编号',100);const balanceKey=row.balanceCode.trim();need(!seen.has(balanceKey),'同一材料余额合并到一行，不能重复申请');seen.add(balanceKey);need(positive(row.quantity),'额外材料数量须为严格正数，不能舍入成零');text(row.unit,'投入材料原单位',30);text(row.evidence,'投入材料货权、用途及当前可用依据');}}
-  need(f.confirmed===true&&f.confirmationBinding===b.binding,'重新核本轮完整合成来源；旧确认不覆盖新来源，准备批准不代正式派工或领料');
+  need(f.confirmed===true&&f.confirmationBinding===b.binding,'重新核本轮完整业务来源；旧确认不覆盖新来源，准备批准不代正式派工或领料');
 }
 export function stepReworkPreparation(state,action,{current,receipt,fields,person,employeeCode,role,endpoint='desktop',note,key,expectedVersion,delivery='known',canWrite=true}={},now=Date.now()){
   try{

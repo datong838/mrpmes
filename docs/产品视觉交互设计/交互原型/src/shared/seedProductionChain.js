@@ -212,7 +212,7 @@ export function seedProductionChain(store, { startBeforeScheduling = false } = {
   put('quality.source.mode.v1', 'same-order');
   put('shop02-source-mode.v1', 'sameOrder');
   put('quality.sampling.source.mode.v1', 'same-order');
-  put('quality.disposition.source.mode', 'same-return');
+  put('quality.disposition.source.mode', 'independent');
 }
 
 // Deterministic finite-serial scheduling over the frozen snapshot's fixed

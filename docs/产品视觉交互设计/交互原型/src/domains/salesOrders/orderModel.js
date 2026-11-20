@@ -185,6 +185,6 @@ export function ordersReducer(s, a) {
   n.history = [...c.history, { command: actions[a.type][1], key: "DEMO-" + c.id + "-" + a.type + "-" + seq, input, result, originalOrder: c.order || null, approvalId: approvalDocuments[c.approvalKey]?.approvalId || null }];
   n.read = false;
   n.confirmation = null;
-  n.notice = actions[a.type][0] + "的本地合成结果已保留；后继责任另办。";
+  n.notice = actions[a.type][0] + "的业务资料结果已保留；后继责任另办。";
   return put();
 }

@@ -47,7 +47,7 @@ function SfTable(){
         <div><dt>班组</dt><dd>{cur.team}</dd></div><div><dt>计划数量</dt><dd>{cur.plan}</dd></div>
         <div><dt>已完 / 已报数量</dt><dd>{cur.reported}</dd></div><div><dt>下一步</dt><dd>{cur.next}</dd></div>
       </dl>
-      {preview&&<div className="qj-receipt"><strong>交接单预览 · {cur.id}</strong><dl className="qj-fieldgrid"><div><dt>工序</dt><dd>{cur.process}</dd></div><div><dt>设备 / 班组</dt><dd>{cur.machine} / {cur.team}</dd></div><div><dt>计划 / 已报</dt><dd>{cur.plan} / {cur.reported}</dd></div><div><dt>下一步</dt><dd>{cur.next}</dd></div></dl><small>这是本地预览，不等于下一岗已受理；受理与报工在报工工作区各自留痕。</small></div>}
+      {preview&&<div className="qj-receipt"><strong>交接单预览 · {cur.id}</strong><dl className="qj-fieldgrid"><div><dt>工序</dt><dd>{cur.process}</dd></div><div><dt>设备 / 班组</dt><dd>{cur.machine} / {cur.team}</dd></div><div><dt>计划 / 已报</dt><dd>{cur.plan} / {cur.reported}</dd></div><div><dt>下一步</dt><dd>{cur.next}</dd></div></dl><small>这是页面预览，不等于下一岗已受理；受理与报工在报工工作区各自留痕。</small></div>}
       <footer className="qj-actions"><button type="button" onClick={()=>setPreview(v=>!v)}>{preview?'收起交接单预览':'预览交接单'}</button>{handed?<span className="qj-handed" role="status">已交接 · {handed.by} · {handed.at} → {handed.to}</span>:<button type="button" onClick={()=>{const r={by:me,at:stamp(),to:nextOwner};saveChoice(handoffKey,r);setHanded(r)}}>记下已交接给{nextOwner}</button>}<a className="qj-primary" href="#reporting">进入报工工作区 →</a></footer>
     </section>
   </main>;

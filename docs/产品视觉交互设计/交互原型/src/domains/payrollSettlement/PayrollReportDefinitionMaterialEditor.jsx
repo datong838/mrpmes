@@ -25,7 +25,7 @@ export default function PayrollReportDefinitionMaterialEditor({sourceFrame,busy,
    <label>{title}业务日期<input type="date" value={b.businessDate} onInput={e=>change(kind,'businessDate',e.currentTarget.value)} onChange={e=>change(kind,'businessDate',e.target.value)}/></label>
    <label>{title}办理原因<textarea value={b.reason} onChange={e=>change(kind,'reason',e.target.value)}/></label>
    <dl><dt>代码</dt><dd>{b.payload.code}</dd><dt>声明行版本</dt><dd>{input.identity.version}</dd></dl>
-   <details><summary>{title}完整动作输入</summary><p>这是本次声明的完整输入；实际准备时生成独立本地保存键，不作为正式命令提交。</p><MaterialText value={b} label={title+'动作全文'}/></details>
+   <details><summary>{title}完整动作输入</summary><p>这是本次声明的完整输入；实际准备时生成独立保存键，不作为正式命令提交。</p><MaterialText value={b} label={title+'动作全文'}/></details>
    <details><summary>{title}引用与全文材料</summary><p>以下为完整声明行与文档，字段存在和摘要相符仍不授予登记、政策或发布资格。</p><MaterialText value={input.parents} label={title+'引用全文'}/></details>
   </fieldset>;})}
    <div className="definition-controls"><button disabled={busy||!sourceFrame.permissions.localSave} onClick={apply}>采用本地声明修改</button><button disabled={busy} onClick={()=>{setEditing(null);setError('');}}>放弃未采用修改</button></div>
