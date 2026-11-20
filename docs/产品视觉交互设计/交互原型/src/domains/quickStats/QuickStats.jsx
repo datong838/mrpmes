@@ -73,6 +73,13 @@ export default function QuickStats() {
     if (carried?.source && SOURCES[carried.source] && carried.source !== source) {
       setSource(carried.source);
       setGroup(Object.keys(SOURCES[carried.source].groups)[0]);
+      // 换源同时换度量：新源没有当前度量（如应收没有"重量"）时回到有数据的那个，
+      // 否则会显示一张"全部 0"的表，校验还通过（0 = 0），看着像数据丢了。
+      const next = SOURCES[carried.source];
+      if (!next.rows.some(r => r[MEASURES[measure]?.key] > 0)) {
+        const fallback = Object.keys(MEASURES).find(k => next.rows.some(r => r[MEASURES[k].key] > 0));
+        if (fallback) setMeasure(fallback);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carried]);

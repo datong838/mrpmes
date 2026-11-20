@@ -1,7 +1,6 @@
 import React from 'react';
 import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import '../../shared/reportPage.css';
-import SendToStats from '../../shared/SendToStats.jsx';
 import './costMonthly.css';
 
 // 成本月度汇总：把「工单 / 材料原子」口径的成本页按月合计一次，只为回答三个问题——
@@ -82,7 +81,6 @@ export default function CostMonthly() {
           <option value="全部">全部六项</option><option value="材料两项">只看材料</option>
         </select>
       </label>
-      <SendToStats page="成本月度汇总" source="应收结算" label="2026-11 · 按月合计" />
       <span className="rp-muted">金额保留到元；单吨成本由金额 ÷ 产出实时算出，不单独维护。</span>
     </div>
 
