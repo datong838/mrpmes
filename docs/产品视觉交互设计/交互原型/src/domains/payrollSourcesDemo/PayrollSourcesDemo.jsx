@@ -4,7 +4,7 @@ import '../peopleTaskRoute/peopleShell.css';
 
 const sources=[
  {id:'hours',code:'GS-2026-0132-01',name:'工时记录',value:'168 小时',amount:'工时金额 ¥ 5,040.00',status:'待核对',period:'2026 年 11 月',owner:'班组记录员 · 王强',detail:'工时由班组记录整理，出勤和异常时段尚需核对。',next:'人事与班组核对工时记录。'},
- {id:'rate',code:'GS-2026-0132-02',name:'计价依据',value:'25 元/小时',amount:'适用期间 2026-01-01 起',status:'待核对',period:'2026 年 11 月',owner:'薪资专员 · 周航',detail:'草算暂按当前时薪查看，适用期间需核对。',next:'薪资岗位核对计价依据及适用时间。'},
+ {id:'rate',code:'GS-2026-0132-02',name:'计价依据',value:'30 元/小时',amount:'适用期间 2026-01-01 起',status:'待核对',period:'2026 年 11 月',owner:'薪资专员 · 周航',detail:'草算暂按当前时薪查看，适用期间需核对。',next:'薪资岗位核对计价依据及适用时间。'},
  {id:'commission',code:'GS-2026-0132-03',name:'提成资料',value:'待补充',amount:'提成金额 ¥ 0.00 · 资料未齐',status:'资料未齐',period:'2026 年 11 月',owner:'销售主管 · 赵磊',detail:'本次提成金额尚未取得，按缺失保持待补，不以零代替。',next:'相关岗位补充提成依据后再核对。'},
  {id:'other',code:'GS-2026-0132-04',name:'其他待核资料',value:'待核对',amount:'补贴与调整合计 ¥ 500.00',status:'待核对',period:'2026 年 11 月',owner:'人事专员 · 林薇',detail:'补贴与调整资料尚需逐项核对。',next:'人事与财务岗位核对相关资料。'},
 ];
