@@ -5,7 +5,7 @@ import re, json, pathlib, collections
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 IDX = ROOT.parent / '产品视觉交互设计/交互原型/路由与组件索引.json'
-ORDER = ['A-高层总览', 'B-业务主链路', 'C-岗位实操', 'E-通用机制与AI']
+ORDER = ['A-高层总览', 'B-业务主链路', 'C-岗位实操', 'D-域与页面', 'E-通用机制与AI']
 
 idx = {x['route']: x.get('title', '') for x in json.load(open(IDX))}
 rows, per = [], collections.defaultdict(list)
