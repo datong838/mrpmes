@@ -172,7 +172,7 @@ export function OpeningPage({config}) {
               {cols.map((c, ci) => <td key={c.key} className={c.type === 'money' || c.type === 'qty' ? 'is-num' : ''}>
                 {ci === 0
                   ? <button type="button" className="op-key" onClick={() => { setSelectedId(r.id); setConfirm(false); }}>{r[c.key]}</button>
-                  : c.type === 'money' ? `¥ ${Number(r[c.key] || 0).toLocaleString('zh-CN')}` : (r[c.key] ?? '—')}
+                  : c.type === 'money' ? `${r.currency && r.currency !== 'CNY' && c.key !== 'total' ? r.currency : '¥'} ${Number(r[c.key] || 0).toLocaleString('zh-CN')}` : (r[c.key] ?? '—')}
               </td>)}
             </tr>)}</tbody>
           </table>
@@ -185,7 +185,7 @@ export function OpeningPage({config}) {
       <aside className="op-detail" aria-label="行详情与校验">
         <header className="op-detail-head"><div><small>{config.batch.no} · 第 {current?.id} 行{isDetail ? ' · 明细视图' : ''}</small><strong>{isDetail ? config.detail.main(current) : config.main(current)}</strong></div></header>
         <dl className="op-facts">
-          {cols.slice(1).map(c => <div key={c.key}><dt>{c.label}</dt><dd>{c.type === 'money' ? `¥ ${Number(current?.[c.key] || 0).toLocaleString('zh-CN')}` : (current?.[c.key] ?? '—')}</dd></div>)}
+          {cols.slice(1).map(c => <div key={c.key}><dt>{c.label}</dt><dd>{c.type === 'money' ? `${current?.currency && current.currency !== 'CNY' && c.key !== 'total' ? current.currency : '¥'} ${Number(current?.[c.key] || 0).toLocaleString('zh-CN')}` : (current?.[c.key] ?? '—')}</dd></div>)}
         </dl>
 
         <div className="op-block">
