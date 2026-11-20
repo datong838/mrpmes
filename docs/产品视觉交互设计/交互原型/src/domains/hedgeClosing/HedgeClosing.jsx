@@ -15,6 +15,8 @@ const SNAPS = [
   {date: '2026-11-18', spotPrice: 21410, spot: 272, lots: 30, settle: 21640, open: 24, buy: 0, sell: 6, closed: 0, ship: 6, finish: 20, main: 'AL2612', by: '风控 吴倩'},
   {date: '2026-11-17', spotPrice: 21360, spot: 258, lots: 24, settle: 21560, open: 22, buy: 0, sell: 2, closed: 0, ship: 0, finish: 12, main: 'AL2612', by: '风控 吴倩'},
   {date: '2026-11-16', spotPrice: 21320, spot: 246, lots: 22, settle: 21520, open: 22, buy: 0, sell: 0, closed: 0, ship: 0, finish: 0, main: 'AL2612', by: '风控 吴倩'},
+  // 10 月末：22 手，正好是 11-16 的期初。跨月不是重新建仓，是这 22 手接着做下去。
+  {date: '2026-10-30', spotPrice: 21320, spot: 246, lots: 22, settle: 21520, open: 22, buy: 0, sell: 0, closed: 0, ship: 0, finish: 0, main: 'AL2612', by: '风控 吴倩'},
 ];
 
 const LOT_TON = 5;
@@ -104,6 +106,7 @@ export default function HedgeClosing() {
             })}
           </ul>
           <p className="rp-muted">这一周敞口从 246 吨涨到 272 吨，靠 11-17 到 11-20 连续卖开 23 手才把比例从 44.7% 拉到 82.7%——敞口和持仓两头都在动，所以每天都要重算，不能沿用上周的比例。</p>
+          <p className="rp-muted">跨月对齐：10 月 30 日 22 手 → 11 月 16 日期初也是 22 手（中间没有成交）。上月最后一张快照就是本月第一天的期初，两处不等说明漏登或重复登。</p>
         </div>
       </section>
 

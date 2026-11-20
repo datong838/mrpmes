@@ -8,6 +8,7 @@ import RequestDraftWorkspace from './RequestDraftWorkspace';
 import QuotationMaterialsWorkspace from './QuotationMaterialsWorkspace';
 import { useWorkspaceState } from '../../shared/WorkspaceSession';
 import {AiReviewPanel} from '../../shared/AiReviewLink.jsx';
+import SendToStats from '../../shared/SendToStats.jsx';
 
 const stages = [
   { name:'说清需求', owner:'申请人与部门主管', input:'物料、用途、申请数量及单位、需要日和原需求版本。', output:'真实申请已提交；不等于数量获准。', next:'数量核准岗', boundary:'已买补登记不自动再采购；本例为生产用料。' },
@@ -42,6 +43,7 @@ export default function ProcurementWorkspace() {
   const submit=e=>{e.preventDefault();if(mode!=='normal'||result)return;if(!reason.trim()||!ack){setError('请填写本次原因，并确认已阅读本例范围。');return;}if(isRequest&&(!/^(?:[1-9][0-9]*|0)(?:\.[0-9]{1,6})?$/.test(qty)||Number(qty)<=0||Number(qty)>60||!due)){setError('本例A行可核准范围为大于0且不超过60 kg，最多6位小数；交期必填。');return;}if(isRequest&&priceState==='confirmed'&&!/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$/.test(price)){setError('参考核准价须为非负十进制，最多6位小数；0价仍须原政策证据，本例不提供0价许可。');return;}if(isRequest&&priceState==='confirmed'&&Number(price)===0){setError('本例未提供0价政策依据，不能核准为0价。可选择待定价。');return;}setResults(v=>({...v,[kind]:isRequest?{label:'A行已核准 · B行待核',quantity:qty,due,price:priceState==='confirmed'?price:null,reason}:{label:decision==='approve'?'v2获准 · 尚未采购采用':'v2拒绝 · 保留v1许可',decision,reason}}));setPanel('result');};
   return <div className="buy-workspace">
     <div className="buy-heading"><div><span className="buy-eyebrow">BUY-01 / 采购任务</span><h1>采购需求与报价</h1></div><p className="ui-hint">先核需求，再辨报价许可。把正式采购、实物收货与财务责任交给准确岗位。</p><DesignTool title="数量核准与商业审核验证"><div className="buy-review-tools"><div className="buy-case"><label htmlFor="buy-case">办理场景</label><select id="buy-case" value={mode} onChange={e=>selectCase(e.target.value)}>{Object.entries(modes).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><small>切换案例不重置、撤销或重试原业务</small></div></div></DesignTool></div>
+    <div style={{margin:'0 0 8px'}}><SendToStats className="link" page="采购需求与报价" source="库存" label="本月采购需求 · 未到货" /></div>
     <fieldset className="buy-view-switch"><legend>采购任务视图</legend>
       <input id="buy-view-review" type="radio" name="buy-task-view" defaultChecked/><label htmlFor="buy-view-review">核准待办</label>
       <input id="buy-view-author" type="radio" name="buy-task-view"/><label htmlFor="buy-view-author">申请编制</label>

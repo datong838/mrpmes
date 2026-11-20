@@ -9,17 +9,21 @@ import '../jobSystem/jobSystem.css';
 // 两者相加才是账面结果——只看已实现会误以为没赚钱，只看浮动会误以为钱到账了。
 // 数据与「套保当日收盘」对齐：11-20 收盘持仓 43 手 = 本页 AL2612 32 手 + AL2701 11 手。
 const LOT_TON = 5; // 一手 5 吨，固定系数，不按合约改
+// 10 月两笔已完全平掉的历史腿：有它们，10 月末的 22 手才是"开 32 − 平 10"算出来的，
+// 而不是凭空出现的一笔底仓。跨月对账时，月初数只能来自上月结转。
 const BASE = [
-  {id: 'B-01', date: '10 月 28 日', contract: 'AL2612', side: '卖', open: '底仓', lots: 22, price: 21780, settle: 21860, fee: 330, state: '已审核', leg: null},
+  {id: 'B-00', date: '10 月 9 日', d: '2026-10-09', contract: 'AL2612', side: '卖', open: '开仓', lots: 10, price: 21240, settle: 21860, fee: 50, state: '已审核', leg: null},
+  {id: 'B-00P', date: '10 月 15 日', d: '2026-10-15', contract: 'AL2612', side: '买', open: '平仓', lots: 10, price: 21180, settle: 21860, fee: 50, state: '已审核', leg: 'B-00'},
+  {id: 'B-01', date: '10 月 28 日', d: '2026-10-28', contract: 'AL2612', side: '卖', open: '底仓', lots: 22, price: 21780, settle: 21860, fee: 330, state: '已审核', leg: null},
 ];
 const TRADES = [
-  {id: 'T-01', date: '11 月 13 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 2, price: 21890, settle: 21930, fee: 30, state: '已审核', leg: null},
-  {id: 'T-02', date: '11 月 14 日', contract: 'AL2612', side: '买', open: '平仓', lots: 2, price: 21910, settle: 21930, fee: 30, state: '已审核', leg: 'B-01'},
-  {id: 'T-03', date: '11 月 17 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 2, price: 21880, settle: 21860, fee: 30, state: '已审核', leg: null},
-  {id: 'T-04', date: '11 月 18 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 6, price: 21950, settle: 21860, fee: 90, state: '已审核', leg: null},
-  {id: 'T-05', date: '11 月 19 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 4, price: 21880, settle: 21860, fee: 60, state: '已审核', leg: null},
-  {id: 'T-06', date: '11 月 20 日', contract: 'AL2612', side: '买', open: '平今', lots: 2, price: 21840, settle: 21860, fee: 30, state: '待审核', leg: 'T-04'},
-  {id: 'T-07', date: '11 月 20 日', contract: 'AL2701', side: '卖', open: '开仓', lots: 11, price: 21980, settle: 21900, fee: 165, state: '待审核', leg: null},
+  {id: 'T-01', d: '2026-11-13', date: '11 月 13 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 2, price: 21890, settle: 21930, fee: 30, state: '已审核', leg: null},
+  {id: 'T-02', d: '2026-11-14', date: '11 月 14 日', contract: 'AL2612', side: '买', open: '平仓', lots: 2, price: 21910, settle: 21930, fee: 30, state: '已审核', leg: 'B-01'},
+  {id: 'T-03', d: '2026-11-17', date: '11 月 17 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 2, price: 21880, settle: 21860, fee: 30, state: '已审核', leg: null},
+  {id: 'T-04', d: '2026-11-18', date: '11 月 18 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 6, price: 21950, settle: 21860, fee: 90, state: '已审核', leg: null},
+  {id: 'T-05', d: '2026-11-19', date: '11 月 19 日', contract: 'AL2612', side: '卖', open: '开仓', lots: 4, price: 21880, settle: 21860, fee: 60, state: '已审核', leg: null},
+  {id: 'T-06', d: '2026-11-20', date: '11 月 20 日', contract: 'AL2612', side: '买', open: '平今', lots: 2, price: 21840, settle: 21860, fee: 30, state: '待审核', leg: 'T-04'},
+  {id: 'T-07', d: '2026-11-20', date: '11 月 20 日', contract: 'AL2701', side: '卖', open: '开仓', lots: 11, price: 21980, settle: 21900, fee: 165, state: '待审核', leg: null},
 ];
 const ALL = [...BASE, ...TRADES];
 
@@ -39,23 +43,31 @@ export default function FuturesBook() {
   // 台账按合约聚合：卖开累加、买平冲减；结算价取「最近一笔」的结算价，
   // 不能取数组最后一条——否则会把 11-14 的旧结算价当今日价，浮盈算反。
   const book = useMemo(() => {
+    // 每条卖开腿被平掉多少手：持仓成本只按「还没平的那部分」加权。
+    // 原来的写法把已平腿也算进开仓均价，浮盈会偏（10 月那 10 手平掉后仍摊在成本里）。
+    const closedBy = new Map();
+    trades.forEach(t => { if (t.side === '买' && t.leg) closedBy.set(t.leg, (closedBy.get(t.leg) || 0) + t.lots); });
     const map = new Map();
     trades.forEach(t => {
-      const row = map.get(t.contract) || {contract: t.contract, sellLots: 0, sellCost: 0, buyLots: 0, realized: 0, fee: 0, legs: [], pending: 0, lastDate: ''};
+      const row = map.get(t.contract) || {contract: t.contract, openedLots: 0, closedLots: 0, cost: 0, realized: 0, fee: 0, legs: [], pending: 0, lastD: ''};
       row.fee += t.fee;
-      if (!row.lastDate || t.date > row.lastDate) { row.lastDate = t.date; row.settle = t.settle; }
-      if (t.side === '卖') { row.sellLots += t.lots; row.sellCost += t.lots * t.price; row.legs.push(t); }
-      else {
+      // 结算价取最近一笔（按 ISO 日期比，不能按中文日期串）
+      if (!row.lastD || t.d > row.lastD) { row.lastD = t.d; row.settle = t.settle; }
+      if (t.side === '卖') {
+        row.openedLots += t.lots;
+        const left = t.lots - (closedBy.get(t.id) || 0);
+        if (left > 0) { row.cost += left * t.price; row.legs.push({...t, left}); }
+      } else {
         const leg = trades.find(x => x.id === t.leg);
         row.realized += ((leg?.price || t.price) - t.price) * t.lots * LOT_TON - t.fee;
-        row.buyLots += t.lots;
+        row.closedLots += t.lots;
       }
       if (t.state === '待审核') row.pending += 1;
       map.set(t.contract, row);
     });
     return [...map.values()].map(r => {
-      const netLots = r.sellLots - r.buyLots;
-      const sellAvg = r.sellLots ? r.sellCost / r.sellLots : 0;
+      const netLots = r.legs.reduce((s, l) => s + l.left, 0);
+      const sellAvg = netLots ? r.cost / netLots : 0;
       const float = (sellAvg - r.settle) * netLots * LOT_TON;
       return {...r, netLots, sellAvg, float, margin: netLots * LOT_TON * r.settle * 0.08};
     });
@@ -76,6 +88,18 @@ export default function FuturesBook() {
   const totalReal = book.reduce((s, b) => s + b.realized, 0);
   const totalMargin = book.reduce((s, b) => s + b.margin, 0);
   const pending = trades.filter(t => t.state === '待审核').length;
+  // 跨月结转：月初数只能是上月结转，不能凭空造。10 月开 32 − 平 10 = 22；11 月开 25 − 平 4 = +21。
+  const monthStat = m => {
+    const list = trades.filter(t => t.d.startsWith(m));
+    return {
+      open: list.filter(t => t.side === '卖').reduce((s, t) => s + t.lots, 0),
+      close: list.filter(t => t.side === '买').reduce((s, t) => s + t.lots, 0),
+      n: list.length,
+    };
+  };
+  const m10 = monthStat('2026-10');
+  const m11 = monthStat('2026-11');
+  const endOfOct = m10.open - m10.close;
 
   return <div className="rp">
     <header className="rp-head">
@@ -119,7 +143,7 @@ export default function FuturesBook() {
               <td>{b.pending ? <span className="rp-tag is-wait">{b.pending} 笔待审</span> : <span className="rp-tag is-ok">已审核</span>}</td>
             </tr>)}</tbody>
           </table> : <table className="rp-table">
-            <colgroup><col style={{width: '11%'}} /><col style={{width: '11%'}} /><col style={{width: '8%'}} /><col style={{width: '9%'}} /><col style={{width: '7%'}} /><col style={{width: '11%'}} /><col style={{width: '11%'}} /><col style={{width: '9%'}} /><col style={{width: '12%'}} /><col style={{width: '11%'}} /></colgroup>
+            <colgroup><col style={{width: '11%'}} /><col style={{width: '10%'}} /><col style={{width: '7%'}} /><col style={{width: '12%'}} /><col style={{width: '6%'}} /><col style={{width: '11%'}} /><col style={{width: '11%'}} /><col style={{width: '8%'}} /><col style={{width: '13%'}} /><col style={{width: '11%'}} /></colgroup>
             <thead><tr><th>日期</th><th>合约</th><th>买卖</th><th>开平</th><th>手数</th><th>成交价</th><th>结算价</th><th>手续费</th><th>已实现</th><th>状态</th></tr></thead>
             <tbody>{shown.map(t => {
               const leg = trades.find(x => x.id === t.leg);
@@ -140,20 +164,30 @@ export default function FuturesBook() {
           </table>}
         </div>
         {trades.length > 10 && <Pager page={Math.min(page, pages)} pages={pages} total={trades.length} size={10} onChange={setPage} />}
-        <p className="rp-muted">平仓腿必须指向原开仓腿（流水里「←T-04」「←B-01」），没有原腿的平仓不允许登记；手续费计入该腿已实现，不单列成本。10 月 28 日的 22 手是切换时承接的底仓，同样占原腿预算。</p>
+        <p className="rp-muted">平仓腿必须指向原开仓腿（流水里「←T-04」「←B-01」），没有原腿的平仓不允许登记；手续费计入该腿已实现，不单列成本。10 月不是只有一笔底仓：9 日开 10 手、15 日平掉、28 日承接 22 手，月末正好 22 手；11 月从这 22 手接着做，跨月才不会对不上。</p>
       </section>
 
       <aside className="rp-detail" aria-label="合约持仓">
         <header className="rp-detail-head"><small>{current.contract} · 每手 {LOT_TON} 吨</small><strong>{current.netLots} 手净持仓</strong></header>
         <dl className="rp-facts">
-          <div><dt>卖出开仓</dt><dd>{current.sellLots} 手 · 均价 {yuan(current.sellAvg)}</dd></div>
-          <div><dt>买入平仓</dt><dd>{current.buyLots} 手</dd></div>
+          <div><dt>累计开仓</dt><dd>{current.openedLots} 手</dd></div>
+          <div><dt>已平仓</dt><dd>{current.closedLots} 手</dd></div>
+          <div><dt>净持仓</dt><dd>{current.netLots} 手 · 均价 {yuan(current.sellAvg)}</dd></div>
           <div><dt>结算价</dt><dd>{yuan(current.settle)}</dd></div>
           <div><dt>浮动盈亏</dt><dd>{signed(current.float)}</dd></div>
           <div><dt>已实现</dt><dd>{signed(current.realized)}</dd></div>
           <div><dt>手续费累计</dt><dd>{yuan(current.fee)}</dd></div>
           <div><dt>保证金（估）</dt><dd>{yuan(current.margin)}</dd></div>
         </dl>
+
+        <div className="rp-block">
+          <p className="rp-block-head"><strong>跨月结转</strong><small>月初只能来自上月</small></p>
+          <p className="rp-formula">
+            10 月：开 {m10.open} 手 − 平 {m10.close} 手 = 月末 <b>{endOfOct} 手</b>（10 月 9 日开 10、10 月 15 日平 10、10 月 28 日承接 22）<br />
+            11 月：承接 {endOfOct} + 开 {m11.open} − 平 {m11.close} = <b>{endOfOct + m11.open - m11.close} 手</b>（11-20 收盘：AL2612 32 + AL2701 11）
+          </p>
+          <p className="rp-muted">两月首尾必须相接：上月末就是本月承接量。若本月初凭空多出手数，说明漏登了上月成交，不是"重新建仓"。</p>
+        </div>
 
         <div className="rp-block">
           <p className="rp-block-head"><strong>两段盈亏怎么来的</strong><small>口径写死</small></p>
@@ -166,7 +200,7 @@ export default function FuturesBook() {
         <div className="rp-block">
           <p className="rp-block-head"><strong>持仓由哪些腿构成</strong><small>可追原成交</small></p>
           <ul className="rp-facts" style={{border: 0, padding: 0}}>
-            {current.legs.map(t => <div key={t.id}><dt>{t.id} · {t.date}</dt><dd>{t.lots} 手 @ {yuan(t.price)} · 余 {remainOf(t.id)} 手</dd></div>)}
+            {current.legs.map(t => <div key={t.id}><dt>{t.id} · {t.date}</dt><dd>{t.lots} 手 @ {yuan(t.price)} · 余 <b>{t.left}</b> 手</dd></div>)}
           </ul>
         </div>
 

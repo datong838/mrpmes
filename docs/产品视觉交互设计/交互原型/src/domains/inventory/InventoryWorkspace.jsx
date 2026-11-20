@@ -12,6 +12,7 @@ import {labels,codes,initial,reducer,candidates,totals,kg,validate} from './inve
 import './inventory.css';
 import './inventoryTaskPresentation.css';
 import './inventoryDefinitionPresentation.css';
+import {WAREHOUSES, LOCATIONS, whName, zoneName} from '../../shared/locationData.js';
 function InventoryAiExample({action,name,mode,master}){
  const focus=mode==='unknown'?'独立案例的原结果待核；保留原尝试并查询，不重复办理。':mode!=='normal'?'独立案例的来源未齐，保留输入并核对缺项。':master?'核对定义草稿、适用范围和批准；维护定义不等于实际移位。':({move:'核对原库位、目标库位、物料和数量；移位保留原质量状态。',reserve:'核对原库存、可用量与预约范围；预约不等于领料。',release:'核对原预约和剩余分量；释放预约不等于实际退库。',reconcile:'核对完整库存与预约来源，未知不补零。',issue:'核对原预约、实际成员和受领人；实际受领不等于生产耗用。',return:'沿原受领记录核对退料分量，退库隔离与质量处置分别办理。',transfer:'核对原受领人、接收人和本次转交物料。',reverse:'核对原交接及尚未发生后续办理的分量，不重复恢复。'})[action];
  const [step,setStep]=React.useState('source');const [choice,setChoice]=React.useState(null);
@@ -27,7 +28,21 @@ const resultLabels={code:'编码',name:'名称',warehouseKind:'仓库类别',cus
 function Values({value,objectKind}){const subject=objectKind==='warehouse'?'仓库':objectKind==='location'?'库位':'仓库或库位';return <div className="inventory-object-list">{Object.entries(value).map(([key,v])=><div className="inventory-object" key={key}><small>{key==='objectId'?`${subject}编号`:key==='objectVersion'?`${subject}当前版本`:resultLabels[key]||key}</small><strong>{v===null?'未指定（明确为空）':Array.isArray(v)?v.length?v.map(x=>typeof x==='object'?`${x.source} → ${x.target} / ${x.members?.join('、')}`:x).join(' / '):'无（本次实际结果）':typeof v==='boolean'?v?'是':'否':key==='warehouseKind'?(warehouseCategoryNames[v]||String(v)):key==='state'&&v==='published'?'已发布':String(v)}</strong></div>)}</div>;}
 function Sheet({title,close,children}){const ref=useRef(null);const id=useId();useEffect(()=>{const from=document.activeElement,old=document.body.style.overflow;document.body.style.overflow='hidden';ref.current?.querySelector('button')?.focus();const key=e=>{if(e.key==='Escape')close();if(e.key==='Tab'){const n=[...ref.current.querySelectorAll('button,a,input,select,textarea')].filter(x=>!x.disabled);if(e.shiftKey&&document.activeElement===n[0]){e.preventDefault();n.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===n.at(-1)){e.preventDefault();n[0]?.focus();}}};document.addEventListener('keydown',key);return()=>{document.body.style.overflow=old;document.removeEventListener('keydown',key);if(from?.isConnected)from.focus();};},[title,close]);return <div className="inventory-layer"><button className="inventory-scrim" aria-label="关闭库存详情" onClick={close}/><aside className="inventory-sheet" ref={ref} role="dialog" aria-modal="true" aria-labelledby={id}><header><div><small>库存作业详情</small><h2 id={id}>{title}</h2></div><button className="inventory-icon" aria-label="关闭详情" onClick={close}><X size={22}/></button></header><div className="inventory-sheet-content">{children}</div></aside></div>;}
 function InventoryMemberList({members}){const [location,setLocation]=useWorkspaceState('inventory-member-location','all'),[selected,setSelected]=useWorkspaceState('inventory-member-selected',null);const labels={A:'A位',B:'B位',QA:'隔离位',EMPLOYEE:'员工在手'};const rows=members.filter(m=>location==='all'||m.location===location),item=members.find(m=>m.id===selected);return <section className="surface inventory-member-list"><h2>物料明细</h2><p>6063 · 批次 LOT-2026-01</p><details><summary>查看批次各位置数量与状态</summary><p>按当前物料明细分别统计，不将员工在手计入仓库库位。</p>{Object.entries(labels).map(([id,name])=>{const group=members.filter(m=>m.location===id);return <div key={id}><strong>{name} · {group.length} 件 / {group.reduce((sum,m)=>sum+Number(m.kg),0)} kg</strong><span> · 隔离 {group.filter(m=>m.quality==='isolated').length} 件 · 有预约 {group.filter(m=>m.hold).length} 件</span></div>;})}<small>查看不改变库存或质量状态。</small></details><label>按位置查看 <select value={location} onChange={e=>{setLocation(e.target.value);setSelected(null);}}><option value="all">全部位置</option>{Object.entries(labels).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><p className="inventory-member-count" role="status">{location==='all'?'全部位置':labels[location]} · 显示 {rows.length} 件物料</p><div className="inventory-member-buttons">{rows.map(m=><button type="button" key={m.id} aria-pressed={selected===m.id} onClick={()=>setSelected(m.id)}><strong>{m.id}</strong><span>{m.kg} kg · {labels[m.location]||'位置待核'}</span></button>)}</div>{!rows.length&&<div className="inventory-member-empty"><p>该位置暂无物料明细。</p><button type="button" onClick={()=>{setLocation('all');setSelected(null);}}>查看全部位置</button></div>}{item&&<div className="inventory-member-detail" role="status"><strong>物料 {item.id} · {item.kg} kg</strong><span>位置：{labels[item.location]||'待核'} · {item.quality==='isolated'?'隔离待检':'质量可用'}</span><span>{item.hold?'有预约':'无当前预约'}{item.holder?' · 员工在手':''}</span></div>}</section>;}
-function WarehousePicker(){const [open,setOpen]=React.useState(false),[query,setQuery]=React.useState(''),[warehouse,setWarehouse]=React.useState('');const items=[{id:'WH-2026-01',name:'一厂原料仓'},{id:'WH-2026-02',name:'一厂成品仓'},{id:'WH-2026-03',name:'一厂隔离仓'}],visible=items.filter(item=>(item.id+item.name).toLowerCase().includes(query.trim().toLowerCase()));return <section className="surface inventory-member-list"><h2>选择查询仓库</h2><label>仓库名称 <input value={warehouse} onChange={e=>setWarehouse(e.target.value)} placeholder="填写或选择仓库" /></label> <button type="button" className="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'收起仓库':'选择仓库'}</button>{open&&<section aria-label="选择仓库"><label>搜索仓库 <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="输入名称或编号" /></label><div className="inventory-member-buttons">{visible.map(item=><button type="button" key={item.id} onClick={()=>{setWarehouse(item.name);setOpen(false);}}><strong>{item.name}</strong><span>{item.id}</span></button>)}</div>{!visible.length&&<p>没有找到仓库，可修改搜索词或手动填写。</p>}</section>}<p>本地仓库选择；下方批次明细为独立资料，不随此选择变化。</p></section>;}
+function WarehousePicker(){
+ const [open,setOpen]=React.useState(false),[query,setQuery]=React.useState(''),[warehouse,setWarehouse]=React.useState(''),[loc,setLoc]=React.useState('');
+ // 仓库/库位来自 #location-master 的只读投影：停用与已合并的库位不出现，避免"选到已停用库位"。
+ const whList=WAREHOUSES.map(w=>({id:w.id,name:w.name}));
+ const visible=whList.filter(item=>(item.id+item.name).toLowerCase().includes(query.trim().toLowerCase()));
+ const locOptions=LOCATIONS.filter(l=>l.state==='在用'&&(!warehouse||whName(l.wh)===warehouse));
+ return <section className="surface inventory-member-list"><h2>选择查询仓库与库位</h2>
+  <label>仓库名称 <input value={warehouse} onChange={e=>{setWarehouse(e.target.value);setLoc('');}} placeholder="填写或选择仓库" /></label>
+  <button type="button" className="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?'收起仓库':'选择仓库'}</button>
+  {open&&<section aria-label="选择仓库"><label>搜索仓库 <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="输入名称或编号" /></label>
+   <div className="inventory-member-buttons">{visible.map(item=><button type="button" key={item.id} onClick={()=>{setWarehouse(item.name);setOpen(false);}}><strong>{item.name}</strong><span>{item.id}</span></button>)}</div>
+   {!visible.length&&<p>没有找到仓库，可修改搜索词或手动填写。</p>}</section>}
+  <label>库位（可选到具体位）<select value={loc} onChange={e=>setLoc(e.target.value)} disabled={!warehouse}><option value="">{warehouse?'全部库位':'先选仓库'}</option>{locOptions.map(o=><option key={o.code} value={o.code}>{o.code} · {zoneName(o.zone)}（{o.type}）</option>)}</select></label>
+  <p>仓库与库位来自 <a href="#location-master">库位主数据</a>：只列在用库位，停用与已合并的不出现。下方批次明细为独立资料，不随此选择变化。</p></section>;
+}
 function IndependentInventoryWorkspace(){const [s,dispatch]=useWorkspaceReducer('inventory.session.v1',reducer,initial);useLayoutEffect(()=>{dispatch({type:'RESET_TRANSIENT'});},[dispatch]);const close=useCallback(()=>dispatch({type:'FIELD',key:'panel',value:null}),[dispatch]);const field=(key,value)=>dispatch({type:'FIELD',key,value});const open=p=>field('panel',p);const master=s.action.includes('.'),[masterKind,phase]=master?s.action.split('.'):[];const m=master?s.masters[masterKind]:null;const name=master?masterActionName(masterKind,phase):inventoryActionName(s.action);const code=master?`master.${s.action}`:codes[s.action];const identity=actionList.find(a=>a.code===code);const normal=s.mode==='normal';const t=totals(s);const selectable=master?[]:candidates(s),chosen=s.members.filter(m=>s.selected.includes(m.id));const masterDirty=master&&m.saved&&JSON.stringify(m.saved.fields)!==JSON.stringify(m.fields);const result=master?null:s.results[s.action];
  const toggle=id=>field('selected',s.selected.includes(id)?s.selected.filter(x=>x!==id):[...s.selected,id]);
  const submit=e=>{e.preventDefault();if(!normal){open(s.mode==='unknown'?'unknown':'missing');return;}if(!s.ack){field('error','请先查阅本次完整范围；勾选不是实际岗位授权或受领证据。');return;}if(master){if(!m.fields.code.trim()||!m.fields.name.trim()){field('error','仓库或库位编码、名称须完整填写。');return;}if(phase==='createDraft'&&m.saved){field('error','此草稿已有身份；请完整修订，不重复创建。');return;}if(phase!=='createDraft'&&!m.saved){field('error','先创建有身份的完整草稿。');return;}if(m.published){field('error','本例已发布，保原转换查结果；后续正式变更另开任务。');return;}if(phase==='publishDraft'){if(masterDirty){field('error','当前定义与已保存版本不同；先保存完整修订，再以新完整依赖/校验/批准复核。');return;}dispatch({type:'MASTER_PUBLISH',kind:masterKind});}else dispatch({type:'MASTER_SAVE',kind:masterKind});return;}const e2=validate(s);if(e2.length){field('error',e2.join(' '));return;}dispatch({type:'COMMIT'});};
@@ -63,9 +78,74 @@ function IndependentInventoryWorkspace(){const [s,dispatch]=useWorkspaceReducer(
  </div>;
 }
 
+// 库存批次检索（老系统「库存查询」的主用法）：按批次/物料/库位任一段匹配。
+// 只查询、不产生库存变化；选中行用于右侧数量核对，与下方办理任务仍相互独立。
+// 数据为自造脱敏样例（12 行覆盖 4 个库位 / 5 个批次 / 3 种物料 / 4 种状态）。
+const REVIEW_ROWS = [
+  {loc: 'R-AB-01', name: '6063 铝棒 φ120', batch: 'LB-2026-016', qty: 800, unit: '千克', state: '可用'},
+  {loc: 'R-AB-01', name: '6063 铝棒 φ120', batch: 'LB-2026-017', qty: 640, unit: '千克', state: '已预约'},
+  {loc: 'R-AB-02', name: '6061 铝棒 φ100', batch: 'LB-2026-018', qty: 1200, unit: '千克', state: '可用'},
+  {loc: 'R-AB-02', name: '6061 铝棒 φ100', batch: 'LB-2026-019', qty: 380, unit: '千克', state: '隔离待检'},
+  {loc: 'R-AB-03', name: '6005 铝棒 φ90', batch: 'LB-2026-021', qty: 960, unit: '千克', state: '可用'},
+  {loc: 'R-XC-01', name: '6063 型材 6m', batch: 'XC-2026-031', qty: 100, unit: '支', state: '可用'},
+  {loc: 'R-XC-01', name: '6063 型材 6m', batch: 'XC-2026-032', qty: 46, unit: '支', state: '已预约'},
+  {loc: 'R-XC-02', name: '6061 型材 6.5m', batch: 'XC-2026-034', qty: 58, unit: '支', state: '待检'},
+  {loc: 'R-XC-03', name: '6005 型材 6m', batch: 'XC-2026-036', qty: 72, unit: '支', state: '可用'},
+  {loc: 'F-DS-01', name: '6063 阳极银灰 6m', batch: 'CP-2026-044', qty: 18, unit: '托', state: '可用'},
+  {loc: 'F-QC-01', name: '6063 阳极银灰 6m', batch: 'CP-2026-045', qty: 6, unit: '托', state: '待检'},
+  {loc: 'H-IS-01', name: '6061 喷砂深灰 6m', batch: 'CP-2026-041', qty: 4, unit: '托', state: '隔离待检'},
+];
+
 function InventoryReview(){
- const [selected,setSelected]=useState('A-01');const [amounts,setAmounts]=useState({});const amount=amounts[selected]??'';const rows=[{id:'A-01',name:'6063 铝棒',batch:'LB-2026-016',qty:'800 千克',state:'待核可用量'}, {id:'B-02',name:'6063 型材',batch:'XC-2026-031',qty:'100 支',state:'待核可用量'}];const row=rows.find(item=>item.id===selected);const numericAmount=Number(amount),validAmount=amount!==''&&Number.isFinite(numericAmount)&&numericAmount>=0;const difference=validAmount?Number((numericAmount-Number.parseFloat(row.qty)).toFixed(6)):null;
- return <section className="inventory-review" aria-label="库存批次明细"><div className="inventory-review-head"><div><small>仓储 / 库存</small><h1>库存批次与库位</h1><p>一厂仓库 · 库存明细</p></div><span>待核对</span></div><p className="inventory-review-note">以下批次与下方办理任务独立；填写不产生库存变化。</p><div className="inventory-review-grid"><div className="inventory-review-scroll"><table><thead><tr><th>库位</th><th>物料</th><th>批次</th><th>账面数量</th><th>状态</th></tr></thead><tbody>{rows.map(item=><tr key={item.id} className={selected===item.id?'is-selected':''}><td><button type="button" aria-pressed={selected===item.id} onClick={()=>setSelected(item.id)}>{item.id}</button></td><td>{item.name}</td><td>{item.batch}</td><td>{item.qty}</td><td>{item.state}</td></tr>)}</tbody></table><p className="inventory-review-count">当前 {rows.length} 个批次；批次多时此区可滚动查看（最高 440px）。</p></div><aside><small>所选批次</small><h2>{row.name}</h2><dl><div><dt>库位</dt><dd>{row.id}</dd></div><div><dt>批次</dt><dd>{row.batch}</dd></div><div><dt>账面数量</dt><dd>{row.qty}</dd></div></dl><label>拟核对数量<input type="number" min="0" step="any" placeholder="待填写" value={amount} onChange={e=>setAmounts(previous=>({...previous,[selected]:e.target.value}))}/></label><p role="status">{amount===''?'填写数量后可查看核对内容；各批次数量分别保留。':!validAmount?'请输入有效的非负数量。':`拟核对 ${amount} ${row.id==='A-01'?'千克':'支'}；与账面相差 ${difference>0?'+':''}${difference} ${row.id==='A-01'?'千克':'支'}。此为填写对照，尚未办理。`}</p></aside></div></section>;
+ const [query,setQuery]=useState('');
+ const [only,setOnly]=useState('全部');
+ const [selected,setSelected]=useState(REVIEW_ROWS[0].batch+'|'+REVIEW_ROWS[0].loc);
+ const [amounts,setAmounts]=useState({});
+ const q=query.trim().toLowerCase();
+ const rows=REVIEW_ROWS.filter(r=>{
+   const hit=!q||`${r.batch} ${r.name} ${r.loc}`.toLowerCase().includes(q);
+   // 只看异常 = 非「可用」且非「已预约」：隔离、待检、待放这些才需要人去处理。
+   const pick=only==='全部'||(r.state!=='可用'&&r.state!=='已预约');
+   return hit&&pick;
+ });
+ const key=r=>r.batch+'|'+r.loc;
+ const row=REVIEW_ROWS.find(r=>key(r)===selected)||rows[0];
+ const amount=row?amounts[key(row)]??'':'';
+ const numericAmount=Number(amount),validAmount=amount!==''&&Number.isFinite(numericAmount)&&numericAmount>=0;
+ const difference=validAmount&&row?Number((numericAmount-row.qty).toFixed(6)):null;
+ return <section className="inventory-review" aria-label="库存批次明细">
+  <div className="inventory-review-head"><div><small>仓储 / 库存</small><h1>库存批次与库位</h1><p>一厂仓库 · 按批次 / 物料 / 库位检索（{REVIEW_ROWS.length} 个批次）</p></div><span>只读查询</span></div>
+  <p className="inventory-review-note">以下批次与下方办理任务独立；检索与填写都不产生库存变化。</p>
+  <div className="inventory-review-search" role="search">
+    <label>检索<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="输入批次 / 物料 / 库位，如 LB-2026-017、6061、R-AB" /></label>
+    <div className="inventory-review-filters" role="group" aria-label="按状态筛选">
+      {['全部','只看异常'].map(f=><button type="button" key={f} aria-pressed={only===f} className={only===f?'is-on':''} onClick={()=>setOnly(f)}>{f}</button>)}
+    </div>
+    <span className="inventory-review-hit" role="status">{q||only!=='全部'?`命中 ${rows.length} 个批次`:`共 ${rows.length} 个批次`}</span>
+  </div>
+  <div className="inventory-review-grid">
+   <div className="inventory-review-scroll">
+    {rows.length?<table><thead><tr><th>库位</th><th>物料</th><th>批次</th><th>账面数量</th><th>状态</th></tr></thead>
+     <tbody>{rows.map(item=><tr key={key(item)} className={key(item)===selected?'is-selected':''}>
+       <td><button type="button" aria-pressed={key(item)===selected} onClick={()=>setSelected(key(item))}>{item.loc}</button></td>
+       <td>{item.name}</td><td>{item.batch}</td><td>{item.qty.toLocaleString('zh-CN')} {item.unit}</td><td>{item.state}</td>
+     </tr>)}</tbody></table>
+     :<div className="inventory-review-empty" role="status">
+       <strong>没有匹配的批次</strong>
+       <p>「{query||only}」在本仓没有结果；批次号常带年份与序号（如 LB-2026-016），可只输后三位。</p>
+       <button type="button" onClick={()=>{setQuery('');setOnly('全部');}}>清除条件，看全部 {REVIEW_ROWS.length} 个批次</button>
+     </div>}
+    <p className="inventory-review-count">当前显示 {rows.length} 个批次；批次多时此区可滚动查看（最高 440px）。</p>
+   </div>
+   <aside>
+    {row?<><small>所选批次</small><h2>{row.name}</h2>
+     <dl><div><dt>库位</dt><dd>{row.loc}</dd></div><div><dt>批次</dt><dd>{row.batch}</dd></div><div><dt>账面数量</dt><dd>{row.qty.toLocaleString('zh-CN')} {row.unit}</dd></div><div><dt>状态</dt><dd>{row.state}</dd></div></dl>
+     <label>拟核对数量<input type="number" min="0" step="any" placeholder="待填写" value={amount} onChange={e=>setAmounts(previous=>({...previous,[key(row)]:e.target.value}))}/></label>
+     <p role="status">{amount===''?'填写数量后可查看核对内容；各批次数量分别保留。':!validAmount?'请输入有效的非负数量。':`拟核对 ${amount} ${row.unit}；与账面相差 ${difference>0?'+':''}${difference} ${row.unit}。此为填写对照，尚未办理。`}</p>
+     <p className="inventory-review-tip">查不到就说明这批不在本仓或编码记错了——不要用「最近一条」代替；跨仓查询在库位主数据里先确认仓。</p></>:'—'}
+   </aside>
+  </div>
+ </section>;
 }
 export default function InventoryWorkspace(){
  const production=useWorkspaceSnapshot('pln01-production-sources-v1'),intake=readProductionPlanIntake(production),order=intake.productionOrderId||'unavailable';
