@@ -20,7 +20,9 @@ export default function ProductSpecificationWorkspace(){const[s,dispatch]=useWor
  const changeMode=value=>{edit('targetMode',value);if(value==='amend'){const base=baseline[family].fields;for(const key of ['code','name','itemKind','trackingMode','dimension'])if(base[key]!==undefined)edit(key,base[key]);if(family==='unit')edit('scaleDigits',String(base.scaleDigits));if(family==='item')edit('primary','piece');if(family==='identity'){edit('item',baseline.item.id);edit('customer','DEMO-CUSTOMER-A');edit('customerItemCode',base.customerItemCode);}}};
  const panelTitle={route:'办理前全部路线',step:families[groups[s.step]?.family],source:'稳定身份与原图纸/定义/单位',result:`${active[1]} · 原结果摘要`,history:'原T及独立发布历史',compare:'现行技术R7与当前草稿差异',handoff:'交ENG02整包所需的准确工程依据',scope:'17准确身份与本页边界'}[s.panel];
  const heading=<header className="specification-page-heading"><div><p className="eyebrow">PRODUCT ENGINEERING · ENG01</p><h1>产品规格与参数编制</h1></div><DesignTool title="辅助工作区设计来源提示"><span>业务工作区 · 产品规格业务资料</span></DesignTool></header>;
- if(complete)return <div className="specification-workspace">{heading}<div className="spec-complete-bar"><button className="button" onClick={()=>setComplete(false)}>进入原规格与五类辅助定义工作区</button></div><SpecDraftSession/></div>;
+ if(complete)return <div className="specification-workspace">{heading}
+  <p className="ui-hint">本页是入口：里面三件事——技术规格草稿（改尺寸/公差/米重）、五类基础主档（物料/客户规格/单位/参数定义/换算）、图纸与技术版对照。规格草稿保存后交 ENG02 整包发布，本页不发正式技术版。</p>
+ <div className="spec-complete-bar"><button className="button primary" onClick={()=>setComplete(false)}>进入规格编制工作区</button><small>技术规格草稿 · 五类辅助定义 · 图纸对照（原「原规格与五类辅助定义工作区」）</small></div><SpecDraftSession/></div>;
  return <div className="specification-workspace">{heading}
   <p className="ui-hint">稳定身份与技术版本分开，图纸、类型、单位和定义版一起保留。</p>
  <DrawingSpecComparison/><details className="specification-ai ai-block"><summary>AI 辅助核对 · 产品规格</summary><ol><li><strong>确认资料范围：</strong>核对本次合金、状态、长度、公差和单位版本。</li><li><strong>查看候选与依据：</strong>对照原文和建议；来源不足时不把对照写成当前尺寸。</li><li><strong>人工决定：</strong>由编制岗选择是否修改草稿；校验、发布和工程整包分别办理。</li></ol>
