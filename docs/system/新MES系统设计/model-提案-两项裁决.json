@@ -1,0 +1,125 @@
+{
+  "说明": "526-C2 的模型提案（字段级，不是 SQL）。按 526-5 的建议值准备：铝价/职务不建新表、opening_batch_line 不建、指示图走文档路线。若拍板选另一支，把 pending 里对应项移进 create。不直接改 model.json，由模型组执行。",
+  "basedOn": "MEM-0361",
+  "sourceDigest": {
+    "表清单": "docs/dbmodule/新MES数据库模型方案/模型整合工作稿/全表分区路由475/850表分区路由与时间键简明总表.csv",
+    "列码册": "docs/system/新MES系统设计/全波次设计附件/U25整轮审查/layout475/139候选850表13128列完整物理码册.json",
+    "复核脚本": "docs/产品视觉交互设计/交互原型/scripts/verify_850_objects.py"
+  },
+  "reuse": [
+    {"table": "market_price_series", "用途": "铝价序列（platform 存长江/上海）", "替代原设计": "aluminium_price"},
+    {"table": "market_price_observation", "用途": "每日区间价与均价；修正走 supersedes_id", "替代原设计": "aluminium_price"},
+    {"table": "position", "用途": "职务体系（已在 850，版本化）", "替代原设计": "job_title"},
+    {"table": "document + document_revision + document_business_link", "用途": "员工档案附件（purpose='person_attachment'）", "替代原设计": "person_attachment"},
+    {"table": "commission_run + commission_policy_revision", "用途": "业务费用结算（补 base_basis 后）", "替代原设计": "commission_settlement"},
+    {"table": "audit_event_data", "用途": "操作日志（补 source/summary 后）", "替代原设计": "operation_audit"},
+    {"table": "exposure_snapshot", "用途": "套保现货敞口（hedge_closing_snapshot 只做 1:1 补充）", "替代原设计": "hedge_closing_snapshot 里的 spot_qty"}
+  ],
+  "alter": [
+    {
+      "table": "location", "新增列": ["location_kind", "capacity", "capacity_uom", "attributes", "merged_into"],
+      "理由": "850 的 location 只有 warehouse/code/name/status；库位要能表达货架类型、容量、合并去向",
+      "约束": "merged_into 指向 location(id)；仅 state='active' 时可空"
+    },
+    {
+      "table": "position", "新增列": ["piece_rate_factor"],
+      "理由": "计件系数（挤压主机手 1.00 为基准，0 表示不参与计件）",
+      "约束": "改系数走新 revision_no，不覆盖历史"
+    },
+    {
+      "table": "commission_run", "新增列": ["base_basis"],
+      "理由": "业务费基数口径（新客户按发货额 / 老客户按回款额）",
+      "约束": "枚举：shipment_amount | collection_amount"
+    },
+    {
+      "table": "audit_event_data", "新增列": ["source", "summary"],
+      "理由": "区分人工/AI/接口，并给人可读的摘要",
+      "约束": "source 枚举：human | ai | integration"
+    },
+    {
+      "table": "document_business_link", "新增列": ["basis_revision_id"],
+      "理由": "仅用于质检指示图：记住判这张图时检验依据是哪一版",
+      "约束": "可空；非空时须同 subject 的 document_revision"
+    },
+    {
+      "table": "financial_document", "新增列": ["origin", "opening_batch_id"],
+      "理由": "裁决 1 选 B 的落地：期初与本期同表，靠 origin 区分",
+      "约束": "origin 枚举 opening|normal；origin='opening' 时 opening_batch_id 必填"
+    }
+  ],
+  "create": [
+    {
+      "table": "order_transfer", "用途": "订单改用库存/替代规格交付的头",
+      "主键": "id", "必填": ["order_id", "customer_id", "reason", "created_by"],
+      "唯一": ["(order_id, seq)"], "引用": ["sales_order", "partner"]
+    },
+    {
+      "table": "order_transfer_line", "用途": "调拨行（替代的是哪个规格、多少量）",
+      "主键": "id", "必填": ["transfer_id", "material_id", "qty", "uom"],
+      "唯一": ["(transfer_id, line_no)"], "引用": ["order_transfer", "material"]
+    },
+    {
+      "table": "spot_balance_snapshot", "用途": "按日不可变的现货平衡快照",
+      "主键": "id", "必填": ["snapshot_date", "material_id", "stock_qty", "demand_qty", "safe_qty"],
+      "唯一": ["(snapshot_date, material_id, version)"], "引用": ["material"]
+    },
+    {
+      "table": "opening_batch", "用途": "期初批次头（库存/产量/应收/应付共用）",
+      "主键": "id", "必填": ["period", "batch_type", "created_by", "amount_total"],
+      "唯一": ["(period, batch_type, seq)"],
+      "约束": ["approved_by <> created_by，除非参数 opening_policy.allow_same_reviewer 放行且金额 <= 阈值"]
+    },
+    {
+      "table": "material_variance_snapshot", "用途": "材料价差/量差按月快照",
+      "主键": "id", "必填": ["period", "material_id", "price_var", "qty_var", "std_cost_version"],
+      "唯一": ["(period, material_id, version)"], "引用": ["material"]
+    },
+    {
+      "table": "customer_reconciliation", "用途": "客户对账批次",
+      "主键": "id", "必填": ["customer_id", "period", "batch_no", "file_hash", "mapping_version"],
+      "唯一": ["(customer_id, period, batch_no)", "partial: (customer_id, period) where status='confirmed'"],
+      "引用": ["partner"]
+    },
+    {
+      "table": "reconciliation_line", "用途": "对账行与差异",
+      "主键": "id", "必填": ["recon_id", "line_no", "their_no", "their_amount"],
+      "唯一": ["(recon_id, line_no)"], "引用": ["customer_reconciliation"]
+    },
+    {
+      "table": "labor_quota", "用途": "员工/职务定额（版本化）",
+      "主键": "id", "必填": ["quota_type", "value", "effective_from"],
+      "唯一": ["(person_id, quota_type, effective_from)", "(job_title_id, quota_type, effective_from)"],
+      "约束": ["person_id 与 job_title_id 至少一个非空（person 优先）"]
+    },
+    {
+      "table": "document_freeze", "用途": "单据冻结（类型 × 期间）",
+      "主键": "id", "必填": ["period", "doc_type", "frozen_by", "frozen_at"],
+      "唯一": ["partial: (period, doc_type) where invalidated_at is null"],
+      "约束": ["period.status='open' 才能冻结/解冻；结账时批量置 invalidated_at"]
+    },
+    {
+      "table": "hedge_closing_snapshot", "用途": "套保收盘：exposure_snapshot 的 1:1 补充（只存期货侧）",
+      "主键": "id", "必填": ["exposure_snapshot_id", "futures_lots", "settle_price", "cover_ratio"],
+      "唯一": ["(exposure_snapshot_id)"],
+      "约束": ["不存 spot_qty：敞口以 exposure_snapshot.quantity_tonnes 为准"]
+    }
+  ],
+  "pending": [
+    {
+      "table": "opening_batch_line", "建议": "不建",
+      "if": "裁决 1 选 A（期初独立表）时改为建行表",
+      "说明": "选 B 时明细即 financial_document，再建行表等于同一笔存两处"
+    },
+    {
+      "table": "inspection_indicator", "建议": "不建（走 document + link）",
+      "if": "确认图纸需要独立版本链与独立权限时改为建表",
+      "说明": "走文档路线需 document_business_link 补 basis_revision_id"
+    }
+  ],
+  "outOfScope": [
+    "字段类型与索引（模型组定）",
+    "分区与时间语义（850 的 decision/physicalScope/routingUnit 需逐表定）",
+    "命令归属 U21/U22 与读取族 U24（岗位与权限角色签）",
+    "历史数据迁移（本原型为自造数据，无迁移；真实系统需铝价/职务两张的映射）"
+  ]
+}
