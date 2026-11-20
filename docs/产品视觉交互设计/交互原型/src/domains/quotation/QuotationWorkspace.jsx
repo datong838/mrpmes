@@ -187,7 +187,7 @@ function QuoteTable(){
       <thead><tr><th>选</th><th>客户</th><th>产品</th><th>工艺</th><th>数量</th><th>单位</th><th>单价</th><th>金额</th><th>交期</th><th>操作</th></tr></thead>
       <tbody>{rows.map(r=><tr key={r.id}>
         <td data-label="选"><input type="checkbox" checked={picked.includes(r.id)} onChange={()=>togglePick(r.id)} aria-label={`选择第 ${r.id} 行`}/></td>
-        {pre.map(([k,label])=><td key={k} data-label={label}><input className="qj-input" value={r[k]} onChange={e=>edit(r.id,k,e.target.value)} aria-label={label}/>{k==='customer'&&<a className="qj-link quote-customer-picker" href="#customer-selector-review" onClick={()=>setNavigationState('quote-customer-selection',{rowId:r.id})}>选择客户</a>}</td>)}
+        {pre.map(([k,label])=><td key={k} data-label={label}><input className="qj-input" value={r[k]} onChange={e=>edit(r.id,k,e.target.value)} aria-label={label}/>{k==='customer'&&<a className="qj-link quote-customer-picker" title="选本行对应的客户料号行：同一张报价单可以按不同客户行分别报价" href="#customer-selector-review" onClick={()=>setNavigationState('quote-customer-selection',{rowId:r.id})}>选择客户</a>}</td>)}
         <td data-label="金额"><strong>{amount(r)?.toFixed(2)??'待填写'}</strong></td>
         <td data-label="交期"><input className="qj-input" value={r.due} onChange={e=>edit(r.id,'due',e.target.value)} aria-label="交期"/></td>
         <td data-label="操作"><button type="button" className="qj-link" onClick={()=>del(r.id)}>删除</button></td>
