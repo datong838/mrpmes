@@ -40,7 +40,7 @@ for (const d of DIRS) {
     for (const line of lines) {
       const h = /^## 镜头 .*?(\d+:\d{2})[–-](\d+:\d{2})/.exec(line);
       if (h) { end = Math.max(end, toSec(h[2]) || 0); shots++; continue; }
-      if (line.trim().startsWith('>') && !/^\>\s*(\*\*操作\*\*|\*\*定位\*\*|依据[:：]|来源[:：]|录制提示|路由提示|数据自检|口径提示|✅|⚠️|📌)/.test(line)) {
+      if (line.trim().startsWith('>') && !/^\>\s*(\*\*操作\*\*|\*\*定位\*\*|依据[:：]|来源[:：]|\*\*?录制提示|\*\*?路由提示|数据自检|口径提示|✅|⚠️|📌)/.test(line)) {
         chars += countChars(line);
       }
     }
