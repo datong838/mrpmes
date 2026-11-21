@@ -31,9 +31,9 @@ export default function ReceivingWorkspace({navigationIntent=null,navigationNoti
  <section className="recv-review recv-pending" aria-label="待定价收货队列">
   <div className="recv-review-head"><div><small>仓储 / 收货 · 缺价处理</small><h2>待定价收货队列</h2><p>缺价可以收货，但不能按 0 记：下面三笔物资已经进库，金额是「未知」。</p></div><span>3 笔 · 1 笔超 7 天</span></div>
   <div className="recv-review-scroll"><table><thead><tr><th>收货单</th><th>物料 / 来源</th><th>已收数量</th><th>缺价原因</th><th>已等</th><th>下一步责任岗</th></tr></thead><tbody>
-   <tr><td><a href="#purchase-order">GR-2026-041</a></td><td>6063 铝棒 · 采购单 CG-2026-018</td><td>60 kg</td><td>供应商来价未批，无批准单价</td><td>5 天</td><td>采购主管</td></tr>
-   <tr><td>GR-2026-043</td><td>包装膜 · 无计划到货</td><td>2,000 米</td><td>无采购单，来价缺失</td><td className="recv-overdue">12 天 · 超期</td><td>采购员</td></tr>
-   <tr><td>GR-2026-045</td><td>氧化委外回收 · WW-2026-006</td><td>1.7 吨</td><td>加工费待定，协议未定价</td><td>2 天</td><td>采购主管/委外协调</td></tr>
+   <tr><td><a href="#purchase-order">SH-2026-016</a></td><td>6063 铝棒 · 采购单 CG-2026-018</td><td>7.6 吨（实收）</td><td>供应商来价未批，无批准单价</td><td>5 天</td><td>采购主管</td></tr>
+   <tr><td>SH-2026-019</td><td>包装膜 · 无计划到货</td><td>780 卷（含 20 卷破损）</td><td>无采购单，来价缺失</td><td className="recv-overdue">12 天 · 超期</td><td>采购员</td></tr>
+   <tr><td>SH-2026-021</td><td>氧化委外回收 · WW-2026-006</td><td>2.8 吨（已回）</td><td>加工费待定，协议未定价</td><td>2 天</td><td>采购主管/委外协调</td></tr>
   </tbody></table></div>
   <p className="recv-review-note">金额状态记「未知」：不写 0，也不填估计价。定价完成才进成本与应付；超过 7 天标红，避免「收进来就算完」。</p>
  </section>
