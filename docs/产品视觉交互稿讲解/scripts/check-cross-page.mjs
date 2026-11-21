@@ -12,7 +12,8 @@
  *   node scripts/check-cross-page.mjs --reuse         # 复用上次抓取（改了页面要先重抓）
  *   node scripts/check-cross-page.mjs --dump=/tmp/mesprobe/all
  *
- * 退出码：有"同单位不同值"即 1，便于封版前当门禁（个别是语义不同，人工判读后可在报告里注明）。
+ * 退出码：有"未判读的同单位不同值"即 1，便于封版前当门禁。
+ * 语义不同（到货/暂收、合计/分批、计划/实报）的写在 scripts/cross-page-accept.json 里豁免，并注明理由。
  */
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
@@ -27,6 +28,12 @@ const DUMP = ARG('dump', path.join(os.tmpdir(), 'mesprobe', 'cross-page'));
 const REUSE = process.argv.includes('--reuse');
 const ONLY = (ARG('only', '') || '').split(',').filter(Boolean);
 const BASE = ARG('base', 'http://127.0.0.1:4178/');
+
+// 已判读清单：同一单号不同值、但业务上属于不同口径（到货/暂收、合计/分批、计划/实报）
+const ACCEPT_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cross-page-accept.json');
+let ACCEPT = {};
+try { ACCEPT = JSON.parse(fs.readFileSync(ACCEPT_FILE, 'utf8')); } catch { /* 没有清单就不豁免 */ }
+delete ACCEPT._说明;
 
 const ID_RE = /\b([A-Z]{2,4}-20\d{2}-\d{3,5}(?:-\d{1,3})?)\b/g;
 const QTY_RE = /(-?\d[\d,]*(?:\.\d+)?)\s*(千克|公斤|kg|KG|吨|t\b|支|件|卷|米|m\b|个|套|台|张|人|小时|元|㎡|平方)/g;
@@ -110,8 +117,12 @@ function compare() {
     }
     if (bad.length) conflicts.push({eid, bad, hits});
   }
-  console.log(`页面 ${files.length}｜跨页复用的单据号 ${[...byId].filter(([, h]) => new Set(h.map((x) => x.page)).size >= 2).length}｜疑点 ${conflicts.length}\n`);
-  for (const c of conflicts) {
+  const known = conflicts.filter((c) => ACCEPT[c.eid]);
+  const fresh = conflicts.filter((c) => !ACCEPT[c.eid]);
+  console.log(`页面 ${files.length}｜跨页复用的单据号 ${[...byId].filter(([, h]) => new Set(h.map((x) => x.page)).size >= 2).length}｜疑点 ${conflicts.length}（已判读 ${known.length} / 新问题 ${fresh.length}）\n`);
+  for (const c of known) console.log(`✓ 已判读 ${c.eid}：${ACCEPT[c.eid]}`);
+  if (known.length) console.log('');
+  for (const c of fresh) {
     console.log(`### ${c.eid}`);
     for (const {unit, pgMap} of c.bad) {
       console.log(`  [${unit}] ` + [...pgMap].map(([pg, v]) => `${pg}=${[...v].join('/')}`).join('  '));
@@ -124,7 +135,7 @@ function compare() {
   }
   console.log('判读：合计与分批（20 = 12+8）、到货与实收（8,000 / 7,600）、计划与实报（100 / 60）属于语义不同，不算冲突；');
   console.log('      同一口径给出两个值（如同一张收货单既 1,000 又 7,600 千克）才是要修的。');
-  return conflicts.length;
+  return fresh.length;
 }
 
 if (!REUSE) await crawl(routesFromCsv());
