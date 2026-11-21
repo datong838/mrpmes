@@ -35,7 +35,7 @@ const DATA = {
 };
 
 const money = v => `¥ ${Math.round(v).toLocaleString('zh-CN')}`;
-const PAGE = 10;
+const PAGE = 12;   // 11 项一屏放完：客户要能当场把主料用量加一遍，翻页会断
 
 export default function MaterialVariance() {
   const [period, setPeriod] = useWorkspaceState('mv.period.v1', '2026-11');
