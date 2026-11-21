@@ -72,7 +72,7 @@
 
 | 文件 | 一句话 |
 |---|---|
-| `00 分集总表` | 70 集清单与状态（已写 70/70） |
+| `00 分集总表` | 67 集清单与状态（已写 67/67） |
 | `01 讲法总纲` | 四档递进 + 三层结构（怎么讲） |
 | `02 域岗开场模板` | 每个域/岗前 90 秒的固定开场 |
 | `03 全链路覆盖计划` | 98 节点 → 哪一集讲 |
@@ -167,6 +167,7 @@ cd docs/产品视觉交互设计/交互原型
 python3 scripts/gen_route_index.py --check   # 378 路由，与源码一致（11-21 新增信用审核页）
 node scripts/verify-merged-substates.mjs     # 页面子状态 29 断言
 node scripts/probe-changed.mjs --base=HEAD~1 # 批内抽查：只开本批改过的页（全量只在批末跑）
+node scripts/check-coverage.mjs              # 覆盖核对：镜头数 = 同步表数（缺口 0）
 
 cd ../../../system/新MES系统设计RAG
 python3 search.py "统一动作契约 幂等 回执" -k 3   # 方案口径检索
