@@ -62,7 +62,10 @@ for (const d of dirs) {
     if (!f.endsWith('.md')) continue;
     if (FILE_FILTERS.length && !FILE_FILTERS.some((s) => `${d}/${f}`.includes(s))) continue;
     const p = path.join(dir, f);
-    const lines = fs.readFileSync(p, 'utf8').split('\n');
+    const raw = fs.readFileSync(p, 'utf8');
+    // 素材单/清单类文档没有镜头、没有口播（里面的 > 是规则说明，不是念稿）
+    if (!/^## 镜头 /m.test(raw)) continue;
+    const lines = raw.split('\n');
     lines.forEach((line, i) => {
       if (!line.trim().startsWith('>')) return;            // 只看口播（引用块）
       if (/\*\*操作\*\*|\*\*定位\*\*|^>\s*依据[:：]|^>\s*来源[:：]|^>\s*(✅|⚠️|📌)/.test(line)) return; // 状态横幅/依据行不算口播

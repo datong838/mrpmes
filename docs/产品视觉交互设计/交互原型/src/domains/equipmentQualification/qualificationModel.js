@@ -10,7 +10,7 @@ export function fixed(v) {
   return (BigInt(w) * 1000000000000n + BigInt(f.padEnd(12, "0"))) * (negative ? -1n : 1n);
 }
 const time = isOffsetDateTime;
-const testsFor = (k) => k === "safety" ? [{ testCode: "INSULATION", kind: "numeric", value: "2.500000000001", uom: "MΩ", unknown: false, reason: "" }, { testCode: "LEAK_FOUND", kind: "boolean", value: false, uom: null, unknown: false, reason: "" }] : k === "function" ? [{ testCode: "CONTINUOUS_RUN", kind: "text", value: "连续运行正常", uom: null, unknown: false, reason: "" }, { testCode: "TEMP_DRIFT", kind: "numeric", value: "0.03", uom: "℃", unknown: false, reason: "" }] : [{ testCode: "PRODUCT_TRIAL_NOTE", kind: "text", value: "关联真实产品检验，设备验收不解除产品质量锁。", uom: null, unknown: false, reason: "" }];
+const testsFor = (k) => k === "safety" ? [{ testCode: "INSULATION", kind: "numeric", value: "2.5", uom: "MΩ", unknown: false, reason: "" }, { testCode: "LEAK_FOUND", kind: "boolean", value: false, uom: null, unknown: false, reason: "" }] : k === "function" ? [{ testCode: "CONTINUOUS_RUN", kind: "text", value: "连续运行正常", uom: null, unknown: false, reason: "" }, { testCode: "TEMP_DRIFT", kind: "numeric", value: "0.03", uom: "℃", unknown: false, reason: "" }] : [{ testCode: "PRODUCT_TRIAL_NOTE", kind: "text", value: "关联真实产品检验，设备验收不解除产品质量锁。", uom: null, unknown: false, reason: "" }];
 const basis = (id) => ({ kind: id === "commissioning" ? "commissioning" : "maintenance", ...id === "commissioning" ? { commissioningId: "TY-2026-902" } : { orderId: "WX-2026-" + id, completionId: "WG-2026-" + id } });
 const prior = (id, k, b) => ({ id: "YS-2026-" + id + "-" + k, basis: b, kind: k, verdict: "pass", checkedAt: "2026-10-26T14:00:00+08:00", tests: testsFor(k), preexisting: true });
 // 每个复验案例对应自己的设备。原来所有案例都写死 SB-2026-008，

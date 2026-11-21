@@ -35,6 +35,11 @@ for (const d of DIRS) {
   }
 }
 
+// 素材单/清单类文档没有镜头，不算一集（否则集数虚高）
+const episodes = rows.filter((r) => r.shots > 0);
+rows.length = 0;
+rows.push(...episodes);
+
 const bad = rows.filter((r) => r.shots !== r.tables || r.missing.length);
 const totS = rows.reduce((a, r) => a + r.shots, 0);
 const totT = rows.reduce((a, r) => a + r.tables, 0);
