@@ -158,7 +158,7 @@ SELECT khdm, zmye, wjsye, payAmount, ykpje, bz, hl, wllx, initAccDate, initBillD
 ## 4. 料三 · 铝价日线
 
 ### 4.1 业务意图
-`B1-2`/`C01`/`D04` 里"铝价依据哪一天、缺价不许出价"是核心论点。现在页面写死"2026-08-07 长江有色 均价 ¥20,862.6"。
+`B1-2`/`C01`/`D04` 里"铝价依据哪一天、缺价不许出价"是核心论点。现在页面写死"2026-11-20 长江有色 均价 ¥20,862.6"（值与真数同形态，日期与报价当期同源）。
 
 ### 4.2 老库落点
 `cjAlPrice`：`iDate` 日期（**varchar，注意格式**）· `topPrice` 高价 · `downPrice` 低价 · `pricePlatForm` 价格平台 · `makePerson` 录入人。
