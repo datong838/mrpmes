@@ -1,4 +1,5 @@
 import React from 'react';
+import {AiWorkspaceReview} from '../../shared/AiReviewLink.jsx';
 import './customerCredit.css';
 
 // 客户信用审核：额度 / 账龄 / 占用 / 例外清单。
@@ -60,6 +61,12 @@ export default function CustomerCreditReviewWorkspace(){
     <select value={id} onChange={e=>setId(e.target.value)}>{Object.entries(customers).map(([k,x])=><option key={k} value={k}>{x.name} · {x.code}</option>)}</select>
    </label>
   </header>
+
+  <details className="credit-ai ai-block"><summary><span>AI 辅助核对 · 客户信用</span><small>只核事实，不给信用结论</small></summary>
+   <ol><li><strong>对口径：</strong>额度 − 占用 = 可用；占用里未收款与在途分开计，不重复。</li><li><strong>对账龄：</strong>四档合计 = 未收款，标出最长超账期天数。</li><li><strong>对例外：</strong>每条例外都要有事实依据；本单金额是否使占用超额度。</li></ol>
+   <AiWorkspaceReview ws="credit" group="sales" role="销售主管"/>
+   <p className="credit-note">AI 只做交叉核对与提示；是否赊销由销售主管按权限批准，本页不代签。</p>
+  </details>
 
   <section className="credit-verdict" data-tone={v.tone} aria-live="polite">
    <div><small>本单结论</small><strong>{v.label}</strong></div>
