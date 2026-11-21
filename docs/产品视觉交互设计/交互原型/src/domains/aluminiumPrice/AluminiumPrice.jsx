@@ -14,10 +14,14 @@ import '../jobSystem/jobSystem.css';
 //   ① 周末不出价（跳过六日）；② 个别日子某市场缺价（真实世界会漏）；③ 有 1 天改过价（留版本）。
 const MARKETS = ['长江有色', '上海有色'];
 const OVERRIDE = {
+  // 最新一天用数据集真值（cjAlPrice 2026-08-07 形态：高 20,871.3 / 低 20,853.9 → 均价 20,862.6）。
+  // 报价、成本、套保三条链都从这一天取价，页头与报价页「铝价依据」必须同值。
+  '2026-11-20|长江有色': {fixed: [20853.9, 20871.3]},
+  '2026-11-20|上海有色': {fixed: [20819.1, 20836.1]},
   '2026-11-17|上海有色': {missing: '当日未发布，网页维护中断'},
   '2026-11-04|长江有色': {missing: '数据源整站维护，当天无报价'},
   '2026-10-29|上海有色': {missing: '当日只有上午价，未形成区间'},
-  '2026-11-19|长江有色': {revised: '11 月 19 日 17:20 修正：原最高价 21,690 误录'},
+  '2026-11-19|长江有色': {revised: '11 月 19 日 17:20 修正：原最高价 20,990 误录'},
 };
 const WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 // 注意别用 toISOString 取日期：本地时区 +8 会把 11-20 00:00 变成 11-19T16:00Z，日期整体错一天。
@@ -40,9 +44,9 @@ function buildDays() {
       const key = `${iso}|${m}`;
       const o = OVERRIDE[key] || {};
       const spread = m === '长江有色' ? 55 : 60;
-      const mid = 21300 + drift + wobble + (mi ? -35 : 0);
-      const low = o.missing ? null : mid - spread;
-      const high = o.missing ? null : mid + spread + 5;
+      const mid = 20617.6 + drift + wobble + (mi ? -35 : 0);
+      const low = o.missing ? null : (o.fixed ? o.fixed[0] : mid - spread);
+      const high = o.missing ? null : (o.fixed ? o.fixed[1] : mid + spread + 5);
       out.push({
         date: iso, m, low, high,
         src: o.missing ? '' : `${m === '长江有色' ? '长江有色网 · 日评' : '上海有色网 · 午评'}`,
@@ -59,8 +63,8 @@ function buildDays() {
 const DAYS = buildDays();
 
 const PAGE_SIZE = 10;
-const avg = r => (r.low === null ? null : Math.round((r.low + r.high) / 2));
-const yuan = v => `¥${v.toLocaleString('zh-CN')}`;
+const avg = r => (r.low === null ? null : Math.round(((r.low + r.high) / 2) * 10) / 10);
+const yuan = v => (v === null ? '—' : `¥${Number.isInteger(v) ? v.toLocaleString('zh-CN') : v.toLocaleString('zh-CN', {minimumFractionDigits: 1, maximumFractionDigits: 1})}`);
 
 export default function AluminiumPrice() {
   const [market, setMarket] = useWorkspaceState('ap.market.v1', '全部');
@@ -86,7 +90,7 @@ export default function AluminiumPrice() {
       </div>
       <div className="rp-sum" role="group" aria-label="价格概况">
         <div><span>最新长江均价</span><strong>{yuan(avg(DAYS[0]))}</strong><small>{DAYS[0].date} · {DAYS[0].ver || '—'}</small></div>
-        <div><span>最新上海均价</span><strong>{yuan(avg(DAYS[1]))}</strong><small>与长江差 {Math.abs(avg(DAYS[0]) - avg(DAYS[1]))} 元</small></div>
+        <div><span>最新上海均价</span><strong>{yuan(avg(DAYS[1]))}</strong><small>与长江差 {Math.round(Math.abs(avg(DAYS[0]) - avg(DAYS[1])))} 元</small></div>
         <div><span>缺价日</span><strong>{missing.length}</strong><small>{missing[0]?.date} {missing[0]?.m}</small></div>
         <div><span>修正版本</span><strong>{revised}</strong><small>改价留版本，不回写报价</small></div>
       </div>

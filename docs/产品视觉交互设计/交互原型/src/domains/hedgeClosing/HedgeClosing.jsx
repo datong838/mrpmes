@@ -10,13 +10,13 @@ import '../jobSystem/jobSystem.css';
 // 每日持仓必须与「期货台账」当日净持仓一致：11-20 的 43 手 = AL2612 32 手 + AL2701 11 手。
 // 现货敞口按「昨日 − 当日发货 + 当日完工」递推，⑥ 列才对得上，不能手填。
 const SNAPS = [
-  {date: '2026-11-20', spotPrice: 21545, spot: 260, lots: 43, settle: 21860, open: 34, buy: 2, sell: 11, closed: 2, ship: 18, finish: 10, main: 'AL2612', by: '风控 吴倩'},
-  {date: '2026-11-19', spotPrice: 21490, spot: 268, lots: 34, settle: 21700, open: 30, buy: 0, sell: 4, closed: 0, ship: 12, finish: 8, main: 'AL2612', by: '风控 吴倩'},
-  {date: '2026-11-18', spotPrice: 21410, spot: 272, lots: 30, settle: 21640, open: 24, buy: 0, sell: 6, closed: 0, ship: 6, finish: 20, main: 'AL2612', by: '风控 吴倩'},
-  {date: '2026-11-17', spotPrice: 21360, spot: 258, lots: 24, settle: 21560, open: 22, buy: 0, sell: 2, closed: 0, ship: 0, finish: 12, main: 'AL2612', by: '风控 吴倩'},
-  {date: '2026-11-16', spotPrice: 21320, spot: 246, lots: 22, settle: 21520, open: 22, buy: 0, sell: 0, closed: 0, ship: 0, finish: 0, main: 'AL2612', by: '风控 吴倩'},
+  {date: '2026-11-20', spotPrice: 20862.6, spot: 260, lots: 43, settle: 21860, open: 34, buy: 2, sell: 11, closed: 2, ship: 18, finish: 10, main: 'AL2612', by: '风控 吴倩'},
+  {date: '2026-11-19', spotPrice: 20898.1, spot: 268, lots: 34, settle: 21700, open: 30, buy: 0, sell: 4, closed: 0, ship: 12, finish: 8, main: 'AL2612', by: '风控 吴倩'},
+  {date: '2026-11-18', spotPrice: 20893.1, spot: 272, lots: 30, settle: 21640, open: 24, buy: 0, sell: 6, closed: 0, ship: 6, finish: 20, main: 'AL2612', by: '风控 吴倩'},
+  {date: '2026-11-17', spotPrice: 20829.1, spot: 258, lots: 24, settle: 21560, open: 22, buy: 0, sell: 2, closed: 0, ship: 0, finish: 12, main: 'AL2612', by: '风控 吴倩'},
+  {date: '2026-11-16', spotPrice: 20821.1, spot: 246, lots: 22, settle: 21520, open: 22, buy: 0, sell: 0, closed: 0, ship: 0, finish: 0, main: 'AL2612', by: '风控 吴倩'},
   // 10 月末：22 手，正好是 11-16 的期初。跨月不是重新建仓，是这 22 手接着做下去。
-  {date: '2026-10-30', spotPrice: 21320, spot: 246, lots: 22, settle: 21520, open: 22, buy: 0, sell: 0, closed: 0, ship: 0, finish: 0, main: 'AL2612', by: '风控 吴倩'},
+  {date: '2026-10-30', spotPrice: 20638, spot: 246, lots: 22, settle: 21520, open: 22, buy: 0, sell: 0, closed: 0, ship: 0, finish: 0, main: 'AL2612', by: '风控 吴倩'},
 ];
 
 const LOT_TON = 5;

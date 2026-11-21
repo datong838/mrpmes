@@ -68,7 +68,9 @@ for (const d of dirs) {
     const lines = raw.split('\n');
     lines.forEach((line, i) => {
       if (!line.trim().startsWith('>')) return;            // 只看口播（引用块）
-      if (/\*\*操作\*\*|\*\*定位\*\*|^>\s*依据[:：]|^>\s*来源[:：]|^>\s*(✅|⚠️|📌)/.test(line)) return; // 状态横幅/依据行不算口播
+      // 状态横幅、依据行、录制提示/备查页都不算口播——它们是给剪辑和演示看的操作说明，
+      // 里面出现"¥900""2,690"是为了指到屏幕上的那一格，不是要念出来。
+      if (/\*\*操作\*\*|\*\*定位\*\*|^>\s*依据[:：]|^>\s*来源[:：]|^>\s*(✅|⚠️|📌)|^>\s*\*\*录制提示\*\*|^>\s*\*\*备查/.test(line)) return;
       let probe = line;
       for (const re of ALLOW) probe = probe.replace(re, '§');
       // 整行扫全：一行里既有"1.02 吨"又有"2,790 元"时，必须改的那个不能被前者遮住
