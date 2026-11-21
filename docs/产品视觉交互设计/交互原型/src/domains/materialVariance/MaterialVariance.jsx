@@ -10,7 +10,7 @@ import SendToStats from '../../shared/SendToStats.jsx';
 //   用量差异 =（实际用量 − 标准用量）× 标准单价   → 车间/工艺
 // 两者相加才等于总差异；页面自己验算，明细合计与汇总合计不相等就报错。
 const DATA = {
-  '2026-08': [
+  '2026-11': [
     {id: 'M1', item: '6063 铝棒 φ120', unit: 'kg', sp: 21.25, ap: 21.85, sq: 101857, aq: 101857},
     {id: 'M2', item: '6061 铝棒 φ100', unit: 'kg', sp: 21.75, ap: 22.1, sq: 65714, aq: 65714},
     {id: 'M9', item: '6005 铝棒 φ90', unit: 'kg', sp: 21.4, ap: 21.4, sq: 49286, aq: 49286},
@@ -23,7 +23,7 @@ const DATA = {
     {id: 'M7', item: '紧固件 / 标签', unit: '托', sp: 460, ap: 470, sq: 16, aq: 16},
     {id: 'M8', item: '时效框具耗材', unit: '套', sp: 220, ap: 220, sq: 66, aq: 82},
   ],
-  '2026-07': [
+  '2026-10': [
     {id: 'N1', item: '6063 铝棒 φ120', unit: 'kg', sp: 20.65, ap: 21.25, sq: 17400, aq: 17520},
     {id: 'N2', item: '6061 铝棒 φ100', unit: 'kg', sp: 21.4, ap: 21.75, sq: 8600, aq: 8610},
     {id: 'N3', item: '氧化槽液添加剂', unit: 'kg', sp: 45.5, ap: 46, sq: 300, aq: 342},
@@ -36,7 +36,7 @@ const money = v => `¥ ${Math.round(v).toLocaleString('zh-CN')}`;
 const PAGE = 12;   // 11 项一屏放完：客户要能当场把主料用量加一遍，翻页会断
 
 export default function MaterialVariance() {
-  const [period, setPeriod] = useWorkspaceState('mv.period.v1', '2026-08');
+  const [period, setPeriod] = useWorkspaceState('mv.period.v1', '2026-11');
   const [negative, setNegative] = useWorkspaceState('mv.neg.v1', false);   // 只看超支
   const [selected, setSelected] = useWorkspaceState('mv.sel.v1', 'M1');
   const [page, setPage] = useState(1);

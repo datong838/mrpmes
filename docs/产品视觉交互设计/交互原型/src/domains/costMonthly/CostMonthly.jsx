@@ -68,7 +68,7 @@ export default function CostMonthly() {
         </p>
       </div>
       <div className="rp-sum" role="group" aria-label="本月成本概况">
-        <div><span>本月总成本</span><strong>{yuan(total)}</strong><small>2026-08 · 六项合计</small></div>
+        <div><span>本月总成本</span><strong>{yuan(total)}</strong><small>2026-11 · 六项合计</small></div>
         <div><span>单位成本</span><strong>{yuan(total / OUTPUT)}<em className="cm-per">/吨</em></strong><small>产出 {OUTPUT} 吨</small></div>
         <div><span>投入 / 产出</span><strong>{INPUT} / {OUTPUT} 吨</strong><small>成品率 {(OUTPUT / INPUT * 100).toFixed(1)}%</small></div>
         <div><span>材料占比</span><strong>{(matAmount / total * 100).toFixed(1)}%</strong><small>铝价一动，全月成本跟着动</small></div>
@@ -105,7 +105,7 @@ export default function CostMonthly() {
       </section>
 
       <aside className="rp-detail" aria-label="成本项目构成">
-        <header className="rp-detail-head"><small>2026-08 · 占 {current.share.toFixed(1)}%</small><strong>{current.name}</strong></header>
+        <header className="rp-detail-head"><small>2026-11 · 占 {current.share.toFixed(1)}%</small><strong>{current.name}</strong></header>
         <dl className="rp-facts">
           <div><dt>本月金额</dt><dd>{yuan(current.amount)}</dd></div>
           <div><dt>单吨成本</dt><dd>{yuan(current.unit)} / 吨</dd></div>
