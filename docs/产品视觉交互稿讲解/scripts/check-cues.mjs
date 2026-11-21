@@ -194,9 +194,12 @@ for (const [epName, ep] of byEp) {
       let el = cands[0];
       if (el.tagName === 'OPTION') el = el.closest('select') || el;
       ${extra}
-      let rc = el.getBoundingClientRect();
-      const vis = rc.width > 0 && rc.height > 0 && rc.left >= -1 && rc.right <= innerWidth + 1 && rc.top >= -1 && rc.bottom <= innerHeight + 1;
-      return {ok: vis, why: vis ? '' : '不在视口内', x: Math.round(rc.left + rc.width / 2), y: Math.round(rc.top + rc.height / 2), text: norm(el).slice(0, 24), tag: el.tagName, w: Math.round(rc.width), h: Math.round(rc.height), n: cands.length, boxedN: (typeof boxed !== 'undefined' ? boxed.length : -1)};
+      const rc = el.getBoundingClientRect();
+      // 比视口还高的区块（长表/整段）不可能整体进视口：只要与视口有重叠就算可见，坐标取可见部分中心
+      const vTop = Math.max(rc.top, 0), vBottom = Math.min(rc.bottom, innerHeight);
+      const visH = vBottom - vTop;
+      const vis = rc.width > 2 && visH > 4 && rc.right > 0 && rc.left < innerWidth;
+      return {ok: vis, why: vis ? '' : '不在视口内', x: Math.round(Math.max(rc.left, 0) + Math.min(rc.width, innerWidth) / 2), y: Math.round((vTop + vBottom) / 2), text: norm(el).slice(0, 24), tag: el.tagName, w: Math.round(rc.width), h: Math.round(rc.height), n: cands.length, boxedN: (typeof boxed !== 'undefined' ? boxed.length : -1)};
     })()`;
 
     // 1) 滚进视口；若只找到隐藏节点（列表还没渲染），等一会再查
@@ -205,6 +208,28 @@ for (const [epName, ep] of byEp) {
       found = await ev(FIND("el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});"));
       if (found?.ok || (found?.boxedN ?? 0) > 0 || !found) break;
       await sleep(600);
+    }
+
+    // 1b) 页签兜底：D 线大量内容在非默认页签里，找不到就逐个切页签再找
+    if (!found?.ok && !found?.boxedN) {
+      const tabs = await ev("(() => [...document.querySelectorAll('[role=tab]')].map((t, i) => ({i, text: (t.textContent || '').trim(), sel: t.getAttribute('aria-selected')})))()");
+      for (const tb of tabs || []) {
+        if (tb.sel === 'true') continue;
+        await ev(`(() => { const t = [...document.querySelectorAll('[role=tab]')][${tb.i}]; if (t) t.click(); })()`);
+        await sleep(450);
+        found = await ev(FIND("el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});"));
+        if (found?.ok) { console.log(`   页签兜底：切到「${tb.text}」`); break; }
+      }
+    }
+    // 1c) 子工作区兜底：工程/模具/设备等页面，内容在「进入…工作区」之后才出现
+    if (!found?.ok && !found?.boxedN) {
+      const entries = await ev("(() => [...document.querySelectorAll('button')].map((b, i) => ({i, text: (b.textContent || '').trim()})).filter((x) => /^(进入.{0,12}工作区|开始编制|查看并填写|打开.{0,12})/.test(x.text)))()");
+      for (const en of entries || []) {
+        await ev(`(() => { const b = [...document.querySelectorAll('button')][${en.i}]; if (b) b.click(); })()`);
+        await sleep(700);
+        found = await ev(FIND("el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});"));
+        if (found?.ok) { console.log(`   子工作区兜底：点「${en.text}」`); break; }
+      }
     }
     await sleep(240);
     // 2) 现查一次；仍偏就滚最近的可滚祖先（或 window）
