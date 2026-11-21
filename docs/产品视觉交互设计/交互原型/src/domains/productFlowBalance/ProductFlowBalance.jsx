@@ -9,11 +9,11 @@ import SendToStats from '../../shared/SendToStats.jsx';
 //   成品率   = 产出型材 ÷ 投入棒
 // 期末算出来与账面不等的行，说明投料/产出/废料有一处记错，或者实物盘点没做。
 const ROWS = [
-  {id: 'P1', mat: '6063', open: 12.4, input: 18.6, output: 16.0, scrap: 1.2, close: 13.8},
-  {id: 'P2', mat: '6061', open: 8.2, input: 12.0, output: 10.3, scrap: 0.8, close: 9.1},
-  {id: 'P3', mat: '6005', open: 5.6, input: 9.0, output: 7.7, scrap: 0.6, close: 6.3},
-  {id: 'P4', mat: '6060', open: 3.1, input: 4.2, output: 3.5, scrap: 0.35, close: 3.5},
-  {id: 'P5', mat: '7005', open: 1.8, input: 2.4, output: 2.0, scrap: 0.2, close: 2.0},
+  {id: 'P1', mat: '6063', open: 67.9, input: 101.9, output: 87.6, scrap: 6.6, close: 75.6},
+  {id: 'P2', mat: '6061', open: 44.9, input: 65.7, output: 56.4, scrap: 4.4, close: 49.8},
+  {id: 'P3', mat: '6005', open: 30.7, input: 49.3, output: 42.2, scrap: 3.3, close: 34.5},
+  {id: 'P4', mat: '6060', open: 17.0, input: 23.0, output: 19.1, scrap: 1.9, close: 19.0},
+  {id: 'P5', mat: '7005', open: 9.9, input: 13.1, output: 11.0, scrap: 1.1, close: 10.9},
 ];
 
 const n = v => Number(v.toFixed(2));

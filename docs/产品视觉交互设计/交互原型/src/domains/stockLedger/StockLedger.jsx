@@ -8,7 +8,7 @@ import './stockLedger.css';
 // 老系统这三张是三个窗体；这里按「同一份库存事实的三种切法」做成页签，避免三个口径各算一次。
 
 const LEDGER = [
-  {id: 'L1', wh: 'WH-01 原料仓', item: '6063 铝棒 φ120', unit: '吨', open: 12.4, in: 18.6, out: 15.2, close: 15.8},
+  {id: 'L1', wh: 'WH-01 原料仓', item: '6063 铝棒 φ120', unit: '吨', open: 14.0, in: 108.0, out: 101.9, close: 20.1},
   {id: 'L2', wh: 'WH-01 原料仓', item: '6061 铝棒 φ100', unit: '吨', open: 9.8, in: 12.0, out: 11.4, close: 10.4},
   {id: 'L3', wh: 'WH-01 原料仓', item: '6063 型材坯 6m', unit: '托', open: 38, in: 60, out: 27, close: 71},
   {id: 'L4', wh: 'WH-01 原料仓', item: '包装膜 / 护角', unit: '托', open: 9, in: 6, out: 8, close: 7},
