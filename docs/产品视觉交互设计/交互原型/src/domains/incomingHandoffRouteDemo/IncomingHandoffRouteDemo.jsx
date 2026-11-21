@@ -3,7 +3,7 @@ import {useWorkspaceState} from '../../shared/WorkspaceSession';
 import './incomingHandoffRouteDemo.css';
 
 const steps = [
- {id:'purchase',title:'采购到货跟进',role:'采购员',document:'采购单 CG-2026-018 · 铝棒 500 千克',status:'到货待核',description:'查看供应商发运及预计到货情况，核对采购资料。',next:'与供应商确认到货安排并通知仓储准备。',href:'#purchase-delivery-demo',action:'查看采购到货'},
+ {id:'purchase',title:'采购到货跟进',role:'采购员',document:'采购单 CG-2026-018 · 铝棒 8,000 千克',status:'到货待核',description:'查看供应商发运及预计到货情况，核对采购资料。',next:'与供应商确认到货安排并通知仓储准备。',href:'#purchase-delivery-demo',action:'查看采购到货'},
  {id:'warehouse',title:'仓储收货',role:'仓管员',document:'收货单 SH-2026-016 · 铝棒 1,000 千克',status:'单据与数量待核',description:'核对到货单、物料标识和数量，查看待检隔离情况。',next:'核对收货资料后交质量岗位查看检验准备。',href:'#warehouse-receiving-demo',action:'查看仓储收货'},
  {id:'quality',title:'质量检验',role:'质量检验员',document:'检验批次 JY-2026-036 · 6063 铝棒',status:'检验资料待核',description:'查看适用标准、样品和测量情况；到货不代表检验合格。',next:'质量岗位核对样品与测量记录，再按实际流程处理。',href:'#inspection-samples-demo',action:'查看样品测量'},
 ];

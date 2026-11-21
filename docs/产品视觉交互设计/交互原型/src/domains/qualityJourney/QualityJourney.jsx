@@ -65,7 +65,7 @@ const related=[
   {no:'MJ-2026-006',type:'免检范围',object:'华源材料 · 常规批次',state:'范围待确认',tone:'info',owner:'客户跟单 吴敏',href:'#quality-exemption-demo'},
   {no:'KS-2026-021',type:'客户问题',object:'外径偏差客诉',state:'措施跟进中',tone:'warning',owner:'客户跟单 吴敏',href:'#complaint-journey'},
   {no:'CS-2026-021',type:'客诉措施',object:'复测与换货安排',state:'待客户回复',tone:'warning',owner:'客户跟单 吴敏',href:'#complaint-measures-demo'},
-  {no:'CG-2026-018',type:'采购到货',object:'华源材料 · 1,000 千克',state:'差异待核',tone:'warning',owner:'采购员 赵鹏',href:'#purchase-journey'},
+  {no:'CG-2026-018',type:'采购到货',object:'华源材料 · 8,000 千克',state:'差异待核',tone:'warning',owner:'采购员 赵鹏',href:'#purchase-journey'},
   {no:'KC-2026-036',type:'库存用途',object:'隔离中 · 可用 0 千克',state:'待放行',tone:'info',owner:'仓管 周敏',href:'#inventory'},
 ];
 

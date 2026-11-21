@@ -5,7 +5,7 @@ import '../financeTaskRoute/reviewShell.css';
 const cases={
  partial:{name:'部分到账',tag:'待继续跟进',tone:'wait',due:'¥ 160,000.00',received:'¥ 60,000.00',remaining:'¥ 100,000.00',age:'31 天',dueDate:'2026-12-10',code:'JS-2026-0187',period:'2026 年 11 月',owner:'结算会计 · 周宁',item:'JS-2026-0187 · 客户 华辰制造',
   detail:'客户已支付 60,000.00 元，剩余 100,000.00 元未到账；部分到账按笔登记，不提前结转整张应收。',
-  history:[['2026-11-05','开具结算单 JS-2026-0187 · ¥ 160,000.00'],['2026-11-12','到账 60,000.00 元 · SK-2026-0412'],['2026-11-14','客户回复余款 12 月 10 日前支付']],
+  history:[['2026-11-05','开具结算单 JS-2026-0187 · ¥ 160,000.00'],['2026-11-12','到账 60,000.00 元 · SK-2026-0407'],['2026-11-14','客户回复余款 12 月 10 日前支付']],
   next:'结算会计跟进余款到账；销售确认客户付款计划。'},
  pending:{name:'到账待核',tag:'等待确认',tone:'stop',due:'¥ 64,000.00',received:'待核对',remaining:'待核对',age:'12 天',dueDate:'2026-12-20',code:'JS-2026-0198',period:'2026 年 11 月',owner:'出纳 林明 · 结算会计 周宁',item:'JS-2026-0198 · 客户 恒昌电子',
   detail:'银行流水出现一笔 64,000.00 元入账，尚未与结算单匹配；确认前不登记为已收。',
@@ -23,7 +23,7 @@ export default function ReceivablePreview(){
    <div className="rv-stat"><span>本期待办</span><strong>2 张结算单</strong><small>部分到账 1 · 到账待核 1</small></div>
    <div className="rv-stat"><span>结算单</span><strong>JS-2026-0187</strong><small>客户 华辰制造 · 2026 年 11 月</small></div>
    <div className="rv-stat"><span>应收金额</span><strong>¥ 160,000.00</strong><small>含税 · 到期 2026-12-10</small></div>
-   <div className="rv-stat"><span>已收 / 待收</span><strong>¥ 60,000.00 / ¥ 100,000.00</strong><small>SK-2026-0412 · 账龄 31 天 · 结算会计 周宁</small></div>
+   <div className="rv-stat"><span>已收 / 待收</span><strong>¥ 60,000.00 / ¥ 100,000.00</strong><small>已收来自 SK-2026-0407 · 待收账龄 31 天 · 结算会计 周宁</small></div>
   </div>
 
   <div className="rv-cols">
