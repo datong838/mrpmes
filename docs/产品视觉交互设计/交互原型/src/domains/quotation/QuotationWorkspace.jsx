@@ -180,6 +180,7 @@ function QuoteTable(){
       <div><dt>客户 / 法人</dt><dd>{quotationReviewSample.customer} / A 法人</dd></div>
       <div><dt>币种 · 税口径</dt><dd>CNY · 未税（税率 0.13）</dd></div>
       <div><dt>首批交期</dt><dd>2026-11-28</dd></div>
+      <div className="qj-validity"><dt>报价有效期至</dt><dd>2026-12-20<small>自出具日 30 天；过期需按当日铝价重新核价，不默认顺延</small></dd></div>
       <div className="qj-price-basis"><dt>铝价依据</dt><dd><a href="#aluminium-price">2026-11-20 长江有色 · 均价 ¥21,545</a><small>报价按当日铝价核算；缺价日不允许出价</small></dd></div>
     </dl>
     <div className="qj-titlebar"><h2>报价行项目</h2><span>共 {rows.length} 行 · 金额＝数量 × 单价（未税）</span></div>
