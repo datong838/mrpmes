@@ -11,7 +11,7 @@
 ## 三个命令
 
 ```bash
-node scripts/check-dataset.mjs                    # 勾稽 + 接线，58 条断言
+node scripts/check-dataset.mjs                    # 勾稽 + 接线，66 条断言
 node scripts/dataset-spread.mjs                   # 重扫影响面 → dataset-spread.csv
 node scripts/apply-dataset.mjs --to <新数据集>     # 出替换计划（dry-run）
 ```

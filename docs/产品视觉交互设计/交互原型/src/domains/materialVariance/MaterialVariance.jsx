@@ -11,8 +11,13 @@ import SendToStats from '../../shared/SendToStats.jsx';
 // 两者相加才等于总差异；页面自己验算，明细合计与汇总合计不相等就报错。
 const DATA = {
   '2026-11': [
-    {id: 'M1', item: '6063 铝棒 φ120', unit: 'kg', sp: 19.8, ap: 20.4, sq: 18600, aq: 18600},
-    {id: 'M2', item: '6061 铝棒 φ100', unit: 'kg', sp: 19.55, ap: 19.9, sq: 12000, aq: 12000},
+    // 单价口径：元/kg，实际价 = 本月采购加权均价，与消耗页、月成本页同源（6063 21,850 / 6061 22,100 元/吨）；
+    // 标准价取上期成本版本。两者之差即价格差异，金额与主料投入 46.2 吨必须对得上。
+    {id: 'M1', item: '6063 铝棒 φ120', unit: 'kg', sp: 21.25, ap: 21.85, sq: 18600, aq: 18600},
+    {id: 'M2', item: '6061 铝棒 φ100', unit: 'kg', sp: 21.75, ap: 22.1, sq: 12000, aq: 12000},
+    {id: 'M9', item: '6005 铝棒 φ90', unit: 'kg', sp: 21.4, ap: 21.4, sq: 9000, aq: 9000},
+    {id: 'MA', item: '6060 铝棒 φ80', unit: 'kg', sp: 21, ap: 21, sq: 4200, aq: 4200},
+    {id: 'MB', item: '7005 铝棒 φ70', unit: 'kg', sp: 23.4, ap: 23.4, sq: 2400, aq: 2400},
     {id: 'M3', item: '6063 型材坯 6m', unit: '托', sp: 12600, ap: 12600, sq: 42, aq: 44},
     {id: 'M4', item: '包装膜 / 护角', unit: '托', sp: 820, ap: 860, sq: 6, aq: 6},
     {id: 'M5', item: '氧化槽液添加剂', unit: 'kg', sp: 46, ap: 48.5, sq: 320, aq: 356},
@@ -21,8 +26,8 @@ const DATA = {
     {id: 'M8', item: '时效框具耗材', unit: '套', sp: 220, ap: 220, sq: 12, aq: 15},
   ],
   '2026-10': [
-    {id: 'N1', item: '6063 铝棒 φ120', unit: 'kg', sp: 19.6, ap: 19.8, sq: 17400, aq: 17520},
-    {id: 'N2', item: '6061 铝棒 φ100', unit: 'kg', sp: 19.4, ap: 19.55, sq: 8600, aq: 8610},
+    {id: 'N1', item: '6063 铝棒 φ120', unit: 'kg', sp: 20.65, ap: 21.25, sq: 17400, aq: 17520},
+    {id: 'N2', item: '6061 铝棒 φ100', unit: 'kg', sp: 21.4, ap: 21.75, sq: 8600, aq: 8610},
     {id: 'N3', item: '氧化槽液添加剂', unit: 'kg', sp: 45.5, ap: 46, sq: 300, aq: 342},
     {id: 'N4', item: '喷涂粉末（香槟）', unit: 'kg', sp: 39, ap: 39.6, sq: 260, aq: 255},
     {id: 'N5', item: '包装膜 / 护角', unit: '托', sp: 800, ap: 820, sq: 5, aq: 5},
@@ -153,6 +158,7 @@ export default function MaterialVariance() {
           <summary>标准从哪来</summary>
           <ul>
             <li><strong>标准单价</strong><span>成本版本（如 BOM 与价格规则版本），不是本月实际价。</span></li>
+            <li><strong>两套价同源</strong><span>实际价 = 本月采购加权均价，与消耗页、月成本页取同一组数（元/kg 写法）；标准价取上期成本版本，所以差额才是"价变"而不是"账变"。</span></li>
             <li><strong>标准用量</strong><span>BOM 单位用量 × 本期产量；产量取自报工。</span></li>
             <li><strong>实际</strong><span>实际领用与采购价，取自库存事务与发票。</span></li>
           </ul>

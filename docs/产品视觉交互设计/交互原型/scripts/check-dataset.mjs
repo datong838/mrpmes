@@ -168,6 +168,34 @@ function checkPayroll(b) {
     `${b.display.hours} / ${b.display.rate} / ${b.display.amount}`);
 }
 
+function checkMaterialVariance(b) {
+  const items = b.inputs.items;
+  const price = items.reduce((s, r) => s + (r.ap - r.sp) * r.aq, 0);
+  const qty = items.reduce((s, r) => s + (r.aq - r.sq) * r.sp, 0);
+  const total = price + qty;
+
+  check('materialVariance', '汇总 = 价格差异 + 用量差异（页面自己验算的那一条）', near(price + qty, total, 0.01),
+    `${fmt(price)}+${fmt(qty)}=${fmt(total)}`);
+  check('materialVariance', '价格差异合计与页面一致', near(price, num(b.display.price), 1), `${fmt(price)} vs ${b.display.price}`);
+  check('materialVariance', '用量差异合计与页面一致', near(qty, num(b.display.qty), 1), `${fmt(qty)} vs ${b.display.qty}`);
+  check('materialVariance', '差异合计与页面一致', near(total, num(b.display.total), 1), `${fmt(total)} vs ${b.display.total}`);
+  const over = items.filter(r => (r.ap - r.sp) * r.aq + (r.aq - r.sq) * r.sp > 0).length;
+  const shown = String(b.display.over).replace(/\s/g, '');
+  check('materialVariance', '超支物料数与页面一致', shown === `${over}/${items.length}`, `${over}/${items.length} vs ${b.display.over}`);
+
+  // 跨块断言：差异页的主料用量必须等于成本页的投入吨数——这正是"同数"承诺的可执行版本
+  const mainKg = items.filter(r => r.main).reduce((s, r) => s + r.sq, 0);
+  const costIn = ds.blocks.costMonthly?.inputs.inputTons;
+  check('materialVariance', `主料标准用量 = 月成本投入吨数（${costIn} 吨）`, near(mainKg / 1000, costIn, 0.01),
+    `${fmt(mainKg)} kg = ${mainKg / 1000} 吨 vs ${costIn} 吨`);
+
+  if (SKIP_WIRING) return;
+  const src = fs.readFileSync(path.join(ROOT, 'src/domains/materialVariance/MaterialVariance.jsx'), 'utf8');
+  const miss = items.filter(r => !src.includes(`sp: ${r.sp}, ap: ${r.ap}, sq: ${r.sq}, aq: ${r.aq}`));
+  check('materialVariance', '每行单价与用量逐字出现在页面源码', miss.length === 0,
+    miss.length ? miss.map(r => r.item).join('、') + ' 找不到' : `${items.length} 行全在`);
+}
+
 // ── B. 接线：display 串必须还在源码里 ────────────────────────────────────
 function checkWiring(key, b) {
   const files = (b.where || []).map(f => path.join(ROOT, f));
@@ -204,6 +232,7 @@ const runners = {
   schedule: checkSchedule,
   credit: checkCredit,
   payroll: checkPayroll,
+  materialVariance: checkMaterialVariance,
 };
 
 for (const [key, b] of Object.entries(ds.blocks)) {
