@@ -49,7 +49,7 @@ for (const d of DIRS) {
       let chars = 0;
       for (let i = h.i; i < to; i++) {
         const line = lines[i];
-        if (line.trim().startsWith('>') && !/^\>\s*(\*\*操作\*\*|\*\*定位\*\*|依据[:：]|来源[:：]|✅|⚠️|📌)/.test(line)) {
+        if (line.trim().startsWith('>') && !/^\>\s*(\*\*操作\*\*|\*\*定位\*\*|依据[:：]|来源[:：]|录制提示|路由提示|数据自检|口径提示|✅|⚠️|📌)/.test(line)) {
           chars += countChars(line);
         }
       }
