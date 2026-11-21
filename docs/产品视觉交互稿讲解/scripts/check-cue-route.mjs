@@ -23,6 +23,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIRS = ['A-高层总览', 'B-业务主链路', 'C-岗位实操', 'D-域与页面', 'E-通用机制与AI'];
 const filters = (process.argv.find((a) => a.startsWith('--file=')) || '').slice(7).split(',').filter(Boolean);
 const STRICT = process.argv.includes('--strict');
+const LINES = process.argv.includes('--lines');   // 逐行列出继承行（核稿时用）
 
 const out = [];
 for (const d of DIRS) {
@@ -81,6 +82,7 @@ console.log('\n【继承上一页：只在"这一镜确实还在同一页"时才
 for (const [ep, list] of byEp) {
   const routes = [...new Set(list.map((r) => r.route))];
   console.log(`  ${ep}：${list.length} 条 ← ${routes.join(' / ')}`);
+  if (LINES) for (const r of list) console.log(`      L${r.line} 〔${r.anchor.slice(0, 20)}〕 ${r.shot}`);
 }
 console.log('\n判读：同一集里连着几镜停在同一页（如 B6-1 镜 5→6 都在 #payroll-settlement）属于正常；');
 console.log('      若上一镜已经换页、本镜没说去哪，就是漏写路由——要补 `#路由`，否则锚点在错的页上验。');
