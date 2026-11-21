@@ -66,7 +66,7 @@ const apRows = [
   {id: 3, partner: '亚泰化工', company: '鑫达铝型材', currency: 'CNY', rate: 1, book: 236000, unbilled: 0, due: 236000, asOf: '2026-10-31'},
   {id: 4, partner: '金桥物流', company: '鑫达铝型材', currency: 'CNY', rate: 1, book: 86000, unbilled: 12000, due: 74000, asOf: '2026-10-31'},
   {id: 5, partner: '恒信包装', company: '鑫达铝型材', currency: 'CNY', rate: 1, book: 52000, unbilled: 0, due: 52000, asOf: '2026-10-31'},
-  {id: 6, partner: '中铝国贸', company: '鑫达铝型材', currency: 'USD', rate: 7.12, book: 68000, unbilled: 0, due: 484160, asOf: '2026-10-31'},
+  {id: 6, partner: '中铝国贸', company: '鑫达铝型材', currency: 'USD', rate: 7.12, book: 68000, unbilled: 0, due: 68000, asOf: '2026-10-31'}, // due 与原币同口径；折人民币 484,160 由汇率算出，不写死
   {id: 7, partner: '宏远模具', company: '鑫达铝型材', currency: 'CNY', rate: 1, book: 148000, unbilled: 0, due: 148000, asOf: '2026-10-31'},
   {id: 8, partner: '华通电力', company: '鑫达铝型材', currency: 'CNY', rate: 1, book: 96000, unbilled: 0, due: 96000, asOf: '2026-10-31'},
   {id: 9, partner: '南山铝业（辅料）', company: '鑫达铝型材', currency: 'CNY', rate: 1, book: 31000, unbilled: 0, due: 31000, asOf: '2026-10-31'},
@@ -185,12 +185,14 @@ export const CONFIGS = {
         if (!r.currency) issues.push({row: r.id, level: 'block', msg: '币种必填'});
         if (r.currency !== 'CNY' && !(r.rate > 0)) issues.push({row: r.id, level: 'block', msg: '外币必须填汇率'});
         if (r.currency === 'CNY' && r.rate !== 1) issues.push({row: r.id, level: 'block', msg: '本币汇率应为 1'});
-        if (Math.abs((r.book + r.unbilled) - r.total) > 1) issues.push({row: r.id, level: 'block', msg: '合计 ≠ 账面 + 未开票'});
+        // 账面与未开票是原币，合计欠款是折人民币：外币行必须先乘汇率再比，否则每一行外币都会被误判阻断。
+        const cny = (Number(r.book) + Number(r.unbilled)) * (r.currency === 'CNY' ? 1 : r.rate);
+        if (Math.abs(cny - r.total) > 1) issues.push({row: r.id, level: 'block', msg: '合计 ≠（账面 + 未开票）× 汇率'});
       });
       return issues;
     },
     totals: rows => [
-      ['客户户数', `${rows.length} 户`], ['折人民币合计', money(rows.reduce((s, r) => s + r.total * (r.currency === 'CNY' ? 1 : r.rate), 0))],
+      ['客户户数', `${rows.length} 户`], ['折人民币合计', money(rows.reduce((s, r) => s + Number(r.total ?? 0), 0))], // total 已折人民币，只加不再乘汇率
       ['含外币', `${rows.filter(r => r.currency !== 'CNY').length} 户`], ['有未开票', `${rows.filter(r => r.unbilled > 0).length} 户`],
     ],
   },
@@ -218,7 +220,7 @@ export const CONFIGS = {
       return issues;
     },
     totals: rows => [
-      ['供应商户数', `${rows.length} 户`], ['折人民币合计', money(rows.reduce((s, r) => s + r.book * (r.currency === 'CNY' ? 1 : r.rate), 0))],
+      ['供应商户数', `${rows.length} 户`], ['折人民币合计', money(rows.reduce((s, r) => s + (Number(r.book) + Number(r.unbilled)) * (r.currency === 'CNY' ? 1 : r.rate), 0))], // 与应收同口径：账面 + 未开票
       ['含外币', `${rows.filter(r => r.currency !== 'CNY').length} 户`], ['有未开票', `${rows.filter(r => r.unbilled > 0).length} 户`],
     ],
   },
