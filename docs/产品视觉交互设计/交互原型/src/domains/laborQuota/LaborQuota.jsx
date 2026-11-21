@@ -77,7 +77,7 @@ export default function LaborQuota() {
         <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)} style={{height: 30, border: '1px solid #cedcf2', borderRadius: 7, padding: '2px 8px', fontSize: 12}} />
       </label>
       <span className="rp-muted">改「按日查生效」看的是那一天适用哪条定额，跟列表筛选无关。</span>
-      <span className="rp-muted">定额 8.5 吨/班是<b>设备标准能力</b>（满负荷设计值）；当前试产期按 0.6 吨/班排产，3 台 × 22 天 ≈ 39.6 吨/月，与流转平衡表的月产 39.5 吨对得上——两套数是"标准"与"当前目标"的关系，不是矛盾。</span>
+      <span className="rp-muted">定额 8.5 吨/班是<b>设备标准能力</b>（满负荷设计值）；当前试产期按 0.615 吨/班排产，16 台 × 22 天 ≈ 216.5 吨/月，与流转平衡表的月产 216.3 吨对得上——两套数是"标准"与"当前目标"的关系，不是矛盾。</span>
     </div>
 
     {msg && <p className="rp-warn" role="status">{msg}</p>}
