@@ -91,6 +91,16 @@ export default function QuickStats() {
   const groupLabel = src.groups[group] ? group : Object.keys(src.groups)[0];
   const groupField = src.groups[groupLabel] || 'g1';
 
+  // 源里没有当前度量（比如带着旧状态进来、停在应收却选着「重量」）时落到第一个真有的度量，
+  // 否则会得到一张全 0 表、校验还通过（0 = 0），看着像数据丢了。
+  useEffect(() => {
+    if (!src.rows.some(r => r[m.key] > 0)) {
+      const firstOk = Object.keys(MEASURES).find(k => src.rows.some(r => r[MEASURES[k].key] > 0));
+      if (firstOk && firstOk !== measure) setMeasure(firstOk);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source]);
+
   // 带入的条件：来自订单列表的「华东 + 未交」，库存/结算页没有这两个维度，所以只在订单口径下生效。
   const rows = useMemo(() => {
     const all = src.rows;
@@ -109,7 +119,7 @@ export default function QuickStats() {
       <div>
         <p className="eyebrow">RP-09 · 临时合计</p>
         <h1>统计小助手</h1>
-        <p className="rp-sub">临时问一句「这批加起来多少」，不用导 Excel。它<b>不落正式报表、不写业务库</b>，只对当前条件下的行做合计与分组。<b>度量只能选这份数据真有的字段</b>——库存有吨没有金额时不给你选金额。</p>
+        <p className="rp-sub">临时问一句「这批加起来多少」，不用导 Excel。它<b>不落正式报表、不写业务库</b>，只对当前条件下的行做合计与分组。<b>度量只能选这份数据真有的字段</b>——应收只有钱、没有吨和支，按吨统计在这里根本选不了。</p>
       </div>
       <div className="rp-sum" role="group" aria-label="当前统计">
         <div><span>数据源</span><strong>{source}</strong><small>{rows.length} 行参与</small></div>
@@ -131,15 +141,22 @@ export default function QuickStats() {
         {Object.keys(SOURCES).map(k => <button key={k} type="button" className="rp-chip" aria-pressed={source === k} onClick={() => {
           setSource(k);
           const g = Object.keys(SOURCES[k].groups)[0]; setGroup(g);
-          if (!SOURCES[k].rows.some(r => r[m.key] > 0)) setMeasure('重量');
+          if (!SOURCES[k].rows.some(r => r[m.key] > 0)) {
+            const firstOk = Object.keys(MEASURES).find(mk => SOURCES[k].rows.some(r => r[MEASURES[mk].key] > 0));
+            if (firstOk) setMeasure(firstOk);
+          }
           setMsg('');
         }}>{k}<strong>{SOURCES[k].rows.length}</strong></button>)}
       </div>
-      <label className="rp-select">度量
-        <select value={measure} onChange={e => setMeasure(e.target.value)}>
-          {Object.entries(MEASURES).map(([k, v]) => <option key={k} value={k}>{k}（{v.unit}）</option>)}
-        </select>
-      </label>
+      <div className="rp-chips" role="group" aria-label="度量">
+        {Object.entries(MEASURES).map(([k, v]) => {
+          const available = src.rows.some(r => r[v.key] > 0);
+          return <button key={k} type="button" className="rp-chip" aria-pressed={measure === k}
+            disabled={!available}
+            title={available ? `按${k}（${v.unit}）合计` : `「${source}」这份数据没有${k}，选不了`}
+            onClick={() => { setMeasure(k); setMsg(''); }}>{k}（{v.unit}）</button>;
+        })}
+      </div>
       <label className="rp-select">分组
         <select value={group} onChange={e => setGroup(e.target.value)}>
           {Object.keys(src.groups).map(g => <option key={g}>{g}</option>)}
@@ -181,7 +198,7 @@ export default function QuickStats() {
         <dl className="rp-facts">
           <div><dt>数据源</dt><dd>{source}</dd></div>
           <div><dt>条件</dt><dd>{carried ? carried.label : '全部行'}</dd></div>
-          <div><dt>度量</dt><dd>{measure}（{m.unit}）</dd></div>
+          <div><dt>度量</dt><dd>{measure} · {m.unit}</dd></div>
           <div><dt>分组</dt><dd>按{groupLabel}</dd></div>
           <div><dt>最大一组</dt><dd>{buckets[0]?.k} · {(buckets[0]?.share * 100).toFixed(1)}%</dd></div>
         </dl>

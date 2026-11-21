@@ -181,7 +181,7 @@ for (const [epName, ep] of byEp) {
     // 找元素并滚到视口中间；每步都按文字现查（滚动可能触发重渲染，缓存节点会失效）
     const FIND = (extra = '') => `(() => {
       const t = ${JSON.stringify(c.anchor)};
-      const all = [...document.querySelectorAll('h1,h2,h3,h4,h5,button,td,th,dt,dd,label,span,p,li,strong,small,b,div,a,select,option')];
+      const all = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,summary,button,td,th,dt,dd,label,span,p,li,strong,small,b,div,a,select,option,figcaption,header,section')];
       const norm = (x) => (x.textContent || '').replace(/\\s+/g, ' ').trim();
       let cands = all.filter((e) => norm(e) === t);
       if (!cands.length) cands = all.filter((e) => norm(e).startsWith(t));
