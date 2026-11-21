@@ -2,8 +2,8 @@
 // 口径来自 526 §4.4–4.8：期初只建账，不生成出库单、不动库存流水；一经结账锁定。
 
 const stockRows = [
-  {id: 1, wh: 'WH-01', loc: 'R-AB-01', batch: 'LB-2026-016', material: '6063 铝棒 φ120', spec: '6m', mat: '6063', color: '—', qty: 8.6, unit: '吨', price: 19800, amount: 170280},
-  {id: 2, wh: 'WH-01', loc: 'R-AB-02', batch: 'LB-2026-021', material: '6061 铝棒 φ100', spec: '6m', mat: '6061', color: '—', qty: 7.2, unit: '吨', price: 19550, amount: 140760},
+  {id: 1, wh: 'WH-01', loc: 'R-AB-01', batch: 'LB-2026-016', material: '6063 铝棒 φ120', spec: '6m', mat: '6063', color: '—', qty: 8.6, unit: '吨', price: 21250, amount: 182750},
+  {id: 2, wh: 'WH-01', loc: 'R-AB-02', batch: 'LB-2026-021', material: '6061 铝棒 φ100', spec: '6m', mat: '6061', color: '—', qty: 7.2, unit: '吨', price: 21750, amount: 156600},
   {id: 3, wh: 'WH-01', loc: 'R-XC-01', batch: 'XC-2026-031', material: '6063 型材坯', spec: '6m', mat: '6063', color: '—', qty: 42, unit: '托', price: 12600, amount: 529200},
   {id: 4, wh: 'WH-01', loc: 'R-FL-01', batch: 'FL-2026-008', material: '包装膜 / 护角', spec: '—', mat: '—', color: '—', qty: 6, unit: '托', price: 820, amount: 4920},
   {id: 5, wh: 'WH-02', loc: 'W-EX-01', batch: 'XS-2026-041-01', material: '挤压在制 华辰', spec: '6m', mat: '6063', color: '银白', qty: 6, unit: '托', price: 0, amount: 0},
@@ -15,7 +15,7 @@ const stockRows = [
   {id: 11, wh: 'WH-01', loc: 'R-XC-02', batch: 'XC-2026-034', material: '6005 型材坯', spec: '6.5m', mat: '6005', color: '—', qty: 26, unit: '托', price: 12400, amount: 322400},
   {id: 12, wh: 'WH-03', loc: 'F-DS-02', batch: 'XS-2026-044', material: '成品 金鹏 6m', spec: '6m', mat: '6063', color: '砂白', qty: 18, unit: '托', price: 24100, amount: 433800},
   {id: 13, wh: 'WH-02', loc: 'W-PK-01', batch: 'XS-2026-049-01', material: '包装在制 明远', spec: '6m', mat: '6061', color: '香槟', qty: 4, unit: '托', price: 0, amount: 0},
-  {id: 14, wh: 'WH-01', loc: 'R-AB-03', batch: 'LB-2026-026', material: '6063 铝棒 φ90', spec: '6m', mat: '6063', color: '—', qty: 5.4, unit: '吨', price: 19700, amount: 106380},
+  {id: 14, wh: 'WH-01', loc: 'R-AB-03', batch: 'LB-2026-026', material: '6063 铝棒 φ90', spec: '6m', mat: '6063', color: '—', qty: 5.4, unit: '吨', price: 21250, amount: 114750},
   {id: 15, wh: 'WH-03', loc: 'F-RT-01', batch: 'XS-2026-036-R', material: '退回品 明远', spec: '6m', mat: '6063', color: '银白', qty: 1, unit: '托', price: 0, amount: 0},
   {id: 16, wh: 'WH-01', loc: 'R-FL-02', batch: 'FL-2026-011', material: '紧固件 / 标签', spec: '—', mat: '—', color: '—', qty: 3, unit: '托', price: 460, amount: 1380},
   {id: 17, wh: 'WH-02', loc: 'W-PT-01', batch: 'XS-2026-051-03', material: '喷涂在制 恒达', spec: '6m', mat: '6063', color: '深灰', qty: 8, unit: '挂', price: 0, amount: 0},
