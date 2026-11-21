@@ -30,7 +30,8 @@
 写每一集之前，先在浏览器里**真点一遍**这一集要讲的交互。凡"点不动 / 看不懂 / 断了 / 太啰嗦"的，**当场改页面**，再写稿。
 
 - 没有封板：页面随时可改，只要不违背方案口径。
-- 改完跑最小回归：`vite build` + `node scripts/verify-merged-substates.mjs` + 探针复点一次。
+- **改动攒成一批再验**（11-21 定）：一轮里 3–8 处一起改、一起提交；批内 `node scripts/probe-changed.mjs --base=HEAD~1` 只探改过的页，**批末跑一次全量 378**，不要改一页跑一次全量。
+- 批末回归：`vite build` + `node scripts/verify-merged-substates.mjs` + `python3 scripts/gen_route_index.py --check` + 全量巡检。
 - 每改一处记一行：`00-总览/05-写作期UI整改台账.md`（问题 / 改法 / 验证 / 提交号）。
 - 判定标准与回路见该文件顶部；**"先记着以后改"不允许**。
 
@@ -158,6 +159,7 @@
 cd docs/产品视觉交互设计/交互原型
 python3 scripts/gen_route_index.py --check   # 378 路由，与源码一致（11-21 新增信用审核页）
 node scripts/verify-merged-substates.mjs     # 页面子状态 29 断言
+node scripts/probe-changed.mjs --base=HEAD~1 # 批内抽查：只开本批改过的页（全量只在批末跑）
 
 cd ../../../system/新MES系统设计RAG
 python3 search.py "统一动作契约 幂等 回执" -k 3   # 方案口径检索
