@@ -47,7 +47,7 @@ export default function BatchBranchBlock({title='分批交付异常分支',focus
         <td data-label="下一步责任岗">{r.owner}</td>
         <td data-label="操作"><button type="button" className="qj-link" onClick={()=>setActive(r.id)}>查看 →</button></td>
       </tr>)}</tbody>
-      <tfoot><tr><td colSpan="4">合计</td><td colSpan="3">计划 20 吨 · 已交 12 吨</td></tr></tfoot>
+      <tfoot><tr><td colSpan="4">合计</td><td colSpan="3">计划 20 吨（首批 12 + 尾批 8）· 首批实交 9 吨</td></tr></tfoot>
     </table></div>
     {rows.length===0&&<p className="qj-empty">当前条件下没有批次。<button type="button" onClick={()=>setQ('')}>清除条件</button>后查看全部 {batchBranches.length} 条。</p>}
     <p className="qj-hint">分批 ≠ 拆单 · 已交付 ≠ 已收款 · 改期 ≠ 改价 · 暂收 ≠ 已入库（差异待核前不更新库存用途）</p>

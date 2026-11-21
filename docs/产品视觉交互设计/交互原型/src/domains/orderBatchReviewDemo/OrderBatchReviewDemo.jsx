@@ -47,7 +47,7 @@ function ObrTable(){
         <td data-label="下一步责任岗">{r.owner}</td>
         <td data-label="操作"><button type="button" className="qj-link" onClick={()=>setSel(r.id)}>查看 →</button></td>
       </tr>)}</tbody>
-      <tfoot><tr><td colSpan="4">合计</td><td colSpan="3">计划 20 吨 · 已交 12 吨</td></tr></tfoot>
+      <tfoot><tr><td colSpan="4">合计</td><td colSpan="3">计划 20 吨（首批 12 + 尾批 8）· 首批实交 9 吨</td></tr></tfoot>
     </table></div>
     {rows.length===0&&<p className="qj-empty">当前条件下没有批次。<button type="button" onClick={()=>{setQ('');setSt('全部状态');}}>清除条件</button>后查看全部 {branchCases.length} 条。</p>}
     <p className="qj-hint">分批 ≠ 拆单（批次不改原订单数量与条款） · 已交付 ≠ 已收款（发出只确认履约，到账另核） · 改期 ≠ 改价（交期变更不动单价） · 暂收 ≠ 已入库（差异待核前不更新库存用途）</p>
