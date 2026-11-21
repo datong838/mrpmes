@@ -45,10 +45,10 @@ export default function ProcurementWorkspace() {
     <div className="buy-heading"><div><span className="buy-eyebrow">BUY-01 / 采购任务</span><h1>采购需求与报价</h1></div><p className="ui-hint">先核需求，再辨报价许可。把正式采购、实物收货与财务责任交给准确岗位。</p><DesignTool title="数量核准与商业审核验证"><div className="buy-review-tools"><div className="buy-case"><label htmlFor="buy-case">办理场景</label><select id="buy-case" value={mode} onChange={e=>selectCase(e.target.value)}>{Object.entries(modes).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><small>切换案例不重置、撤销或重试原业务</small></div></div></DesignTool></div>
     <div style={{margin:'0 0 8px'}}><SendToStats className="link" page="采购需求与报价" source="库存" label="本月采购需求 · 未到货" /></div>
     <fieldset className="buy-view-switch"><legend>采购任务视图</legend>
-      <input id="buy-view-review" type="radio" name="buy-task-view" defaultChecked/><label htmlFor="buy-view-review">核准待办</label>
-      <input id="buy-view-author" type="radio" name="buy-task-view"/><label htmlFor="buy-view-author">申请编制</label>
-      <input id="buy-view-materials" type="radio" name="buy-task-view"/><label htmlFor="buy-view-materials">来价资料</label>
-      <input id="buy-view-followup" type="radio" name="buy-task-view"/><label htmlFor="buy-view-followup">未完跟进</label>
+      <input id="buy-view-review" type="radio" name="buy-task-view" defaultChecked/><label htmlFor="buy-view-review" role="tab" aria-selected="true">核准待办</label>
+      <input id="buy-view-author" type="radio" name="buy-task-view"/><label htmlFor="buy-view-author" role="tab" aria-selected="false">申请编制</label>
+      <input id="buy-view-materials" type="radio" name="buy-task-view"/><label htmlFor="buy-view-materials" role="tab" aria-selected="false">来价资料</label>
+      <input id="buy-view-followup" type="radio" name="buy-task-view"/><label htmlFor="buy-view-followup" role="tab" aria-selected="false">未完跟进</label>
     </fieldset>
     <section className="buy-pane buy-pane-followup" aria-label="未完跟进"><PurchaseTaskGuide/></section>
     <section className="buy-pane buy-pane-materials" aria-label="来价资料"><QuotationMaterialsWorkspace/></section>
