@@ -134,8 +134,10 @@ await send('Runtime.enable');
 await sleep(1600);
 
 // 切岗位：工作台「岗位视图」是下拉框（option），设 value 再派发 change
+const ROLE_ALIAS = {'班组': '班组长', '收货员/仓管': '收货员/仓管', '财务主管': '财务主管/成本会计'};
 let curRole = '';
 async function switchRole(role) {
+  role = ROLE_ALIAS[role] || role;
   if (!role || role === curRole) return;
   await send('Page.navigate', {url: `${BASE_URL}#workbench`});
   await sleep(1300);
