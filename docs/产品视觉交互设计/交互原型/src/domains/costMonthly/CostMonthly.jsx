@@ -7,39 +7,39 @@ import './costMonthly.css';
 // 这个月每吨成本多少、钱花在哪一项、和消耗页/流转页的数对不对得上。
 // 与 #costing（FIN-05）的关系必须写在页面上：那边是按工单算的、可冻结可发布；
 // 这边只是它的月度视图，不能反过来改工单成本，也不替它发布。
-const OUTPUT = 39.5;   // 完工产出（吨），与流转平衡表、材质统计同数
-const INPUT = 46.2;    // 主料投入（吨），与消耗页、材料差异页同数
+const OUTPUT = 216.3;   // 完工产出（吨），与流转平衡表、材质统计同数
+const INPUT = 253;    // 主料投入（吨），与消耗页、材料差异页同数
 
 const ITEMS = [
   {
-    id: 'MAT_MAIN', name: '主料 · 铝棒', amount: 1008570, mom: -1.8, link: '#material-consumption',
+    id: 'MAT_MAIN', name: '主料 · 铝棒', amount: 5523045, mom: -1.8, link: '#material-consumption',
     base: '按材质分别计价，单价取采购当月加权均价',
-    parts: [['6063', 406410, '18.6 吨 × 21,850'], ['6061', 265200, '12.0 吨 × 22,100'], ['6005', 192600, '9.0 吨 × 21,400'], ['6060', 88200, '4.2 吨 × 21,000'], ['7005', 56160, '2.4 吨 × 23,400']],
+    parts: [['6063', 2226515, '101.9 吨 × 21,850'], ['6061', 1451970, '65.7 吨 × 22,100'], ['6005', 1055020, '49.3 吨 × 21,400'], ['6060', 483000, '23 吨 × 21,000'], ['7005', 306540, '13.1 吨 × 23,400']],
   },
   {
-    id: 'MAT_AUX', name: '辅料 · 粉与包装', amount: 35850, mom: 2.4, link: '#aux-material',
+    id: 'MAT_AUX', name: '辅料 · 粉与包装', amount: 196311, mom: 2.4, link: '#aux-material',
     base: '按领用净耗（领用 − 退料）计价',
-    parts: [['粉末 · 银灰', 8424, '324 kg × 26'], ['粉末 · 深灰', 8064, '288 kg × 28'], ['包装纸角', 10112, '3,160 件 × 3.2'], ['缠绕膜', 9250, '740 卷 × 12.5']],
+    parts: [['粉末 · 银灰', 46129, '1,774.2 kg × 26'], ['粉末 · 深灰', 44159, '1,577.1 kg × 28'], ['包装纸角', 55373, '17,304 件 × 3.2'], ['缠绕膜', 50650, '4,052 卷 × 12.5']],
   },
   {
-    id: 'LABOR', name: '直接人工', amount: 38400, mom: 0, link: '#payroll-calculation',
+    id: 'LABOR', name: '直接人工', amount: 205920, mom: 0, link: '#payroll-calculation',
     base: '按实际工时与计件系数归集；与工资应付分开，不互相替代',
-    parts: [['挤压（8.6 吨/人）', 21600, '3 人 × 7,200'], ['精整/喷涂/包装', 16800, '5 人 × 3,360']],
+    parts: [['挤压（8.6 吨/人）', 115200, '16 人 × 7,200'], ['精整/喷涂/包装', 90720, '27 人 × 3,360']],
   },
   {
-    id: 'ENERGY', name: '能源', amount: 18240, mom: 3.1, link: '#material-consumption',
+    id: 'ENERGY', name: '能源', amount: 99883, mom: 3.1, link: '#material-consumption',
     base: '按确认用量 × 当月单价；不按设备铭牌功率估',
-    parts: [['电（挤压+时效）', 9954, '13,825 kWh × 0.72'], ['天然气（喷涂固化）', 7411, '2,316 m³ × 3.20'], ['水', 875, '350 吨 × 2.50']],
+    parts: [['电（挤压+时效）', 54508, '75,705 kWh × 0.72'], ['天然气（喷涂固化）', 40583, '12,682.3 m³ × 3.2'], ['水', 4792, '1,916.6 吨 × 2.5']],
   },
   {
-    id: 'SUB', name: '委外加工', amount: 16212, mom: -0.6, link: '#subcontracting',
+    id: 'SUB', name: '委外加工', amount: 88788, mom: -0.6, link: '#subcontracting',
     base: '氧化按吨计价，取当月对账后的应付',
-    parts: [['阳极氧化', 16212, '38.6 吨 × 420']],
+    parts: [['阳极氧化', 88788, '211.4 吨 × 420']],
   },
   {
-    id: 'MOH', name: '制造费用', amount: 40400, mom: 1.2, link: '#equipment',
+    id: 'MOH', name: '制造费用', amount: 225373, mom: 1.2, link: '#equipment',
     base: '折旧 + 模具摊销 + 维修，按月固定分摊到产出吨',
-    parts: [['设备折旧', 26000, '直线法，月折旧'], ['模具摊销', 9600, '按挤压吨位摊'], ['维修与备件', 4800, '当月实际']],
+    parts: [['设备折旧', 145042], ['模具摊销', 53554], ['维修与备件', 26777]],
   },
 ];
 
@@ -68,7 +68,7 @@ export default function CostMonthly() {
         </p>
       </div>
       <div className="rp-sum" role="group" aria-label="本月成本概况">
-        <div><span>本月总成本</span><strong>{yuan(total)}</strong><small>2026-11 · 六项合计</small></div>
+        <div><span>本月总成本</span><strong>{yuan(total)}</strong><small>2026-08 · 六项合计</small></div>
         <div><span>单位成本</span><strong>{yuan(total / OUTPUT)}<em className="cm-per">/吨</em></strong><small>产出 {OUTPUT} 吨</small></div>
         <div><span>投入 / 产出</span><strong>{INPUT} / {OUTPUT} 吨</strong><small>成品率 {(OUTPUT / INPUT * 100).toFixed(1)}%</small></div>
         <div><span>材料占比</span><strong>{(matAmount / total * 100).toFixed(1)}%</strong><small>铝价一动，全月成本跟着动</small></div>
@@ -105,7 +105,7 @@ export default function CostMonthly() {
       </section>
 
       <aside className="rp-detail" aria-label="成本项目构成">
-        <header className="rp-detail-head"><small>2026-11 · 占 {current.share.toFixed(1)}%</small><strong>{current.name}</strong></header>
+        <header className="rp-detail-head"><small>2026-08 · 占 {current.share.toFixed(1)}%</small><strong>{current.name}</strong></header>
         <dl className="rp-facts">
           <div><dt>本月金额</dt><dd>{yuan(current.amount)}</dd></div>
           <div><dt>单吨成本</dt><dd>{yuan(current.unit)} / 吨</dd></div>

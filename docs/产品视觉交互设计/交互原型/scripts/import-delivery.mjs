@@ -139,6 +139,8 @@ const out = {batch: path.basename(DIR), generatedAt: new Date().toISOString().sl
     unsettledTotal: r2(sum(ar, r => r.wjsye)),
     currencies: arCurrency,
     top5: ar.map(r => ({customer: r.khdm, book: r2(num(r.zmye))})).sort((a, b) => b.book - a.book).slice(0, 5),
+    // 全量明细：供期初页按真数重排（khdm 已是 C###，无隐私）
+    rows: ar.map((r, i) => ({id: i + 1, customer: r.khdm, book: r2(num(r.zmye)), unsettled: r2(num(r.wjsye)), rate: num(r.hl)})),
     note: '无账龄字段、无外币（hl 全 1）；只有账面余额与未结算',
   };
   out.blocks.openingAp = {
@@ -147,6 +149,7 @@ const out = {batch: path.basename(DIR), generatedAt: new Date().toISOString().sl
     dueTotal: r2(sum(ap, r => r.payAmount)),
     invoicedTotal: r2(sum(ap, r => r.ykpje)),
     note: 'payAmount 可视为到期；ykpje（已开票）全为 0',
+    rows: ap.map((r, i) => ({id: i + 1, customer: r.khdm, book: r2(num(r.zmye)), due: r2(num(r.payAmount)), invoiced: r2(num(r.ykpje))})),
   };
   const inv = read('yearInitStoreForMegerPh');
   out.blocks.openingStock = {

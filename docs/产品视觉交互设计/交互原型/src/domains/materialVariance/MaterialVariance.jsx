@@ -10,22 +10,20 @@ import SendToStats from '../../shared/SendToStats.jsx';
 //   用量差异 =（实际用量 − 标准用量）× 标准单价   → 车间/工艺
 // 两者相加才等于总差异；页面自己验算，明细合计与汇总合计不相等就报错。
 const DATA = {
-  '2026-11': [
-    // 单价口径：元/kg，实际价 = 本月采购加权均价，与消耗页、月成本页同源（6063 21,850 / 6061 22,100 元/吨）；
-    // 标准价取上期成本版本。两者之差即价格差异，金额与主料投入 46.2 吨必须对得上。
-    {id: 'M1', item: '6063 铝棒 φ120', unit: 'kg', sp: 21.25, ap: 21.85, sq: 18600, aq: 18600},
-    {id: 'M2', item: '6061 铝棒 φ100', unit: 'kg', sp: 21.75, ap: 22.1, sq: 12000, aq: 12000},
-    {id: 'M9', item: '6005 铝棒 φ90', unit: 'kg', sp: 21.4, ap: 21.4, sq: 9000, aq: 9000},
-    {id: 'MA', item: '6060 铝棒 φ80', unit: 'kg', sp: 21, ap: 21, sq: 4200, aq: 4200},
-    {id: 'MB', item: '7005 铝棒 φ70', unit: 'kg', sp: 23.4, ap: 23.4, sq: 2400, aq: 2400},
-    {id: 'M3', item: '6063 型材坯 6m', unit: '托', sp: 12600, ap: 12600, sq: 42, aq: 44},
-    {id: 'M4', item: '包装膜 / 护角', unit: '托', sp: 820, ap: 860, sq: 6, aq: 6},
-    {id: 'M5', item: '氧化槽液添加剂', unit: 'kg', sp: 46, ap: 48.5, sq: 320, aq: 356},
-    {id: 'M6', item: '喷涂粉末（银白）', unit: 'kg', sp: 38, ap: 37.2, sq: 410, aq: 402},
-    {id: 'M7', item: '紧固件 / 标签', unit: '托', sp: 460, ap: 470, sq: 3, aq: 3},
-    {id: 'M8', item: '时效框具耗材', unit: '套', sp: 220, ap: 220, sq: 12, aq: 15},
+  '2026-08': [
+    {id: 'M1', item: '6063 铝棒 φ120', unit: 'kg', sp: 21.25, ap: 21.85, sq: 101857, aq: 101857},
+    {id: 'M2', item: '6061 铝棒 φ100', unit: 'kg', sp: 21.75, ap: 22.1, sq: 65714, aq: 65714},
+    {id: 'M9', item: '6005 铝棒 φ90', unit: 'kg', sp: 21.4, ap: 21.4, sq: 49286, aq: 49286},
+    {id: 'MA', item: '6060 铝棒 φ80', unit: 'kg', sp: 21, ap: 21, sq: 23000, aq: 23000},
+    {id: 'MB', item: '7005 铝棒 φ70', unit: 'kg', sp: 23.4, ap: 23.4, sq: 13143, aq: 13143},
+    {id: 'M3', item: '6063 型材坯 6m', unit: '托', sp: 12600, ap: 12600, sq: 230, aq: 241},
+    {id: 'M4', item: '包装膜 / 护角', unit: '托', sp: 820, ap: 860, sq: 33, aq: 33},
+    {id: 'M5', item: '氧化槽液添加剂', unit: 'kg', sp: 46, ap: 48.5, sq: 1752, aq: 1949},
+    {id: 'M6', item: '喷涂粉末（银白）', unit: 'kg', sp: 38, ap: 37.2, sq: 2245, aq: 2201},
+    {id: 'M7', item: '紧固件 / 标签', unit: '托', sp: 460, ap: 470, sq: 16, aq: 16},
+    {id: 'M8', item: '时效框具耗材', unit: '套', sp: 220, ap: 220, sq: 66, aq: 82},
   ],
-  '2026-10': [
+  '2026-07': [
     {id: 'N1', item: '6063 铝棒 φ120', unit: 'kg', sp: 20.65, ap: 21.25, sq: 17400, aq: 17520},
     {id: 'N2', item: '6061 铝棒 φ100', unit: 'kg', sp: 21.4, ap: 21.75, sq: 8600, aq: 8610},
     {id: 'N3', item: '氧化槽液添加剂', unit: 'kg', sp: 45.5, ap: 46, sq: 300, aq: 342},
@@ -38,7 +36,7 @@ const money = v => `¥ ${Math.round(v).toLocaleString('zh-CN')}`;
 const PAGE = 12;   // 11 项一屏放完：客户要能当场把主料用量加一遍，翻页会断
 
 export default function MaterialVariance() {
-  const [period, setPeriod] = useWorkspaceState('mv.period.v1', '2026-11');
+  const [period, setPeriod] = useWorkspaceState('mv.period.v1', '2026-08');
   const [negative, setNegative] = useWorkspaceState('mv.neg.v1', false);   // 只看超支
   const [selected, setSelected] = useWorkspaceState('mv.sel.v1', 'M1');
   const [page, setPage] = useState(1);

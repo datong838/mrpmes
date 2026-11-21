@@ -133,7 +133,7 @@ function PartialAcceptanceExample() {
 }
 function QuoteTable(){
   const [rows,setRows]=useWorkspaceState('quote-review-rows',[
-    {id:1,customer:quotationReviewSample.customer,product:quotationReviewSample.product,process:'挤压 → 时效 → 切割',qty:'100',unit:'支',price:'32.12345678',due:'2026-11-28'},
+    {id:1,customer:quotationReviewSample.customer,product:quotationReviewSample.product,process:'挤压 → 时效 → 切割',qty:'100',unit:'支',price:'32.12345678',due:'2026-09-10'},
     {id:2,customer:'华辰制造',product:'检测服务',process:'来料检验',qty:'1',unit:'项',price:'1000.00',due:'2026-12-05'},
   ]);
   const setNavigationState=useWorkspaceNavigationState();
@@ -179,9 +179,9 @@ function QuoteTable(){
       <div><dt>报价单号</dt><dd>{quotationReviewSample.number}</dd></div>
       <div><dt>客户 / 法人</dt><dd>{quotationReviewSample.customer} / A 法人</dd></div>
       <div><dt>币种 · 税口径</dt><dd>CNY · 未税（税率 0.13）</dd></div>
-      <div><dt>首批交期</dt><dd>2026-11-28</dd></div>
-      <div className="qj-validity"><dt>报价有效期至</dt><dd>2026-12-20<small>自出具日 30 天；过期需按当日铝价重新核价，不默认顺延</small></dd></div>
-      <div className="qj-price-basis"><dt>铝价依据</dt><dd><a href="#aluminium-price">2026-11-20 长江有色 · 均价 ¥21,545</a><small>报价按当日铝价核算；缺价日不允许出价</small></dd></div>
+      <div><dt>首批交期</dt><dd>2026-09-10</dd></div>
+      <div className="qj-validity"><dt>报价有效期至</dt><dd>2026-09-06<small>自出具日 30 天；过期需按当日铝价重新核价，不默认顺延</small></dd></div>
+      <div className="qj-price-basis"><dt>铝价依据</dt><dd><a href="#aluminium-price">2026-08-07 长江有色 · 均价 ¥20,862.6</a><small>报价按当日铝价核算；缺价日不允许出价</small></dd></div>
     </dl>
     <div className="qj-titlebar"><h2>报价行项目</h2><span>共 {rows.length} 行 · 金额＝数量 × 单价（未税）</span></div>
     <div className="qj-table-wrap"><table className="qj-table">
