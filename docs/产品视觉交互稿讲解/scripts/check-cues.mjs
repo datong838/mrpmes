@@ -231,6 +231,15 @@ for (const [epName, ep] of byEp) {
         if (found?.ok) { console.log(`   子工作区兜底：点「${en.text}」`); break; }
       }
     }
+    // 1d) 折叠兜底：AI 条、说明块都是 <details>，内容不展开就不在 DOM 文本里
+    if (!found?.ok && !found?.boxedN) {
+      const opened = await ev("(() => { const ds = [...document.querySelectorAll('details')].filter((d) => !d.open); for (const d of ds) d.open = true; return ds.length; })()");
+      if (opened) {
+        await sleep(450);
+        found = await ev(FIND("el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});"));
+        if (found?.ok) console.log(`   折叠兜底：展开 ${opened} 个折叠块`);
+      }
+    }
     await sleep(240);
     // 2) 现查一次；仍偏就滚最近的可滚祖先（或 window）
     let r = await ev(FIND(""));
