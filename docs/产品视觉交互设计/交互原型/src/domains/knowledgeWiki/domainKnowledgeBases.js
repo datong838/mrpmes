@@ -11,7 +11,7 @@ export const domainKnowledgeBases = {
     mounts: ['KB-R01', 'KB-R02', 'KB-R03'], status: 'approved', version: 'v1',
     articles: [
       { code: 'D01-ART-001', title: '分批交付边界', category: 'policy', owner: '销售主管', version: 'v1', status: 'approved', sourcePage: '#order-journey',
-        points: ['分批 ≠ 拆单：XS-2026-018 仍是同一张销售订单，只按交付批次拆分，不拆成两张订单、不重新计价。', '已交付 ≠ 已收款：批次发出即进入交付跟踪，财务按实收吨数确认收入；未交付的批次不产生应收。', '改期 ≠ 改价：延期只改交期与数量排产，单价 18,500 CNY/吨 与税率保持不变。'] },
+        points: ['分批 ≠ 拆单：XS-2026-018 仍是同一张销售订单，只按交付批次拆分，不拆成两张订单、不重新计价。', '已交付 ≠ 已收款：批次发出即进入交付跟踪，财务按实收吨数确认收入；未交付的批次不产生应收。', '改期 ≠ 改价：延期只改交期与数量排产，单价 29,500 CNY/吨 与税率保持不变。'] },
       { code: 'D01-ART-002', title: '订单确认与核准责任', category: 'policy', owner: '销售主管', version: 'v1', status: 'approved', sourcePage: '#order-lifecycle',
         points: ['修改分批会撤下这些本轮核准，不借旧批准套新计划。', '本次确认不替代后续事项的当前核准。', '候选量的相等只说明本次算术相等。'] },
       { code: 'D01-ART-003', title: '确认资格边界', category: 'faq', owner: '销售主管', version: 'v1', status: 'draft', sourcePage: '#customer-engineering',

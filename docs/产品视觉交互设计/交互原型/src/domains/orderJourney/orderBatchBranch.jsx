@@ -5,7 +5,7 @@ import {readLogin} from '../../shared/loginSession.js';
 
 export const batchBranches = [
  {id:'short',label:'① 首批少交',batch:'XS-2026-018-B1',plan:'12 吨',actual:'9 吨',due:'2026-11-18',status:'少交 3 吨 · 待补交',actions:'确认实交 9 吨；尾批排 11 吨；通知客户与财务按实交结算',owner:'销售跟单 → 仓储发货',next:'仓储核尾批库存，生产计划重排 3 吨；财务只按 9 吨确认已交付，不代表已收款。'},
- {id:'delay',label:'② 尾批延期',batch:'XS-2026-018-B2',plan:'8 吨',actual:'0 吨',due:'2026-12-05（原 2026-11-28）',status:'客户改期 · 待确认',actions:'登记客户改期；按 2026-12-05 重排；保留原单价 18,500 CNY/吨',owner:'销售跟单 → 生产计划',next:'计划员按 2026-12-05 重排，财务确认不改价；仓库不提前备发货单。'},
+ {id:'delay',label:'② 尾批延期',batch:'XS-2026-018-B2',plan:'8 吨',actual:'0 吨',due:'2026-12-05（原 2026-11-28）',status:'客户改期 · 待确认',actions:'登记客户改期；按 2026-12-05 重排；保留原单价 29,500 CNY/吨',owner:'销售跟单 → 生产计划',next:'计划员按 2026-12-05 重排，财务确认不改价；仓库不提前备发货单。'},
  {id:'diff',label:'③ 分批差异待核',batch:'XS-2026-018-B2-R',plan:'8 吨',actual:'7.6 吨',due:'2026-11-28',status:'实收短少 0.4 吨 · 待核',actions:'暂缓结算；封存磅单；发起差异核对',owner:'仓储收货 → 质量 / 财务',next:'仓储复磅并留存照片，质量确认退货或补发，财务暂不按 8 吨开票。'},
  {id:'cancel',label:'④ 客户取消剩余批',batch:'XS-2026-018-B3',plan:'8 吨',actual:'0 吨',due:'—',status:'余量待关闭 · 待回执',actions:'关闭余量；转库存或转他单；出具取消回执',owner:'销售跟单 → 生产计划 / 仓储',next:'计划员关闭 8 吨余量，仓储办理转库存，财务不确认未发生收入。'},
 ];
@@ -13,7 +13,7 @@ export const batchBranches = [
 const boundaries = [
  {key:'分批 ≠ 拆单',text:'XS-2026-018 仍是同一张销售订单，只按交付批次拆分，不拆成两张订单、不重新计价。'},
  {key:'已交付 ≠ 已收款',text:'批次发出即进入交付跟踪，财务按实收吨数确认收入；未交付的批次不产生应收。'},
- {key:'改期 ≠ 改价',text:'延期只改交期与数量排产，单价 18,500 CNY/吨 与税率保持不变。'},
+ {key:'改期 ≠ 改价',text:'延期只改交期与数量排产，单价 29,500 CNY/吨 与税率保持不变。'},
 ];
 
 export default function BatchBranchBlock({title='分批交付异常分支',focus}) {

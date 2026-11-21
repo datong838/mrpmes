@@ -3,7 +3,7 @@ import {useWorkspaceState,useWorkspaceNavigationState} from '../../shared/Worksp
 import './orderSettlementDemo.css';
 
 const batches = [
-  {id:'first',label:'第一批',quantity:'12 吨',delivery:'已发货',settlement:'结算资料待核对',amount:'¥ 222,000',received:'¥ 100,000',remaining:'¥ 122,000',detail:'第一批 12 吨（¥ 222,000）已发货，财务结算请核对发货单与签收资料。',next:'财务结算核对本批 ¥ 222,000 的应收与已收 ¥ 100,000，差额 ¥ 122,000 继续跟进。',action:'查看结算跟进',href:'#settlement-journey'},
+  {id:'first',label:'第一批',quantity:'12 吨',delivery:'已发货',settlement:'结算资料待核对',amount:'¥ 354,000',received:'¥ 100,000',remaining:'¥ 254,000',detail:'第一批 12 吨（¥ 354,000）已发货，财务结算请核对发货单与签收资料。',next:'财务结算核对本批 ¥ 354,000 的应收与已收 ¥ 100,000，差额 ¥ 254,000 继续跟进。',action:'查看结算跟进',href:'#settlement-journey'},
   {id:'second',label:'第二批',quantity:'8 吨',delivery:'待安排发货',settlement:'尚未办理结算',amount:'¥ 148,000',received:'待财务核对',remaining:'待确认应收',detail:'第二批 8 吨（¥ 148,000）待安排发货，请先与客户核对交期与仓储发货准备。',next:'销售跟单与仓储安排第二批 8 吨发货后，财务结算再核对 ¥ 148,000 结算资料。',action:'查看订单跟进',href:'#order-journey'},
 ];
 
