@@ -29,6 +29,7 @@ const FILE_FILTERS = process.argv.filter((a) => a.startsWith('--file=')).flatMap
 const SHOTS = process.argv.includes('--shots');
 const SHOT_DIR = (process.argv.find((a) => a.startsWith('--shot-dir=')) || '--shot-dir=/tmp/mesprobe/cues').slice(11);
 const PORT = Number((process.argv.find((a) => a.startsWith('--port=')) || '--port=13917').slice(7));
+const ROLE = (process.argv.find((a) => a.startsWith('--role=')) || '').slice(7);   // 先切岗位，再验（C 线必须）
 const CHROME = process.env.CHROME_BIN || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,8 +43,24 @@ for (const d of DIRS) {
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith('.md')) continue;
     if (FILE_FILTERS.length && !FILE_FILTERS.some((s) => `${d}/${f}`.includes(s))) continue;
-    const lines = fs.readFileSync(path.join(dir, f), 'utf8').split('\n');
+    const raw = fs.readFileSync(path.join(dir, f), 'utf8');
+    const lines = raw.split('\n');
     let episode = f.replace(/\.md$/, '');
+    // 从「开场前状态：登录「王磊（销售业务员）」」里取岗位，用于自动切岗
+    const roleLine = (raw.split('\n').slice(0, 15).find((l) => l.includes('开场前状态')) || '');
+    // 取「登录「王磊（销售业务员）」」或「岗位视图」选 **客服跟单** 里的岗位名
+    let episodeRole = '';
+    {
+      const named = [...roleLine.matchAll(/[「『"]([^」』"]+)[」』"]/g)].map((m) => m[1])
+        .filter((x) => !/岗位视图|我的工作|专业工作区/.test(x));
+      let cand = named.length ? named[named.length - 1] : '';
+      if (!cand) {
+        const picked = roleLine.match(/选\s*\*{0,2}([^\s，。*）)]+)/);
+        cand = picked ? picked[1] : '';
+      }
+      const inner = cand.match(/[（(]([^）)]+)[）)]/);
+      episodeRole = inner ? inner[1] : cand;
+    }
     let shot = '';        // 当前镜头标题
     let route = '';       // 当前镜头路由
     let inTable = false;
@@ -69,7 +86,7 @@ for (const d of DIRS) {
         const rowRoute = (line.match(/`#([a-z0-9-]+)`/) || [])[1];
         const isVisual = /^画面|^【画面】/.test(anchor[1].trim());   // 概念集：画面元素，不在页面里
         cues.push({
-          visual: isVisual,
+          visual: isVisual, role: episodeRole,
           episode, shot, route: isVisual ? '' : (rowRoute || route), line: i + 1,
           time: cols[1] || '', say: (cols[2] || '').slice(0, 40), where: cols[3] || '',
           anchor: anchor[1].trim(),
@@ -116,16 +133,43 @@ await send('Page.enable');
 await send('Runtime.enable');
 await sleep(1600);
 
+// 切岗位：工作台「岗位视图」是下拉框（option），设 value 再派发 change
+let curRole = '';
+async function switchRole(role) {
+  if (!role || role === curRole) return;
+  await send('Page.navigate', {url: `${BASE_URL}#workbench`});
+  await sleep(1300);
+  const picked = await ev(`(() => {
+    const t = ${JSON.stringify(role)};
+    const opts = [...document.querySelectorAll('option')].filter((o) => (o.textContent || '').trim() === t);
+    if (!opts.length) return {ok: false, why: '没有这个岗位选项'};
+    const sel = opts[0].closest('select');
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+    setter.call(sel, opts[0].value);
+    sel.dispatchEvent(new Event('change', {bubbles: true}));
+    return {ok: true, value: opts[0].value};
+  })()`);
+  await sleep(900);
+  if (picked?.ok) curRole = role;
+  console.log(`切岗：${role} ${picked?.ok ? '→ ' + picked.value : '（' + (picked?.why || '失败') + '）'}`);
+}
+if (ROLE) await switchRole(ROLE);
+
 // 3) 逐条验
-const byRoute = new Map();
+const byEp = new Map();
 for (const c of cues) {
   if (!c.route) continue;
-  if (!byRoute.has(c.route)) byRoute.set(c.route, []);
-  byRoute.get(c.route).push(c);
+  if (!byEp.has(c.episode)) byEp.set(c.episode, {role: c.role, routes: new Map()});
+  const ep = byEp.get(c.episode);
+  if (!ep.routes.has(c.route)) ep.routes.set(c.route, []);
+  ep.routes.get(c.route).push(c);
 }
+const byRoute = {size: new Set(cues.filter((c) => c.route).map((c) => c.route)).size};
 
 const results = [];
-for (const [route, list] of byRoute) {
+for (const [epName, ep] of byEp) {
+  if (!ROLE) await switchRole(ep.role);            // 自动按集切岗；命令行给了 --role 就固定用它
+  for (const [route, list] of ep.routes) {
   await send('Page.navigate', {url: `${BASE_URL}#${route}`});
   await sleep(1700);
   for (const c of list) {
@@ -202,6 +246,7 @@ for (const [route, list] of byRoute) {
     }
     if (process.env.CUE_DEBUG && !r?.ok) console.log('DEBUG', c.anchor, 'found=', JSON.stringify(found), 'r=', JSON.stringify(r));
     results.push({...c, ...r, probe});
+  }
   }
 }
 
