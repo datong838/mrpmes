@@ -357,6 +357,7 @@ const ProductionRemainderWorkspace = lazy(() => import('./domains/productionRema
 const SalesOrdersWorkspace = lazy(() => import('./domains/salesOrders/SalesOrdersWorkspace'));
 const QuotationWorkspace = lazy(() => import('./domains/quotation/QuotationWorkspace'));
 const CustomerCreditReviewWorkspace = lazy(() => import('./domains/customerCredit/CustomerCreditReviewWorkspace'));
+import BackToTop from './shared/BackToTop.jsx';
 const KnowledgeWikiWorkspace = lazy(() => import('./domains/knowledgeWiki/KnowledgeWikiWorkspace'));
 const QualityCaseWorkspace = lazy(() => import('./domains/qualityCase/QualityCaseWorkspace'));
 const QualityWorkspace = lazy(() => import('./domains/quality/QualityEntry'));
@@ -806,5 +807,6 @@ export function App() {
       {panel?.kind==='source'&&<><p>本页面为旭德智造MES独立视觉交互原型，采用图标窄栏与任务引导布局。真实业务尚未实现。</p><dl className="facts"><dt>当前业务设计</dt><dd>MEM-0518；准确选择516/517</dd><dt>对应工作区</dt><dd>PLN-02</dd><dt>冻结输入</dt><dd className="mono">AV458-efe40416049c06c80ce1</dd><dt>仿真</dt><dd className="mono">AV458-71eff72d09f3d2d23ba5</dd><dt>正式释放</dt><dd className="mono">AV458-375d1b0f10602da4a4fd</dd></dl><p className="subtle">当前交互覆盖菜单展开/收拢、任务下钻、办理路线、固定输入、条件核对、合成释放、阻断和未知原尝试恢复；不等全部产品端面已经完成。</p></>}
     </Drawer>
     {toast&&<div className="toast" role="status"><CheckCircle size={20}/>{toast}</div>}
+  <BackToTop/>
   </div></DesignReviewProvider>;
 }

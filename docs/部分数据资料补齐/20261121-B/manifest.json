@@ -1,0 +1,267 @@
+{
+  "batch": "20261121-B",
+  "stamp": "2026-11-21",
+  "purpose": "新系统设计演示数据（精简样本，脱敏）",
+  "source": "xd2025 / SQL Server 2008 R2",
+  "mode": "SELECT only / ReadOnly / NOLOCK / TOP n / indexed predicates / <=10s",
+  "extractor": "MES解析项目组（只读自动导出，脚本 build_deliverable_b.py）",
+  "sample_file": "抽样核对样本.csv",
+  "desensitize": {
+    "customer": "khdm -> C###",
+    "person": "人名列 -> E###",
+    "amount_factor": 0.87,
+    "rule": "单价与金额同乘系数，保金额=单价×数量勾稽"
+  },
+  "scope": "第4轮精简：报备上限800行，实际753行；index_plan 列逐表记录走索引方式",
+  "files": [
+    {
+      "table": "cjAlPrice",
+      "group": "A4 铝价",
+      "window": "iDate>=2026-01-01 / TOP 50",
+      "index_plan": "PK_cjAlPrice(iDate,pricePlatForm) 范围查找",
+      "rows": 50,
+      "columns": [
+        "iDate",
+        "topPrice",
+        "downPrice",
+        "pricePlatForm",
+        "makePerson"
+      ],
+      "sha256": "d4a451f3da2ef0483c205af9d8a66a5824aa0822fea19f60e7cf144168b6cfc4",
+      "elapsed_ms": 26,
+      "sql": "SELECT TOP 50 iDate, topPrice, downPrice, pricePlatForm, makePerson FROM dbo.cjAlPrice WITH (NOLOCK) WHERE iDate >= '2026-01-01' ORDER BY iDate, pricePlatForm"
+    },
+    {
+      "table": "hkhl",
+      "group": "A2 回款",
+      "window": "fsrq>=2026-02-01 / TOP 50",
+      "index_plan": "IX_hkhl(fsrq) 范围查找",
+      "rows": 50,
+      "columns": [
+        "pjid",
+        "khdm",
+        "je",
+        "bz",
+        "hl",
+        "fsrq",
+        "pjzl",
+        "auditState"
+      ],
+      "sha256": "80ad4a24d6f3bebb090a9c6ec9fb4e60eb70132d83319597723155478a333f52",
+      "elapsed_ms": 19,
+      "sql": "SELECT TOP 50 pjid, khdm, je, bz, hl, fsrq, pjzl, auditState FROM dbo.hkhl WITH (NOLOCK) WHERE fsrq >= '2026-02-01' ORDER BY fsrq, pjid"
+    },
+    {
+      "table": "hkhlHonourDet",
+      "group": "A2 回款",
+      "window": "随回款单号 / TOP 50",
+      "index_plan": "PK_hkhlHonourDet(pjid,sourcePjid) 范围查找",
+      "rows": 23,
+      "columns": [
+        "pjid",
+        "sourcePjid",
+        "cx",
+        "nowAmt"
+      ],
+      "sha256": "eb2911f929b9b3ecb8ca3698187e5ce445e81a28c411509a2c9f2baae5cbbc80",
+      "elapsed_ms": 24,
+      "sql": "SELECT TOP 50 pjid, sourcePjid, cx, nowAmt FROM dbo.hkhlHonourDet WITH (NOLOCK) WHERE pjid IN (SELECT TOP 50 pjid FROM dbo.hkhl WITH (NOLOCK) WHERE fsrq >= '2026-02-01' ORDER BY fsrq, pjid) ORDER BY pjid, sourcePjid"
+    },
+    {
+      "table": "khddnr",
+      "group": "A1 对账",
+      "window": "jhsj>=2026-08-01 / TOP 50",
+      "index_plan": "index_order_jhsj(jhsj) 范围查找",
+      "rows": 50,
+      "columns": [
+        "khddbh",
+        "wfddbh",
+        "cpdm",
+        "dhsl",
+        "hssl",
+        "dhjg",
+        "orderAlPrice",
+        "pmFee"
+      ],
+      "sha256": "e0f473df557596eceff7164354a36a2f6d5899679572a5a4eb49ab1c8e371380",
+      "elapsed_ms": 26,
+      "sql": "SELECT TOP 50 khddbh, wfddbh, cpdm, dhsl, hssl, dhjg, orderAlPrice, pmFee FROM dbo.khddnr WITH (NOLOCK) WHERE jhsj >= '2026-08-01' ORDER BY jhsj, wfddbh"
+    },
+    {
+      "table": "orderSchedulDetails",
+      "group": "A5 排程",
+      "window": "全表 0 行 / TOP 10",
+      "index_plan": "PK 顺序扫描；空表核验",
+      "rows": 0,
+      "columns": [
+        "wfddbh",
+        "ddhc",
+        "gydm",
+        "pccx",
+        "cpdm",
+        "iDate",
+        "sbdm",
+        "schedulQuantity",
+        "schedulWeight",
+        "finishQuantity",
+        "SchedulState"
+      ],
+      "sha256": "6a8dc89d0ac452558c29b6dcbff25cbdd39150bc014bf4df7ca27b320ead9bcb",
+      "elapsed_ms": 15,
+      "sql": "SELECT TOP 10 wfddbh, ddhc, gydm, pccx, cpdm, iDate, sbdm, schedulQuantity, schedulWeight, finishQuantity, SchedulState FROM dbo.orderSchedulDetails WITH (NOLOCK)"
+    },
+    {
+      "table": "sailBillDet",
+      "group": "A1 对账",
+      "window": "ORDER BY PK DESC / TOP 150",
+      "index_plan": "PK 反向扫描；无日期字段，仅金额形状样例",
+      "rows": 150,
+      "columns": [
+        "billId",
+        "rowOrder",
+        "sourceBillId",
+        "sourceBillRowOrder",
+        "sourceType",
+        "iWeight",
+        "amount"
+      ],
+      "sha256": "1c48a3e6c73b9b43f84d05f5d53df31f04f6d4209b77ad6f6517f8515c362707",
+      "elapsed_ms": 95,
+      "sql": "SELECT TOP 150 billId, rowOrder, sourceBillId, sourceBillRowOrder, sourceType, iWeight, amount FROM dbo.sailBillDet WITH (NOLOCK) ORDER BY billId DESC, rowOrder"
+    },
+    {
+      "table": "scbzSchedule",
+      "group": "A5 排程",
+      "window": "ORDER BY PK / TOP 9",
+      "index_plan": "PK_scbzSchedule(sbdm,doDate) 顺序扫描",
+      "rows": 9,
+      "columns": [
+        "sbdm",
+        "doDate",
+        "iCount"
+      ],
+      "sha256": "dd5c623b0f76866589647278a0793321e658a68557e6123478333e1b1ef3198a",
+      "elapsed_ms": 15,
+      "sql": "SELECT TOP 9 sbdm, doDate, iCount FROM dbo.scbzSchedule WITH (NOLOCK) ORDER BY sbdm, doDate"
+    },
+    {
+      "table": "scheduleTotalInfo",
+      "group": "A5 排程",
+      "window": "iDate>=2024-09-01 / TOP 50",
+      "index_plan": "PK_scheduleTotalInfo(iDate,Gydm,Scsb) 范围查找",
+      "rows": 50,
+      "columns": [
+        "iDate",
+        "Gydm",
+        "Scsb",
+        "scheduleWeight",
+        "finishWeight"
+      ],
+      "sha256": "2ac66e2bfef32607d6b46d1d17f2f47319c6377827e6140e7db7c0528ecf68ca",
+      "elapsed_ms": 17,
+      "sql": "SELECT TOP 50 iDate, Gydm, Scsb, scheduleWeight, finishWeight FROM dbo.scheduleTotalInfo WITH (NOLOCK) WHERE iDate >= '2024-09-01' ORDER BY iDate, Gydm, Scsb"
+    },
+    {
+      "table": "wlkqcye",
+      "group": "A3 期初",
+      "window": "ORDER BY PK / TOP 21",
+      "index_plan": "PK_wlkqcye(khdm) 顺序扫描",
+      "rows": 21,
+      "columns": [
+        "khdm",
+        "zmye",
+        "wjsye",
+        "bz",
+        "hl",
+        "wllx"
+      ],
+      "sha256": "b12147e9e76af6d9b33228fc4877d8a232e267c4d42a026c08e3cf9de394a343",
+      "elapsed_ms": 15,
+      "sql": "SELECT TOP 21 khdm, zmye, wjsye, bz, hl, wllx FROM dbo.wlkqcye WITH (NOLOCK) ORDER BY khdm"
+    },
+    {
+      "table": "xsfhdml",
+      "group": "A1 对账",
+      "window": "fhrq>=2026-08-01 / TOP 50",
+      "index_plan": "IX_xsfhdml(fhrq) 范围查找",
+      "rows": 50,
+      "columns": [
+        "xsfhdh",
+        "fhrq",
+        "khdm",
+        "bmdm",
+        "jzzt",
+        "shfs"
+      ],
+      "sha256": "ec23905640623fd51fc9fe1f6c7b2ea8e8988cab0d6890a67b8df7cb520a7b9a",
+      "elapsed_ms": 36,
+      "sql": "SELECT TOP 50 xsfhdh, fhrq, khdm, bmdm, jzzt, shfs FROM dbo.xsfhdml WITH (NOLOCK) WHERE fhrq >= '2026-08-01' ORDER BY fhrq, xsfhdh"
+    },
+    {
+      "table": "xsfhdnr",
+      "group": "A1 对账",
+      "window": "随头单号 / TOP 200",
+      "index_plan": "PK_xsfhdnr(xsfhdh,cx) 范围查找",
+      "rows": 200,
+      "columns": [
+        "xsfhdh",
+        "cx",
+        "wldm",
+        "pmno",
+        "iLength",
+        "iColor",
+        "fhsl",
+        "hssl",
+        "js",
+        "xsydm"
+      ],
+      "sha256": "821e10834d8940d4fe2e72fbcc1e91194fc856c1725aa41aaca4f40dc61bb58d",
+      "elapsed_ms": 53,
+      "sql": "SELECT TOP 200 xsfhdh, cx, wldm, pmno, iLength, iColor, fhsl, hssl, js, xsydm FROM dbo.xsfhdnr WITH (NOLOCK) WHERE xsfhdh IN (SELECT TOP 50 xsfhdh FROM dbo.xsfhdml WITH (NOLOCK) WHERE fhrq >= '2026-08-01' ORDER BY fhrq, xsfhdh) ORDER BY xsfhdh, cx"
+    },
+    {
+      "table": "yearInitStoreForMegerPh",
+      "group": "A3 期初",
+      "window": "无 WHERE / TOP 50",
+      "index_plan": "⚠ 无索引，表扫描提前终止（非索引查找）",
+      "rows": 50,
+      "columns": [
+        "wldm",
+        "iLength",
+        "iColor",
+        "pmno",
+        "khdm",
+        "station",
+        "initQuantity",
+        "initReDoQuantity",
+        "initBadQuantity",
+        "inQuantity"
+      ],
+      "sha256": "54fcb46fa77b2f70a94d7c4d21b14b841455d8e85fac3915c22a4d60c8348b08",
+      "elapsed_ms": 23,
+      "sql": "SELECT TOP 50 wldm, iLength, iColor, pmno, khdm, station, initQuantity, initReDoQuantity, initBadQuantity, inQuantity FROM dbo.yearInitStoreForMegerPh WITH (NOLOCK)"
+    },
+    {
+      "table": "yfkqcye",
+      "group": "A3 期初",
+      "window": "ORDER BY PK / TOP 50",
+      "index_plan": "PK_yfkqcye(accsetId,khdm) 顺序扫描",
+      "rows": 50,
+      "columns": [
+        "khdm",
+        "zmye",
+        "wjsye",
+        "payAmount",
+        "ykpje",
+        "bz",
+        "hl",
+        "wllx",
+        "initAccDate",
+        "initBillDate"
+      ],
+      "sha256": "895cba2ccb868fe1bc3af16bfca82c89952172aa16f73be589f4eb8334c34f65",
+      "elapsed_ms": 21,
+      "sql": "SELECT TOP 50 khdm, zmye, wjsye, payAmount, ykpje, bz, hl, wllx, initAccDate, initBillDate FROM dbo.yfkqcye WITH (NOLOCK) ORDER BY accsetId, khdm"
+    }
+  ]
+}
