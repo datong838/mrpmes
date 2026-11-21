@@ -49,8 +49,13 @@ for (const d of DIRS) {
     let inTable = false;
     lines.forEach((line, i) => {
       const h = line.match(/^##\s*(镜头.*)$/);
-      if (h) { shot = h[1].slice(0, 26); inTable = false; return; }
-      const op = line.match(/^\*\*操作\*\*.*?`#([a-z0-9-]+)`/);
+      if (h) {
+        shot = h[1].slice(0, 26); inTable = false;
+        const rh = h[1].match(/`#([a-z0-9-]+)`/);          // 标题里就写了路由（A 线常用）
+        if (rh) route = rh[1];
+        return;
+      }
+      const op = line.match(/^\*\*(?:操作|定位)\*\*.*?`#([a-z0-9-]+)`/);
       if (op) { route = op[1]; return; }
       if (/^\*\*同步表\*\*/.test(line)) { inTable = true; return; }
       if (inTable) {
@@ -62,8 +67,10 @@ for (const d of DIRS) {
         const cols = line.split('|').map((c) => c.trim());
         // 一行里写了 `#路由` 就用它（一个镜头跨两页时用）
         const rowRoute = (line.match(/`#([a-z0-9-]+)`/) || [])[1];
+        const isVisual = /^画面|^【画面】/.test(anchor[1].trim());   // 概念集：画面元素，不在页面里
         cues.push({
-          episode, shot, route: rowRoute || route, line: i + 1,
+          visual: isVisual,
+          episode, shot, route: isVisual ? '' : (rowRoute || route), line: i + 1,
           time: cols[1] || '', say: (cols[2] || '').slice(0, 40), where: cols[3] || '',
           anchor: anchor[1].trim(),
         });
@@ -76,7 +83,8 @@ if (!cues.length) {
   console.log('没有找到同步表。写法见脚本头部注释（**同步表** + 〔锚点〕）。');
   process.exit(0);
 }
-const noRoute = cues.filter((c) => !c.route);
+const visualCues = cues.filter((c) => c.visual);
+const noRoute = cues.filter((c) => !c.route && !c.visual);
 if (noRoute.length) {
   console.log(`⚠️ ${noRoute.length} 条同步行所在镜头没有 \`#路由\`，无法定位：`);
   for (const c of noRoute.slice(0, 6)) console.log(`   ${c.episode} L${c.line} ${c.shot}`);
@@ -199,7 +207,14 @@ for (const [route, list] of byRoute) {
 
 // 4) 报告
 const fail = results.filter((x) => !x.ok);
-console.log(`同步点：${results.length} 条，命中 ${results.length - fail.length}，未命中 ${fail.length}（${byRoute.size} 个路由）\n`);
+console.log(`同步点：${results.length} 条，命中 ${results.length - fail.length}，未命中 ${fail.length}（${byRoute.size} 个路由）`);
+if (visualCues.length) {
+  console.log(`画面点（概念集，不进页面）：${visualCues.length} 条，按集计：`);
+  const byEp = new Map();
+  for (const v of visualCues) byEp.set(v.episode, (byEp.get(v.episode) || 0) + 1);
+  for (const [k, n] of byEp) console.log(`   · ${k}：${n}`);
+}
+console.log('');
 let cur = '';
 for (const x of results) {
   if (x.episode !== cur) { cur = x.episode; console.log(`\n${x.episode}`); }
