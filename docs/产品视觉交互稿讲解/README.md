@@ -168,6 +168,7 @@ python3 scripts/gen_route_index.py --check   # 378 路由，与源码一致（11
 node scripts/verify-merged-substates.mjs     # 页面子状态 29 断言
 node scripts/probe-changed.mjs --base=HEAD~1 # 批内抽查：只开本批改过的页（全量只在批末跑）
 node scripts/check-coverage.mjs              # 覆盖核对：镜头数 = 同步表数（缺口 0）
+node scripts/check-timeline.mjs              # 时间线：表内时间在本镜时长内、单调递增
 
 cd ../../../system/新MES系统设计RAG
 python3 search.py "统一动作契约 幂等 回执" -k 3   # 方案口径检索
