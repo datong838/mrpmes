@@ -582,7 +582,7 @@ export default function MesAssistantChat({route=''}) {
                 <span className="mes-chat-side-glyph" aria-hidden="true">{label.slice(0,2)}</span>
                 <span className="mes-chat-side-text"><strong>{label}</strong><small>{id==='overview'?'全部协作群视角':'仅显示该岗位加入的群'}</small></span>
               </button>)}
-              <span className="mes-chat-side-caption">演示数据</span>
+              <span className="mes-chat-side-caption">常用问法</span>
               <button type="button" className="mes-chat-side-item" onClick={resetConversation} title="清空对话与交接记录，回到初始状态">
                 <span className="mes-chat-side-glyph" aria-hidden="true">清空</span>
                 <span className="mes-chat-side-text"><strong>重置演示对话</strong><small>{storeInfo.source==='sqlite'?'清空本机 sqlite 里的记录':'清空浏览器当前记录'}</small></span>

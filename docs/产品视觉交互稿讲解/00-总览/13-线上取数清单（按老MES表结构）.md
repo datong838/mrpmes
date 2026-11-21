@@ -1,9 +1,9 @@
 # 13 · 线上取数清单（按老 MES 表结构，给捞数的人）
 
-> 与 `08 待换真实数据清单` 的分工：**08 是跟客户说"要什么"（业务口径）；13 是说"从哪张表、哪个字段捞"（表字段级）。**
+> 与 `08 数据替换清单` 的分工：**08 是跟客户说"要什么"（业务口径）；13 是说"从哪张表、哪个字段捞"（表字段级）。**
 > 依据：老库解析材料 `dbmodule/旭德MES解析/MES数据库解析/`（库 `xd2025`，SQL Server 2008 R2，**183 张表**，`tables.csv` / `columns.csv` / 数据字典 HTML）。
-> **2026-11-21 已收到批次 20261121-A 并核对**：字段级结论见 `17-真数核对报告`。三条与本文原假设不同——`khddnr` 价格字段仅 5.8% 有值（`orderAlPrice` 全 0）、`scheduleTotalInfo.scheduleWeight` 全 0、`wlkqcye` 无外币且无账龄。
-> 目标：**捞出→脱敏→替换稿里 13 集的样例数**，让演示从"编的"变成"贵司真数的形状"。
+> **2026-11-21 已收到批次 20261121-A 并核对**：字段级结论见 `17-数据核对报告`。三条与本文原假设不同——`khddnr` 价格字段仅 5.8% 有值（`orderAlPrice` 全 0）、`scheduleTotalInfo.scheduleWeight` 全 0、`wlkqcye` 无外币且无账龄。
+> 目标：**捞出→脱敏→替换稿里 13 集的参考值数**，让讲解从"编的"变成"贵司数据的形状"。
 
 ---
 
@@ -47,11 +47,11 @@
 | `xsjsdml` / `xsjsdnr` | 2 / 16 | 这家厂**不走"销售结算单"**，或者结算在别处 | 改走"发货单 + 订单价税 + 回款"三表拼对账（见 §2） |
 | `futureDetails` / `futureReport` / `futureSpotBalance` | 0 | 期货/套保模块**建了没用**（或只在一段时间用过） | 请客户给期货台账 Excel；或确认是否另有账套 |
 | `salaryData` / `salaryCatalog` | 0 | 工资**不在这个库里算**（很可能在财务系统或 Excel） | 请客户给一份工资表（脱敏后） |
-| `produceRpCostPrice` | 0 | 没有标准成本价记录 | 成本样例改用 `accBookDetails` + 报工实耗 |
+| `produceRpCostPrice` | 0 | 没有标准成本价记录 | 成本参考值改用 `accBookDetails` + 报工实耗 |
 | `orderSchedulDetails` | 0 | 排程明细没落库，只有日汇总 | 排程用 `scheduleTotalInfo`（按日按机台）够讲"哪条线满" |
 | `fkrjz` | 0 | 付款日记账空 | 付款侧用 `hkhl`（回款）对称着讲，或要客户给付款流水 |
 
-> **一句话**：能捞的是 **订单、发货、账单、回款、期初、铝价、库存、报工**（这八块数据很实）；期货、工资、成本价、排程明细**得另要**。这直接决定了哪几集能换真数、哪几集只能保持样例——见 §10 表。
+> **一句话**：能捞的是 **订单、发货、账单、回款、期初、铝价、库存、报工**（这八块数据很实）；期货、工资、成本价、排程明细**得另要**。这直接决定了哪几集能换数据、哪几集只能保持参考值——见 §10 表。
 
 ---
 
@@ -158,7 +158,7 @@ SELECT khdm, zmye, wjsye, payAmount, ykpje, bz, hl, wllx, initAccDate, initBillD
 ## 4. 料三 · 铝价日线
 
 ### 4.1 业务意图
-`B1-2`/`C01`/`D04` 里"铝价依据哪一天、缺价不许出价"是核心论点。现在页面写死"2026-11-20 长江有色 均价 ¥20,862.6"（值与真数同形态，日期与报价当期同源）。
+`B1-2`/`C01`/`D04` 里"铝价依据哪一天、缺价不许出价"是核心论点。现在页面写死"2026-11-20 长江有色 均价 ¥20,862.6"（值与数据同形态，日期与报价当期同源）。
 
 ### 4.2 老库落点
 `cjAlPrice`：`iDate` 日期（**varchar，注意格式**）· `topPrice` 高价 · `downPrice` 低价 · `pricePlatForm` 价格平台 · `makePerson` 录入人。
@@ -264,11 +264,11 @@ WHERE doDate >= '2026-11-01' AND doDate < '2026-11-15';
 ### 6.4 只有汇总怎么讲
 
 `scheduleTotalInfo` 有 2,901 行、按日按机台——**足够讲"哪条线满、哪台机空"**（正是 `B2-1` 第一镜要的）。
-缺的是"这一单排在哪台机、第几批"（`orderSchedulDetails` 空）→ 这部分继续用样例，并在稿头标记"待换"。
+缺的是"这一单排在哪台机、第几批"（`orderSchedulDetails` 空）→ 这部分继续用参考值，并在稿头标记"待换"。
 
 ### 6.5 验收勾稽
 1. `Σ orderSchedulDetails.schedulWeight`（按日按机台）≈ `scheduleTotalInfo.scheduleWeight`；
-2. 每台机每日班次不超过 `scbzSchedule.iCount`（否则是超排，正好是演示素材）；
+2. 每台机每日班次不超过 `scbzSchedule.iCount`（否则是超排，正好是讲解素材）；
 3. 完成吨位 `finishWeight ≤ scheduleWeight`。
 
 ---
@@ -327,7 +327,7 @@ WHERE doDate >= '2026-11-01' AND doDate < '2026-11-15';
 | 1 | `futureDetails` 平仓腿如何配开仓腿（有无原开仓编号字段/表） | 期货流水能否讲"有原腿的平仓" |
 | 2 | 合约乘数（一手多少吨）存在哪 | 手数→吨位换算 |
 | 3 | `cjAlPrice.topPrice/downPrice` 是否含税、对应哪个平台（`pricePlatForm` 取值含义） | 报价基准是否正确 |
-| 4 | `salaryData.sa1–sa31` 的项目名字典在哪（`sys_option`？） | 工资样例能否还原 |
+| 4 | `salaryData.sa1–sa31` 的项目名字典在哪（`sys_option`？） | 工资参考值能否还原 |
 | 5 | "发货产量期初"在老库落哪张表（`yearInitStoreForMegerPh.inQuantity` 还是另有表） | E1 四类期初是否齐 |
 | 6 | `xsjsdml.jsPriceTexFlag` / `khddnr.hssl` 的含税口径约定 | 含税未税会不会混 |
 | 7 | 为什么 `xsjsdml` 只有 2 单、`future*` 全空——是模块没启用，还是这份是测试库/截断库？ | 决定"能不能捞到"还是"只能另给" |
@@ -343,4 +343,4 @@ WHERE doDate >= '2026-11-01' AND doDate < '2026-11-15';
 | 字段清单（全库列级） | 同上 `columns.csv`；可搜索数据字典 `报告文档/MES_数据字典_xd2025.html` |
 | 库与连接、安全提示 | `MES数据库解析/README.md`、`报告文档/MES_DB_连接信息.md` |
 | 850 表与新模型差异（含 `market_price_*`、`exposure_snapshot` 判定） | `system/新MES系统设计/526-4-850逐表复核结论.md` |
-| 客户口径（业务侧要什么） | 本册 `00-总览/08-待换真实数据清单.md` |
+| 客户口径（业务侧要什么） | 本册 `00-总览/08-数据替换清单.md` |
