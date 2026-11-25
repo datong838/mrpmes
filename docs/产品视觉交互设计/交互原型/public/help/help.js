@@ -14,7 +14,7 @@
   var src = document.currentScript;
   var base = src && src.src ? src.src.replace(/[^/]*$/, '') : '/help/';
   var host, root, btn, topBtn, layer, titleEl, subEl, bodyEl, metaEl, footEl;
-  var docs = null, exec = null;
+  var docs = null, exec = null, vidx = null;
   var curRoute = null;
   var open = false;
   var mode = 'page';
@@ -75,6 +75,20 @@
     '  color:#4a6fa8;background:#f4f7fe;border:1px solid #e2eaf9;border-radius:5px;',
     '  padding:5px 9px;cursor:pointer;text-decoration:none}',
     '.go:hover{background:#eaf1fd;border-color:#cfdcf5;color:#27489c}',
+    '.vrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}',
+    '.vbtn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:13px;',
+    '  border:1px solid #d7e2f3;background:#f6f9ff;color:#27489c;font-size:11.5px;cursor:pointer}',
+    '.vbtn:hover{background:#eaf1fd;border-color:#c6d7f2}',
+    '.vbtn.on{background:#27489c;border-color:#27489c;color:#fff}',
+    '.vbtn .ic{font-size:9px;line-height:1}',
+    '.vbtn.cur{border-color:#b9cdf0;background:#fff;box-shadow:inset 0 0 0 1px #dbe6fa}',
+    '.vbtn .tag{font-style:normal;font-size:9.5px;color:#27489c;background:#e8f0fe;border-radius:7px;padding:1px 5px;margin-left:3px}',
+    '.vsep{width:1px;height:16px;background:#e2e9f4;margin:0 2px}',
+    '.vbtn.ghost{background:#fff;color:#4a6284;border-color:#e2e9f4}',
+    '.vbtn.ghost:hover{background:#f6f9ff;color:#27489c;border-color:#cfdcf5}',
+    '.vplay{margin:0 0 14px}',
+    '.vplay video{width:100%;display:block;border-radius:8px;background:#000;aspect-ratio:16/9}',
+    '.vhint{font-size:10.5px;color:#8a9bb5;margin-top:5px}',
     '.ft{border-top:1px solid #eef2f8;padding:11px 22px;font-size:10.5px;color:#9aa8bd;',
     '  display:flex;justify-content:space-between;gap:10px;line-height:1.6}',
     '@media(max-width:600px){.drawer{width:100vw}.bd{padding:14px 16px 20px}}'
@@ -157,12 +171,74 @@
         .then(function (j) { exec = j || null; })
         .catch(function () { exec = null; }).then(done);
     }
+    if (!vidx) {
+      need++;
+      fetch(base + 'video-index.json', { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { vidx = j || null; })
+        .catch(function () { vidx = null; }).then(done);
+    }
     if (need === 0) cb();
   }
 
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+
+
+  function fmtDur(x) {
+    x = Math.round(x || 0);
+    return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2);
+  }
+
+  function epData(ep) {
+    return vidx && vidx.eps ? vidx.eps[ep] : null;
+  }
+
+  function vrow(ep, shot) {
+    var d = epData(ep);
+    if (!d) return '';
+    var html = '<div class="vrow" data-ep="' + esc(ep) + '">';
+    var c = null;
+    if (shot != null) {
+      (d.clips || []).forEach(function (x) { if (x.shot === shot) c = x; });
+    }
+    // 「本节」不单独出一个按钮——它就是下面某一节，重复出按钮反而让人以为多了一层。
+    // 这里只把对应那一节高亮并打「本节」标签。
+    var chips = '';
+    (d.clips || []).forEach(function (x) {
+      var isCur = c && x.shot === c.shot;
+      chips += '<button class="vbtn' + (isCur ? ' cur' : '') + '" data-src="/' + esc(x.file) +
+        '" data-label="' + esc(ep + ' 节' + x.shot) + '"><span class="ic">▶</span>节' + x.shot +
+        ' ' + fmtDur(x.dur) + (isCur ? '<i class="tag">本节</i>' : '') + '</button>';
+    });
+    if (chips) html += chips;
+    // 整集是"粗一级"的入口，放到最后，不用夹在细片段中间
+    html += '<span class="vsep"></span>';
+    html += '<button class="vbtn ghost" data-src="/' + esc(d.full) + '" data-label="' + esc(ep) + ' 整集">' +
+      '<span class="ic">▶</span>整集 ' + fmtDur(d.fullDur) + '</button>';
+    html += '</div><div class="vplay" hidden></div>';
+    return html;
+  }
+
+  function bindVideos() {
+    bodyEl.querySelectorAll('.vrow').forEach(function (row) {
+      var play = row.nextElementSibling;
+      row.querySelectorAll('.vbtn').forEach(function (b) {
+        b.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var src = b.getAttribute('data-src');
+          var wasOn = b.classList.contains('on');
+          row.querySelectorAll('.vbtn').forEach(function (x) { x.classList.remove('on'); });
+          if (wasOn) { play.hidden = true; play.innerHTML = ''; return; }
+          b.classList.add('on');
+          play.hidden = false;
+          play.innerHTML = '<video controls autoplay playsinline preload="auto" src="' + src + '"></video>' +
+            '<div class="vhint">' + esc(b.getAttribute('data-label')) + ' · 录屏原声</div>';
+        });
+      });
     });
   }
 
@@ -173,15 +249,17 @@
     titleEl.textContent = d.title || rt;
     subEl.textContent = '';
     var html = '';
-    d.entries.forEach(function (e) {
-      html += '<section class="entry"><div class="eh">' +
+    d.entries.forEach(function (e, i) {
+      html += '<section class="entry" data-i="' + i + '"><div class="eh">' +
         '<span class="ep">' + esc(e.ep) + '</span>' +
         (e.role ? '<span class="role">' + esc(e.role) + '</span>' : '') +
         '<span class="et">' + esc(e.epTitle) + '</span></div>';
+      html += vrow(e.ep, (e.refs && e.refs[0]) ? e.refs[0].shot : null);
       (e.paras || []).forEach(function (p) { html += '<p>' + esc(p) + '</p>'; });
       html += '</section>';
     });
     bodyEl.innerHTML = html;
+    bindVideos();
     metaEl.textContent = d.entries.length + ' 段讲稿 · 摘自数字人讲解稿';
     footEl.textContent = 'Esc 关闭';
     bodyEl.scrollTop = 0;
@@ -197,6 +275,7 @@
     exec.sections.forEach(function (s) {
       html += '<section class="sec"><div class="st"><span class="ep">' + esc(s.ep) + '</span>' +
         '<h2>' + esc(s.title) + '</h2></div>';
+      html += vrow(s.ep, null);
       (s.paras || []).forEach(function (p) { html += '<p>' + esc(p) + '</p>'; });
       if (s.link) {
         html += '<a class="go" data-go="' + esc(s.link) + '">' + esc(s.linkText || '去看这一页') + ' →</a>';
@@ -204,6 +283,7 @@
       html += '</section>';
     });
     bodyEl.innerHTML = html;
+    bindVideos();
     bodyEl.querySelectorAll('.go').forEach(function (a) {
       a.addEventListener('click', function (e) {
         e.stopPropagation();

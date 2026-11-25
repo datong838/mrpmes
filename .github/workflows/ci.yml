@@ -1,0 +1,43 @@
+# 任务网 + 法律链的入门体检（PR 必过）
+# 设计意图：把"卡定义坏了"和"链被重写"挡在合并之前，而不是上线后才发现。
+name: tasknet-and-chain
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tasknet:
+    name: 任务网自检（632 卡 / DAG / 五要素 / 写域）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 卡定义五关
+        run: python3 scripts/check_tasknet.py --project tasknet/mes-project.json
+      - name: 资料块清单在册
+        run: test -s docs/各资料块的实测状态.csv
+
+  chain:
+    name: 法律链校验（逐行哈希 + 外部锚点）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # 链按轮次提交在 .swarm/<项目>/law.jsonl；锚点是上一轮 tip
+      - name: 找到链
+        id: find
+        run: |
+          f=$(ls .swarm/*/law.jsonl 2>/dev/null | head -1 || true)
+          echo "chain=$f" >> "$GITHUB_OUTPUT"
+      - name: 验链（有链才跑）
+        if: steps.find.outputs.chain != ''
+        run: |
+          python3 scripts/verify_chain.py --chain "${{ steps.find.outputs.chain }}" \
+            --anchor .swarm-tip
+      - name: 没有链就跳过（首轮）
+        if: steps.find.outputs.chain == ''
+        run: echo "还没有提交过链：首轮用 --allow-missing-anchor 生成 .swarm-tip"

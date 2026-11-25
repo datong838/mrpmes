@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  macOS launchd：常驻总控（唯一需要保活的进程）
+  ─────────────────────────────────────────────
+  它是「开车的人」。sim app 只是驾驶舱/看板，关掉不影响它。
+
+  安装/更新：
+    cp com.mrpmes.swarm.plist ~/Library/LaunchAgents/
+    launchctl bootout   gui/$(id -u)/com.mrpmes.swarm 2>/dev/null
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.mrpmes.swarm.plist
+  查看：
+    launchctl print gui/$(id -u)/com.mrpmes.swarm | head -20
+    tail -f ~/Library/Logs/mrpmes-swarm.out.log
+  手动停（不动 plist，下次登录仍会起）：
+    launchctl kickstart -k gui/$(id -u)/com.mrpmes.swarm   # 重启
+    launchctl bootout  gui/$(id -u)/com.mrpmes.swarm       # 停
+
+  三个关键点（都不是默认值，别改）：
+  1. RunAtLoad=true    → 开机登录即恢复，人不用点。
+  2. KeepAlive.SuccessfulExit=false
+                       → 崩溃/被杀（非 0 退出）才重启；
+                         正常跑完（exit 0）不重启，避免空转反复写链。
+  3. --idle-sleep 60   → 还有卡但暂时没人能接时，睡 60 秒再看，
+                         不退出（这才是"常驻"）。
+  4. --worker-mode proc → 真 worker 进程 + 心跳（不是同进程假装干活）。
+  5. run-dir 必须与 sim app 一致（projects/mes/live），
+     否则两边各起一个总控，会同时派卡、互相覆盖。
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.mrpmes.swarm</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/ddt/work/projects/aiagent/mrpmes/scripts/resident/run_supervisor.sh</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/ddt/work/projects/aiagent/swarmharness/sim</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key>
+    <string>/Users/ddt/work/projects/aiagent/swarmharness/sim</string>
+    <key>PYTHONUNBUFFERED</key>
+    <string>1</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+
+  <key>StandardOutPath</key>
+  <string>/Users/ddt/Library/Logs/mrpmes-swarm.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/ddt/Library/Logs/mrpmes-swarm.err.log</string>
+</dict>
+</plist>

@@ -1,0 +1,41 @@
+[Unit]
+# Linux 云端总控（生产形态）：systemd 保活 + 开机自启 + 崩溃自动拉起
+# 安装：
+#   sudo cp mrpmes-swarm.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now mrpmes-swarm
+# 看状态 / 日志：
+#   systemctl status mrpmes-swarm
+#   journalctl -u mrpmes-swarm -f
+Description=MRPMES swarm supervisor (dispatch 632 task cards, resumable)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mrpmes
+Group=mrpmes
+WorkingDirectory=/opt/swarmharness/sim
+Environment=PYTHONPATH=/opt/swarmharness/sim
+Environment=PYTHONUNBUFFERED=1
+# 真相与投影都落在持久化盘：/var/lib/mrpmes/.swarm
+ExecStart=/usr/bin/python3 -m sim.run_resident \
+    --project /opt/mrpmes/projects/mes/project.json \
+    --run-dir /var/lib/mrpmes/.swarm/mes \
+    --workers 5 --lease-ttl 2 --sleep 5
+
+# 进程无论怎么死（kill -9 / OOM / 崩溃）都拉起；拉起后从 law.jsonl resume
+Restart=always
+RestartSec=5
+# 防"启动即崩"打满 CPU
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# 收尾：SIGTERM 会写 checkpoint 再退出（不丢在飞信息）
+KillSignal=SIGTERM
+TimeoutStopSec=30
+# OOM 时优先杀 worker 而不是总控（总控是唯一不能丢的）
+OOMScoreAdjust=-500
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
