@@ -247,3 +247,80 @@ v3 结果（页面代码口径，不含 `src/dev` 载体）：
 这 125 条定完归属后，M4-c 的剩余工作就是纯执行：
 page 聚合可实现 79 条（批量、模板化），并入 17 条（改前端路径或补动作），新域 29 条（需立契约）。
 建议先做 79 条 page 聚合（现成模式、不碰冻结契约），再谈 17 + 29。
+
+---
+
+# 第四轮（23:20–23:35）：page 聚合第一批落地 + 聊天框数据面 + 联调手册
+
+## 十七、范围口径被用户改写：页面全保留
+
+2026-11-29 23:27 用户定调：**页面全部保留**，"没有 API"是**设计未落地/前端未接线**，不是废弃理由。
+生成器 `gen_m4c_scope.py` 已改语义：
+
+| 旧分类 | 新分类 | 数量 |
+|---|---|---|
+| `CUT-演示`（建议裁） | `KEEP-待接线`（按设计意图补链路） | 84 |
+| `REVIEW-无API`（待人定裁/补） | 并入 `KEEP-待接线` | — |
+| `KEEP-待补` | 不变 | 254 |
+| `KEEP-已通契约` | 不变 | 26 |
+
+决策表 §6.1 同步改写：不再有"裁页面"选项；84 个待接线页当前对应 0 端点，
+**接线后会新增端点需求**，所以接线顺序 = 端点补给顺序，必须同批排。
+
+## 十八、本批真正实现的东西（7 页 15 端点，平台 page 路由 21 条）
+
+| 页面 | 端点 | 语义 |
+|---|---|---|
+| 客诉措施 | `complaint-measures` GET/POST | 列表（keyword/status/分页）+ 创建（requestId 幂等） |
+| 运输费用交接 | `freight-handoff` GET/POST | 列表 + 交接（业务四元组派生幂等键） |
+| 能源共享 | `energy-sharing/shares` GET/POST | 列表 + 创建（status=shared） |
+| 需求转订单 | `demand-conversion/list` GET、`/convert` POST | 逐条 CAS 迁移 CONVERTED，任一条冲突 → 409 且不写幂等 |
+| 设备同步 | `device-sync/queue` GET、`/submit` POST | `{tasks,receipts}` 形状；duplicated 语义 |
+| 现场观察 | `shop-observations` GET/POST | 列表（shopId/status/keyword）+ 创建（派生幂等键） |
+| 协作会话 | `conversations` GET、`conversations/{}/messages` GET/POST | **聊天框数据面**：会话列表、消息流、发消息并落库 |
+
+### 两处基础设施补强（不补就做不成）
+
+1. **router 模式键**：page 表原只做 `pages.get(tnet)` 精确匹配，`conversations/{id}/messages`
+   注册了也永远命中不到 → 补 `{}` 模式解析（`[^/]+`，最长优先），apiId 用**注册键**以便 handler 索引。
+2. **server 传参**：page handlerInput 原只有 `{query, body}` → 补 `path` 与 `params`
+   （按注册键与实际路径对位），handler 不再自己截字符串。
+
+## 十九、修掉两个真实缺陷（都是"重跑才暴露"的那种）
+
+| 缺陷 | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| 测试污染 | e2e 登录 404 `TENANT_NOT_FOUND` | 我的新测试往共享测试库插 2 个 active 租户且不清；`resolveTenant` 无 tenantId 时要求"唯一 active 租户" | 测试 `afterAll` 自清租户；e2e 显式传 `tenantId` |
+| e2e 清场不全 | 第二次跑 `duplicated=true`、消息数翻倍 | 新增 kind 没进清场清单（硬编码 5 个） | 抽 `E2E_KINDS` 常量，清场与断言共用 |
+
+> 第二条是有价值的探测器：**e2e 必须能连续跑两次全绿**，不能跑第二次就红。
+
+## 二十、验证
+
+| 检查 | 结果 |
+|---|---|
+| `tsc --noEmit` | ✓ 0 |
+| `vitest run` | ✓ **178 文件 / 1186 用例**（新增 25 条：批次 18 + 会话 7） |
+| `e2e-m4.ts` | ✓ **31/31**，连续两次全绿 |
+| 两个生成器自检 | ✓ 通过 |
+
+## 二十一、新增交付文档
+
+`tasknet/M4-云端联调手册.md`：环境启动 / 账号与多租户坑 / 三类入口选型 /
+**21 条 page 端点全表 + curl 示例** / 请求响应约定 / 错误码 / 8 条排错手册 /
+验收清单（四项缺一不算绿）/ **腾讯 IM 现状与三步接线方案** / 已知边界。
+
+## 二十二、腾讯 IM 结论
+
+**没接好，但现在有了数据面。**
+
+| 层 | 现状 |
+|---|---|
+| 页面 | `W/collaborationConversationWorkspace` 已实现（会话列表 + 消息流 + 输入框） |
+| 数据面 | 本次补齐：`conversations` + `conversations/{id}/messages`（真库、可幂等） |
+| 桥接 | `im-client.ts` 依赖 `window.imBridge`，但 preload 只暴露 `window.mesDesktop` → 一调即 `BRIDGE_UNAVAILABLE` |
+| 腾讯 IM SDK | 无依赖，未接入 |
+
+三步走：① 站内消息先跑通（已完成，浏览器可直连）→ ② preload/主进程实现 `imBridge` →
+③ 引入腾讯 IM SDK，做 `tenant/user ↔ IM account`、`conversation ↔ IM group`、
+消息回写 `conversationMessage`（保持站内可查）。

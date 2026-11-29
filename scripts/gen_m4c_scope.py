@@ -43,11 +43,13 @@ OUT_JSON = ROOT / "tasknet/M4-c-范围决策清单.json"
 
 CLIENTS = {"d": "D专业桌面", "w": "W Web协同", "h": "H车间触摸", "m": "M移动任务", "n": "N经营管理", "u": "U设备与同步"}
 
+# 2026-11-29 23:27 用户定调：**页面全保留**。
+# "没有 API"不等于"该裁"，而是"设计已定、前端尚未接线"。
+# 因此这里不再有 CUT/裁撤 分类，只按"链路现状"分三档，未接线的进待接线清单。
 DECISIONS = {
-    "KEEP-已通契约": "有 API 面 + 至少一个端点对上契约 → 功能页，本波不动",
-    "KEEP-待补": "有 API 面 + 契约缺 → 功能页，缺口进端点决策表",
-    "CUT-演示": "无 API 面 + ★Demo → 纯设计演示，建议裁（需勾选）",
-    "REVIEW-无API": "无 API 面 + 未标 Demo → 疑似漏接线，必须人定",
+    "KEEP-已通契约": "有 API 面 + 至少一个端点对上契约 → 已通，本波不动",
+    "KEEP-待补": "有 API 面 + 契约缺 → 页面在接后端，缺口进端点决策表",
+    "KEEP-待接线": "无 API 面 → 设计已定、前端未接线，按设计意图补链路（**不裁**）",
 }
 
 
@@ -112,10 +114,9 @@ def main() -> int:
                 decision = "KEEP-已通契约"
             elif api_face:
                 decision = "KEEP-待补"
-            elif tax.get("demo"):
-                decision = "CUT-演示"
             else:
-                decision = "REVIEW-无API"
+                # 设计稿里存在、代码里没接线 —— 是缺口，不是废弃
+                decision = "KEEP-待接线"
             evidence = (
                 f"调用端点 {calls[key]} 条（对上契约 {matched[key]}）；"
                 f"文件内 API 字符串 {declared[key]} 条；base-relative 调用 {relative[key]} 条；"
@@ -162,10 +163,14 @@ def main() -> int:
     a()
     a("## 一、判据")
     a()
+    a("> **口径（2026-11-29 用户定调）：页面全部保留。**\"没有 API\"是设计未落地、前端未接线，")
+    a("> 不是废弃理由。本表只回答\"这条链现在通到哪一步\"，不回答\"要不要这个页面\"。")
+    a()
     a("| 分类 | 判据 | 处理 |")
     a("|---|---|---|")
-    for k, v in DECISIONS.items():
-        a(f"| `{k}` | {v} | {'不动' if k.startswith('KEEP') else ('待你勾选裁撤' if k == 'CUT-演示' else '待你判断')} |")
+    a("| `KEEP-已通契约` | 有 API 面 + 端点对上契约 | 不动 |")
+    a("| `KEEP-待补` | 有 API 面 + 契约缺 | 缺口进端点决策表 |")
+    a("| `KEEP-待接线` | 无 API 面 | 按设计意图补链路（不裁） |")
     a()
     a("> 「有 API 面」= 该页面目录下出现过 API 调用**或** API 字符串声明。")
     a("> 只看调用会误判：`salesOrders`（URL 在包装函数里）、`stockLedger`（注入的 fetchImpl）、")
@@ -188,13 +193,14 @@ def main() -> int:
         g = collections.Counter(p["decision"] for p in group)
         a(f"| {CLIENTS[c]} | {len(group)} | {g['KEEP-已通契约']} | {g['KEEP-待补']} | {g['CUT-演示']} | {g['REVIEW-无API']} |")
     a()
-    a("## 三、裁撤候选（CUT-演示：无 API 面 + 端型表标 ★Demo）")
+    a("## 三、待接线清单（设计已定、前端未接线）")
     a()
-    a("> 这 " + str(dec["CUT-演示"]) + " 个页面从不访问任何 API，端型表本身也标注为 Demo。")
-    a("> 若确认裁撤，对应端点会同时从 M4-c 决策表里消失，补契约 / 补聚合的工作量随之下降。")
+    a(f"> 共 {dec['KEEP-待接线']} 个页面一行网络代码都没有。按用户定调：**全部保留**，")
+    a("> 它们是\"设计到位、实现落后\"，要按设计意图把链路补上（不是裁掉）。")
+    a("> ★ = 端型表标注的设计变体页；同一业务域往往同时存在正式页与设计变体，接线时优先正式页。")
     a()
     for c in "dwhmnu":
-        group = [p for p in pages if p["client"] == c.upper() and p["decision"] == "CUT-演示"]
+        group = [p for p in pages if p["client"] == c.upper() and p["decision"] == "KEEP-待接线"]
         if not group:
             continue
         a(f"<details><summary>{CLIENTS[c]}：{len(group)} 个</summary>")
@@ -206,14 +212,11 @@ def main() -> int:
         a()
         a("</details>")
         a()
-    a("## 四、必须人定的（REVIEW-无API：零 API 面但端型表未标 Demo）")
+    a("## 四、待接线页面逐条（含设计来源）")
     a()
-    a("> 这类页面有中文名、有单测，但从头到尾没有任何 API 调用或 API 字符串。")
-    a("> 两种可能：① 纯静态展示页（该裁）；② 漏接线（该补）。**我不替你判**，逐条列证据：")
-    a()
-    a("| 端 | 页面 | 中文名 | 调用 | 声明 | base-relative | 测试 | 目录 |")
+    a("| 端 | 页面 | 设计中文名 | 调用 | 声明 | base-relative | 单测 | 目录 |")
     a("|---|---|---|---|---|---|---|---|")
-    for p in sorted([p for p in pages if p["decision"] == "REVIEW-无API"], key=lambda x: (x["client"], x["page"])):
+    for p in sorted([p for p in pages if p["decision"] == "KEEP-待接线"], key=lambda x: (x["client"], x["page"])):
         a(f"| {p['client']} | `{p['page']}` | {p['title'] or '—'} | {p['calls']} | {p['declared']} | {p['relative']} | {'有' if p['hasTest'] else '无'} | `{p['dir']}` |")
     a()
     a("## 五、保留页（只统计，缺口看端点决策表）")
@@ -223,13 +226,15 @@ def main() -> int:
     a(f"| `KEEP-已通契约` | {dec['KEEP-已通契约']} | 至少一个端点对上契约并已打通 |")
     a(f"| `KEEP-待补` | {dec['KEEP-待补']} | 缺口端点全部进了 `tasknet/M4-c-域级决策表.md` |")
     a()
-    a("## 六、只需要你决定两件事")
+    a("## 六、接线优先级（按依赖排，不按页面数排）")
     a()
-    a(f"1. **CUT-演示 {dec['CUT-演示']} 个页面**：整批裁 / 整批留 / 挑几个留（给名单即可）。")
-    a(f"2. **REVIEW-无API {dec['REVIEW-无API']} 个页面**：哪些是漏接线要补、哪些是静态展示要裁。")
+    a("1. **先接有端型表 ★Demo 但业务上属于主链的页**（如客诉、交付、质量改进）：它们的设计意图已被讲稿覆盖，")
+    a("   接线后能直接在联调里演示完整业务链。")
+    a("2. **再接\"同域已有正式页\"的设计变体**：数据链路可复用正式页的 kind 与端点，成本最低。")
+    a(f"3. **最后接孤立页**：无同域正式页、无近邻契约，需要先定数据模型（{dec['KEEP-待接线']} 个里属少数）。")
     a()
-    a("> 这两件定完，M4-c 的分母才稳定：CUT 掉的页面会带走一批端点，")
-    a("> REVIEW 里判\"漏接线\"的会新增缺口，两者都会改写端点决策表的域级分布。")
+    a("> 端点侧缺口不因\"接不接线\"而消失：待接线页面一旦接线，会**新增**端点需求，")
+    a("> 因此接线顺序 = 端点补给的顺序，两者必须同一批排。")
     a()
 
     OUT_MD.write_text("\n".join(L), encoding="utf-8")
