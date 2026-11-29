@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""gen_roadmap.py —— 主干路线图（按台账依赖 + 产物对账，模拟推进波次）。
+"""gen_roadmap.py —— **补充**排卡（LPT 简化器）。
+
+主路线图以演习派卡顺序为准（`gen_roadmap_from_drill.py` → `tasknet/主干路线图.md`）。
+本脚本只用于演习未覆盖的卡做补充排序，**不覆盖**主路线图文件。
 
 排卡口径对齐 `swarmharness/sim/sim/caliber.py` 的决策（2026-11-27 定版）：
   · 工期单位是**时间片**：最轻卡 = 1 片，其余 `round(human_days / base_hd)`，base_hd = 0.5；
@@ -29,8 +32,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "tasknet/mes-project.json"
 RECON = ROOT / "tasknet/卡产物对账.json"
-OUT_MD = ROOT / "tasknet/主干路线图.md"
-OUT_JSON = ROOT / "tasknet/主干路线图.json"
+OUT_MD = ROOT / "tasknet/补充排卡-LPT.md"
+OUT_JSON = ROOT / "tasknet/补充排卡-LPT.json"
 
 BASE_HD = 0.5  # caliber.py 的 base_hd
 
