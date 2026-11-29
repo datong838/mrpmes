@@ -24,7 +24,8 @@ R1 的产物，不自己扫源码——**一处扫描，多处消费**，避免�
   B-rename   同域已有同动作名契约，前端路径用词不同 → 前端改调 / 归一到该 apiId
   A-bind     同域已有契约但无同名动作，且是读 → 用已有实体补只读聚合
   A-contract 同域无契约，是写命令 → 属 M2 遗留缺口，须补契约 + handler
-  C-review   无同域契约、无实体承载、且页面属 ★Demo → 优先裁页面/确认范围
+  C-define   同域零契约但页面已保留 → 必须定归属（补契约 / 改前端 / 并入已有域）
+  C-cut-first 同域零契约且页面去留未定 → 先定页面范围，避免补完又被裁
 
 自检（不过就退出码非 0，不许产出「看起来完整」的表）：
   1. unmatched 总数 == 各决策条数之和；
@@ -48,6 +49,7 @@ ENDPOINTS = ROOT / "tasknet/M4-端点对照表.json"
 CONTRACTS = ROOT / "cloud/contracts/schemas/INDEX.json"
 MANIFEST = ROOT / "cloud/server/src/http/handler-manifest.json"
 ENTITY_MAP = ROOT / "cloud/server/scripts/out/entity-kind-map.json"
+SCOPE = ROOT / "tasknet/M4-c-范围决策清单.json"  # 可选：页面级范围清单，用于折算"裁掉能省多少"
 TAXONOMY = ROOT / "端型分类表.md"
 OUT_MD = ROOT / "tasknet/M4-c-域级决策表.md"
 OUT_JSON = ROOT / "tasknet/M4-c-域级决策表.json"
@@ -61,7 +63,8 @@ DECISIONS = {
     "A-bind": "复用同域已有实体的只读聚合（补 query）",
     "A-contract": "补契约命令 + handler（M2 遗留）",
     "S-system": "系统端点（登录等），由 server 自身提供，不入业务契约",
-    "C-review": "优先裁页面 / 确认范围（无实体无契约）",
+    "C-define": "页面要保留但同域零契约 → 须定归属（补契约 / 改前端 / 并入已有域）",
+    "C-cut-first": "同域零契约，且所在页面去留未定 → 先定页面范围再谈端点",
 }
 
 # 端型分组前缀（六端）：`/api/d/...` 里的 d 是「D专业桌面」，不是业务域
@@ -116,6 +119,12 @@ def main() -> int:
     api_set = set(api_ids)
     handlers = {e["apiId"] for e in json.loads(MANIFEST.read_text(encoding="utf-8"))["entries"]}
     entity_doc = json.loads(ENTITY_MAP.read_text(encoding="utf-8"))
+    # 页面级范围（可选）：把端点折算回"所在页面的去留"，否则范围决策与端点决策两张表接不上。
+    scope_of: dict[tuple[str, str], str] = {}
+    if SCOPE.exists():
+        for pg in json.loads(SCOPE.read_text(encoding="utf-8")).get("pages", []):
+            scope_of[(pg["client"].lower(), pg["page"])] = pg["decision"]
+
     taxonomy = load_taxonomy()
     # 端型表用 PascalCase 域名（`purchaseOrderDraft`），端点路径是 kebab→camel 小写域（`purchase`），
     # 只做大小写无关的兜底匹配，不猜前缀——猜了就会把不相干的 Demo 标记贴到正式域上。
@@ -140,7 +149,7 @@ def main() -> int:
         segs = segments(e["url"])
         # 端型分组前缀（`/api/d/...` `/api/n/...` 这类）：`d/w/h/m/n/u` 是端型分组，
         # 不是业务域。不剥掉会把 `calendar`/`managementMetrics` 误判成"零契约域"，
-        # 进而错进 C-review（实测 d 组 9 条、n 组 3 条）。
+        # 进而错进"零契约域"（实测 d 组 9 条、n 组 3 条）。
         group = segs[0] if segs and segs[0] in GROUP_PREFIX else ""
         norm = segs[1:] if group and len(segs) > 1 else segs
         domain = norm[0] if norm else "(root)"
@@ -188,10 +197,15 @@ def main() -> int:
                 decision, why = "A-bind", f"同域已有 {len(same_domain)} 条契约{q}"
             else:
                 decision, why = "A-contract", "同域有契约但无此命令；写动作须新增命令契约（M2 遗留）"
-        elif tax.get("demo"):
-            decision, why = "C-review", "同域零契约、页面标 ★Demo，优先确认是否保留"
         else:
-            decision, why = "C-review", "同域零契约、端型表未标 Demo，需人定范围（不许自动裁）"
+            # 同域零契约：决策取决于**页面**去留，而不是端点本身。
+            # 页面已判定保留（有 API 面）→ 不能裁端点，只能定归属；
+            # 页面去留未定（CUT/REVIEW）→ 先定范围，否则补完可能整页被裁。
+            page_scope = scope_of.get((client.lower(), page_name), "")
+            if page_scope in ("KEEP-待补", "KEEP-已通契约"):
+                decision, why = "C-define", f"页面已保留（{page_scope}）但同域零契约零实体；须定补契约/改前端/并入已有域"
+            else:
+                decision, why = "C-cut-first", f"同域零契约，页面范围未定（{page_scope or '未在范围表'}）；先定页面去留"
 
         evidence = (
             f"unmatched({e['prefix']}) {e['method']} {e['url']}；域 {domain}；"
@@ -207,6 +221,7 @@ def main() -> int:
             "reason": why, "evidence": evidence,
             "tailCandidates": tail_hits[:5], "sameDomainCount": len(same_domain),
             "client": client, "pageName": page_name, "demo": demo,
+            "pageScope": scope_of.get((client.lower(), page_name), "未在范围表"),
             "entityBasis": bool(entities_by_domain.get(domain)),
         })
 
@@ -266,7 +281,8 @@ def main() -> int:
         "A-bind": "同域有契约 + 读（无同名动作）",
         "A-contract": "同域有契约 + 写（无此命令）",
         "S-system": "域 ∈ {auth, health, metrics}（server 自带，不入契约）",
-        "C-review": "同域零契约 → ★Demo 优先裁，否则待人定",
+        "C-define": "同域零契约 + 页面已保留",
+        "C-cut-first": "同域零契约 + 页面去留未定",
     }
     for k, v in DECISIONS.items():
         a(f"| `{k}` | {v} | {rules[k]} |")
@@ -312,14 +328,63 @@ def main() -> int:
         for r in sorted(group, key=lambda x: (x["decision"], x["url"])):
             a(f"| {r['prefix']} | {r['method']} | `{r['url']}` | {r['count']} | `{r['decision']}` | {r['reason']} | {r['file']}:{r['line']} |")
         a()
-    a("## 五、必须由人定的三类")
+    a("## 五、按页面范围折算（裁掉能省多少）")
     a()
-    a("1. **裁页面范围（C-review）**：脚本只按「同域零契约 + ★Demo」给出建议，最终裁不裁由你定；")
-    a("   `端型分类表.md` 里 169 个 ★Demo 域仍在等确认，确认结果会直接改写本表的 C 类。")
-    a("2. **补契约规模（A-contract / A-bind）**：补齐意味着新增冻结契约 + handler + 测试，")
-    a("   会牵动 M3 已冻结的 594 条契约版本，需先定「本波补多少域」。")
-    a("3. **page 写端点（B-page-w）**：page 层不承载写是 M4-2 定下的边界，这 "
-      f"{dec_count.get('B-page-w', 0)} 条要么改前端调契约命令，要么裁掉对应页面按钮，不提供第三选项。")
+    a("> 端点决策与页面去留是两件事：裁掉一个页面，它的端点就整批不用补。")
+    a("> 下表把 `tasknet/M4-c-范围决策清单.json` 的分类折算到端点上。")
+    a()
+    sc = collections.Counter(r.get("pageScope", "未在范围表") for r in rows)
+    a("| 页面范围 | 端点数 | 说明 |")
+    a("|---|---|---|")
+    scope_note = {
+        "CUT-演示": "若整批裁 → 这些端点**不用补**",
+        "KEEP-待补": "功能页，缺口要补（本表主体）",
+        "KEEP-已通契约": "已有端点打通，剩余缺口仍需补",
+        "REVIEW-无API": "端点存在但页面去留未定",
+        "未在范围表": "调用点不在 pages/ 下（联调载体等）",
+    }
+    for k, v in sc.most_common():
+        a(f"| `{k}` | {v} | {scope_note.get(k, '')} |")
+    a()
+    cut = collections.Counter(r["decision"] for r in rows if r.get("pageScope") == "CUT-演示")
+    if cut:
+        a("若 **CUT-演示整批裁撤**，各决策可减："
+          + "，".join(f"{k} −{v}" for k, v in cut.most_common()) + "。")
+        a()
+    a("| 决策 | 合计 | 其中 CUT 页 | 剔除 CUT 后 |")
+    a("|---|---|---|---|")
+    for k, v in dec_count.most_common():
+        c = cut.get(k, 0)
+        a(f"| `{k}` | {v} | {c} | {v - c} |")
+    a()
+    a("## 六、决策后真正要做的事（按杠杆排序）")
+    a()
+    a("### 6.1 先纠一个直觉：裁演示页救不了端点缺口")
+    a()
+    a("CUT-演示页（无 API 面）对应 **0 个端点** —— 它们本来就没接线。")
+    a("所以「先裁页面再补端点」不会减少本表的任何一条工作；裁页面只减前端维护面。")
+    a("端点的杠杆全在功能页上：")
+    a()
+    a("| 要做的事 | 条数 | 说明 |")
+    a("|---|---|---|")
+    a(f"| 定归属（`C-define`） | {dec_count.get('C-define', 0)} | 页面要保留、同域零契约零实体 → 补契约 / 改前端 / 并入已有域，**必须逐域定** |")
+    a(f"| 补契约命令（`A-contract`） | {dec_count.get('A-contract', 0)} | 同域有契约但缺此写命令，属 M2 遗留 |")
+    a(f"| 补只读聚合（`A-bind`） | {dec_count.get('A-bind', 0)} | 同域有契约，缺读端点，复用实体 |")
+    a(f"| page 聚合（`A-page`） | {dec_count.get('A-page', 0)} | 有 M4-2 现成模式，可批量 |")
+    a(f"| page 写端点改前端（`B-page-w`） | {dec_count.get('B-page-w', 0)} | page 层不承载写（M4-2 边界），只能改前端或删按钮 |")
+    a(f"| 前端改调（`B-rename`） | {dec_count.get('B-rename', 0)} | 契约已有同动作，前端路径用词不同 |")
+    a()
+    a("### 6.2 三条必须你拍板的")
+    a()
+    a(f"1. **`C-define` {dec_count.get('C-define', 0)} 条按域定归属**：这是最大一块，且无法自动化 ——")
+    a("   每个域要么补一条契约（写命令/查询），要么判定「该功能其实由已有域承载、前端调错了」。")
+    a("   建议做法：按域出一页一页的对照（域 → 页面 → 端点 → 已有近邻契约），你逐域点头，我再批量落。")
+    a(f"2. **补契约规模（`A-contract` {dec_count.get('A-contract', 0)} + `A-bind` {dec_count.get('A-bind', 0)}）**：")
+    a("   新增冻结契约会牵动 M3 已冻结的 594 条版本，需先定「本波补哪些域」，不建议全补。")
+    a(f"3. **page 写端点（`B-page-w` {dec_count.get('B-page-w', 0)}）**：改前端调契约命令，还是删掉这批按钮，二选一。")
+    a()
+    a("> 范围清单（`M4-c-范围决策清单.md`）里的 CUT 39 / REVIEW 45 仍需要你勾选，但它是**独立的前端清理项**，")
+    a("> 不阻塞 M4-c 的端点收口 —— 两者不要混在一个批次里做。")
     a()
 
     OUT_MD.write_text("\n".join(L), encoding="utf-8")
