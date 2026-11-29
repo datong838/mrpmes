@@ -190,3 +190,60 @@ v3 结果（页面代码口径，不含 `src/dev` 载体）：
 2. **补契约规模**（`A-contract` 43 + `A-bind` 60）—— 需先定本波补哪些域。
 3. **page 聚合**（`A-page` 75 + `B-page-w` 33）—— 有 M4-2 现成模式，可批量估工。
 4. 前端清理（CUT 39 / REVIEW 45）**另开批次**，不阻塞端点收口。
+
+---
+
+# 第三轮（23:17–23:30）：C-define 125 条按域出对照
+
+产物：`tasknet/M4-c-Cdefine域级对照表.md`（脚本 `scripts/gen_m4c_cdefine.py`，幂等 + 自检）。
+
+## 十二、为什么不按"相似度"给建议
+
+先试了两版相似度，都被证据否掉：
+
+- **逐条 token Jaccard**：`/api/tnet/actual-observation/create` 与 `resource.recordActualObservation`
+  拿到 0.67"同动作"，实际不是一回事（后者是资源登记，前者是页面列表/创建）；且大量端点 `act=None`
+  （`recordActualObservation` 拆词后没有动作词），把 `None==None` 当成"同动作"还会假绿。
+- **域名级字符串相似度**：`conversations` ~ `materialConversion` = 0.65、`admin` ~ `payment` = 0.5，
+  全是噪声，按它归域会把页面挂到不相干的契约上。
+
+改用三条硬证据（都可复核）：
+
+| 证据 | 来源 | 实测 |
+|---|---|---|
+| 页面自述 | 页面文件头注释 `D.page.xxx` | 41/70 个页面明确写了 `X.page.<name>` |
+| 契约近邻 | 域名去复数后前缀/后缀包含（≥4 字符） | `energySharing`⊃`energy`、`moldCustody`⊃`mold`、`drafts`~`draft` |
+| 业务含义 | `端型分类表.md` 中文名 | 判断是不是新业务 |
+
+拼写变体（`quotation` vs `quote`）**只提示不判定**：前缀包含判不出 quot**a**tion / quot**e**，
+这类交人核，脚本不自动并域。
+
+## 十三、结果
+
+| 建议 | 条数 | 含义 |
+|---|---|---|
+| `A-page-move` | 79 | 页面自述 `X.page.<name>` → 归 page 聚合层（M4-2 模式），路径规范为 `page/<name>/<action>` |
+| `B-merge` | 17 | 契约已有同族域（mold / order / production / supplier / material / engineering / quote / draft / opening）|
+| `A-new` | 29 | 无 page 自述、无近邻域 → 真新域，成本最高 |
+
+按端：D77 / W22 / H9 / M9 / N2 / U6。
+
+## 十四、落地前必须知道的两个约束（写进表里了）
+
+1. **page 层只支持 GET/POST**（RouteKind 只有 command/query）。`A-page-move` 里有 3 条是 PUT/PATCH：
+   `PUT /api/tnet/admin/task-routes/{}`、`PUT /api/tnet/improvement-progress/{}`、
+   `PATCH /api/tnet/shop-observations/{}` —— 归 page 时必须改写成 `POST page/<name>/<action>`。
+2. **`ANY` 方法 3 条**：第一实参可还原但取不到方法，归 page 前要先确认真实方法，否则会按 GET 误注册。
+
+## 十五、验证
+
+- 生成器自检：125 = 79+17+29；无重复端点；每条有依据。
+- 幂等：连跑两遍 sha 一致。
+- 交叉核对：`B-merge` 的 9 个近邻域在契约里确实存在（mold 19 / order 10 / production 12 /
+  supplier 6 / material 6 / engineering 20 / quote 9 / draft 5 / opening 1 条 api）。
+
+## 十六、下一步
+
+这 125 条定完归属后，M4-c 的剩余工作就是纯执行：
+page 聚合可实现 79 条（批量、模板化），并入 17 条（改前端路径或补动作），新域 29 条（需立契约）。
+建议先做 79 条 page 聚合（现成模式、不碰冻结契约），再谈 17 + 29。
