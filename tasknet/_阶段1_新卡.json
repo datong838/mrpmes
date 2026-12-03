@@ -1,0 +1,740 @@
+{
+ "_comment": "阶段1 新卡（M0建库4 + M1导入18 + L1一键起3 = 25张）；合并进 tasknet/mes-project.json 的 cards；lines 需加 X(数据导入)/L(活体)",
+ "new_lines": {
+  "X": {
+   "name": "数据导入",
+   "color": "#d29922"
+  },
+  "L": {
+   "name": "活体",
+   "color": "#3fb950"
+  }
+ },
+ "cards": [
+  {
+   "card_id": "T-X0-ddl-gen",
+   "api_id": "X0.ddl-gen",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 3.0,
+   "depends_on": [
+    "T-G2-fullbuild"
+   ],
+   "write_set": [
+    "cloud/db/import/ddl/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/ddl/gen_ddl.py",
+    "cloud/db/import/ddl/schema.sql",
+    "cloud/db/import/ddl/schema.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/ddl/schema.sql\" && grep -c \"CREATE TABLE\" cloud/db/import/ddl/schema.sql | grep -q \"1[0-9][0-9]\"",
+   "accept": "G0: 产物齐[gen_ddl.py, schema.sql, schema.sha256] 且写域合规; G1: schema.sql 含 164 表 DDL 且可 psql 空库执行",
+   "contract_refs": [
+    "docs/dbmodule/新MES数据库模型方案/model.json"
+   ],
+   "dep_interfaces": {
+    "T-G2-fullbuild": "tnet DDL 风格参照 cloud/db/fullbuild/full.ddl"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X0-stage",
+   "api_id": "X0.stage",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.5,
+   "depends_on": [
+    "T-X0-ddl-gen"
+   ],
+   "write_set": [
+    "cloud/db/import/staging/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/staging/gen_stage.sql",
+    "cloud/db/import/staging/_meta.sql"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/staging/gen_stage.sql\" && grep -q \"staging\" cloud/db/import/staging/gen_stage.sql",
+   "accept": "G0: 产物齐[gen_stage.sql, _meta.sql]; G1: staging schema 可建可清，元数据表(source/行数/hash/批次)就位",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-ddl-gen": "164 表 DDL 提供目标 schema 名"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X0-key-map",
+   "api_id": "X0.key-map",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.0,
+   "depends_on": [
+    "T-X0-stage"
+   ],
+   "write_set": [
+    "cloud/db/import/keymap/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/keymap/key_map.py",
+    "cloud/db/import/keymap/key_map.sql"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/keymap/key_map.sql\" && grep -q \"legacy_key\" cloud/db/import/keymap/key_map.sql",
+   "accept": "G0: 产物齐[key_map.py, key_map.sql]; G1: 旧键→新UUID映射表可建可查（贯穿全流程）",
+   "contract_refs": [
+    "docs/dbmodule/新MES数据库模型方案/旧表去向台账-183表.csv"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging 提供旧表原样字段作为旧键来源"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X0-mapper",
+   "api_id": "X0.mapper",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.0,
+   "depends_on": [
+    "T-X0-stage"
+   ],
+   "write_set": [
+    "cloud/db/import/mapper/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/mapper/gen_map.py",
+    "cloud/db/import/mapper/字段映射台账.csv"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/mapper/字段映射台账.csv\" && grep -q \"legacy\" cloud/db/import/mapper/gen_map.py",
+   "accept": "G0: 产物齐[gen_map.py, 字段映射台账.csv]; G1: 半自动生成老→新字段映射，抽样人工验证通过",
+   "contract_refs": [
+    "docs/dbmodule/新MES数据库模型方案/关键字段业务语义对照.csv",
+    "docs/dbmodule/新MES数据库模型方案/新模型字段字典.csv"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging 老表字段作为映射输入"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-md-pub",
+   "api_id": "X1.md-pub",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 3.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/md-pub/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/md-pub/import.sql",
+    "cloud/db/import/md-pub/manifest.json",
+    "cloud/db/import/md-pub/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/md-pub/import.sql\" && test -s \"cloud/db/import/md-pub/manifest.json\" && grep -q \"row_count\" cloud/db/import/md-pub/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 基础资料 pub/sys 48表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-khdd",
+   "api_id": "X1.khdd",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/khdd/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/khdd/import.sql",
+    "cloud/db/import/khdd/manifest.json",
+    "cloud/db/import/khdd/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/khdd/import.sql\" && test -s \"cloud/db/import/khdd/manifest.json\" && grep -q \"row_count\" cloud/db/import/khdd/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 客户订单 3表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-produce",
+   "api_id": "X1.produce",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 3.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/produce/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/produce/import.sql",
+    "cloud/db/import/produce/manifest.json",
+    "cloud/db/import/produce/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/produce/import.sql\" && test -s \"cloud/db/import/produce/manifest.json\" && grep -q \"row_count\" cloud/db/import/produce/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 生产完工 4表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-xsfhd",
+   "api_id": "X1.xsfhd",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.5,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/xsfhd/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/xsfhd/import.sql",
+    "cloud/db/import/xsfhd/manifest.json",
+    "cloud/db/import/xsfhd/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/xsfhd/import.sql\" && test -s \"cloud/db/import/xsfhd/manifest.json\" && grep -q \"row_count\" cloud/db/import/xsfhd/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 销售发货结算 6表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-cl",
+   "api_id": "X1.cl",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/cl/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/cl/import.sql",
+    "cloud/db/import/cl/manifest.json",
+    "cloud/db/import/cl/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/cl/import.sql\" && test -s \"cloud/db/import/cl/manifest.json\" && grep -q \"row_count\" cloud/db/import/cl/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 材料出入库 8表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-cljhcgd",
+   "api_id": "X1.cljhcgd",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.5,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/cljhcgd/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/cljhcgd/import.sql",
+    "cloud/db/import/cljhcgd/manifest.json",
+    "cloud/db/import/cljhcgd/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/cljhcgd/import.sql\" && test -s \"cloud/db/import/cljhcgd/manifest.json\" && grep -q \"row_count\" cloud/db/import/cljhcgd/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 采购 4表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-schedule",
+   "api_id": "X1.schedule",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.5,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/schedule/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/schedule/import.sql",
+    "cloud/db/import/schedule/manifest.json",
+    "cloud/db/import/schedule/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/schedule/import.sql\" && test -s \"cloud/db/import/schedule/manifest.json\" && grep -q \"row_count\" cloud/db/import/schedule/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 排产 3表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-mj",
+   "api_id": "X1.mj",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.5,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/mj/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/mj/import.sql",
+    "cloud/db/import/mj/manifest.json",
+    "cloud/db/import/mj/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/mj/import.sql\" && test -s \"cloud/db/import/mj/manifest.json\" && grep -q \"row_count\" cloud/db/import/mj/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 模具 4表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-wl",
+   "api_id": "X1.wl",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/wl/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/wl/import.sql",
+    "cloud/db/import/wl/manifest.json",
+    "cloud/db/import/wl/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/wl/import.sql\" && test -s \"cloud/db/import/wl/manifest.json\" && grep -q \"row_count\" cloud/db/import/wl/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 物料 5表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-outDo",
+   "api_id": "X1.outDo",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/outDo/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/outDo/import.sql",
+    "cloud/db/import/outDo/manifest.json",
+    "cloud/db/import/outDo/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/outDo/import.sql\" && test -s \"cloud/db/import/outDo/manifest.json\" && grep -q \"row_count\" cloud/db/import/outDo/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 委外 6表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-fin",
+   "api_id": "X1.fin",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 2.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/fin/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/fin/import.sql",
+    "cloud/db/import/fin/manifest.json",
+    "cloud/db/import/fin/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/fin/import.sql\" && test -s \"cloud/db/import/fin/manifest.json\" && grep -q \"row_count\" cloud/db/import/fin/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 财务往来 6表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-qa",
+   "api_id": "X1.qa",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/qa/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/qa/import.sql",
+    "cloud/db/import/qa/manifest.json",
+    "cloud/db/import/qa/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/qa/import.sql\" && test -s \"cloud/db/import/qa/manifest.json\" && grep -q \"row_count\" cloud/db/import/qa/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 质检 3表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-salary",
+   "api_id": "X1.salary",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.5,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/salary/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/salary/import.sql",
+    "cloud/db/import/salary/manifest.json",
+    "cloud/db/import/salary/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/salary/import.sql\" && test -s \"cloud/db/import/salary/manifest.json\" && grep -q \"row_count\" cloud/db/import/salary/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 薪资人事 4表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-energy",
+   "api_id": "X1.energy",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/energy/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/energy/import.sql",
+    "cloud/db/import/energy/manifest.json",
+    "cloud/db/import/energy/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/energy/import.sql\" && test -s \"cloud/db/import/energy/manifest.json\" && grep -q \"row_count\" cloud/db/import/energy/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 能源计量 4表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-sb",
+   "api_id": "X1.sb",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/sb/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/sb/import.sql",
+    "cloud/db/import/sb/manifest.json",
+    "cloud/db/import/sb/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/sb/import.sql\" && test -s \"cloud/db/import/sb/manifest.json\" && grep -q \"row_count\" cloud/db/import/sb/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 设备维护 3表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-doc",
+   "api_id": "X1.doc",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/doc/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/doc/import.sql",
+    "cloud/db/import/doc/manifest.json",
+    "cloud/db/import/doc/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/doc/import.sql\" && test -s \"cloud/db/import/doc/manifest.json\" && grep -q \"row_count\" cloud/db/import/doc/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 文档审批 5表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-car",
+   "api_id": "X1.car",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.0,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/car/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/car/import.sql",
+    "cloud/db/import/car/manifest.json",
+    "cloud/db/import/car/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/car/import.sql\" && test -s \"cloud/db/import/car/manifest.json\" && grep -q \"row_count\" cloud/db/import/car/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 车辆物流 3表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-X1-sys",
+   "api_id": "X1.sys",
+   "domain": "import",
+   "module_id": "TNET",
+   "line": "X",
+   "human_days": 1.5,
+   "depends_on": [
+    "T-X0-stage",
+    "T-X0-key-map"
+   ],
+   "write_set": [
+    "cloud/db/import/sys/**"
+   ],
+   "deliverables": [
+    "cloud/db/import/sys/import.sql",
+    "cloud/db/import/sys/manifest.json",
+    "cloud/db/import/sys/checksum.sha256"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/import/sys/import.sql\" && test -s \"cloud/db/import/sys/manifest.json\" && grep -q \"row_count\" cloud/db/import/sys/manifest.json",
+   "accept": "G0: 产物齐[import.sql, manifest.json, checksum.sha256]; G1: 系统权限日志(PII) 3表(含分片合并/BOM/校验)导入staging，行数与manifest一致",
+   "contract_refs": [
+    "docs/dbmodule/旭德MES解析/线上数据/数据/数据表业务用途说明.md"
+   ],
+   "dep_interfaces": {
+    "T-X0-stage": "staging schema 为导入目标",
+    "T-X0-key-map": "旧键→UUID 映射表"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-L1-cloud-dev",
+   "api_id": "L1.cloud-dev",
+   "domain": "live",
+   "module_id": "TNET",
+   "line": "L",
+   "human_days": 1.5,
+   "depends_on": [
+    "T-X0-ddl-gen"
+   ],
+   "write_set": [
+    "cloud/scripts/**",
+    "cloud/server/src/health/**"
+   ],
+   "deliverables": [
+    "cloud/scripts/dev-up.sh",
+    "cloud/server/src/health/health.ts"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/scripts/dev-up.sh\" && grep -q \"healthz\" cloud/server/src/health/health.ts",
+   "accept": "G0: 产物齐[dev-up.sh, health.ts]; G1: 一键起云端服务，curl /healthz 返回 200（真进程）",
+   "contract_refs": [],
+   "dep_interfaces": {
+    "T-X0-ddl-gen": "目标库 DDL 供 dev-up 初始化"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-L1-db-local",
+   "api_id": "L1.db-local",
+   "domain": "live",
+   "module_id": "TNET",
+   "line": "L",
+   "human_days": 1.0,
+   "depends_on": [
+    "T-X0-ddl-gen"
+   ],
+   "write_set": [
+    "cloud/db/**"
+   ],
+   "deliverables": [
+    "cloud/db/pg-local.sh"
+   ],
+   "verify_cmd": "set -e; test -s \"cloud/db/pg-local.sh\" && grep -q \"pg_ctl\" cloud/db/pg-local.sh",
+   "accept": "G0: 产物齐[pg-local.sh]; G1: 一键起本地 PG18 并跑迁移到基线，psql 可连、表结构存在",
+   "contract_refs": [],
+   "dep_interfaces": {
+    "T-X0-ddl-gen": "迁移用 schema.sql"
+   },
+   "status": "todo"
+  },
+  {
+   "card_id": "T-L1-client-dev",
+   "api_id": "L1.client-dev",
+   "domain": "live",
+   "module_id": "TNET",
+   "line": "L",
+   "human_days": 1.0,
+   "depends_on": [
+    "T-D1-shell"
+   ],
+   "write_set": [
+    "client/scripts/**",
+    "client/desktop/shell/**"
+   ],
+   "deliverables": [
+    "client/scripts/dev-client.sh"
+   ],
+   "verify_cmd": "set -e; test -s \"client/scripts/dev-client.sh\" && grep -q \"MES_RENDERER_URL\" client/scripts/dev-client.sh",
+   "accept": "G0: 产物齐[dev-client.sh]; G1: 一键起 Electron dev（渲染层接 dev server），窗口出现 #workbench 可访问",
+   "contract_refs": [],
+   "dep_interfaces": {
+    "T-D1-shell": "Electron 主进程/preload/IPC 契约"
+   },
+   "status": "todo"
+  }
+ ]
+}

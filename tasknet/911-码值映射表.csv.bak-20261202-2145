@@ -1,0 +1,43 @@
+﻿老表,老列,目标列,老码值,新码值,依据,状态,匹配方式
+pubclxx,stopFlag,item.status,Y,inactive,"列名即停用标记：Y=停用",已确认,精确
+pubclxx,stopFlag,item.status,N,active,"列名即停用标记：N=未停用",已确认,精确
+pubdmxx,stopFlag,dictionary_entry.status,0,active,"列名即停用标记：0=未停用；本表 253 行全为 0",已确认,精确
+pubdmxx,stopFlag,dictionary_entry.status,1,inactive,"列名即停用标记：1=停用",已确认,精确
+wlPmNo,pmStopFlag,product_spec_revision.status,0,released,"列名即停用标记：0=未停用，即版本已发布",已确认,精确
+wlPmNo,pmStopFlag,product_spec_revision.status,1,retired,"列名即停用标记：1=停用，即版本已退役",已确认,精确
+wlmz,iState,item.status,1,active,"【纠错·原证伪不成立，恢复原判并改目标列】① 客户端 exe 0x1b76f0 处产品档案列表硬编码 SQL：case when istate = 2 then '√' else null end iStateCn —— iState 是界面上的勾选标记列；② 窗体 Tfrmzzwlmz（产品工程）中该列 Title.Caption = 『停用』，TfrmchooseProduce（选择产品）同列亦为『停用』 → 2=停用，1=不停用；③ 原『证伪』用 wlPmNo.pmStopFlag 跨表对比是错的：pmStopFlag 是版本级停用、iState 是产品级停用，两个维度本来就不必一致，不能互证；④ 目标列原登记 product_spec_revision.status（版本状态）同样属跨维度错位，产品停用标记应落 item.status",已确认,精确
+wlmz,iState,item.status,2,inactive,"【纠错·同上】2=停用。界面在产品工程列表该行打『√』；全库 905 个产品中仅 38 个为 2，符合停用为少数",已确认,精确
+pubsbxx,syzt,equipment.status,01,active,"设备档案的『使用状态』走字典：客户端 exe 0x51c598/0x5378fc 有 case when b.syzt='01' then 产能 else 0（只有 01 才参与排产产能计算）；pubdmxx lb=SBZT 给全枚举：01=正常 / 02=报修 / 03=报废 / 04=停用 → 01=正常在用。全库 100 台设备 100% 为 01（无 02/03/04 样本，但值域已由字典定死，不再是单值推定）",已确认,精确
+pubygxx,yesornotinjob,employee.status,0,left,"【纠错·方向反转】原判 0=在职源于抽样口径错（只取了『最近报工的 198 人』这一有偏子集，样本里天然只有还在干活的人）。改用全量报工 457,230 行算『每人最后一次报工月份』再交叉：yesornotinjob=0 的 571 名有报工记录者中，最后报工落在 2026-10 之后的仅 1 人（0.2%），347 人停在 2026-05 及以前；对应 1 的 454 人中有 212 人（47%）最后报工在 2026-10 之后，183 人就是 2026-11。差值 200 倍以上 → 0=已离岗",已确认,精确
+pubygxx,yesornotinjob,employee.status,1,active,"【纠错·方向反转】同上：1=仍在岗。另有 120 名 1 值员工无任何报工记录（管理层/销售等不报工岗位），与在职不矛盾",已确认,精确
+employeeStation,dataType,employment_assignment.assignment_kind,1,,"【已撤回映射·目标列指错，改为开闭记录规则 D2】dataType 是『岗位任职记录的开关』，不是任职种类：① 客户端写库 SQL（exe 0x48b6d0 / 0x49ce00）为 insert into employeeStation(ygdm,stationDate,stationId,dataType) values(…,1)，dataType 由程序**硬编码写 1**，界面上无此字段可选 → 不可能是 primary/concurrent/temporary 这种人工选的值；② 读库 SQL（0x50df9c / 0x511464 / 0x645e10）只 select a.dataType 原样输出，全 exe 无 dataTypeCn、无 CASE 标签；③ 唯一业务用法是 0x50e320 `and es.dataType=1 and es.stationDate<=?`——取出某日期前有效的岗位；④ 数据侧 1,276 行只有 1(750人) / 1→0(245人) / 1→0→1(12人) 三种序列，**无人以 0 开头、无人只有 0**；⑤ 257 条 0 记录 100% 与其前一条 1 的 stationId 相同，且日期必晚于该 1，0 的日期还是批量登记（2026-07-23 66 人、2026-05-21 53 人）；⑥ 1→0→1 是同一岗位离岗后复岗。→ 1=该岗位任职开始生效，0=该岗位任职结束。落库规则见 D2（两值都不进 assignment_kind）",已撤回,精确
+employeeStation,dataType,employment_assignment.assignment_kind,0,,"【已撤回映射】同上：0=任职结束（关闭前一条任职记录），不是 concurrent 兼岗——257/257 与前条同岗位，兼岗必然换岗位。落库规则见 D2",已撤回,精确
+produceFinishDetails,qaState,production_report_line_data.quality_status,0,accepted,"已确认。客户端 exe 0x295c04 报工明细列表硬编码：case when isnull(a.qaState,0)=0 then '合格' … from produceFinishDetails a；另一处报表 exe 0x2e9ed8 同表同值亦为『合格』。0 占 90%（277,620 行）=绝大多数产品合格",已确认,精确
+produceFinishDetails,qaState,production_report_line_data.quality_status,1,hold,"已确认。exe 0x295c44：=1 then '待返工'；exe 0x2e9f18 另一报表写作『不良』——同一码两处叫法不同（待返工/不良），但都属『未判死、可处理』，对应契约 hold（暂扣待处理），不是 rejected",已确认,精确
+produceFinishDetails,qaState,production_report_line_data.quality_status,2,scrapped,"已确认（★原登记 rejected 有误，已纠正）。exe 0x295c84：=2 then '报废'，exe 0x2e9f58 同。报废是直接判死不可返工，对应 scrapped 而非 rejected；数据侧该组 badReason 多为变形/异常报废，与 1（铝屑/划伤，可返工）明显不同。注：exe 另有 =3 then '待定' 分支，但库内 307,199 行无 3 值，属预留",已确认,精确
+fhdml,shfs,delivery.shipment_kind,01,notice,"契约 CHECK 只有两分支：notice 要求 direct_scope_id 为空；direct 要求 direct_scope_id 非空。老库销售发货单（xsfhdml 15 列 / fhdml 9 列）无任何『直发范围』字段，库内亦无 direct_scope 主表 → direct 分支在本项目不可能成立，notice 是唯一可成立分支（契约排除法逼出的唯一解，非猜值）。★补充核查：老系统确有『直发』字样（exe 0x5d6c34 `[直发]`、0x5d8984 `【直发入库】`），但那是**委外加工**场景——落在 outDoCkdCata（委外出库单）的 outDeliveryFlag / deliveryGysdm（直发供应商）上，与销售发货单不是同一条业务线，不影响本映射。shfs 原值(01/02，其中 01=送货 见 exe 0x1bc1d8)另随快照留档",已确认,精确
+xsfhdml,shfs,delivery.shipment_kind,01,notice,"契约 CHECK 只有两分支：notice 要求 direct_scope_id 为空；direct 要求 direct_scope_id 非空。老库销售发货单（xsfhdml 15 列 / fhdml 9 列）无任何『直发范围』字段，库内亦无 direct_scope 主表 → direct 分支在本项目不可能成立，notice 是唯一可成立分支（契约排除法逼出的唯一解，非猜值）。★补充核查：老系统确有『直发』字样（exe 0x5d6c34 `[直发]`、0x5d8984 `【直发入库】`），但那是**委外加工**场景——落在 outDoCkdCata（委外出库单）的 outDeliveryFlag / deliveryGysdm（直发供应商）上，与销售发货单不是同一条业务线，不影响本映射。shfs 原值(01/02，其中 01=送货 见 exe 0x1bc1d8)另随快照留档",已确认,精确
+clckdml,cklx,inventory_txn.txn_kind,01,issue,"已确认。出库类型走字典：客户端 exe 0x3b9324 原文 left join pubdmxx on pubdmxx.id=clckdml.cklx and pubdmxx.lb='CKLX' → 界面直接显示字典。pubdmxx lb=CKLX 全枚举：01=生产领用 / 02=盘亏 / 03=报废 / 04=转卖 / 05=部门领用 / 06=部门调拨。01=生产领用出库，即 issue（发料给生产）。库内 8,454 行(99.7%)",已确认,精确
+clckdml,cklx,inventory_txn.txn_kind,02,adjustment,"已确认（★原登记 return 有误，已纠正）。pubdmxx CKLX：02=盘亏 → 盘点亏损，属库存数量调整 adjustment，不是退货 return。库内仅 8 行",已确认,精确
+clckdml,cklx,inventory_txn.txn_kind,03,scrap,"已确认（★原登记 transfer 有误，已纠正）。pubdmxx CKLX：03=报废 → scrap。库内 18 行",已确认,精确
+clckdml,cklx,inventory_txn.txn_kind,06,transfer,"已确认（★原登记 adjustment 有误，已纠正）。pubdmxx CKLX：06=部门调拨 → 部门间转移 = transfer。库内仅 2 行",已确认,精确
+clrkdml,rkms,goods_receipt.receipt_mode,01,,"【已撤回映射·目标列指错，改为派生规则 D1】rkms 是『入库的采购类型』，不是计划性：① 字典 pubdmxx lb=RKMS 全枚举只有两项 01=材料采购 / 02=材料回收，全库 4,610 单 100% 为 01（材料回收入库从未发生）；② 计划性真正的证据在**明细表 clrkdnr.cgdh（采购单号）**，不在头表：9,809 条明细中 8,689 条有采购单号、1,119 条没有；按单聚合 → 3,989 单全挂采购单（planned）、575 单一条未挂（unplanned）、46 单部分挂（混合，需人工裁）；③ 原判断『clrkdml 19 列没有采购单号』只看了头表，漏了明细表 → 这个缺口现在可闭。落库规则见 D1，不必再确认业务",已撤回,精确
+cljhcgdnr,cgzt,purchase_order.status,01,approved,"已确认。客户端 exe 0x4c0d5c 采购明细列表硬编码 CASE（非字典）：=01 then 已经审核 / =02 待审核 / =03 暂停 / =04 关闭。01=已经审核 → approved。⚠ 注意 pubdmxx lb=CGZT（01待执行/02正执行/03已作废）是废弃字典、界面根本不用它，不可据其推理。库内 9,074 行(98.5%)",已确认,精确
+cljhcgdnr,cgzt,purchase_order.status,04,closed,"已确认（★原为空、待确认，已补）。同一处 exe CASE：=04 then『关闭』→ closed。这也解释了为何 04 在 pubdmxx 的 CGZT 里查不到——界面用的是硬编码 CASE，不走字典。库内 135 行(1.5%)",已确认,精确
+xsfhdml,deliveryType,delivery.status,0,,"【已撤回映射·目标列指错】客户端 exe 0x1be044 硬编码列表 SQL 原文：case when isnull(xsfhdml.deliveryType,0)=0 then '销售' when …=1 then '换货' when …=2 then '领料' end + case when xsfhdml.thbs='1' then '退货' else '' end deliveryTypeCn —— deliveryType 是发货业务类型（销售/换货/领料），不是单据状态；同段 SQL 还证明 thbs='1' 才是退货标记。故不得写入 delivery.status，目标列待重新定（旧发货单在库里根本没有状态列，fhzt 列不存在）",已撤回,精确
+xsfhdml,deliveryType,delivery.status,1,,"【已撤回映射】1=换货（exe 0x1be088）。同上，业务类型非状态；全库 378 行，仅涉 11 个客户，与『换货』只发生在特定客户上相符",已撤回,精确
+xsfhdml,deliveryType,delivery.status,2,,"【已撤回映射】2=领料（exe 0x1be0c8）。同上；全库 338 行，仅涉 13 个客户。thbs=1（退货）在 deliveryType=2 中只有 1 行，说明领料单几乎不退货",已撤回,精确
+cljhcgdnr,useDetails,purchase_order_line.purpose,维修,maintenance,"用途文本含『维修』→维修类采购；自由文本归类，规则可复核",已确认,包含
+cljhcgdnr,useDetails,purchase_order_line.purpose,保养,maintenance,"同上",已确认,包含
+cljhcgdnr,useDetails,purchase_order_line.purpose,修理,maintenance,"同上",已确认,包含
+cljhcgdnr,useDetails,purchase_order_line.purpose,办公,office,"用途文本含『办公』→办公类",已确认,包含
+cljhcgdnr,useDetails,purchase_order_line.purpose,劳保,office,"用途文本含『劳保』→办公/劳保类",已确认,包含
+cljhcgdnr,useDetails,purchase_order_line.purpose,,production,"兜底：老库用途文本的绝大多数是生产用料（备模/备料/侧窗用/CNC/电泳/喷涂…），维修与办公已在上面单独归类",已确认,包含
+materialNeedDetails,needBusiReason,purchase_request_line.purpose,维修,maintenance,"需求原因含『维修』→维修类",已确认,包含
+materialNeedDetails,needBusiReason,purchase_request_line.purpose,保养,maintenance,"同上",已确认,包含
+materialNeedDetails,needBusiReason,purchase_request_line.purpose,修理,maintenance,"同上",已确认,包含
+materialNeedDetails,needBusiReason,purchase_request_line.purpose,办公,office,"需求原因含『办公』→办公类",已确认,包含
+materialNeedDetails,needBusiReason,purchase_request_line.purpose,劳保,office,"需求原因含『劳保』→办公/劳保类",已确认,包含
+materialNeedDetails,needBusiReason,purchase_request_line.purpose,,production,"兜底：生产需求/生产使用/挤压备模/备料/侧窗用…占绝大多数",已确认,包含
+cljhcgdnr,priceType,price_rule_revision.price_basis,1,piece,"已确认（默认值 + 按计量单位覆盖，规则 D3）。界面上叫『定价方式』：exe 0x18dd08 报价窗体的该列下拉只有两项『价格(计量)』『吨加工费』，0x4c75c4 采购成本界面同列写作『吨加工费/单价』——老系统只有『按计量单位单价』与『按吨加工费』两种定价方式。priceType=1=价格(计量)，即按该物料计量单位逐单位计价：全量 9,015 行按 jldw 归为 个3,060/件1,715/只979/支544/卷240/把215/台159/套155/盒125/片125 → piece 8,381 行；kg 569 行（kg 457 + KG 112）；米 65 行。故默认 piece，jldw∈{kg,KG}→kg、{米}→meter 时覆盖（见 D3）",已确认,精确
+cljhcgdnr,priceType,price_rule_revision.price_basis,3,kg,"已确认。priceType=3=吨加工费（exe 0x18dd08 下拉第二项）。数据三重印证：① 194 行 jldw 100% 为 kg（另 1 行 KG）；② 单价恒为 780，客户报价表 khGoodsDetails 中同物料 010010001/010010002 报价亦为 780 且 jldw=kg → 实为 780 元/吨加工费（铝棒＝铝锭价 + 吨加工费，见 exe 0x4c75c4『铝锭价(元/kg) 计量单位 吨加工费/单价 金额』）；③ 194 行 cllbdm 全为 01001（铝棒），prStartDateType 全为 0/10（设了价格区间），而 priceType=1 的 9,015 行 prStartDateType 全为 -1（无区间）——两种定价方式与是否设区间严格一一对应",已确认,精确

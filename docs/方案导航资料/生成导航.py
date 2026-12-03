@@ -35,6 +35,7 @@ def classify(path,title):
  if rel in ARCHIVE_ORIGINS:return 'history','evolution','原文快照；相对引用沿已核原目录解析'
  if any(z in parts for z in ['历史快照','history','证据版本']) or re.search(r'(?:before\d|\.history\.|MEM\d.*before)',rel,re.I):return 'history','evolution','路径中的历史标记'
  if '旭德MES解析'in rel:return 'reference','legacydb','旧数据库资料路径'
+ if '智能体群协作-MES适配' in rel:return 'platform','ai','AI 岗位群与群协作模块（腾讯云 IM 口径）专门方案'
  if '旭德MES客户端解析'in rel:return 'reference',('flow'if '业务流程'in rel else'client'),'旧客户端/流程资料路径'
  if rel.startswith('docs/产品可视化/'):
   if '方案差异/' in rel or '核查/' in rel:return 'product','visualEvidence','独立可视化目录中的方案差异/核查证据'

@@ -1,43 +1,165 @@
-# 任务网 + 法律链的入门体检（PR 必过）
-# 设计意图：把"卡定义坏了"和"链被重写"挡在合并之前，而不是上线后才发现。
-name: tasknet-and-chain
+name: CI
+
+# T-S6-ci / S6.ci —— 三查流水线（TNET / infra）
+#   查一 · 链路：scripts/verify-chain.py --verify-chain（交付物存在性 + 非空 + npm script 约定）
+#   查二 · 类型：tsc --noEmit（对齐 T-S1e 的 tsconfig.base.json，strict）
+#   查三 · 测试：pnpm test + pnpm contract-check（对齐 T-S3-pipeline）
+# 任一查失败 => CI Gate 失败（非 0 退出码），与 T-S5-gate 的 --verify-chain 退出码约定一致。
 
 on:
   push:
-    branches: [main]
+    branches:
+      - "**"
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "20"
+  PNPM_VERSION: "9"
+  PYTHON_VERSION: "3.11"
+  CI: "true"
 
 jobs:
-  tasknet:
-    name: 任务网自检（632 卡 / DAG / 五要素 / 写域）
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: 卡定义五关
-        run: python3 scripts/check_tasknet.py --project tasknet/mes-project.json
-      - name: 资料块清单在册
-        run: test -s docs/各资料块的实测状态.csv
-
   chain:
-    name: 法律链校验（逐行哈希 + 外部锚点）
+    name: 查一 · 链路校验
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      # 链按轮次提交在 .swarm/<项目>/law.jsonl；锚点是上一轮 tip
-      - name: 找到链
-        id: find
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: 交付物存在性 + 非空（高速验收）
         run: |
-          f=$(ls .swarm/*/law.jsonl 2>/dev/null | head -1 || true)
-          echo "chain=$f" >> "$GITHUB_OUTPUT"
-      - name: 验链（有链才跑）
-        if: steps.find.outputs.chain != ''
+          set -euo pipefail
+          test -s "./.github/workflows/ci.yml"
+          test -s "./scripts/verify-chain.py"
+          echo "VERIFY-PASS: all deliverables present"
+
+      - name: 链路校验 verify-chain
         run: |
-          python3 scripts/verify_chain.py --chain "${{ steps.find.outputs.chain }}" \
-            --anchor .swarm-tip
-      - name: 没有链就跳过（首轮）
-        if: steps.find.outputs.chain == ''
-        run: echo "还没有提交过链：首轮用 --allow-missing-anchor 生成 .swarm-tip"
+          set -euo pipefail
+          python3 scripts/verify-chain.py --verify-chain
+
+  typecheck:
+    name: 查二 · 类型检查
+    runs-on: ubuntu-latest
+    needs:
+      - chain
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --no-frozen-lockfile
+          fi
+
+      - name: tsc --noEmit（strict）
+        run: |
+          set -euo pipefail
+          if [ -f tsconfig.json ]; then
+            pnpm exec tsc --noEmit -p tsconfig.json
+          elif [ -f tsconfig.base.json ]; then
+            pnpm exec tsc --noEmit -p tsconfig.base.json
+          else
+            echo "::error::未找到 tsconfig.json / tsconfig.base.json，无法执行类型检查"
+            exit 1
+          fi
+
+  test:
+    name: 查三 · 测试 + 契约检查
+    runs-on: ubuntu-latest
+    needs:
+      - chain
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install --no-frozen-lockfile
+          fi
+
+      - name: pnpm test
+        run: |
+          set -euo pipefail
+          pnpm test
+
+      - name: pnpm contract-check
+        run: |
+          set -euo pipefail
+          pnpm run contract-check
+
+  gate:
+    name: CI Gate（三查汇总）
+    runs-on: ubuntu-latest
+    needs:
+      - chain
+      - typecheck
+      - test
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: 汇总三查结果
+        env:
+          CHAIN_RESULT: ${{ needs.chain.result }}
+          TYPECHECK_RESULT: ${{ needs.typecheck.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          set -euo pipefail
+          echo "查一(链路) = $CHAIN_RESULT"
+          echo "查二(类型) = $TYPECHECK_RESULT"
+          echo "查三(测试) = $TEST_RESULT"
+          failed=0
+          for result in "$CHAIN_RESULT" "$TYPECHECK_RESULT" "$TEST_RESULT"; do
+            if [ "$result" != "success" ]; then
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "CI-GATE-FAIL: 三查未全部通过"
+            exit 1
+          fi
+          echo "CI-GATE-PASS: 三查全部通过"

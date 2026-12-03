@@ -1,0 +1,151 @@
+// D3 定价基准落地：cljhcgdnr.priceType → purchase_commercial_revision.price_basis
+//
+// 设计边界（2026-12-02，见 911-状态层处理方案-按新系统设计方向.md §5.5）：
+//   1. price_basis 真落点是 purchase_commercial_reversion（逐行），不是 price_rule_revision（主数据）——
+//      后者照 9,209 行落会造 9,209 条规则版本，与已撤销的伪工资规则同构。
+//   2. 两表 CHECK 值域不同，必须二级映射：
+//      交付 piece/kg/meter（price_rule_revision 值域）→ per_piece/per_weight/per_length（商业版本值域）。
+//   3. 只给库内真实存在的 purchase_order_line 落行；交付 9,209 行中库内缺失 193 行不伪造外键，登记台账。
+//   4. price_state='pending'：老库无税率列，confirmed 要求 unit_price+tax_rate 都有值，诚实留 pending。
+//   5. 其余非空列用共享锚点 + 系统账号，全部登记 legacy.unmapped，不算老数据给的。
+//
+// 用法：
+//   node load_D3_price_basis.mjs --dry-run     # 只统计不写库（默认）
+//   node load_D3_price_basis.mjs --commit      # 真正写库（幂等：按同一 uuid，ON CONFLICT DO NOTHING）
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { Client } = require('./node_modules/pg');
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TASKNET = path.dirname(HERE);
+const CSV = path.join(TASKNET, '911-码值交付/MUST/price_basis.csv');
+const JSONL = path.join(TASKNET, '../cloud/db/import/full-legacy/_jsonl/cljhcgdnr.jsonl');
+const FLAG_CSV = path.join(TASKNET, '911-D3-补值登记.csv');
+const DSN = process.env.DATABASE_URL || 'postgres://mrpmes@127.0.0.1:5432/mes_911_ddl_probe';
+const TENANT = process.env.TENANT_ID || '11111111-1111-4111-8111-111111111111';
+const NS = '6f0c9a1e-6b1d-5f4c-a2e3-7d8c9b0a1f23'; // 与 load_911 同 namespace
+const COMMIT = process.argv.includes('--commit');
+
+const uuid5 = (name) => {
+  const h = crypto.createHash('sha1').update(NS).update(name).digest();
+  h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+  const s = h.toString('hex');
+  return `${s.slice(0,8)}-${s.slice(8,12)}-${s.slice(12,16)}-${s.slice(16,20)}-${s.slice(20)}`;
+};
+const anchorId = (table, code) => uuid5(`${TENANT}|${table}|anchor|${code}`);
+const lineId = (key) => uuid5(`${TENANT}|purchase_order_line|legacy.full.cljhcgdnr|${key}`);
+
+// 交付值（price_rule_revision 值域）→ purchase_commercial_revision 值域（契约 CHECK 定死）
+const BASIS_TO_COMMERCIAL = { piece: 'per_piece', kg: 'per_weight', meter: 'per_length' };
+
+function parseCSV(file) {
+  const txt = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  const rows = []; let cur = [], field = '', q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (q) { if (c === '"') { if (txt[i+1] === '"') { field += '"'; i++; } else q = false; } else field += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { cur.push(field); field = ''; }
+    else if (c === '\n') { cur.push(field.replace(/\r$/, '')); rows.push(cur); cur = []; field = ''; }
+    else field += c;
+  }
+  if (field || cur.length) { cur.push(field); rows.push(cur); }
+  const head = rows.shift();
+  return rows.filter(r => r.length === head.length).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+}
+
+const keys = fs.readFileSync(JSONL, 'utf8').trim().split('\n').map(l => JSON.parse(l).key);
+const rows = parseCSV(CSV);
+
+(async () => {
+  const c = new Client({ connectionString: DSN, statement_timeout: 600000 });
+  await c.connect();
+  try {
+    // 共享锚点（复用 load_911/seed 既定 id 规则，幂等）
+    const sysUser = anchorId('user_account', 'LEGACY_DEFAULT_user_account');
+    const commandReceipt = anchorId('command_receipt', 'LEGACY_DEFAULT_command_receipt');
+    const brr = anchorId('business_rule_revision', 'LEGACY_DEFAULT_business_rule_revision');
+    const uomRows = (await c.query(`SELECT id, code FROM uom WHERE tenant_id=$1`, [TENANT])).rows;
+    const uomByCode = new Map(uomRows.map(r => [r.code, r.id]));
+    const anyUom = uomRows[0]?.id;
+
+    // 3 条共享 price_rule_revision（按 basis 去重）
+    const bases = [...new Set(rows.map(r => String(r.price_basis).trim()).filter(Boolean))];
+    const badBasis = bases.filter(b => !['piece','kg','meter','service'].includes(b));
+    if (badBasis.length) { console.error('非法规格值域', badBasis); process.exit(2); }
+    const priceRuleId = new Map(bases.map(b => [b, uuid5(`${TENANT}|price_rule_revision|legacy_D3|${b}`)]));
+
+    // 库内真实采购行 id 集合（只落真实存在的行）
+    const dbLines = new Set((await c.query(`SELECT id::text AS id FROM purchase_order_line WHERE tenant_id=$1`, [TENANT])).rows.map(r => r.id));
+    const lineKeyById = new Map(keys.map((k, i) => [lineId(k), k]));
+
+    let attempted = 0, written = 0, missingLine = 0, badMap = 0;
+    const flags = [];
+    const byBasis = {};
+    const vals = [];
+    for (const r of rows) {
+      attempted++;
+      const idx = Number(r['行号']) - 1;
+      const key = keys[idx];
+      const lid = key ? lineId(key) : null;
+      const basis = String(r.price_basis).trim();
+      const commercialBasis = BASIS_TO_COMMERCIAL[basis];
+      if (!commercialBasis) { badMap++; continue; }
+      byBasis[basis] = (byBasis[basis] || 0) + 1;
+      if (!lid || !dbLines.has(lid)) {
+        missingLine++;
+        flags.push([key || r['行号'], basis, 'purchase_order_line 库内不存在，不伪造外键']);
+        continue;
+      }
+      const qtyUom = uomByCode.get(String(r.jldw).trim()) || anyUom;
+      if (!qtyUom) { flags.push([key, basis, 'uom 无可用锚点']); continue; }
+      const id = uuid5(`${TENANT}|purchase_commercial_revision|legacy_D3|${key}`);
+      vals.push([
+        id, TENANT, sysUser, lid, 1, qtyUom, 'pending', 'CNY', qtyUom,
+        commercialBasis, 'exclusive', priceRuleId.get(basis), brr, commandReceipt, brr,
+      ]);
+      written++;
+    }
+
+    console.log('=== D3 统计 ===');
+    console.log('交付行', attempted, '｜基数字典', byBasis, '｜可落行', written,
+      '｜采购行缺失(不伪造)', missingLine, '｜非法basis', badMap);
+    console.log('共享 price_rule_revision', bases.length, '条:', bases.join(', '));
+    console.log('补值字段(非老数据): created_by=系统账号, revision_no=1, price_state=pending, currency=CNY, tax_basis=exclusive, rounding/commercial=共享锚点, receipt=共享凭证');
+
+    if (!COMMIT) {
+      console.log('[dry-run] 未写库。加 --commit 落库。');
+    } else {
+      // 先插 3 条共享规则
+      for (const b of bases) {
+        await c.query(`INSERT INTO price_rule_revision
+          (id,tenant_id,price_basis,currency_code,rule_revision_id)
+          VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
+          [priceRuleId.get(b), TENANT, b, 'CNY', brr]);
+      }
+      const cols = ['id','tenant_id','created_by','purchase_order_line_id','revision_no','quantity_uom_id',
+        'price_state','currency_code','price_uom_id','price_basis','tax_basis','price_policy_revision_id',
+        'rounding_policy_revision_id','receipt_id','commercial_policy_revision_id'];
+      const ph = (n) => '(' + cols.map((_, i) => `$${i+1+n*cols.length}`).join(',') + ')';
+      for (let i = 0; i < vals.length; i += 200) {
+        const chunk = vals.slice(i, i + 200);
+        await c.query(`INSERT INTO purchase_commercial_revision (${cols.join(',')}) VALUES ${chunk.map((_, j) => ph(j)).join(',')}
+          ON CONFLICT DO NOTHING`, chunk.flat());
+      }
+      const cnt = (await c.query(`SELECT count(*)::int n FROM purchase_commercial_revision WHERE tenant_id=$1`, [TENANT])).rows[0].n;
+      console.log('[commit] 已写 purchase_commercial_revision，库内现有', cnt, '行');
+      // 补值登记台账
+      const lines = ['源行键,交付basis,未落原因'];
+      for (const f of flags) lines.push([`"${f[0]}"`, f[1], `"${f[2]}"`].join(','));
+      fs.writeFileSync(FLAG_CSV, '\uFEFF' + lines.join('\n') + '\n');
+      console.log('补值/未落登记', FLAG_CSV, flags.length, '行');
+    }
+  } finally {
+    await c.end();
+  }
+})().catch(e => { console.error('FATAL', e.message); process.exit(1); });

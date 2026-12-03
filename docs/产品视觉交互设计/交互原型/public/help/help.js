@@ -1,7 +1,8 @@
 /* 平台级两处低调入口，都挂在 Shadow DOM 里：
  *
- *  1) 右上角「高层视角」——A1–A4 四集讲稿的浓缩，点开读（跨页面，平台级）
- *  2) 右下角「?」——这一页的讲稿要点（页内，跟随路由）
+ *  1) 右上角「简介」（书本）——A1–A4 四集讲稿的浓缩，点开读（跨页面，平台级）
+ *  2) 右上角「整站视频」（卡片）——跳整站视频目录（67 集 · 按集/按场次）
+ *  3) 右下角「?」——这一页的讲稿要点（页内，跟随路由）
  *
  * 约束：
  *   - 页面样式进不来、这里样式出不去，不会撞上 .drawer/.scrim/.hint 那套全局类。
@@ -13,7 +14,7 @@
 
   var src = document.currentScript;
   var base = src && src.src ? src.src.replace(/[^/]*$/, '') : '/help/';
-  var host, root, btn, topBtn, layer, titleEl, subEl, bodyEl, metaEl, footEl;
+  var host, root, btn, topBtn, vidBtn, layer, titleEl, subEl, bodyEl, metaEl, footEl;
   var docs = null, exec = null, vidx = null;
   var curRoute = null;
   var open = false;
@@ -66,7 +67,7 @@
     '  border-radius:10px;padding:2px 7px}',
     '.entry p{font-size:13.5px;line-height:1.95;color:#33486a;margin:0 0 11px;text-align:justify}',
     '.entry p:last-child{margin-bottom:0}',
-    /* 高层视角：节标题更醒目，底部给一个去对应页面的口 */
+    /* 简介视图：节标题更醒目，底部给一个去对应页面的口 */
     '.sec+.sec{margin-top:24px;padding-top:22px;border-top:1px dashed #e4ebf5}',
     '.st{display:flex;align-items:baseline;gap:9px;margin-bottom:10px}',
     '.st h2{font-size:15px;font-weight:650;color:#1b2f4a;letter-spacing:-.1px}',
@@ -90,12 +91,20 @@
     '.vplay video{width:100%;display:block;border-radius:8px;background:#000;aspect-ratio:16/9}',
     '.vhint{font-size:10.5px;color:#8a9bb5;margin-top:5px}',
     '.ft{border-top:1px solid #eef2f8;padding:11px 22px;font-size:10.5px;color:#9aa8bd;',
-    '  display:flex;justify-content:space-between;gap:10px;line-height:1.6}',
+    '  display:flex;justify-content:space-between;align-items:center;gap:10px;line-height:1.6}',
+    '.ft .from{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ft a.cat{color:#6d84a8;text-decoration:none;border-bottom:1px dotted #c9d6ea;white-space:nowrap}',
+    '.ft a.cat:hover{color:#27489c;border-color:#8ea6d6}',
+    '.ft .tail{display:flex;align-items:center;gap:10px;flex-shrink:0}',
     '@media(max-width:600px){.drawer{width:100vw}.bd{padding:14px 16px 20px}}'
   ].join('');
 
   var ICON_BOOK = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' +
     '<path d="M232,56H160a32,32,0,0,0-32,32,32,32,0,0,0-32-32H24a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8h72a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V64A8,8,0,0,0,232,56ZM120,185.6A39.8,39.8,0,0,0,96,176H32V72H96a24,24,0,0,1,24,24Zm104-9.6H160a39.8,39.8,0,0,0-24,9.6V96a24,24,0,0,1,24-24h64Z"/></svg>';
+  /* 整站视频目录入口：卡片带播放三角（居中），和书本图标同一族 */
+  var ICON_VIDEO = '<svg class="ico" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">' +
+    '<path d="M220,60H36a20,20,0,0,0-20,20v96a20,20,0,0,0,20,20H220a20,20,0,0,0,20-20V80A20,20,0,0,0,220,60Zm0,116H36V80H220Z"/>' +
+    '<path d="M104,100l48,28-48,28Z"/></svg>';
 
   function mount() {
     host = document.createElement('div');
@@ -112,14 +121,18 @@
       '      <h1></h1><div class="sub"></div></div>' +
       '      <button class="x" aria-label="关闭">×</button></div>' +
       '    <div class="bd"></div>' +
-      '    <div class="ft"><span class="from"></span><span class="esc">Esc 关闭</span></div>' +
-      '  </aside>' +
+      '    <div class="ft"><span class="from"></span><span class="tail">' +
+      '      <span class="esc">Esc 关闭</span>' +
+      '      <a class="cat" href="/help/video-catalog.html" target="_blank" rel="noopener">全部视频 ›</a>' +
+      '    </span></div>' +      '  </aside>' +
       '</div>' +
       '<button class="top" title="简介 · 这套系统在解决什么" aria-label="简介" hidden>' + ICON_BOOK + '</button>' +
+      '<button class="top vid" title="整站视频 · 按集/按场次看讲解" aria-label="整站视频" hidden>' + ICON_VIDEO + '</button>' +
       '<button class="q" title="这一页在讲什么" aria-label="这一页在讲什么" hidden>?</button>';
 
     btn = root.querySelector('.q');
-    topBtn = root.querySelector('.top');
+    topBtn = root.querySelector('.top:not(.vid)');
+    vidBtn = root.querySelector('.top.vid');
     layer = root.querySelector('.wrap');
     titleEl = root.querySelector('.hd h1');
     subEl = root.querySelector('.hd .sub');
@@ -132,6 +145,11 @@
       e.stopPropagation();
       (open && mode === 'exec') ? close() : openIt('exec');
     });
+    /* 整站视频：直接跳目录页（新开标签），不占抽屉 */
+    vidBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      window.open(base + 'video-catalog.html', '_blank', 'noopener');
+    });
     root.querySelector('.x').addEventListener('click', close);
     root.querySelector('.mask').addEventListener('click', close);
     layer.querySelector('.drawer').addEventListener('click', function (e) { e.stopPropagation(); });
@@ -140,14 +158,20 @@
     }, true);
   }
 
-  /* 右上角入口贴着 account-area 左边摆：topbar 是 space-between，那块本来就是空的 */
+  /* 右上角入口贴着 account-area 左边摆：topbar 是 space-between，那块本来就是空的。
+   * 两个图标并排：视频目录（vid）在简介（book）左边，中间留 6px，同一行同一高。 */
   function placeTop() {
     var ac = document.querySelector('.account-area');
-    if (!ac || !ac.getBoundingClientRect().width) { topBtn.hidden = true; return; }
+    if (!ac || !ac.getBoundingClientRect().width) { topBtn.hidden = true; vidBtn.hidden = true; return; }
     var r = ac.getBoundingClientRect();
-    topBtn.style.right = Math.max(8, window.innerWidth - r.left + 14) + 'px';
+    var show = !playing() && !open;
+    var rightBase = Math.max(8, window.innerWidth - r.left + 14);
+    topBtn.style.right = rightBase + 'px';
+    vidBtn.style.right = (rightBase + 36) + 'px';   // 30px 按钮宽 + 6px 间隙
     topBtn.style.top = (r.top + 1) + 'px';
-    if (!playing() && !open) topBtn.hidden = false;
+    vidBtn.style.top = (r.top + 1) + 'px';
+    topBtn.hidden = !show;
+    vidBtn.hidden = !show;
   }
 
   function route() {
@@ -304,6 +328,7 @@
     if (!ok) return;
     open = true;
     topBtn.hidden = true;
+    vidBtn.hidden = true;
     btn.hidden = true;
     layer.setAttribute('data-open', '1');
     document.documentElement.style.overflow = 'hidden';
@@ -313,7 +338,7 @@
     open = false;
     layer.setAttribute('data-open', '0');
     document.documentElement.style.overflow = '';
-    topBtn.hidden = false;
+    placeTop();
     if (docs && docs[curRoute] && !playing()) btn.hidden = false;
   }
 
@@ -335,9 +360,10 @@
       if (playing()) {
         if (!btn.hidden) btn.hidden = true;
         if (!topBtn.hidden) topBtn.hidden = true;
+        if (!vidBtn.hidden) vidBtn.hidden = true;
         if (open) close();
       } else {
-        if (topBtn.hidden && !open) { topBtn.hidden = false; placeTop(); }
+        if ((topBtn.hidden || vidBtn.hidden) && !open) { placeTop(); }
         if (!open) {
           var can = !!(docs && docs[curRoute]);
           if (btn.hidden === can) btn.hidden = !can;

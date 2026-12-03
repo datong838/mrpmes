@@ -1,18 +1,58 @@
 {
-  "_comment": "PreToolUse 钩子样例：worker 的每次写操作先过闸门，返回非 0 即拦截（改动不落盘）",
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Write|Edit|MultiEdit|Bash",
-        "command": "python3 /Users/ddt/work/projects/aiagent/mrpmes/scripts/gate/gate_daemon.py check ${TARGET_PATH} --worker ${WORKER_ID}",
-        "on_exit_nonzero": "block",
-        "message": "写域越界：该路径不在你当前任务的租约内，请先 acquire 对应任务卡"
-      }
-    ]
-  },
-  "lease": {
-    "grant_command": "python3 scripts/gate/gate_daemon.py acquire ${CARD_ID} --worker ${WORKER_ID}",
-    "ttl_seconds": 1800,
-    "note": "租约过期自动回收；死 worker 不会永久堵住一张卡"
-  }
+  "version": 1,
+  "default_decision": "deny",
+  "notes": "Declarative policy for S5.gate. Hooks are evaluated by ascending priority; the first match wins. 'action' supports shell style globs, 'path_prefix' filters on the requested paths.",
+  "hooks": [
+    {
+      "id": "deny-force-push",
+      "action": "git.push.force",
+      "decision": "deny",
+      "priority": 5,
+      "reason": "force pushes rewrite shared history"
+    },
+    {
+      "id": "deny-gate-surface-write",
+      "action": "*",
+      "path_prefix": "scripts/gate/",
+      "decision": "deny",
+      "priority": 10,
+      "reason": "the gate configuration must not be mutated from inside the gate"
+    },
+    {
+      "id": "ask-deploy",
+      "action": "deploy.*",
+      "decision": "ask",
+      "priority": 20,
+      "reason": "deployments require an explicit human approval"
+    },
+    {
+      "id": "ask-network-egress",
+      "action": "net.*",
+      "decision": "ask",
+      "priority": 30,
+      "reason": "outbound network access must be confirmed"
+    },
+    {
+      "id": "allow-read-only",
+      "action": "*.read",
+      "decision": "allow",
+      "priority": 40,
+      "reason": "read-only operations never mutate state"
+    },
+    {
+      "id": "allow-test-run",
+      "action": "test.run",
+      "decision": "allow",
+      "priority": 40,
+      "reason": "running the test suite is always safe"
+    },
+    {
+      "id": "allow-sim-write",
+      "action": "fs.write",
+      "path_prefix": ".sim/",
+      "decision": "allow",
+      "priority": 50,
+      "reason": "artifacts under .sim/ are scratch state owned by the harness"
+    }
+  ]
 }
