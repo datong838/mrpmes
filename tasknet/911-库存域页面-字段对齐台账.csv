@@ -1,0 +1,18 @@
+﻿页面,名称,接口,服务端实回,页面期望,差异与处置,结论
+d/inventory,库存总览,/api/tnet/page/inventory,"{items:[{sku,quantity,departmentCount,processCount,negative}],total,negativeRatio}","{items:[{status:'low'|'out_of_stock'}],movements[],approveCount}",字段与语义全不同：服务端只有 SKU 级数量+部门/工序数+负库存标志，无预警状态、无流水列表、无待审批,已改用 Live 组件（585 SKU）
+d/theoreticalStock,理论库存,/api/tnet/page/theoreticalStock,"{materials:[{materialCode,materialName,inboundQty,outboundQty,theoreticalStock}],totalMaterials}","{rows:[{id,materialCode,materialName,warehouseCode,warehouseName,unit,theoreticalQty,actualQty,diffQty,updatedAt}]}",信封键 rows→materials；且服务端无仓库/单位/更新时间，用入出累计代替实际/差异,"已改用 Live 组件（3,584 物料，负结存标红）"
+d/materialConsumption,物料耗用,/api/tnet/page/material-consumption,"{items:[{materialCode,consumedQty,ticketCount,departmentCount,lastConsumedAt}],total}","{rows:[{materialCode,materialName,unit,consumedQty,consumedAmount,orderCount}]}",服务端无物料名/单位/金额/工单数（老库无工单耗用归集）,"已改用 Live 组件（3,347 物料）"
+d/warehouseTaskRoute,仓储任务路由,/api/tnet/page/warehouseTaskRoute,"{items:[{id,taskType,documentNo,partyCode,departmentCode,amount,occurredOn,statusRaw,storageRaw,sourceRaw,done}],total,domain}","{items:[{id,domain,title,status∈枚举,assignee,updatedAt}]}",行结构完全不同；**服务端原不读 domain 且内存切片分页（第2页起错位）已修**：改 SQL union + offset/limit，支持 all/inbound/outbound,"已改用 Live 组件（13,092 = 入库4,610+出库8,482，带域切换）"
+d/locationMaster,库位主数据,/api/tnet/page/locationMaster/list,"{items:[{id,code,name,storeName,startRow,endRow,startCol,endCol,enabled,source}]}","{items:[{code,name,warehouseCode,zoneCode,status:'ACTIVE'|'RETIRED',updatedAt}]}",服务端无库区/更新时间，用启用标志代替状态；仓库字段名 storeName,已改用 Live 组件（43 库位）
+d/warehouseJourney,成品库存与交付,/api/tnet/page/warehouseJourney,"{rows:[{id,warehouseCode,warehouseName,sku,finishedStock,pendingDelivery,deliveredQty,unit,status,processCount}]}",{rows:[…]},信封一致、字段基本一致（仓库维度实为部门 bmdm，服务端已在注释声明）,直接可用
+d/subcontractMaterials,委外材料,/api/tnet/page/subcontractMaterials,"{items:[{materialCode,materialName,spec,unit,outsourceQty,custodyQty,returnedQty,supplierCode,supplierName}]}",{items:[…]},一致,直接可用
+d/auxMaterial,辅料领用与入库,/api/tnet/page/aux-material,"{items:[{id,kind,materialCode,materialName,quantity,unit,operator,occurredAt,remark,amount,source}],total}",同构,**依赖 window.__MES_HTTP__，全仓无注入方 → 必然报 T-D2-api-client not initialized。已改为缺失时回落到内置客户端**,"已可用（4,463 条）"
+d/stocktakeVariance,盘点差异,/api/tnet/stocktake-variance,"{items:[],total:0}",{items:[…]},契约一致；当前 0 行（老库无盘点差异记录）,空态可用
+d/inventoryReservation,库存预留,（404）,—,—,服务端未实现,待补接口
+d/stocktake,盘点单,（404）,—,—,服务端未实现；且页面 endpoint 只写到 /api/tnet,待补接口
+d/materialSubstitution,物料替代,（404）,—,—,服务端未实现,待补接口
+d/qualityPolicyMaterials,质量策略物料,（404）,—,—,服务端未实现,待补接口
+d/transportHandoff,运输交接,（404）,—,—,服务端未实现,待补接口
+d/warehouseReceiving,收货作业,"{items:[],total:0}",需要 operator prop（仅用于 POST prepareInspection）,当前 0 行，且需操作人上下文,暂不挂（不编造操作人）
+d/costAllocation,成本分摊,（405）,—,—,只接受 POST（写操作），无列表查询,待补只读接口
+d/materialConversion,物料转换,（405）,—,—,同上,待补只读接口
