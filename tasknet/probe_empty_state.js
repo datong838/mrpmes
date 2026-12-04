@@ -91,7 +91,8 @@ async function visit(browser, route) {
         (tr) => tr.children.length >= 2,
       ).length;
       // 后端枚举码直接漏到页面上（如 unknown / in_progress / no_data），人看不懂
-      const ENUM_RE = /\b(unknown|in_progress|no_data|not_started|pending|blocked|partial|ready|active|inactive)\b/;
+      const ENUM_RE =
+        /\b(unknown|in_progress|no_data|not_started|pending|blocked|partial|ready|active|inactive|draft|submitted|approved|rejected|accepted|confirmed|verified|generated|published|released|archived|staged|validating|applied|retired|obsolete|settled|calculated|online|offline|open|closed|done|completed|cancelled|canceled|failed|success|running|queued|measured|measuring|received|dispatched|quoted|adopted|answered)\b/;
       const enumLeak = lines.filter((l) => ENUM_RE.test(l) && l.length <= 60).slice(0, 3);
       // 去掉所有空白提示行后剩下的正文（用来判断「真的什么都没有」还是「卡片式内容」）
       const restLines = lines.filter((l) => !hintRe.test(l));
