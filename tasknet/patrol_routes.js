@@ -14,7 +14,7 @@
  * 注意：slow pages 接口 1.5–2.1s + StrictMode 双请求，等待固定 6.5s；
  *      并行 4 个页面，避免把机器压垮导致假红。
  */
-const { chromium } = require('/tmp/pw/node_modules/playwright-core');
+const { chromium } = require('/Users/ddt/work/projects/aiagent/browser/headless-playwright/node_modules/playwright-core');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
