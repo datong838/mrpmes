@@ -48,7 +48,9 @@ async function visit(browser, route) {
       const c = document.querySelector('.app-content');
       const h1 = c?.querySelector('h1')?.textContent?.trim() || '';
       const rows = c?.querySelectorAll('tbody tr, li, .proto-section').length || 0;
+      const bodyText = (c?.innerText || '').slice(0, 300);
       return {
+        phantom: /No route matched/.test(bodyText),
         h1: h1.slice(0, 34),
         protoPage: !!document.querySelector('.proto-page'),
         overflow: c ? c.scrollWidth - c.clientWidth : -1,
@@ -57,7 +59,6 @@ async function visit(browser, route) {
         sections: document.querySelectorAll('.proto-section').length,
       };
     });
-    await page.screenshot({ path: path.join(outDir, route.replace(/[^a-z0-9]+/gi, '_') + '.png') });
     return { route, ...info, pageErrors, http5xx };
   } catch (e) {
     return { route, error: String(e).slice(0, 120), pageErrors, http5xx };
@@ -70,7 +71,7 @@ async function visit(browser, route) {
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const list = routes.slice(0, limit);
   const results = [];
-  const PARALLEL = 4;
+  const PARALLEL = 3;
   for (let i = 0; i < list.length; i += PARALLEL) {
     const batch = list.slice(i, i + PARALLEL);
     const got = await Promise.all(batch.map((r) => visit(browser, r)));
@@ -80,9 +81,11 @@ async function visit(browser, route) {
   await browser.close();
   const file = path.join(outDir, 'report.json');
   fs.writeFileSync(file, JSON.stringify(results, null, 1));
+  const phantoms = results.filter((r) => r.phantom);
   const bad = results.filter(
-    (r) => r.error || r.overflow > 0 || r.blankHint || r.noContent || r.pageErrors.length || r.http5xx.length
+    (r) => !r.phantom && (r.error || r.overflow > 0 || r.blankHint || r.noContent || r.pageErrors.length || r.http5xx.length)
   );
+  if (phantoms.length) console.log(`⚠ 幻影路由（No route matched）${phantoms.length} 条：${phantoms.map((p) => p.route).join(', ')}`);
   console.log(`\n巡检 ${results.length} 条路由 → 问题 ${bad.length} 条；报告 ${file}`);
   for (const b of bad) {
     console.log(
