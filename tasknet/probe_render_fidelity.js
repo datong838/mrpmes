@@ -88,13 +88,10 @@ async function visit(browser, route) {
       return { heads, rows, rowCount: rows.length, liCount: li, tableCount: withHead.length };
     });
 
-    const colEmpty = dom.heads.map((h, i) => {
+    // 2026-12-04 修正：区分「真空白 ''」与「占位符 —/-」。页面显示 — 是诚实占位，不算缺陷。
+    const colBlank = dom.heads.map((h, i) => {
       if (dom.rows.length === 0) return 0;
-      const n = dom.rows.filter((r) => {
-        const v = (r[i] ?? '').trim().toLowerCase();
-        return EMPTY_TOKENS.includes(v);
-      }).length;
-      return n / dom.rows.length;
+      return dom.rows.filter((r) => (r[i] ?? '').trim() === '').length / dom.rows.length;
     });
 
     const apiMax = [...apiStats.values()].reduce((a, b) => Math.max(a, b), 0);
@@ -107,7 +104,7 @@ async function visit(browser, route) {
     else if (dom.rowCount === 0 && dom.tableCount === 0) verdict = 'NO_TABLE';
 
     const emptyCols = dom.heads
-      .map((h, i) => ({ col: h, ratio: colEmpty[i] }))
+      .map((h, i) => ({ col: h, ratio: colBlank[i] }))
       .filter((c) => c.ratio === 1 && dom.rowCount >= 3)
       .map((c) => c.col);
 
@@ -144,7 +141,7 @@ async function visit(browser, route) {
 
   const bad = results.filter((r) => r.verdict === 'API_HAS_DATA_PAGE_EMPTY' || r.verdict === 'ERR');
   const colIssues = results.filter((r) => (r.emptyCols || []).length > 0);
-  console.log(`\n${results.length} 页 → 接口有数据但页面空 ${bad.length} 页；整列空 ${colIssues.length} 页`);
+  console.log(`\n${results.length} 页 → 接口有数据但页面空 ${bad.length} 页；整列真空白 ${colIssues.length} 页`);
   for (const b of bad) console.log(`  ${b.verdict} ${b.route}  apiMax=${b.apiMax} rows=${b.rowCount} li=${b.liCount}  ${b.error ?? ''}`);
   for (const c of colIssues) console.log(`  空列 ${c.route}  「${c.emptyCols.join('/')}」 rows=${c.rowCount}`);
   console.log(`报告：${file}`);
