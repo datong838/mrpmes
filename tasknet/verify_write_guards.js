@@ -28,6 +28,10 @@ const CASES = [
   { name: 'design-overview', route: '/page/design-overview', note: 'design-overview-write-unavailable', btn: '.design-overview__form button[type=submit]' },
   { name: 'design-states', route: '/page/design-states', note: 'design-states-write-unavailable', btn: '.design-states-page__form button[type=submit]' },
   { name: 'purchase-demand-allocation', route: '/page/purchase-demand-allocation', note: 'quotes-source-missing', btn: null },
+  { name: 'product-specification', route: '/page/product-specification', note: 'spec-write-unavailable', btn: '[data-testid=spec-form] button[type=submit]' },
+  { name: 'tooling-task-route', route: '/page/tooling-task-route', note: 'tooling-task-write-unavailable', btn: 'form[data-testid=create-form] button[type=submit]' },
+  { name: 'mold-retirement', route: '/page/mold-retirement', note: 'mold-reevaluate-unavailable', btn: null },
+  { name: 'bank-account', route: '/finance/bank-account', note: 'bank-account-write-unavailable', btn: '.bank-account-page form button[type=submit]' },
   { name: 'mobile-cash-handoff', route: '/page/mobile-cash-handoff', note: 'cash-handoff-create-unavailable', btn: '[data-testid=submit-button]' },
 ];
 
@@ -69,5 +73,5 @@ const CASES = [
   await b.close();
   console.log(JSON.stringify(report, null, 1));
   const bad = report.filter((r) => !r.noteText || r.overflow > 0 || r.pageErrors.length || r.badHttp.length || r.btnDisabled === false || r.btnDisabled === 'missing');
-  console.log(bad.length === 0 ? '\n✅ 7 页全部通过：说明可见 / 按钮禁用 / 零 405 / 零溢出 / 零 pageerror' : `\n❌ ${bad.length} 页有问题：` + bad.map((b) => b.name).join(', '));
+  console.log(bad.length === 0 ? `\n✅ ${report.length} 页全部通过：说明可见 / 按钮禁用 / 零 4xx写请求 / 零溢出 / 零 pageerror` : `\n❌ ${bad.length} 页有问题：` + bad.map((b) => b.name).join(', '));
 })();
