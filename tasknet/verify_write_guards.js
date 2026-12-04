@@ -8,7 +8,7 @@
  *        3) 提交按钮是否 disabled（应为 true）
  *        4) 横向溢出 / pageerror / 空白
  */
-const { chromium } = require('/tmp/pw/node_modules/playwright-core');
+const { chromium } = require('/Users/ddt/work/projects/aiagent/browser/headless-playwright/node_modules/playwright-core');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');

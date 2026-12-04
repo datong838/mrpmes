@@ -8,7 +8,7 @@
  *
  * 用法：node probe_render_fidelity.js [--from 0 --to 95]
  */
-const { chromium } = require('/tmp/pw/node_modules/playwright-core');
+const { chromium } = require('/Users/ddt/work/projects/aiagent/browser/headless-playwright/node_modules/playwright-core');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
