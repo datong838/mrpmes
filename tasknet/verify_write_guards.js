@@ -32,6 +32,7 @@ const CASES = [
   { name: 'tooling-task-route', route: '/page/tooling-task-route', note: 'tooling-task-write-unavailable', btn: 'form[data-testid=create-form] button[type=submit]' },
   { name: 'mold-retirement', route: '/page/mold-retirement', note: 'mold-reevaluate-unavailable', btn: null },
   { name: 'bank-account', route: '/finance/bank-account', note: 'bank-account-write-unavailable', btn: '.bank-account-page form button[type=submit]' },
+  { name: 'admin-task-route', route: '/page/admin-task-route', note: 'task-route-delete-unavailable', btn: null },
   { name: 'mobile-cash-handoff', route: '/page/mobile-cash-handoff', note: 'cash-handoff-create-unavailable', btn: '[data-testid=submit-button]' },
 ];
 
