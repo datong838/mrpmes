@@ -121,6 +121,7 @@ node probe_empty_state.js --check && node probe_filter_effect.js && node patrol_
 | 脚本 | 抓什么 | 判红条件 |
 |---|---|---|
 | `probe_blank_cells.js` | 表格单格纯空白（缺字段没兜底） | 空白格 > 0；`aria-hidden` 装饰性单元格（分布条形图）不算 |
+| `probe_dead_columns.js` | 整列都是占位符（`—`/`来源缺失`/空）——不是缺陷，是「后端没这个字段」的信号 | 不判红；输出给后端补契约用（见《后端契约缺口清单》附录 C） |
 | `probe_render_fidelity.js` | 接口给了数据但页面 0 行；整列空白 | `API_HAS_DATA_PAGE_EMPTY` / `EMPTY_COLUMN` |
 | `probe_list_health.js` | 假分页、整列空、空表 | 三类任一命中 |
 | `probe_pager.js` | 翻页是否真发请求、筛选条件是否被翻页丢掉 | 翻页不换内容 / 条件丢失 |
