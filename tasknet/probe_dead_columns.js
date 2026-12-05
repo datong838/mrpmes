@@ -70,7 +70,9 @@ async function visit(browser, route) {
           if (!c.dead || c.n === 0) continue;
           // 表头里已经标明「老库无」「无：派生量」「评审后才有」的列，是**确认无源**，
           // 不算后端欠账（否则同一批列会每轮重复出现在待办里）。
-          const noSource = /（老库无）|（无[：:]|\(老库无\)|\(无[：:]|评审后才有/.test(c.column);
+          const noSource =
+            /（老库无）|（无[：:]|评审后才有|主数据未录|仅型材行有|需求未绑单|无校验结果/.test(c.column) ||
+            /\(老库无\)|\(无[：:]/.test(c.column);
           out.push({ section: sectionTitle, column: c.column, rows: c.n, dist: c.dist, noSource });
         }
       }
