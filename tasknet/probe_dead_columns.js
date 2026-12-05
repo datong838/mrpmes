@@ -67,7 +67,11 @@ async function visit(browser, route) {
           });
         }
         for (const c of cols) {
-          if (c.dead && c.n > 0) out.push({ section: sectionTitle, column: c.column, rows: c.n, dist: c.dist });
+          if (!c.dead || c.n === 0) continue;
+          // 表头里已经标明「老库无」「无：派生量」「评审后才有」的列，是**确认无源**，
+          // 不算后端欠账（否则同一批列会每轮重复出现在待办里）。
+          const noSource = /（老库无）|（无[：:]|\(老库无\)|\(无[：:]|评审后才有/.test(c.column);
+          out.push({ section: sectionTitle, column: c.column, rows: c.n, dist: c.dist, noSource });
         }
       }
       return out;
@@ -95,7 +99,14 @@ async function visit(browser, route) {
   await browser.close();
 
   const flat = [];
-  for (const r of out) for (const c of r.cols || []) if (c.rows >= MIN_ROWS) flat.push({ route: r.route, ...c });
+  const noSource = [];
+  for (const r of out) {
+    for (const c of r.cols || []) {
+      if (c.rows < MIN_ROWS) continue;
+      if (c.noSource) noSource.push({ route: r.route, ...c });
+      else flat.push({ route: r.route, ...c });
+    }
+  }
   fs.writeFileSync(outFile, JSON.stringify(out, null, 1));
 
   console.log(`\n=== 整列无真数据的列（样本行数 ≥ ${MIN_ROWS}）===`);
@@ -106,7 +117,14 @@ async function visit(browser, route) {
     const list = byRoute[r].map((c) => `${c.column}(${c.rows}行)`).join('、');
     console.log(`  ${r}  ${list}`);
   }
-  console.log(`\n合计：${routesHit.length} 页 / ${flat.length} 列`);
+  console.log(`\n合计（真欠账）：${routesHit.length} 页 / ${flat.length} 列`);
+  const nsRoutes = [...new Set(noSource.map((c) => c.route))];
+  if (noSource.length) {
+    console.log(`确认无源（表头已标注、不算欠账）：${noSource.length} 列 / ${nsRoutes.length} 页`);
+    for (const r of nsRoutes) {
+      console.log(`  ${r}  ${noSource.filter((c) => c.route === r).map((c) => c.column).join('、')}`);
+    }
+  }
   console.log(`输出：${outFile}`);
   const lowSample = [];
   for (const r of out) for (const c of r.cols || []) if (c.rows < MIN_ROWS) lowSample.push(r.route);
