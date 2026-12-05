@@ -23,10 +23,14 @@ let fail = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '  OK  ' : ' FAIL '} ${msg}`); if (!cond) fail++; };
 
 console.log('=== 1. 快照完整性 ===');
-// 2026-12-05 更新：基线从固定数改为「承接基线 + 台账增量」双口径。
+// 2026-12-06 更新：基线从固定数改为「承接基线 + 台账增量」双口径。
 // 承接基线 1,391,127 是 911 数据承接完成时的 legacy 行数（不变量）；
 // 此后新系统台账（工时统计/定额/交接/检验等业务自建 kind）按需增长（增长量）。
 // 旧断言 snap === 1391127 在第一批台账写入后必然失败——那是口径过时，不是数据坏了。
+// 2026-12-06 再修（正式库导入日查明真相）：1,391,127 里的 27 行其实是
+// 12-05 新台账 kind 漏登白名单（orderProductRelation/collaborationTask 等 14 个）。
+// 纯承接基线 = 1,391,100（= legacy.full 1,391,028 + legacy.schema 72，两库逐 kind diff=0 实测）。
+// 白名单补齐 14 kind 后，断言值回归真实不变量 1,391,100。
 const snap = (await q('select count(*)::int c from records_data'))[0].c;
 console.log('records_data', snap);
 // 台账 kind 白名单（业务自建数据，不计入承接基线）
@@ -37,12 +41,16 @@ const LEDGER_KINDS = [
   'correctionRecovery','syncReviewRetry','improvementJourney','energySharing','energyUsageDraft',
   'nonconformingDisposition','sharedTask','sessionTask','billFollowUp','correctionFollowUp',
   'inspectionResult','schedulingConflictRetry','qualityPolicyMaterial','costAllocationConfirm',
+  // 2026-12-06 补：14 个漏登 kind（27 行，1,391,127 之谜的来源）
+  'orderProductRelation','collaborationTask','masterImportDraft','masterOverlay',
+  'masterRetirement','inboundLineDeduction','inboundRecalc','invoiceSheet','orderDraft',
+  'payrollRun','documentTask','financeWalkthroughDecision','hedgeClosing','calendarEvent',
 ];
 const ledger = (await q(
   `select count(*)::int c from records_data where kind = any($1::text[])`, [LEDGER_KINDS]))[0].c;
 const legacyRows = snap - ledger;
 console.log(`承接基线 ${legacyRows} + 台账增量 ${ledger}`);
-ok(legacyRows === 1391127, `承接基线 1,391,127 行（实际 ${legacyRows}；台账增量 ${ledger} 行不计入）`);
+ok(legacyRows === 1391100, `承接基线 1,391,100 行（实际 ${legacyRows}；台账增量 ${ledger} 行不计入）`);
 
 console.log('\n=== 2. 装载规模（取最近一轮 load_log）===');
 const lg = await q(`
