@@ -178,3 +178,34 @@ select count(*) total, count(y.key) hit,
 ```
 
 三条都做完还不成立，才允许在表头写「（老库无）」。
+
+---
+
+## 全量验证必须「新会话跑」（2026-12-05 加）
+
+沙箱 broker 有**会话级记录容量上限**（8192 条）。跑全量 vitest / 全站巡检时，每个文件读取都记一条，
+几百个文件必然打满，之后所有命令回报：
+
+```
+Broker record capacity exhausted for session ... (8192/8192); request was not dispatched
+connect ECONNREFUSED /tmp/workbuddy-sandbox-broker-...-482.sock
+```
+
+表现容易误判：
+- 全量 vitest 输出 `Test Files no tests`（不是没写测试，是**读不到文件**）；
+- 分目录跑会出现 `N failed | M passed`，那 N 个是**加载失败**不是断言失败；
+- Playwright 巡检脚本无输出。
+
+**单文件测试往往还能通过**，所以这时只能得出「受影响文件绿」，不能说「全量绿」。
+
+正确做法：
+
+```bash
+# 一条命令跑完三段（后端全量 + 前端全量 + 全站巡检）
+python3 tasknet/rerun_full_verify.py
+# 只想跑测试（巡检约 8 分钟）
+python3 tasknet/rerun_full_verify.py --skip-patrol
+```
+
+脚本会把每段尾部输出打出来，三段都 0 退出才算通过。
+**遇到 `capacity exhausted` 就重启客户端再跑**，不要在同一个会话里反复重试——每次重试都在消耗记录，越试越糟。
