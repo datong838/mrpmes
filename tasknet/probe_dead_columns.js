@@ -85,6 +85,14 @@ async function clickNext(page) {
   });
 }
 
+/**
+ * 有些列恒为占位符是「**语义上就该没有**」，但表头加括注会把宽表撑得更宽（13 列的表格 + 6 个字 = 多溢 106px）。
+ * 这类改在页面口径段里说明，探针在这里登记，仍然算「确认无源」不计入欠账。
+ */
+const KNOWN_NO_SOURCE = {
+  '/stock/receipts': { 退货: '老库入库明细无退货标志，入库来源 rkly 值域只有 01（1万行），历史上无退货入库单' },
+};
+
 async function visit(browser, route) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   try {
@@ -122,7 +130,8 @@ async function visit(browser, route) {
       const noSource =
         /（老库无）|（无[：:]|评审后才有|审核后才有|评估后才有|无退役流程表|老系统无|仅异形材有|老库几乎无|94%为0|多数无|91%为空|需求未回写|需录设计寿命|多数未填|老库无岗位表|按工序无|领料单无|源发货单未导入|老库无炉号|老表无|老库无此标志|字段老库未启用|调整后才有|完工明细无订单号|主数据未录|仅型材行有|需求未绑单|无校验结果/.test(c.column) ||
         /\(老库无\)|\(无[：:]/.test(c.column);
-      out.push({ section: c.section, column: c.column, rows: c.n, dist: c.dist, noSource });
+      const byMap = KNOWN_NO_SOURCE[route] && Object.prototype.hasOwnProperty.call(KNOWN_NO_SOURCE[route], c.column);
+      out.push({ section: c.section, column: c.column, rows: c.n, dist: c.dist, noSource: noSource || byMap });
     }
     return { cols: out, pages };
   } catch (e) {
