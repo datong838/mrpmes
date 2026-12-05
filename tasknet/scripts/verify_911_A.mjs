@@ -23,9 +23,26 @@ let fail = 0;
 const ok = (cond, msg) => { console.log(`${cond ? '  OK  ' : ' FAIL '} ${msg}`); if (!cond) fail++; };
 
 console.log('=== 1. 快照完整性 ===');
+// 2026-12-05 更新：基线从固定数改为「承接基线 + 台账增量」双口径。
+// 承接基线 1,391,127 是 911 数据承接完成时的 legacy 行数（不变量）；
+// 此后新系统台账（工时统计/定额/交接/检验等业务自建 kind）按需增长（增长量）。
+// 旧断言 snap === 1391127 在第一批台账写入后必然失败——那是口径过时，不是数据坏了。
 const snap = (await q('select count(*)::int c from records_data'))[0].c;
 console.log('records_data', snap);
-ok(snap === 1391127, `records_data 快照 1,391,127 行（实际 ${snap}）`);
+// 台账 kind 白名单（业务自建数据，不计入承接基线）
+const LEDGER_KINDS = [
+  'statWorkerDaily','statWorkerMonthly','laborQuotaManual','incomingHandoff',
+  'workerQualityRecord','customerConfirm','stockFreeze','moldDesignLife','meterReading',
+  'qualityStandard','qualityExemption','interfaceStateReport','offlineQueueReport',
+  'correctionRecovery','syncReviewRetry','improvementJourney','energySharing','energyUsageDraft',
+  'nonconformingDisposition','sharedTask','sessionTask','billFollowUp','correctionFollowUp',
+  'inspectionResult','schedulingConflictRetry','qualityPolicyMaterial','costAllocationConfirm',
+];
+const ledger = (await q(
+  `select count(*)::int c from records_data where kind = any($1::text[])`, [LEDGER_KINDS]))[0].c;
+const legacyRows = snap - ledger;
+console.log(`承接基线 ${legacyRows} + 台账增量 ${ledger}`);
+ok(legacyRows === 1391127, `承接基线 1,391,127 行（实际 ${legacyRows}；台账增量 ${ledger} 行不计入）`);
 
 console.log('\n=== 2. 装载规模（取最近一轮 load_log）===');
 const lg = await q(`
