@@ -91,6 +91,13 @@ async function clickNext(page) {
  */
 const KNOWN_NO_SOURCE = {
   '/stock/receipts': { 退货: '老库入库明细无退货标志，入库来源 rkly 值域只有 01（1万行），历史上无退货入库单' },
+  // 2026-12-05 P2 上线页的「正确空态」：数据结构上就有这个字段，只是还没有人录入/老库无源
+  '/finance/bill-tracking': {
+    最近跟进: '跟进是本系统新能力（billFollowUp 台账）——还没人跟过，所以全空；跟一单这列就有值',
+  },
+  '/logistics/transport-handoff': {
+    司机: '老库发货单没有司机字段（jsrdm 是接收人代码），页面显示「来源缺失」',
+  },
 };
 
 async function visit(browser, route) {
