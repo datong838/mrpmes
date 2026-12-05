@@ -122,6 +122,7 @@ node probe_empty_state.js --check && node probe_filter_effect.js && node patrol_
 |---|---|---|
 | `probe_blank_cells.js` | 表格单格纯空白（缺字段没兜底） | 空白格 > 0；`aria-hidden` 装饰性单元格（分布条形图）不算 |
 | `probe_dead_columns.js` | 整列都是占位符（`—`/`来源缺失`/空）——不是缺陷，是「后端没这个字段」的信号 | 不判红；输出给后端补契约用（见《后端契约缺口清单》附录 C）。表头带「（老库无）/（无：…）/（评审后才有）」的列自动归入「确认无源」，不计入欠账 |
+| `check_field_keys.js` | 后端 `doc->>'字段'` 引用了源表不存在的键（键名写错） | 辅助检查：`--check` 有问题退出 1。**已知误报**：前端自建 kind（masterOverlay / purchaseOrder / financeWalkthroughDecision）会被函数级归属塞给 legacy 表，报出来要人工确认 |
 | `probe_render_fidelity.js` | 接口给了数据但页面 0 行；整列空白 | `API_HAS_DATA_PAGE_EMPTY` / `EMPTY_COLUMN` |
 | `probe_list_health.js` | 假分页、整列空、空表 | 三类任一命中 |
 | `probe_pager.js` | 翻页是否真发请求、筛选条件是否被翻页丢掉 | 翻页不换内容 / 条件丢失 |
@@ -144,3 +145,36 @@ node probe_empty_state.js --check && node probe_filter_effect.js && node patrol_
    把隐藏行当可见行（`TableAutoPager` 只隐藏不删行）。写新探针时先规避这三条。
 5. **空白提示行是单格 `colSpan`**：判定「有没有数据行」要看**格子数 ≥ 2**，
    不能按文案过滤——数据行里出现「无数据」这种单元格值是合法的（`/page/planning-readiness` 质检列）。
+
+---
+
+## 标「老库无」之前必须做的三件事（2026-12-05 加，血泪）
+
+这条纪律来自三次同类错误（`czrz.czr→xname`、`wlmz.lenErrScope→fixLengthError`、
+`khddml.zdr→zdrdm`、`produceWorkers 无工号`）：**查一个字段得 0，就宣布「老库没有」，然后把有数据的列永久标注成无源。**
+
+`0` 有三种含义，必须分清：
+
+| 现象 | 真实含义 | 怎么区分 |
+|---|---|---|
+| 字段查出来 0/N 有值 | ① 老库真没这列 ② **键名写错了** | **先把源表键名全列出来**（第 1 步），肉眼找近似语义的键 |
+| join 0 命中 | ③ 两张表的键体系不同 ④ **两段数据值域不重叠** | **把两边值域区间打出来**（min/max），区间不重叠就是「源单没导进来」，不是「没这个字段」 |
+| 首页几行都是空 | 可能只是排序问题（`DESC` 默认 NULLS FIRST 把空值排在最前） | 查填充率，不要看首页 |
+
+**三步法**：
+
+```sql
+-- 1) 列全源表键名（先看有没有近似语义的键，如 zdrdm vs zdr）
+select distinct jsonb_object_keys(doc) from records_data where kind='legacy.full.XXX' limit 300;
+
+-- 2) 填充率（不是看几行）
+select count(*) total, count(nullif(btrim(doc->>'候选键'),'')) filled from records_data where kind='legacy.full.XXX';
+
+-- 3) join 命中 + 值域区间（0 命中时打区间，看是不是数据没导全）
+select count(*) total, count(y.key) hit,
+       min(d.doc->>'A') a_min, max(d.doc->>'A') a_max,
+       min(y.doc->>'B') b_min, max(y.doc->>'B') b_max
+  from records_data d left join records_data y on ... where d.kind='legacy.full.XXX';
+```
+
+三条都做完还不成立，才允许在表头写「（老库无）」。
