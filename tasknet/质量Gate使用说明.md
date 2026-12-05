@@ -121,7 +121,7 @@ node probe_empty_state.js --check && node probe_filter_effect.js && node patrol_
 | 脚本 | 抓什么 | 判红条件 |
 |---|---|---|
 | `probe_blank_cells.js` | 表格单格纯空白（缺字段没兜底） | 空白格 > 0；`aria-hidden` 装饰性单元格（分布条形图）不算 |
-| `probe_dead_columns.js` | 整列都是占位符（`—`/`来源缺失`/空）——不是缺陷，是「后端没这个字段」的信号 | 不判红；输出给后端补契约用（见《后端契约缺口清单》附录 C）。表头带「（老库无）/（无：…）/（评审后才有）」的列自动归入「确认无源」，不计入欠账 |
+| `probe_dead_columns.js` | 整列都是占位符（`—`/`来源缺失`/空）——不是缺陷，是「后端没这个字段」的信号 | 不判红；输出给后端补契约用。表头带「（老库无）/（无：…）/（评审后才有）」的列自动归入「确认无源」，不计入欠账。**2026-12-05 起改为翻页采样**（`--pages=N`，默认 4 页，按 section+列名累加，没有「下一页」就停）——修掉了「倒序页面首页全是未来空期间」的假阳性 |
 | `check_field_keys.js` | 后端 `doc->>'字段'` 引用了源表不存在的键（键名写错） | 辅助检查：`--check` 有问题退出 1。**已知误报**：前端自建 kind（masterOverlay / purchaseOrder / financeWalkthroughDecision）会被函数级归属塞给 legacy 表，报出来要人工确认 |
 | `probe_render_fidelity.js` | 接口给了数据但页面 0 行；整列空白 | `API_HAS_DATA_PAGE_EMPTY` / `EMPTY_COLUMN` |
 | `probe_list_health.js` | 假分页、整列空、空表 | 三类任一命中 |
