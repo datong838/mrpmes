@@ -23,7 +23,8 @@ const routesArg = (process.argv.find((a) => a.startsWith('--routes=')) || '').sl
 const routes = routesArg ? routesArg.split(',').map((s) => s.trim()).filter(Boolean) : allRoutes;
 const minIdx = process.argv.indexOf('--min-rows');
 const MIN_ROWS = minIdx >= 0 ? Number(process.argv[minIdx + 1]) : 3;
-const outFile = path.join(ROOT, 'probe-dead-columns.json');
+// 定点复验不要覆盖全量基线：--routes 时写到 partial 文件
+const outFile = path.join(ROOT, routesArg ? 'probe-dead-columns.partial.json' : 'probe-dead-columns.json');
 
 const CHROME = path.join(
   os.homedir(),
@@ -71,7 +72,7 @@ async function visit(browser, route) {
           // 表头里已经标明「老库无」「无：派生量」「评审后才有」的列，是**确认无源**，
           // 不算后端欠账（否则同一批列会每轮重复出现在待办里）。
           const noSource =
-            /（老库无）|（无[：:]|评审后才有|主数据未录|仅型材行有|需求未绑单|无校验结果/.test(c.column) ||
+            /（老库无）|（无[：:]|评审后才有|审核后才有|无退役流程表|完工明细无订单号|主数据未录|仅型材行有|需求未绑单|无校验结果/.test(c.column) ||
             /\(老库无\)|\(无[：:]/.test(c.column);
           out.push({ section: sectionTitle, column: c.column, rows: c.n, dist: c.dist, noSource });
         }
