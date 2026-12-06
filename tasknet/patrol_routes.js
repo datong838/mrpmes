@@ -41,7 +41,7 @@ async function visit(browser, route) {
     if (r.url().includes('/api/') && r.status() >= 500) http5xx.push(`${r.status()} ${r.url().slice(-60)}`);
   });
   try {
-    await page.goto('http://127.0.0.1:5173/preview.html#' + route, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.goto('http://127.0.0.1:5173/workbench.html#' + route, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForSelector('.app-content', { timeout: 25000 }).catch(() => {});
     await page.waitForTimeout(6500);
     const info = await page.evaluate(() => {
