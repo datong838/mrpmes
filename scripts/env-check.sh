@@ -19,8 +19,8 @@ PGBIN="${PGBIN:-$HOME/pgenv18/bin}"
 if [ -x "$PGBIN/postgres" ]; then
   say "PostgreSQL" "✅ $("$PGBIN/postgres" --version | awk '{print $3}')（本机，非容器）"; ok=$((ok+1))
   if "$PGBIN/pg_ctl" -D "$HOME/pgdata18" status >/dev/null 2>&1; then
-    say "PG 实例 5433" "✅ 运行中 / 库 mrpmes"; ok=$((ok+1))
-  else say "PG 实例 5433" "⚠ 未启动（bash cloud/db/pg-local.sh start）"; warn=$((warn+1)); fi
+    say "PG 实例 5432" "✅ 运行中 / 库 mrpmes"; ok=$((ok+1))
+  else say "PG 实例 5432" "⚠ 未启动（bash cloud/db/pg-local.sh start）"; warn=$((warn+1)); fi
 else say "PostgreSQL" "❌ 未安装（cloud/db/pg-local.sh 依赖 ~/pgenv18）"; bad=$((bad+1)); fi
 if have docker; then say "docker" "✅ $(docker --version 2>/dev/null)"; else say "docker" "— 未装（仅云端部署需要，本机不需要）"; fi
 
