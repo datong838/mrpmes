@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>新 MES 全站业务链路图 · 主干与支线</title>
+<style>
+  :root{
+    /* 新 MES 系统设计令牌（与 client/renderer/src/styles/prototype.css 一致） */
+    --blue:#27489c;
+    --blue-dark:#1d3f86;
+    --blue-light:#e8eefb;
+    --blue-soft:#f5f8fd;
+    --blue-line:#cedcf2;
+    --canvas:#ffffff;
+    --ink:#14213d;
+    --ink-strong:#0b1a3a;
+    --muted:#5f7194;
+    --line:#cfd9ea;
+    --line-soft:#e2e9f4;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif;
+    color:var(--ink);
+    background:#fff;
+    display:flex;flex-direction:row;overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* 左侧窄导航栏：品牌 + 搜索 + 缩放 + 线路（把原顶部横条竖排到左边，给地图让出整高） */
+  .rail{
+    flex:none;width:128px;height:100%;min-height:0;position:relative;z-index:30;
+    display:flex;flex-direction:column;gap:6px;padding:10px 6px 8px;
+    background:#fff;border-right:1px solid var(--line-soft);box-shadow:2px 0 10px rgba(20,33,61,.04);
+  }
+  .rail-brand{display:flex;align-items:center;gap:7px;min-width:0;padding:0 2px}
+  .logo{
+    width:28px;height:28px;border-radius:7px;flex:none;
+    background:var(--blue);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .logo svg{width:20px;height:20px}
+  .rail-brand h1{margin:0;font-size:14px;font-weight:650;letter-spacing:0;line-height:1.25;color:var(--ink-strong);white-space:normal}
+  .rail-sub{font-size:10px;color:var(--muted);padding:0 2px;line-height:1.45;white-space:nowrap}
+  .rail-sub b{color:var(--blue-dark);font-weight:650}
+  .search{position:relative}
+  .search input{
+    width:100%;padding:5px 6px 5px 24px;border-radius:6px;
+    border:1px solid var(--line);background:#fff;font-size:11px;color:var(--ink);outline:none;
+    transition:border-color .15s, box-shadow .15s;font-family:inherit;
+  }
+  .search input::placeholder{color:#7c8baa}
+  .search input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(39,72,156,.16)}
+  .search .ico{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:#5f7194;font-size:11.5px;line-height:1}
+  .suggest{
+    position:absolute;top:30px;left:0;width:240px;max-height:280px;overflow:auto;
+    background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 16px 40px rgba(20,33,61,.18);
+    padding:6px;display:none;z-index:60;
+  }
+  .suggest.on{display:block}
+  .suggest .s-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--ink)}
+  .suggest .s-item:hover{background:var(--blue-light)}
+  .suggest .s-item small{color:#5f7194;margin-left:auto;font-size:10.5px;white-space:nowrap}
+  .suggest .s-empty{padding:10px;color:#5f7194;font-size:12px}
+  .btn{
+    border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 8px;font-size:11.5px;
+    color:#223453;font-weight:550;cursor:pointer;white-space:nowrap;transition:all .15s;font-family:inherit;
+  }
+  .btn:hover{background:#eef3ff;border-color:#9fb4e6;color:var(--blue)}
+  .btn.icon{width:26px;padding:4px 0;text-align:center;font-size:13px}
+  .zoom-readout{font-size:11px;color:#5f7194;min-width:34px;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+  .rail-zoom{display:flex;align-items:center;gap:4px;flex:none}
+  .rail-zoom .btn.icon{flex:1;width:auto}
+  .rail-fit{width:100%;flex:none;padding:4px 0}
+  .rail-lines{
+    display:flex;flex-direction:column;gap:4px;flex:1;min-height:0;
+    overflow-y:auto;overflow-x:hidden;padding:2px 0;scrollbar-width:thin;
+  }
+  .rail-lines::-webkit-scrollbar{width:5px}
+  .rail-lines::-webkit-scrollbar-thumb{background:#c3cfe3;border-radius:99px}
+  .chip{
+    display:flex;align-items:center;gap:5px;width:100%;flex:none;border:1px solid #d3ddee;text-align:left;
+    background:#fff;border-radius:6px;padding:4px 5px;font-size:11px;cursor:pointer;
+    white-space:nowrap;color:#223453;font-weight:550;transition:all .16s;user-select:none;font-family:inherit;
+  }
+  .chip:hover{box-shadow:0 3px 10px rgba(20,33,61,.10);border-color:#9fb4e6}
+  .chip.on{border-color:var(--blue);box-shadow:0 0 0 2px rgba(39,72,156,.18);background:var(--blue-light);color:var(--blue-dark)}
+  .chip .sw{width:11px;height:7px;border-radius:99px;flex:none}
+  .chip .cnt{margin-left:auto;color:#5f7194;font-size:9.5px;font-variant-numeric:tabular-nums}
+  .chip.all .sw{background:conic-gradient(#27489c,#ea580c,#c81e1e,#7c3aed,#27489c)}
+  .rail-foot{font-size:10px;color:var(--muted);line-height:1.55;padding:5px 2px 0;border-top:1px dashed var(--line-soft);flex:none}
+
+  main{flex:1;position:relative;min-height:0;overflow:hidden;background:var(--canvas)}
+  #map{
+    position:absolute;inset:0;width:100%;height:100%;display:block;
+    cursor:grab;touch-action:none;user-select:none;
+    background:#ffffff;
+  }
+  #map.dragging{cursor:grabbing}
+  #map text{text-rendering:geometricPrecision}
+  #world{will-change:transform}
+
+  .zone-label{font-size:20px;letter-spacing:0;font-weight:700;paint-order:stroke;stroke:#ffffff;stroke-width:7px;stroke-linejoin:round}
+  .grid-line{stroke:rgba(39,72,156,.06);stroke-width:1}
+  .line-casing{fill:none;stroke:#ffffff;stroke-linecap:round;stroke-linejoin:round}
+  .line-stroke{fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .line-group{transition:opacity .2s ease}
+  .line-badge{transition:opacity .2s ease}
+  .line-note{transition:opacity .2s ease}
+  .station{cursor:pointer;transition:opacity .2s ease}
+  .station .dot{transition:stroke-width .12s ease, r .12s ease}
+  .station:hover .dot{stroke-width:6}
+  .station .halo{
+    paint-order:stroke;stroke:#ffffff;stroke-width:7px;stroke-linejoin:round;
+    font-weight:700;pointer-events:none;
+  }
+  .station.trunk .halo{font-weight:700;stroke-width:8px}
+  .station.selected .sel-ring{opacity:1}
+  .sel-ring{opacity:0;fill:none;stroke:#d97706;stroke-width:3.5;pointer-events:none}
+  #world.focus .line-group:not(.on){opacity:.12}
+  #world.focus .line-badge:not(.on){opacity:.12}
+  #world.focus .line-note:not(.on){opacity:.12}
+  #world.focus .station:not(.on){opacity:.14}
+  #world.focus .station.on{opacity:1}
+
+  .hintbar{
+    position:absolute;left:14px;bottom:14px;display:flex;gap:7px;align-items:center;z-index:15;flex-wrap:wrap;
+  }
+  .pill{
+    background:#fff;border:1px solid var(--line);border-radius:999px;
+    padding:5px 10px;font-size:11px;color:#334a6c;font-weight:550;box-shadow:0 4px 14px rgba(20,33,61,.08);
+  }
+  /* 右侧列：上 = 产品优势（默认收起），下 = 小地图；整列占用地图右侧空白，默认不与地图内容重叠 */
+  #rightcol{
+    position:absolute;top:14px;right:14px;bottom:14px;width:236px;z-index:20;
+    display:flex;flex-direction:column;gap:10px;pointer-events:none;
+    transition:transform .24s ease, opacity .24s ease;
+  }
+  #rightcol > *{pointer-events:auto}
+  body.adv-collapsed #rightcol{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+  body.adv-collapsed #rightcol > *{pointer-events:none}
+  #advantages{
+    width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;
+    background:#fff;border:1px solid var(--blue-line);border-radius:10px;
+    box-shadow:0 10px 30px rgba(20,33,61,.10);padding:10px 11px 7px;
+  }
+  #advantages::-webkit-scrollbar{width:5px}
+  #advantages::-webkit-scrollbar-thumb{background:#c3cfe3;border-radius:99px}
+  #minimap{
+    position:relative;flex:none;width:100%;height:132px;z-index:auto;
+    background:#fff;border:1px solid var(--line);border-radius:8px;
+    box-shadow:0 10px 28px rgba(20,33,61,.14);cursor:crosshair;overflow:hidden;
+  }
+  #minimap svg{width:100%;height:100%;display:block;padding:5px}
+  .adv-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .adv-kicker{font-size:10px;color:#5f7194;letter-spacing:.8px;font-weight:600;line-height:1.4}
+  .adv-head h2{margin:1px 0 0;font-size:16px;font-weight:700;color:var(--ink-strong);line-height:1.3;white-space:nowrap}
+  .adv-toggle{
+    flex:none;border:1px solid var(--line-soft);background:#fff;border-radius:6px;padding:3px 7px;
+    font-size:10.5px;color:#5f7194;cursor:pointer;font-family:inherit;white-space:nowrap;margin-top:1px;
+  }
+  .adv-toggle:hover{border-color:#9fb4e6;color:var(--blue);background:#eef3ff}
+  .adv-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+  .adv-list li{padding:4px 0;border-top:1px dashed var(--line-soft);display:flex;gap:7px;align-items:flex-start}
+  .adv-no{
+    flex:none;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--blue);color:var(--blue-dark);
+    display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:700;margin-top:1px;
+    font-variant-numeric:tabular-nums;
+  }
+  .adv-txt{min-width:0}
+  .adv-t{font-size:11.5px;font-weight:700;color:#0b1a3a;line-height:1.38}
+  .adv-d{font-size:10.5px;color:#334a6c;line-height:1.5;margin-top:0}
+  .adv-foot{font-size:9.5px;color:#5f7194;line-height:1.45;border-top:1px dashed var(--line-soft);padding-top:5px;margin-top:1px}
+  .adv-foot b{color:var(--blue-dark);font-weight:650}
+  #advTab{
+    position:absolute;top:14px;right:14px;z-index:19;display:none;align-items:center;gap:5px;
+    border:1px solid var(--blue-line);background:#fff;border-radius:8px;padding:6px 10px;
+    font-size:11.5px;font-weight:600;color:var(--blue-dark);cursor:pointer;font-family:inherit;
+    box-shadow:0 6px 18px rgba(20,33,61,.10);white-space:nowrap;
+  }
+  #advTab:hover{background:#eef3ff}
+  body.adv-collapsed #advTab{display:inline-flex}
+
+  #tooltip{
+    position:fixed;z-index:80;pointer-events:none;background:#14213d;color:#fff;
+    padding:8px 11px;border-radius:7px;font-size:12px;line-height:1.5;max-width:280px;
+    box-shadow:0 10px 26px rgba(20,33,61,.32);opacity:0;transition:opacity .12s;
+  }
+  #tooltip.on{opacity:1}
+  #tooltip .tt-title{font-weight:600;font-size:13px;margin-bottom:2px;display:flex;align-items:center;gap:6px}
+  #tooltip .tt-sub{color:#c3d0e6;font-size:11.5px}
+  #tooltip .dot-mini{width:8px;height:8px;border-radius:99px;display:inline-block;flex:none}
+
+  #drawer{
+    position:fixed;top:0;right:0;bottom:0;width:352px;max-width:88vw;z-index:70;
+    background:#fff;border-left:1px solid #dae3f1;
+    box-shadow:-20px 0 60px rgba(20,33,61,.2);
+    transform:translateX(106%);transition:transform .26s cubic-bezier(.22,.8,.32,1);
+    display:flex;flex-direction:column;
+  }
+  #drawer.open{transform:translateX(0)}
+  .dr-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 0}
+  .dr-head>span{font-size:11px;color:#5f7194;letter-spacing:1px;font-weight:600}
+  .dr-close{
+    border:1px solid var(--line-soft);background:#f5f8fd;border-radius:6px;width:32px;height:32px;cursor:pointer;
+    font-size:16px;color:#334a6c;line-height:1;
+  }
+  .dr-close:hover{background:var(--blue-light);color:var(--blue-dark)}
+  .dr-body{padding:10px 20px 24px;overflow-y:auto;flex:1}
+  .dr-linechip{
+    display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#223453;font-weight:550;
+    background:var(--blue-soft);border:1px solid #d9e2f0;border-radius:999px;padding:4px 11px 4px 8px;margin-bottom:10px;
+  }
+  .dr-linechip .sw{width:18px;height:7px;border-radius:99px}
+  .dr-title{font-size:22px;font-weight:650;margin:2px 0 4px;line-height:1.3;color:var(--ink-strong)}
+  .dr-ws{font-size:12.5px;color:var(--muted);margin-bottom:12px;font-weight:550}
+  .dr-section{
+    border-top:1px dashed #d7e0ee;margin-top:14px;padding-top:13px;
+  }
+  .dr-label{font-size:11.5px;color:#5f7194;letter-spacing:1px;margin-bottom:5px;font-weight:700}
+  .dr-hint{font-size:13.5px;line-height:1.8;color:#223453}
+  .dr-route{
+    font-family:"SFMono-Regular",Consolas,Menlo,monospace;font-size:12px;color:var(--blue-dark);font-weight:600;
+    background:#eef3ff;border:1px solid var(--blue-line);border-radius:6px;padding:5px 9px;display:inline-block;word-break:break-all;
+  }
+  .dr-open{
+    display:flex;align-items:center;justify-content:center;gap:6px;margin-top:14px;
+    background:var(--blue);color:#fff;text-decoration:none;border-radius:6px;padding:10px 14px;font-size:13.5px;font-weight:550;
+    box-shadow:0 6px 16px rgba(39,72,156,.24);transition:background .15s;
+  }
+  .dr-open:hover{background:var(--blue-dark)}
+  .dr-nav{display:flex;gap:8px;margin-top:12px}
+  .dr-nav button{
+    flex:1;border:1px solid var(--line);background:#fff;border-radius:6px;padding:8px 6px;font-size:12px;
+    color:#334a6c;font-weight:550;cursor:pointer;font-family:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .dr-nav button:hover:not(:disabled){border-color:#9fb4e6;color:var(--blue);background:#eef3ff}
+  .dr-nav button:disabled{opacity:.4;cursor:default}
+  .dr-legend-note{font-size:11.5px;color:#5f7194;line-height:1.7;margin-top:16px}
+
+  @media (max-width:1180px){
+    #rightcol,#advTab{display:none}
+  }
+  @media (max-width:900px){
+    body{flex-direction:column}
+    .rail{
+      width:100%;height:auto;max-height:none;flex:none;flex-direction:row;flex-wrap:wrap;
+      align-items:center;gap:6px 8px;padding:7px 10px;border-right:none;border-bottom:1px solid var(--line-soft);
+      box-shadow:0 2px 8px rgba(20,33,61,.05);
+    }
+    .rail-brand{flex:none}
+    .rail-brand h1{white-space:nowrap;font-size:14px}
+    .rail-sub,.rail-foot{display:none}
+    .rail-search{flex:1;min-width:110px}
+    .rail-zoom{flex:none}
+    .rail-fit{width:auto;flex:none}
+    .rail-lines{flex:1 1 100%;flex-direction:row;overflow-x:auto;overflow-y:hidden;gap:5px;padding:2px 0 3px;min-height:0}
+    .chip{width:auto;border-radius:999px;padding:3px 9px 3px 7px}
+    .chip .cnt{margin-left:2px}
+    .suggest{top:30px}
+    .hintbar .pill:nth-child(2){display:none}
+    .pill{padding:4px 9px;font-size:11px}
+  }
+  @media (max-width:700px){
+    .rail-search{display:none}
+    .hintbar{display:none}
+    .rail-brand h1{font-size:13px}
+    .rail-lines{width:100%;flex:1 1 100%}
+    .zoom-readout{min-width:30px;font-size:10.5px}
+  }
+</style>
+</head>
+<body class="adv-collapsed">
+<aside class="rail" aria-label="线路导航">
+  <div class="rail-brand">
+    <div class="logo">
+      <svg viewBox="0 0 26 26" fill="none">
+        <path d="M3 7.5H15C18 7.5 20 9.5 20 12.5V19" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M3 18.5H9.5C11.8 18.5 13.5 17 13.5 14.8" stroke="#bfdbfe" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="20" cy="7.5" r="3" fill="#fff"/>
+        <circle cx="3.6" cy="18.5" r="2.4" fill="#bfdbfe"/>
+      </svg>
+    </div>
+    <h1>新 MES<br>业务链路图</h1>
+  </div>
+  <div class="rail-sub"><b>68</b> 页 · <b>14</b> 条线 · 粒度：页面</div>
+  <div class="rail-search search">
+    <span class="ico">⌕</span>
+    <input id="search" type="text" placeholder="搜索页面…" autocomplete="off" />
+    <div class="suggest" id="suggest"></div>
+  </div>
+  <div class="rail-zoom">
+    <button class="btn icon" id="zoomOut" title="缩小">－</button>
+    <span class="zoom-readout" id="zoomReadout">100%</span>
+    <button class="btn icon" id="zoomIn" title="放大">＋</button>
+  </div>
+  <button class="btn rail-fit" id="fitBtn" title="显示全图">全图</button>
+  <div class="rail-lines" id="lineChips"></div>
+  <div class="rail-foot">粗线 = 主干<br>细线 = 支线<br>虚线 = 分支 / 回路 / 支撑</div>
+</aside>
+
+<main>
+  <svg id="map" xmlns="http://www.w3.org/2000/svg">
+    <g id="world"></g>
+  </svg>
+
+  <div class="hintbar">
+    <span class="pill">滚轮缩放 · 拖动平移 · 点击站点查看页面</span>
+    <span class="pill">粗线 = 主干　细线 = 支线　虚线 = 条件分支/回路与支撑</span>
+  </div>
+  <div id="tooltip"></div>
+
+  <button id="advTab" title="展开产品优势">产品优势 ◂</button>
+  <div id="rightcol">
+    <aside id="advantages" aria-label="产品优势">
+      <div class="adv-head">
+        <div>
+          <h2>产品优势</h2>
+        </div>
+        <button class="adv-toggle" id="advToggle" title="收起优势列">收起 ▸</button>
+      </div>
+      <ol class="adv-list">
+        <li><span class="adv-no">1</span><div class="adv-txt"><div class="adv-t">按一件事组织，不按菜单开窗口</div><div class="adv-d">全站 46 个一级入口；打开先看「我的工作」与下一手。</div></div></li>
+        <li><span class="adv-no">2</span><div class="adv-txt"><div class="adv-t">同一份事实，只记一遍</div><div class="adv-d">一张订单从接单到回款一条线看全，跨岗不重复录。</div></div></li>
+        <li><span class="adv-no">3</span><div class="adv-txt"><div class="adv-t">每一步都有下一步，交接有据</div><div class="adv-d">谁接、接什么、什么条件下能接写进系统，回执带编号。</div></div></li>
+        <li><span class="adv-no">4</span><div class="adv-txt"><div class="adv-t">状态会变，事实不改</div><div class="adv-d">状态与事实分开、四类时间分列；跨班补录也追得回原件。</div></div></li>
+        <li><span class="adv-no">5</span><div class="adv-txt"><div class="adv-t">账在系统里就是平的</div><div class="adv-d">三张账共用「期初＋收入−发出＝结存」，不平当场标红。</div></div></li>
+        <li><span class="adv-no">6</span><div class="adv-txt"><div class="adv-t">登记结束 ≠ 释放资源</div><div class="adv-d">现场四步一条骨架；四项占用逐项核清才算完。</div></div></li>
+        <li><span class="adv-no">7</span><div class="adv-txt"><div class="adv-t">AI 只提示，人拍板</div><div class="adv-d">只做解释、起草、找差异；可用量、放行、工资、资金不由 AI 定。</div></div></li>
+        <li><span class="adv-no">8</span><div class="adv-txt"><div class="adv-t">五条底线不开放配置</div><div class="adv-d">组织隔离、幂等防重、数量单位守恒、账期冻结、事实追溯。</div></div></li>
+      </ol>
+      <div class="adv-foot"><b>四档递进</b>：看得见 → 算得准 → 传得顺 → 想得清</div>
+    </aside>
+    <div id="minimap" title="点击小地图快速定位">
+      <svg id="miniSvg" viewBox="0 0 2680 1586" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+
+  <aside id="drawer">
+    <div class="dr-head">
+      <span style="font-size:11px;color:#5f7194;letter-spacing:1px;font-weight:600">页面站点</span>
+      <button class="dr-close" id="drClose" title="关闭">✕</button>
+    </div>
+    <div class="dr-body" id="drBody"></div>
+  </aside>
+</main>
+
+<script>
+const DP = {"planning": {"label": "计划工作区", "steps": [{"route": "production-sources", "title": "需求齐套与生产来源", "hint": "逐行说明订单和备库来源，完整编制后交独立审核；正式发布才登记生产来源，不自动派工、预约或领料。", "handoff": ""}, {"route": "production-plan-intake", "title": "生产单排程接收", "hint": "接收本会话已发布生产单的原回执与来源分量；未齐排程依据逐项补齐，不套用另一候选。", "handoff": ""}, {"route": "planning", "title": "冻结仿真与排程", "hint": "核冻结依据和资源约束，比较排程候选；正式安排、派工接受及现场发生分别办理。", "handoff": ""}, {"route": "dispatch-commitments", "title": "派工分解与资源材料承诺", "hint": "读取已发布的工序安排、资源预约、材料承诺和并行前置，分清责任交接与现场实际；本页不重复派工或再次预留材料。", "handoff": ""}, {"route": "production-remainder", "title": "余量重排、关闭与重开", "hint": "核已完成、关闭、移出与原可处理量后，只处理尚未发生的余量；重开产生新意图，旧预约、实际占用及物料事实分别保留。", "handoff": ""}]}, "configuration": {"label": "受控配置工作区", "steps": [{"route": "rule-drafts", "title": "规则参数编制", "hint": "编制完整业务参数与范围；保存草稿不授正式规则或业务效力。", "handoff": ""}, {"route": "quality-policy-materials", "title": "质量完整材料编制", "hint": "按完整固定采纳与原件编制新的质量材料；旧稿保持原样，保存后仍需独立校验、审核与原生转换。", "handoff": ""}, {"route": "master-imports", "title": "主资料与受控导入", "hint": "核原文件、完整业务单元和原批准；预览、法人场地资料、期初与停用分责。", "handoff": ""}, {"route": "terminal-governance", "title": "终端设备与内部通知", "hint": "软件身份、设备来源、绑定与范围内消息分开；登记不授业务权，通知不代完成。", "handoff": ""}, {"route": "configuration-governance", "title": "校验审批与能力治理", "hint": "按准确职责校验、评估、独立审核与治理能力；质量内部阶段仅诊断，由原组合任务自动带过来。", "handoff": ""}]}, "reports": {"label": "经营阅读工作区", "steps": [{"route": "management-overview", "title": "经营指标与风险解释", "hint": "先核范围、口径、双截止与完整来源；本页只读，风险解释不代业务批准。", "handoff": ""}, {"route": "improvement-cases", "title": "跨部门决策与改进闭环", "hint": "计划、本人接责、措施、领域原结果、独立验证与关闭各自形成事实；本页不代原领域办理。", "handoff": ""}, {"route": "price-risk-plan", "title": "价格敞口套保与资金计划", "hint": "计划、本人接责、措施、领域原结果、独立验证与关闭各自形成事实；本页不代原领域办理。", "handoff": ""}, {"route": "controlled-output", "title": "模板与受控输出", "hint": "报表生成、模板审核、下载和打印分别办理，目录名称不表示文件已生成。", "handoff": ""}]}, "document-review": {"label": "文件与知识工作区", "steps": [{"route": "document-review", "title": "文件与审阅", "hint": "上传、检疫、修订、独立审阅与有权读取分别办理。", "handoff": ""}, {"route": "knowledge-wiki", "title": "岗位知识库", "hint": "来源编制、独立发布、固定入库和本人阅读分责；知识不代业务批准。", "handoff": ""}, {"route": "controlled-output", "title": "报表模板与受控输出", "hint": "先核数据集、模板和公式的原版及独立审核，再安排文件生成；文件备好、下载和实际打印分别办理。", "handoff": ""}]}, "customer-demand": {"label": "销售工作区", "steps": [{"route": "customer-demand", "title": "客户与需求", "hint": "需求编制、授权和分批转单，客户身份与信用分开核。", "handoff": ""}, {"route": "quotation", "title": "报价与审价", "hint": "核价格的计算方式和独立审价；发布不代表客户接受，反向不付款退款。", "handoff": ""}, {"route": "sales-orders", "title": "订单与分批交付", "hint": "先编完整订单，按独立批准形成订单，再分别确认分批交付和发布商业条款。", "handoff": ""}, {"route": "order-lifecycle", "title": "订单变更与余量", "hint": "先核完整变更与独立批准，再应用；关闭和恢复只处理原有界余量，不倒回发货或自动恢复原资源。", "handoff": ""}, {"route": "customer-engineering", "title": "客户工程确认", "hint": "客户代表有权、客户原话、独立核验与内部采用分别办理；逐项条件和当前限制仍影响后续用途。", "handoff": ""}, {"route": "sales-handoff", "title": "履约风险与岗位交接", "hint": "按当前承诺批次和各域原件跟进未完责任；此页只读，接收、发货与结算仍由准确责任域办理。", "handoff": ""}]}, "product-specification": {"label": "工程工作区", "steps": [{"route": "product-specification", "title": "规格与参数编制", "hint": "按固定图纸和定义编制技术草稿，不改原正式版本。", "handoff": ""}, {"route": "engineering-bundle", "title": "路线与用料编制", "hint": "先编工序先后和参数，再把用料绑定到已保存的路线。整包审核发布仍在制作，草稿不能直接用于生产。", "handoff": ""}, {"route": "engineering-parameters", "title": "工序参数清单", "hint": "先编完整工序参数清单，按原正文独立审核后发布固定版本；发布清单不自动更新旧路线。", "handoff": ""}, {"route": "engineering-change", "title": "工程变更与适用范围", "hint": "先核完整影响范围再独立批准；预览和等价规则都不直接改在制实物。", "handoff": ""}]}, "people": {"label": "人事与薪资工作区", "steps": [{"route": "people", "title": "任职与资格", "hint": "档案、有效任职、合同与资格分开；行政归口不代真实雇主，今天离职不抹历史劳动。", "handoff": ""}, {"route": "payroll-calculation", "title": "工资与提成草算", "hint": "核原劳动、历史任职与固定规则，冻结草算并比较来源差异；草算不发布工资责任或发款。", "handoff": ""}, {"route": "payroll-settlement", "title": "工资发布与清偿", "hint": "调整草稿不改变责任；正式发布与原成功款项清偿分别核，申诉获批不代表整批工资获批。", "handoff": ""}]}, "procurement": {"label": "采购工作区", "steps": [{"route": "procurement", "title": "需求与报价核准", "hint": "先核准逐行需求、审核指定报价，完成后才进入采购单编制。", "handoff": ""}, {"route": "purchase-order", "title": "采购单编制与签发", "hint": "承接获准需求，保存完整草稿与修订，再复核全部行签发；各页独立业务数据，不自动搬用前页结果。", "handoff": "→"}, {"route": "subcontracting", "title": "委外协议与交接", "hint": "协议与新承诺、真实发出和分次回收、并行辅料及商业核价分别办理；签发不代表实物已发生。", "handoff": ""}, {"route": "material-conversion", "title": "废铝换棒与转换", "hint": "独立转换没有生产工序；逐炉输入、逐输出归属、损耗与双量纲对账分别办理，不把绑定原实收再入库。", "handoff": ""}]}, "quality": {"label": "质量工作区", "steps": [{"route": "inspection-standards", "title": "标准与检验准备", "hint": "先核来源，编制发布标准与方法，再按明确正式版准备并开立检验。新发布不改旧固定历史。", "handoff": ""}, {"route": "inspection", "title": "采样、原值与检验结果", "hint": "先核样件与实际测量，再保原值、选择依据与结果版本；不直接放行库存。", "handoff": "→"}, {"route": "quality", "title": "隔离品用途与处置", "hint": "不通过或隔离后，分别整理处置、独立审阅，再另办有界用途放行。", "handoff": "需处置时 →"}, {"route": "quality-scope", "title": "免检与件质量", "hint": "", "handoff": ""}, {"route": "quality-case", "title": "客诉与整改验证", "hint": "登记客户问题、落实措施、独立验证效果，再核客户回应和批准关闭；关闭不自动退货、退款或放行库存。", "handoff": ""}]}, "finance": {"label": "资金工作区", "steps": [{"route": "period-close", "title": "期间结账与受控更正", "hint": "结账前核完整未结责任；确需更正时只在批准范围和时窗内有限重开，执行后还需重新核对结账。", "handoff": ""}, {"route": "sales-settlement", "title": "销售结算与来源", "hint": "核真实交付来源、原价税和接受容量，确认债务或贷项；不自动开票、收款或核销。", "handoff": ""}, {"route": "invoicing", "title": "税票登记与期间审核", "hint": "核对外部已开具税票与原债务分量，另记作废证据；关闭和有限重开分别办理，不代开票、收付款或核销。", "handoff": "分责办理 ·"}, {"route": "payments", "title": "实际收付、票据与计划", "hint": "记录已发生的真实收付；票据观察、用途准入与计划预测分别办理。本页办理不发送银行指令。", "handoff": "分责办理 ·"}, {"route": "finance", "title": "资金与债务核销", "hint": "从原资金与真实债务核对有界分量；核销不是付款，反核销不是退款。", "handoff": "→"}, {"route": "costing", "title": "成本核算与用途链", "hint": "核五源、期初和真实分母，完整才冻结成本版；发布读取原结果并核当前发布头，材料用途重归与物量、付款分责。", "handoff": ""}, {"route": "expenses", "title": "费用、报销与用途控制", "hint": "分清报销、外部应付和内部预提；准确修订获准才形成正式费用，六类用途及双版本独立核对，费用控制不发付款退款。", "handoff": ""}]}, "equipment": {"label": "设备工作区", "steps": [{"route": "equipment", "title": "设备定义、能力与投用", "hint": "设备定义与生产资源是不同身份；容量、日历用于计划，实际投用后仍需独立验收和资格。", "handoff": ""}, {"route": "equipment-maintenance", "title": "报障、维修与备件", "hint": "报障、本人接单、实际开工与材料分别留事实；完工仍待独立验收，不自动恢复资格、清占用或再领材料。", "handoff": ""}, {"route": "equipment-qualification", "title": "独立复验与有限恢复", "hint": "安全、功能与产品试产各留原值；同依据必要验收齐后另办有限恢复，不自动开机、清占用或结束所有停机。", "handoff": ""}, {"route": "energy-metering", "title": "表计与读数", "hint": "原观察、独立确认与标准用量分别办理；倍率边界缺原值须先补证，不猜倍率或插值。", "handoff": ""}, {"route": "energy-allocation", "title": "能源分摊与估值", "hint": "核互斥计量边界、完整承接量、原份额和估值；反向金额不自动释放物量或退款。", "handoff": ""}]}, "production": {"label": "生产工作区", "steps": [{"route": "production", "title": "现场执行与占用", "hint": "核真实执行、阶段、实际人员与占用；结束执行不自动清现实占用，也不等报工或耗料。", "handoff": ""}, {"route": "reporting", "title": "人工自动报工与纠正", "hint": "分别核实际产出、材料路线与工时；同设备事件跨人工/自动只登记一次。质量、工资、成本分别接力。", "handoff": "按真实发生另办 ·"}, {"route": "actual-observation", "title": "现场观察与交接", "hint": "历史观察只归档；最后占用解除后还需重新确认整体现场。", "handoff": ""}]}, "tooling": {"label": "模具工作区", "steps": [{"route": "tooling", "title": "模具定义与技术验收", "hint": "先定义模具与真实腔数，再分别核试模和技术资格；合格不代表已到位或可开机。", "handoff": ""}, {"route": "tooling-custody", "title": "借还、位置与实际交接", "hint": "筹备交接不动位置，实际发出仍在途，收到后才记受领；归还另走完整两腿。", "handoff": "保管另办 ·"}, {"route": "tooling-lifecycle", "title": "使用、维修与受控复用", "hint": "维修申请、实际作业、同维修复验后恢复分别办理；记录寿命不补未知期初，费用依据不等付款，退役再评估只到待资格。", "handoff": ""}]}, "warehouse": {"label": "仓储工作区", "steps": [{"route": "warehouse", "title": "暂收实收与计价", "hint": "实际到货、采购来源、数量确认、计价和质量分轴办理；暂收可有隔离库存。", "handoff": ""}, {"route": "inventory", "title": "库存作业与领退", "hint": "按真实成员和原预约办理原子移位、领退与保管接力；受领不冒生产耗用。", "handoff": ""}, {"route": "stocktake", "title": "盘点与差额处理", "hint": "先固定盘点范围与基线，再记实际观察、独立复核和有据差额；计数提交不调账。", "handoff": ""}, {"route": "shipping", "title": "发货通知与实际出库", "hint": "先编制并批准通知，再核实际拣配、原预约与质量来源办理分批出库；关闭余量不返库存，客户签收与结算另办。", "handoff": ""}, {"route": "transport-delivery", "title": "运输、签收、退回与费用", "hint": "运输原件登记与责任采用分开；客户退回许可不等实际返仓，运费核定与费用采用不等付款。沿原分量、签署与原应用逐步接力。", "handoff": ""}]}};
+
+/* ============ 数据：页面站点 ============ */
+const NODES = [];
+function n(id, route, title, label, line, x, y, dir, kind){
+  NODES.push({id, route, title, label, line, x, y, dir, kind});
+}
+/* —— M1 主干 · 订单兑现 —— */
+n('customer-demand','customer-demand','客户与需求',['客户与需求'],'M1',140,786,'below','trunk');
+n('quotation','quotation','报价与审价',['报价与审价'],'M1',290,786,'below','trunk');
+n('sales-orders','sales-orders','订单与分批交付',['订单与','分批交付'],'M1',440,786,'below','trunk');
+n('production-sources','production-sources','需求齐套与生产来源',['需求齐套与','生产来源'],'M1',590,786,'below','trunk');
+n('production-plan-intake','production-plan-intake','生产单排程接收',['生产单','排程接收'],'M1',740,786,'below','trunk');
+n('planning','planning','冻结仿真与排程',['冻结仿真','与排程'],'M1',890,786,'below','trunk');
+n('dispatch-commitments','dispatch-commitments','派工分解与资源材料承诺',['派工分解与','资源材料承诺'],'M1',1040,786,'below','trunk');
+n('production','production','现场执行与占用',['现场执行','与占用'],'M1',1190,786,'below','trunk');
+n('reporting','reporting','人工自动报工与纠正',['人工自动报工','与纠正'],'M1',1340,786,'below','trunk');
+n('shipping','shipping','发货通知与实际出库',['发货通知与','实际出库'],'M1',1490,786,'below','trunk');
+n('transport-delivery','transport-delivery','运输、签收、退回与费用',['运输、签收、','退回与费用'],'M1',1640,786,'below','trunk');
+n('sales-settlement','sales-settlement','销售结算与来源',['销售结算','与来源'],'M1',1790,786,'below','trunk');
+n('invoicing','invoicing','税票登记与期间审核',['税票登记与','期间审核'],'M1',1940,786,'below','trunk');
+n('payments','payments','实际收付、票据与计划',['实际收付、','票据与计划'],'M1',2090,786,'below','trunk');
+n('finance','finance','资金与债务核销',['资金与','债务核销'],'M1',2240,786,'below','trunk');
+n('period-close','period-close','期间结账与受控更正',['期间结账与','受控更正'],'M1',2390,786,'below','trunk');
+
+/* —— M2 工程线（工程工作区 4 页，自 订单与分批交付 延伸，位于主干下方） —— */
+n('product-specification','product-specification','规格与参数编制',['规格与参数','编制'],'M2',600,1016,'below','branch');
+n('engineering-bundle','engineering-bundle','路线与用料编制',['路线与用料','编制'],'M2',714,1016,'below','branch');
+n('engineering-parameters','engineering-parameters','工序参数清单',['工序参数','清单'],'M2',828,1016,'below','branch');
+n('engineering-change','engineering-change','工程变更与适用范围',['工程变更与','适用范围'],'M2',942,1016,'below','branch');
+
+/* —— M4 质量线（自 人工自动报工与纠正 延伸） —— */
+n('inspection-standards','inspection-standards','标准与检验准备',['标准与','检验准备'],'M4',1410,1016,'below','branch');
+n('inspection','inspection','采样、原值与检验结果',['采样、原值','与检验结果'],'M4',1540,1016,'below','branch');
+n('quality','quality','隔离品用途与处置',['隔离品用途','与处置'],'M4',1670,1016,'below','branch');
+n('quality-scope','quality-scope','免检与件质量',['免检与','件质量'],'M4',1800,1016,'below','branch');
+n('quality-case','quality-case','客诉与整改验证',['客诉与','整改验证'],'M4',1930,1016,'below','branch');
+
+/* —— M6 模具线（自 派工分解与资源材料承诺 延伸） —— */
+n('tooling','tooling','模具定义与技术验收',['模具定义与','技术验收'],'M6',935,1256,'below','branch');
+n('tooling-custody','tooling-custody','借还、位置与实际交接',['借还、位置','与实际交接'],'M6',790,1256,'below','branch');
+n('tooling-lifecycle','tooling-lifecycle','使用、维修与受控复用',['使用、维修','与受控复用'],'M6',645,1256,'below','branch');
+
+/* —— M7 人事薪资线（自 现场执行与占用 延伸） —— */
+n('people','people','任职与资格',['任职与资格'],'M7',1272,1256,'below','branch');
+n('payroll-calculation','payroll-calculation','工资与提成草算',['工资与','提成草算'],'M7',1416,1256,'below','branch');
+n('payroll-settlement','payroll-settlement','工资发布与清偿',['工资发布','与清偿'],'M7',1560,1256,'below','branch');
+
+/* —— M5 设备能源线（自 冻结仿真与排程 延伸，位于主干上方） —— */
+n('equipment','equipment','设备定义、能力与投用',['设备定义、','能力与投用'],'M5',805,451,'above','branch');
+n('equipment-maintenance','equipment-maintenance','报障、维修与备件',['报障、维修','与备件'],'M5',655,451,'above','branch');
+n('equipment-qualification','equipment-qualification','独立复验与有限恢复',['独立复验与','有限恢复'],'M5',505,451,'above','branch');
+n('energy-metering','energy-metering','表计与读数',['表计与读数'],'M5',355,451,'above','branch');
+n('energy-allocation','energy-allocation','能源分摊与估值',['能源分摊','与估值'],'M5',205,451,'above','branch');
+
+/* —— M8 成本费用线（自 资金与债务核销 延伸） —— */
+n('costing','costing','成本核算与用途链',['成本核算','与用途链'],'M8',2110,451,'below','branch');
+n('expenses','expenses','费用、报销与用途控制',['费用、报销','与用途控制'],'M8',1960,451,'below','branch');
+
+/* —— M11 订单履约支线（销售工作区第4–6步：订单变更与余量、客户工程确认、履约风险与岗位交接） —— */
+n('order-lifecycle','order-lifecycle','订单变更与余量',['订单变更','与余量'],'M11',520,581,'below','spur');
+n('customer-engineering','customer-engineering','客户工程确认',['客户工程','确认'],'M11',650,581,'below','spur');
+n('sales-handoff','sales-handoff','履约风险与岗位交接',['履约风险与','岗位交接'],'M11',780,581,'below','spur');
+
+/* —— M12 现场观察支线（生产工作区第3步：最后占用解除后重新确认整体现场） —— */
+n('actual-observation','actual-observation','现场观察与交接',['现场观察','与交接'],'M12',1500,581,'below','spur');
+
+/* —— M14 余量回路（计划工作区第5步：余量重排、关闭与重开，处理结果回到计划形成新意图） —— */
+n('production-remainder','production-remainder','余量重排、关闭与重开',['余量重排、','关闭与重开'],'M14',965,610,'above','branch');
+
+/* —— M3 物料采购环线（自 派工分解与资源材料承诺 延伸，回到 现场执行与占用） —— */
+n('material-requisition','material-requisition','物料需求申请',['物料需求','申请'],'M3',1100,306,'below','branch');
+n('procurement','procurement','需求与报价核准',['需求与','报价核准'],'M3',1280,306,'below','branch');
+n('purchase-request','purchase-request','采购申请',['采购申请'],'M3',1460,306,'below','branch');
+n('purchase-order','purchase-order','采购单编制与签发',['采购单编制','与签发'],'M3',1640,306,'below','branch');
+n('warehouse','warehouse','暂收实收与计价',['暂收实收','与计价'],'M3',1820,306,'below','branch');
+n('inventory','inventory','库存作业与领退',['库存作业','与领退'],'M3',2000,306,'below','branch');
+n('subcontracting','subcontracting','委外协议与交接',['委外协议','与交接'],'M3',1730,166,'above','spur');
+n('material-conversion','material-conversion','废铝换棒与转换',['废铝换棒','与转换'],'M3',1880,166,'above','spur');
+n('stocktake','stocktake','盘点与差额处理',['盘点与','差额处理'],'M3',2000,166,'above','spur');
+
+/* —— M13 协同与安全线（底层支撑带 · 底座） —— */
+n('collaboration','collaboration','跨岗协同',['跨岗协同'],'M13',210,1467,'below','support');
+n('messages','messages','任务消息',['任务消息'],'M13',370,1467,'below','support');
+n('customer-service','customer-service','企业服务与模型额度',['企业服务与','模型额度'],'M13',530,1467,'below','support');
+n('account-access','account-access','账号与权限',['账号与权限'],'M13',690,1467,'below','support');
+n('correction-recovery','correction-recovery','审计恢复与安全诊断',['审计恢复与','安全诊断'],'M13',850,1467,'below','support');
+
+/* —— M9 受控配置线 —— */
+n('rule-drafts','rule-drafts','规则参数编制',['规则参数','编制'],'M9',1000,1467,'below','support');
+n('quality-policy-materials','quality-policy-materials','质量完整材料编制',['质量完整材料','编制'],'M9',1160,1467,'below','support');
+n('master-imports','master-imports','主资料与受控导入',['主资料与','受控导入'],'M9',1320,1467,'below','support');
+n('terminal-governance','terminal-governance','终端设备与内部通知',['终端设备与','内部通知'],'M9',1480,1467,'below','support');
+n('configuration-governance','configuration-governance','校验审批与能力治理',['校验审批与','能力治理'],'M9',1640,1467,'below','support');
+
+/* —— M10 文件与经营线 —— */
+n('document-review','document-review','文件与审阅',['文件与审阅'],'M10',1810,1467,'below','support');
+n('knowledge-wiki','knowledge-wiki','岗位知识库',['岗位知识库'],'M10',1960,1467,'below','support');
+n('controlled-output','controlled-output','报表模板与受控输出',['报表模板与','受控输出'],'M10',2110,1467,'below','support');
+n('management-overview','management-overview','经营指标与风险解释',['经营指标与','风险解释'],'M10',2260,1467,'below','support');
+n('improvement-cases','improvement-cases','跨部门决策与改进闭环',['跨部门决策与','改进闭环'],'M10',2410,1467,'below','support');
+n('price-risk-plan','price-risk-plan','价格敞口套保与资金计划',['价格敞口套保','与资金计划'],'M10',2560,1467,'below','support');
+
+/* ============ 线路定义 ============ */
+const LINES = [
+  {id:'M13', name:'协同与安全', color:'#57534e', width:6, casing:12, dashed:true, badge:{text:'M13 协同与安全', x:148, y:1429}, r:0,
+   paths:[[[150,1467],[910,1467]]], waypoints:[[150,1467],[210,1467],[370,1467],[530,1467],[690,1467],[850,1467],[910,1467]]},
+  {id:'M9', name:'受控配置', color:'#64748b', width:6, casing:12, dashed:true, badge:{text:'M9 受控配置', x:958, y:1429}, r:0,
+   paths:[[[955,1467],[1700,1467]]], waypoints:[[955,1467],[1000,1467],[1160,1467],[1320,1467],[1480,1467],[1640,1467],[1700,1467]]},
+  {id:'M10', name:'文件与经营', color:'#a21caf', width:6, casing:12, dashed:true, badge:{text:'M10 文件与经营', x:1768, y:1429}, r:0,
+   paths:[[[1765,1467],[2630,1467]]], waypoints:[[1765,1467],[1810,1467],[1960,1467],[2110,1467],[2260,1467],[2410,1467],[2560,1467],[2630,1467]]},
+
+  {id:'M2', name:'工程线', color:'#7c3aed', width:8, casing:15, badge:{text:'M2 工程线', x:452, y:964}, r:28,
+   paths:[[[440,786],[440,1016],[988,1016]]],
+   waypoints:[[440,786],[440,1016],[600,1016],[714,1016],[828,1016],[942,1016],[988,1016]]},
+  {id:'M4', name:'质量线', color:'#c81e1e', width:8, casing:15, badge:{text:'M4 质量线', x:1352, y:964}, r:28,
+   paths:[[[1340,786],[1340,1016],[1995,1016]]],
+   waypoints:[[1340,786],[1340,1016],[1410,1016],[1540,1016],[1670,1016],[1800,1016],[1930,1016],[1995,1016]]},
+  {id:'M4', name:'质量线', color:'#c81e1e', width:5, casing:10, dashed:true, r:18,
+   paths:[[[1670,1016],[1670,960],[1540,960],[1540,1016]]],
+   waypoints:[[1670,1016],[1670,960],[1540,960],[1540,1016]]},
+  {id:'M6', name:'模具工装线', color:'#a16207', width:8, casing:15, badge:{text:'M6 模具线', x:1052, y:1069}, r:28,
+   paths:[[[1040,786],[1040,1256],[592,1256]]],
+   waypoints:[[1040,786],[1040,1256],[935,1256],[790,1256],[645,1256],[592,1256]]},
+  {id:'M7', name:'人事薪资线', color:'#334155', width:8, casing:15, badge:{text:'M7 人事薪资', x:1202, y:1069}, r:28,
+   paths:[[[1190,786],[1190,1256],[1620,1256]]],
+   waypoints:[[1190,786],[1190,1256],[1272,1256],[1416,1256],[1560,1256],[1620,1256]]},
+  {id:'M11', name:'订单履约支线', color:'#4338ca', width:7, casing:13.5, badge:{text:'M11 订单履约', x:640, y:532}, r:24,
+   paths:[[[440,786],[440,581],[830,581]]],
+   waypoints:[[440,786],[440,581],[520,581],[650,581],[780,581],[830,581]]},
+  {id:'M12', name:'现场观察支线', color:'#5b21b6', width:7, casing:13.5, badge:{text:'M12 现场观察', x:1360, y:535}, r:24,
+   paths:[[[1340,786],[1340,581],[1550,581]]],
+   waypoints:[[1340,786],[1340,581],[1500,581],[1550,581]]},
+  {id:'M14', name:'余量回路', color:'#7e22ce', width:6.5, casing:12.5, dashed:true, r:24,
+   paths:[[[965,610],[965,711],[890,786]]],
+   waypoints:[[965,610],[965,711],[890,786]]},
+  {id:'M5', name:'设备能源线', color:'#be185d', width:8, casing:15, badge:{text:'M5 设备能源', x:902, y:470}, r:28,
+   paths:[[[890,786],[890,451],[155,451]]],
+   waypoints:[[890,786],[890,451],[805,451],[655,451],[505,451],[355,451],[205,451],[155,451]]},
+  {id:'M8', name:'成本费用线', color:'#0369a1', width:8, casing:15, badge:{text:'M8 成本费用', x:2252, y:716}, r:28,
+   paths:[[[2240,786],[2240,451],[1900,451]]],
+   waypoints:[[2240,786],[2240,451],[2110,451],[1960,451],[1900,451]]},
+
+  {id:'M3', name:'物料采购环线', color:'#ea580c', width:8, casing:15, badge:{text:'M3 物料采购', x:1052, y:259}, r:38,
+   paths:[[[1040,786],[1040,306],[2160,306],[2160,406],[1190,406],[1190,786]]],
+   waypoints:[[1040,786],[1040,306],[1100,306],[1280,306],[1460,306],[1640,306],[1820,306],[2000,306],[2160,306],[2160,406],[1190,406],[1190,786]]},
+  {id:'M3', name:'物料采购环线', color:'#ea580c', width:6.5, casing:12.5, r:24, spurs:true,
+   paths:[[[1640,306],[1640,166],[1880,166]]],
+   waypoints:[[1640,306],[1640,166],[1730,166],[1880,166]]},
+  {id:'M3', name:'物料采购环线', color:'#ea580c', width:6.5, casing:12.5, r:0, spurs:true,
+   paths:[[[2000,306],[2000,166]]],
+   waypoints:[[2000,306],[2000,166]]},
+
+  {id:'M1', name:'订单兑现主干', color:'#27489c', width:5, casing:10, dashed:true, r:20,
+   paths:[[[1640,786],[1640,560],[1672,560]]],
+   waypoints:[[1640,786],[1640,560],[1672,560]]},
+  {id:'M1', name:'订单兑现主干', color:'#27489c', width:5, casing:10, dashed:true, r:18,
+   paths:[[[2390,786],[2390,722],[2440,722],[2440,786],[2390,786]]],
+   waypoints:[[2390,786],[2390,722],[2440,722],[2440,786],[2390,786]]},
+
+  {id:'M1', name:'订单兑现主干', color:'#27489c', width:16, casing:26, badge:{text:'M1 主干 · 订单兑现', x:72, y:726}, r:0, trunk:true,
+   paths:[[[100,786],[2440,786]]],
+   waypoints:[[100,786],[140,786],[290,786],[440,786],[590,786],[740,786],[890,786],[1040,786],[1190,786],[1340,786],[1490,786],[1640,786],[1790,786],[1940,786],[2090,786],[2240,786],[2390,786],[2440,786]]},
+];
+
+const ATTACH = {
+  'sales-orders':['M2','M11'],
+  'planning':['M5','M14'],
+  'dispatch-commitments':['M3','M6'],
+  'production':['M3','M7'],
+  'reporting':['M4','M12'],
+  'finance':['M8']
+};
+const LINE_BY_ID = {};
+LINES.forEach(l=>{ if(!LINE_BY_ID[l.id] || (l.trunk && !LINE_BY_ID[l.id].trunk)) LINE_BY_ID[l.id] = l; });
+const EXTRA = {
+  'material-requisition':{ws:'物料需求申请', hint:'车间与部门提的要料申请：一行一个物料，审批后发放或转采购；数量按原单位记录，跨单位不合计。'},
+  'purchase-request':{ws:'采购工作区 · 查看/草稿辅助页', aux:true, hint:'按计划备料与临时需求查看申请、核准进度和下一步办理。本页只做查看与草稿核对，不提交申请或审批，也不生成采购单；核准后进入询价，尚未生成采购单。'},
+  'collaboration':{ws:'跨岗协同', hint:'看清前岗已完成什么、本岗接什么、下一步交给谁。'},
+  'messages':{ws:'任务消息', hint:'查看与当前任务相关的提醒；已通知不代表业务已完成。'},
+  'customer-service':{ws:'企业服务与模型额度', hint:'查看本企业服务、升级需求与模型额度；各项权限和费用分别核对。'},
+  'account-access':{ws:'账号与权限', hint:'员工与账号分开，按准确角色、范围、有效窗与独立依据办理派任、有限委托及紧急访问。'},
+  'correction-recovery':{ws:'审计恢复与安全诊断', hint:'按独立已批计划办理有限更正；临时占用须分别核会话结束、原命令终态和当前守卫。'},
+  'controlled-output':{ws:'文件与知识工作区（第3步） · 经营阅读工作区（第4步）', hint:'先核数据集、模板和公式的原版及独立审核，再安排文件生成；文件备好、下载与实际打印分别办理。'}
+};
+/* 站点上方的小标签：标明条件、辅助或共用属性 */
+const NODE_TAGS = {
+  'shipping':'分批 · 部分出库',
+  'purchase-request':'只读 · 草稿',
+  'controlled-output':'两工作区共用'
+};
+/* 工作区提示索引 */
+const HINT_MAP = {};
+if (DP) {
+  Object.keys(DP).forEach(k=>{
+    const d = DP[k];
+    (d.steps||[]).forEach(s=>{
+      if(!HINT_MAP[s.route]) HINT_MAP[s.route] = {ws:d.label, hint:s.hint||''};
+    });
+  });
+}
+NODES.forEach(nd=>{
+  const e = EXTRA[nd.route] || {};
+  const d = HINT_MAP[nd.route] || {};
+  nd.ws = e.ws || d.ws || '';
+  nd.hint = e.hint || d.hint || '页面办理要点以该工作区原说明为准。';
+  nd.lineName = LINE_BY_ID[nd.line] ? LINE_BY_ID[nd.line].name : '';
+});
+const NODE_BY_ID = {};
+NODES.forEach(nd=>{ NODE_BY_ID[nd.id]=nd; });
+
+/* ============ SVG 构建 ============ */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){
+  const e = document.createElementNS(SVG_NS, tag);
+  if(attrs) for(const k in attrs){ e.setAttribute(k, attrs[k]); }
+  if(parent) parent.appendChild(e);
+  return e;
+}
+function roundedPath(pts, r){
+  if(!r || pts.length < 3){
+    return 'M ' + pts.map(p=>p[0]+' '+p[1]).join(' L ');
+  }
+  let d = 'M ' + pts[0][0] + ' ' + pts[0][1];
+  for(let i=1;i<pts.length-1;i++){
+    const [x1,y1] = pts[i-1], [x,y] = pts[i], [x2,y2] = pts[i+1];
+    const v1x = x1-x, v1y = y1-y, v2x = x2-x, v2y = y2-y;
+    const l1 = Math.hypot(v1x,v1y), l2 = Math.hypot(v2x,v2y);
+    const rr = Math.min(r, l1/2, l2/2);
+    const p1x = x + v1x/l1*rr, p1y = y + v1y/l1*rr;
+    const p2x = x + v2x/l2*rr, p2y = y + v2y/l2*rr;
+    d += ` L ${p1x.toFixed(1)} ${p1y.toFixed(1)} Q ${x} ${y} ${p2x.toFixed(1)} ${p2y.toFixed(1)}`;
+  }
+  const last = pts[pts.length-1];
+  d += ` L ${last[0]} ${last[1]}`;
+  return d;
+}
+function arrowPath(cx, cy, ang, L, W){
+  const pts = [[L/2,0],[-L/2,W/2],[-L/2,-W/2]];
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return 'M ' + pts.map(p=> (cx + p[0]*c - p[1]*s).toFixed(1) + ' ' + (cy + p[0]*s + p[1]*c).toFixed(1)).join(' L ') + ' Z';
+}
+const W_WORLD = 2680, H_WORLD = 1586;
+
+const world = document.getElementById('world');
+/* 背景格线 */
+(function grid(){
+  const defs = el('defs', null, world);
+  const pat = el('pattern', {id:'gridpat', width:'60', height:'60', patternUnits:'userSpaceOnUse'}, defs);
+  el('path', {d:'M 60 0 L 0 0 0 60', fill:'none', stroke:'#27489c', 'stroke-opacity':'.075', 'stroke-width':'1'}, pat);
+})();
+const gBg = el('g', {id:'bg'}, world);
+/* 分带背景（自上而下：执行与供给带 → 主干带 → 输入与编制带 → 底层支撑带） */
+[
+  {x:46,y:40,w:2588,h:616,stroke:'#e8a367',lc:'#1d3f86',label:'执行与供给带 · 设备/物料采购/成本费用/余量现场',ly:74},
+  {x:46,y:670,w:2588,h:216,stroke:'#7f9ede',lc:'#1d3f86',label:'主干带 · 订单兑现',ly:704},
+  {x:46,y:910,w:2588,h:445,stroke:'#9b8ae0',lc:'#1d3f86',label:'输入与编制带 · 工程/质量/工装/人事',ly:944},
+  {x:46,y:1371,w:2588,h:176,stroke:'#9aa8bd',lc:'#1d3f86',label:'底层支撑带 · 协同/受控配置/文件与经营',ly:1401}
+].forEach(z=>{
+  el('rect', {x:z.x,y:z.y,width:z.w,height:z.h,rx:26,fill:'none',stroke:z.stroke,'stroke-width':1.6,'stroke-dasharray':'2 8'}, gBg);
+  el('text', {x:z.x+26,y:z.ly,class:'zone-label',fill:z.lc}, gBg).textContent = z.label;
+});
+/* 底层支撑带基座：底部一排细斜线，表达“托住全站”的支承感（纯线条，无底色） */
+for(let hx = 46; hx <= 2634; hx += 28){
+  el('line', {x1:hx, y1:1552, x2:hx-12, y2:1568, stroke:'#9aa8bd', 'stroke-width':1.5, opacity:'.55'}, gBg);
+}
+el('line', {x1:46, y1:1550, x2:2634, y2:1550, stroke:'#9aa8bd', 'stroke-width':2, opacity:'.55'}, gBg);
+/* 淡网格覆盖在分带上但低于线路：用透明 pattern rect */
+el('rect', {x:0,y:0,width:W_WORLD,height:H_WORLD,fill:'url(#gridpat)',opacity:'.55'}, gBg);
+
+/* 线路绘制 */
+const gLines = el('g', {id:'layers'}, world);
+const gArrows = el('g', {id:'arrows'}, world);
+const gBadges = el('g', {id:'badges'}, world);
+const gStations = el('g', {id:'stations'}, world);
+
+LINES.forEach((ln, idx)=>{
+  const g = el('g', {class:'line-group', 'data-line':ln.id}, gLines);
+  ln.paths.forEach(pts=>{
+    const d = roundedPath(pts, ln.r);
+    el('path', {d, class:'line-casing', 'stroke-width': ln.casing}, g);
+    const strokeAttrs = {d, class:'line-stroke', 'stroke-width': ln.width, stroke:ln.color};
+    if(ln.dashed) strokeAttrs['stroke-dasharray'] = '15 11';
+    el('path', strokeAttrs, g);
+  });
+  /* 箭头 */
+  const ag = el('g', {'data-line':ln.id}, gArrows);
+  const trunk = !!ln.trunk;
+  const AL = trunk ? 34 : (ln.width >= 7 ? 20 : 15);
+  const AW = trunk ? 28 : (ln.width >= 7 ? 17 : 13);
+  const minSeg = trunk ? 80 : 90;
+  for(let i=0;i<ln.waypoints.length-1;i++){
+    const [x1,y1] = ln.waypoints[i], [x2,y2] = ln.waypoints[i+1];
+    const dx = x2-x1, dy = y2-y1, len = Math.hypot(dx,dy);
+    if(len < minSeg) continue;
+    const cx = (x1+x2)/2, cy = (y1+y2)/2, ang = Math.atan2(dy,dx);
+    el('path', {
+      d: arrowPath(cx, cy, ang, AL, AW),
+      fill: ln.color, stroke:'#ffffff', 'stroke-width': trunk ? 3.5 : 2.5, 'stroke-linejoin':'round'
+    }, ag);
+  }
+  /* 线路徽章 */
+  if(ln.badge){
+    const b = ln.badge;
+    const textW = [...b.text].reduce((s,ch)=> s + (/[\u4e00-\u9fa5]/.test(ch) ? 16 : 9.6), 0);
+    const w = Math.ceil(textW + 22), h = 27;
+    const bg = el('g', {class:'line-badge', 'data-line':ln.id}, gBadges);
+    el('rect', {x:b.x, y:b.y, width:w, height:h, rx:13.5, fill:'#ffffff', stroke:ln.color, 'stroke-width':'2.2'}, bg);
+    const tx = el('text', {x:b.x+11, y:b.y+19, fill:'#1d3f86', 'font-size':'15', 'font-weight':'700', 'letter-spacing':'0.4'}, bg);
+    tx.textContent = b.text;
+  }
+});
+
+/* 站点 */
+const DIR = {above:-1, below:1};
+NODES.forEach(nd=>{
+  const color = LINE_BY_ID[nd.line].color;
+  const isTrunk = nd.kind === 'trunk';
+  const isSupport = nd.kind === 'support';
+  const isSpur = nd.kind === 'spur';
+  const attached = ATTACH[nd.id] || [];
+  const transfer = isTrunk && attached.length > 0;
+  const r = isTrunk ? (transfer ? 15.5 : 11) : (isSupport ? 8 : 9);
+  const g = el('g', {class:'station ' + (isTrunk ? 'trunk ' : '') + nd.kind, 'data-id':nd.id, 'data-line':nd.line}, gStations);
+  /* 标签尺寸与基线（提前计算，供主干白底衬板使用） */
+  const fs = isTrunk ? 24 : (isSupport ? 19 : 20);
+  const lh = fs * 1.04;
+  const lines = nd.label;
+  let baseY;
+  if(nd.dir === 'above'){
+    baseY = lines.length === 2 ? nd.y - 20 - lh : nd.y - 18;
+  }else{
+    baseY = lines.length === 2 ? nd.y + 30 : nd.y + 30;
+  }
+  /* 主干标签白底衬板：竖向支线经过文字时在此断开，保证文字不被压住 */
+  if(isTrunk){
+    const labelW = Math.max(...lines.map(s => [...s].reduce((w,ch)=> w + (/[\u4e00-\u9fa5]/.test(ch) ? fs : fs*0.62), 0)));
+    const topY = nd.y + 12;
+    const bottomY = baseY + (lines.length - 1) * lh + fs * 0.34;
+    el('rect', {x: nd.x - labelW/2 - 7, y: topY, width: labelW + 14, height: bottomY - topY, rx: 5, fill:'#ffffff'}, g);
+  }
+  /* 选中环 */
+  el('circle', {class:'sel-ring', cx:nd.x, cy:nd.y, r:r+8}, g);
+  /* 光晕点击热区 */
+  el('circle', {cx:nd.x, cy:nd.y, r:r+8, fill:'transparent'}, g);
+  /* 圆点 */
+  const dotAttrs = {class:'dot', cx:nd.x, cy:nd.y, r, fill:'#ffffff', stroke: isTrunk ? '#27489c' : color, 'stroke-width': isTrunk ? 5 : (isSupport ? 3.6 : 4.2)};
+  if(EXTRA[nd.route] && EXTRA[nd.route].aux) dotAttrs['stroke-dasharray'] = '3.5 3';
+  el('circle', dotAttrs, g);
+  if(transfer){
+    el('circle', {cx:nd.x, cy:nd.y, r:5.6, fill:'#27489c'}, g);
+  }else if(isTrunk){
+    el('circle', {cx:nd.x, cy:nd.y, r:4.2, fill:'#27489c'}, g);
+  }else{
+    el('circle', {cx:nd.x, cy:nd.y, r: isSupport ? 3 : 3.8, fill:color}, g);
+  }
+  /* 站上标签（条件 / 辅助 / 共用） */
+  const tag = NODE_TAGS[nd.id];
+  if(tag){
+    const tw = [...tag].reduce((w,ch)=> w + (/[\u4e00-\u9fa5]/.test(ch) ? 13 : 7.8), 0);
+    const tw2 = Math.ceil(tw + 16), th2 = 22, ty2 = nd.y - 48;
+    el('rect', {x:nd.x - tw2/2, y:ty2, width:tw2, height:th2, rx:11, fill:'#ffffff', stroke:'#8fa9e2', 'stroke-width':'1.4'}, g);
+    const tagTx = el('text', {x:nd.x, y:ty2+15.5, 'text-anchor':'middle', 'font-size':'12.5', 'font-weight':'600', fill:'#1d3f86'}, g);
+    tagTx.textContent = tag;
+  }
+  /* 标签 */
+  const tx = el('text', {
+    class:'halo', x:nd.x, 'text-anchor':'middle', 'font-size':fs,
+    fill: isTrunk ? '#0b1a3a' : (isSupport ? '#14213d' : '#0b1a3a')
+  }, g);
+  lines.forEach((line, i)=>{
+    const t = el('tspan', {x:nd.x, y: baseY + i*lh}, tx);
+    t.textContent = line;
+  });
+});
+
+/* ============ 条件分支与回路注记 ============ */
+const gNotes = el('g', {id:'notes'}, world);
+(function(){
+  /* 质量线：返工后另经放行（可再发运） */
+  const forkM4 = el('text', {x:1605, y:945, class:'halo line-note', 'data-line':'M4', 'text-anchor':'middle', 'font-size':'13.5', 'font-weight':'700', fill:'#b91c1c'}, gNotes);
+  forkM4.textContent = '返工 → 另经放行（可再发运）';
+  /* 主干末端：期间结账是收口门，有限重开后再核对 */
+  const forkClose = el('text', {x:2415, y:707, class:'halo line-note', 'data-line':'M1', 'text-anchor':'middle', 'font-size':'13.5', 'font-weight':'700', fill:'#1d3f86'}, gNotes);
+  forkClose.textContent = '收口门 · 有限重开→再核对';
+  /* 退回分支说明牌（自 运输、签收、退回与费用 分出） */
+  const card = el('g', {class:'fork-note line-note', 'data-line':'M1'}, gNotes);
+  el('rect', {x:1672, y:520, width:322, height:130, rx:10, fill:'#ffffff', stroke:'#1d3f86', 'stroke-width':'1.6', 'stroke-dasharray':'6 5'}, card);
+  const items = [
+    ['退回分支（条件路径）', 14.5, '700', '#1d3f86'],
+    ['① 退回许可（不等实际返仓）', 13.5, '500', '#0b1a3a'],
+    ['② 实退 / 拒收（数量与质量两轴）', 13.5, '500', '#0b1a3a'],
+    ['③ 处置：返工 / 受限使用 / 报废', 13.5, '500', '#0b1a3a'],
+    ['④ 合同重开 · 贷项 · 税票作废 · 反核销', 13.5, '500', '#0b1a3a']
+  ];
+  items.forEach((it, i)=>{
+    const t = el('text', {x:1688, y:543 + i*22, 'font-size':it[1], 'font-weight':it[2], fill:it[3]}, card);
+    t.textContent = it[0];
+  });
+})();
+
+/* ============ 视图变换 / 交互 ============ */
+const svg = document.getElementById('map');
+const stage = svg.parentElement;
+let view = {k:1, tx:0, ty:0};
+let vw = 1, vh = 1;
+const MIN_K = 0.26, MAX_K = 3.2;
+/* 地图内容实际包围盒（分带外框 + 支撑基座），默认全图按内容适配而不是按整张画布 */
+const CB = {x1:46, y1:40, x2:2634, y2:1568};
+
+function apply(){
+  world.setAttribute('transform', `translate(${view.tx.toFixed(2)} ${view.ty.toFixed(2)}) scale(${view.k.toFixed(4)})`);
+  document.getElementById('zoomReadout').textContent = Math.round(view.k*100) + '%';
+  updateMinimapRect();
+}
+function measure(){
+  vw = stage.clientWidth; vh = stage.clientHeight;
+}
+/* 右侧优势列占用的宽度：展开时地图只在其左侧区域适配，收起后整幅铺开 */
+function panelReserve(){
+  const col = document.getElementById('rightcol');
+  if(!col) return 0;
+  if(document.body.classList.contains('adv-collapsed')) return 0;
+  const w = col.offsetWidth;
+  if(!w) return 0;
+  return w + 24;
+}
+let userMoved = false;
+function fitAll(){
+  measure();
+  userMoved = false;
+  const pad = 6;
+  const aw = Math.max(160, vw - panelReserve());
+  const cw = CB.x2 - CB.x1, ch = CB.y2 - CB.y1;
+  const k = Math.min((aw - pad*2) / cw, (vh - pad*2) / ch);
+  view.k = k;
+  view.tx = (aw - cw*k)/2 - CB.x1*k;
+  view.ty = (vh - ch*k)/2 - CB.y1*k;
+  apply();
+}
+function fitBox(x1,y1,x2,y2, pad=70, maxK=1.25){
+  measure();
+  userMoved = true;
+  const aw = Math.max(160, vw - panelReserve());
+  const bw = Math.max(120, x2-x1), bh = Math.max(120, y2-y1);
+  const k = Math.min((aw - 80) / (bw + pad*2), (vh - 60) / (bh + pad*2), maxK);
+  view.k = Math.max(MIN_K, k);
+  view.tx = aw/2 - ((x1+x2)/2)*view.k;
+  view.ty = vh/2 - ((y1+y2)/2)*view.k;
+  apply();
+}
+function zoomAt(factor, cx, cy){
+  userMoved = true;
+  const nk = Math.min(MAX_K, Math.max(MIN_K, view.k * factor));
+  const f = nk / view.k;
+  view.tx = cx - (cx - view.tx) * f;
+  view.ty = cy - (cy - view.ty) * f;
+  view.k = nk;
+  apply();
+}
+
+/* 拖拽平移 */
+let drag = null;
+svg.addEventListener('pointerdown', e=>{
+  if(e.button !== 0) return;
+  drag = {sx:e.clientX, sy:e.clientY, tx:view.tx, ty:view.ty, moved:false};
+  svg.setPointerCapture(e.pointerId);
+  svg.classList.add('dragging');
+});
+svg.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if(Math.abs(dx)+Math.abs(dy) > 4){ drag.moved = true; userMoved = true; }
+  view.tx = drag.tx + dx; view.ty = drag.ty + dy;
+  apply();
+});
+function endDrag(e){
+  if(!drag) return;
+  const moved = drag.moved;
+  drag = null;
+  svg.classList.remove('dragging');
+  if(!moved && (e.target === svg || e.target.id === 'bg')){
+    closeDrawer();
+  }
+  suppressClick = moved;
+  setTimeout(()=>{ suppressClick = false; }, 30);
+}
+svg.addEventListener('pointerup', endDrag);
+svg.addEventListener('pointercancel', endDrag);
+let suppressClick = false;
+
+/* 滚轮缩放 */
+svg.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const rect = svg.getBoundingClientRect();
+  const factor = Math.exp(-e.deltaY * 0.0016);
+  zoomAt(factor, e.clientX - rect.left, e.clientY - rect.top);
+}, {passive:false});
+
+/* 按钮 */
+document.getElementById('zoomIn').addEventListener('click', ()=> zoomAt(1.22, vw/2, vh/2));
+document.getElementById('zoomOut').addEventListener('click', ()=> zoomAt(1/1.22, vw/2, vh/2));
+document.getElementById('fitBtn').addEventListener('click', ()=>{ clearFocus(); fitAll(); });
+window.addEventListener('resize', ()=>{ if(userMoved){ measure(); apply(); } else { fitAll(); } });
+
+/* 优势列收起 / 展开 */
+const advToggle = document.getElementById('advToggle');
+const advTab = document.getElementById('advTab');
+advToggle.addEventListener('click', ()=>{
+  document.body.classList.add('adv-collapsed');
+  if(!focusId) fitAll();
+});
+advTab.addEventListener('click', ()=>{
+  document.body.classList.remove('adv-collapsed');
+  if(!focusId) fitAll();
+});
+
+/* 线路 chips */
+const chipsWrap = document.getElementById('lineChips');
+const chipAll = document.createElement('button');
+chipAll.className = 'chip all on';
+chipAll.innerHTML = '<span class="sw"></span><span>全部线路</span><span class="cnt">' + NODES.length + ' 页</span>';
+chipAll.addEventListener('click', ()=>{ clearFocus(); closeDrawer(); fitAll(); });
+chipsWrap.appendChild(chipAll);
+
+const lineOrder = ['M1','M2','M3','M4','M5','M6','M7','M8','M11','M12','M14','M13','M9','M10'];
+const CHIP_NAME = {M1:'订单兑现',M2:'工程',M3:'物料采购',M4:'质量',M5:'设备能源',M6:'模具工装',M7:'人事薪资',M8:'成本费用',M11:'订单履约',M12:'现场观察',M14:'余量回路',M13:'协同安全',M9:'受控配置',M10:'文件经营'};
+lineOrder.forEach(id=>{
+  const ln = LINE_BY_ID[id];
+  const count = NODES.filter(x=>x.line === id).length;
+  const btn = document.createElement('button');
+  btn.className = 'chip';
+  btn.dataset.line = id;
+  btn.title = id + ' ' + ln.name + ' · ' + count + ' 个页面站点';
+  btn.innerHTML = `<span class="sw" style="background:${ln.color}"></span><span>${id} ${CHIP_NAME[id]}</span><span class="cnt">${count}</span>`;
+  btn.addEventListener('click', ()=> focusLine(id));
+  chipsWrap.appendChild(btn);
+});
+
+let focusId = null;
+function clearFocus(){
+  focusId = null;
+  world.classList.remove('focus');
+  document.querySelectorAll('.line-group.on,.line-badge.on,.line-note.on,.station.on').forEach(e=>e.classList.remove('on'));
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  chipAll.classList.add('on');
+}
+function focusLine(id){
+  focusId = id;
+  closeDrawer();
+  world.classList.add('focus');
+  document.querySelectorAll('.line-group,.line-badge,.line-note').forEach(e=>{
+    e.classList.toggle('on', e.dataset.line === id);
+  });
+  document.querySelectorAll('.station').forEach(e=>{
+    e.classList.toggle('on', e.dataset.line === id);
+  });
+  document.querySelectorAll('.chip').forEach(c=>{
+    c.classList.toggle('on', c.dataset.line === id);
+  });
+  chipAll.classList.remove('on');
+  /* 计算线路包围盒（含接入主干的端点） */
+  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+  LINES.filter(l=>l.id===id).forEach(l=>{
+    (l.waypoints||[]).forEach(([px,py])=>{ x1=Math.min(x1,px); x2=Math.max(x2,px); y1=Math.min(y1,py); y2=Math.max(y2,py); });
+  });
+  fitBox(x1, y1, x2, y2, 90, 1.02);
+}
+
+/* 站点 hover / 点击 */
+const tooltip = document.getElementById('tooltip');
+NODES.forEach(nd=>{
+  const g = world.querySelector(`.station[data-id="${nd.id}"]`);
+  g.addEventListener('pointerenter', e=>{
+    const ln = LINE_BY_ID[nd.line];
+    tooltip.innerHTML = `<div class="tt-title"><span class="dot-mini" style="background:${ln.color}"></span>${nd.title}</div><div class="tt-sub">${nd.line} ${ln.name} · /page/${nd.route}</div>`;
+    tooltip.classList.add('on');
+  });
+  g.addEventListener('pointermove', e=>{
+    if(drag) { tooltip.classList.remove('on'); return; }
+    const pad = 14;
+    let x = e.clientX + pad, y = e.clientY + pad;
+    const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+    if(x + tw > innerWidth - 8) x = e.clientX - tw - pad;
+    if(y + th > innerHeight - 8) y = e.clientY - th - pad;
+    tooltip.style.left = x + 'px';
+    tooltip.style.top = y + 'px';
+  });
+  g.addEventListener('pointerleave', ()=> tooltip.classList.remove('on'));
+  g.addEventListener('click', e=>{
+    e.stopPropagation();
+    if(suppressClick) return;
+    openNode(nd.id, false);
+  });
+});
+
+/* 详情抽屉 */
+const drawer = document.getElementById('drawer');
+const drBody = document.getElementById('drBody');
+let selectedId = null;
+function openNode(id, fly){
+  const nd = NODE_BY_ID[id];
+  if(!nd) return;
+  selectedId = id;
+  document.querySelectorAll('.station.selected').forEach(e=>e.classList.remove('selected'));
+  const g = world.querySelector(`.station[data-id="${id}"]`);
+  if(g) g.classList.add('selected');
+  const ln = LINE_BY_ID[nd.line];
+  const sameLine = NODES.filter(x=>x.line === nd.line);
+  const idx = sameLine.findIndex(x=>x.id === id);
+  const prev = idx > 0 ? sameLine[idx-1] : null;
+  const next = idx >= 0 && idx < sameLine.length-1 ? sameLine[idx+1] : null;
+  const attached = ATTACH[nd.id] || [];
+  const attachHtml = attached.length ? attached.map(a=>{
+    const al = LINE_BY_ID[a];
+    return `<span class="dr-linechip"><span class="sw" style="background:${al.color}"></span>换乘 ${a} ${al.name}</span>`;
+  }).join('') : '';
+  drBody.innerHTML = `
+    <span class="dr-linechip"><span class="sw" style="background:${ln.color}"></span>${nd.line} ${ln.name}</span>
+    ${attachHtml}
+    <h2 class="dr-title">${nd.title}</h2>
+    <div class="dr-ws">${nd.ws}</div>
+    <div class="dr-section" style="border-top:none;margin-top:2px;padding-top:0">
+      <div class="dr-label">办理要点</div>
+      <div class="dr-hint">${nd.hint}</div>
+    </div>
+    <div class="dr-section">
+      <div class="dr-label">页面路由</div>
+      <div class="dr-route">/#/page/${nd.route}</div>
+      <a class="dr-open" href="http://127.0.0.1:5173/#/page/${nd.route}" target="_blank" rel="noopener">在新 MES 打开此页面 ↗</a>
+    </div>
+    <div class="dr-section">
+      <div class="dr-label">同线相邻站点</div>
+      <div class="dr-nav">
+        <button id="prevBtn" ${prev?'':'disabled'} title="${prev?prev.title:''}">← ${prev?prev.title:'起点'}</button>
+        <button id="nextBtn" ${next?'':'disabled'} title="${next?next.title:''}">${next?next.title:'终点'} →</button>
+      </div>
+    </div>
+    <div class="dr-legend-note">主干线（M1）是订单兑现主路径；主干上的虚线是条件分支与回路（质量返工另经放行、退回分支、期间结账有限重开），实线支线是各工作区配套协同链路，虚线细线为全程支撑带。站点“工作区”按原工作区页签标注；辅助/共用站有单独标签。</div>
+  `;
+  const pb = document.getElementById('prevBtn'), nb = document.getElementById('nextBtn');
+  if(pb) pb.addEventListener('click', ()=>{ if(prev) openNode(prev.id, true); });
+  if(nb) nb.addEventListener('click', ()=>{ if(next) openNode(next.id, true); });
+  drawer.classList.add('open');
+  if(fly){
+    measure();
+    const targetK = Math.max(view.k, 0.95);
+    view.k = targetK;
+    userMoved = true;
+    const cx = Math.max(120, (vw - 352 - panelReserve()) / 2), cy = vh / 2;
+    view.tx = cx - nd.x * view.k;
+    view.ty = cy - nd.y * view.k;
+    apply();
+  }
+}
+function closeDrawer(){
+  drawer.classList.remove('open');
+  selectedId = null;
+  document.querySelectorAll('.station.selected').forEach(e=>e.classList.remove('selected'));
+}
+document.getElementById('drClose').addEventListener('click', closeDrawer);
+window.addEventListener('keydown', e=>{ if(e.key === 'Escape'){ closeDrawer(); hideSuggest(); } });
+
+/* 搜索 */
+const searchInput = document.getElementById('search');
+const suggestBox = document.getElementById('suggest');
+function hideSuggest(){ suggestBox.classList.remove('on'); }
+function showSuggest(q){
+  q = q.trim().toLowerCase();
+  if(!q){ hideSuggest(); return; }
+  const hits = NODES.filter(nd=> nd.title.toLowerCase().includes(q) || nd.route.toLowerCase().includes(q) || nd.line.toLowerCase() === q || LINE_BY_ID[nd.line].name.toLowerCase().includes(q)).slice(0, 10);
+  if(!hits.length){
+    suggestBox.innerHTML = '<div class="s-empty">没有匹配的页面</div>';
+  }else{
+    suggestBox.innerHTML = hits.map(nd=>{
+      const ln = LINE_BY_ID[nd.line];
+      return `<div class="s-item" data-id="${nd.id}"><span class="dot-mini" style="background:${ln.color}"></span><span>${nd.title}</span><small>${nd.line} · /page/${nd.route}</small></div>`;
+    }).join('');
+    suggestBox.querySelectorAll('.s-item').forEach(item=>{
+      item.addEventListener('click', ()=>{
+        openNode(item.dataset.id, true);
+        searchInput.value = NODE_BY_ID[item.dataset.id].title;
+        hideSuggest();
+      });
+    });
+  }
+  suggestBox.classList.add('on');
+}
+searchInput.addEventListener('input', ()=> showSuggest(searchInput.value));
+searchInput.addEventListener('focus', ()=>{ if(searchInput.value.trim()) showSuggest(searchInput.value); });
+searchInput.addEventListener('keydown', e=>{
+  if(e.key === 'Enter'){
+    const first = suggestBox.querySelector('.s-item');
+    if(first){ first.click(); }
+  }
+});
+document.addEventListener('pointerdown', e=>{
+  if(!e.target.closest('.search')) hideSuggest();
+});
+
+/* 小地图 */
+const miniSvg = document.getElementById('miniSvg');
+const gMiniLines = el('g', null, miniSvg);
+LINES.forEach(ln=>{
+  if(ln.spurs) return; // 小地图只画主环线
+  ln.paths.forEach(pts=>{
+    el('path', {d:roundedPath(pts, ln.r), fill:'none', stroke:ln.color, 'stroke-width': ln.trunk ? 16 : (ln.dashed ? 8 : 11), 'stroke-linecap':'round', 'stroke-linejoin':'round', opacity: ln.dashed ? '.72' : '1'}, gMiniLines);
+  });
+});
+const miniRect = el('rect', {x:0,y:0,width:400,height:300,fill:'rgba(39,72,156,.10)',stroke:'#27489c','stroke-width':20,rx:12}, miniSvg);
+function updateMinimapRect(){
+  const x = -view.tx / view.k, y = -view.ty / view.k;
+  const w = vw / view.k, h = vh / view.k;
+  miniRect.setAttribute('x', x); miniRect.setAttribute('y', y);
+  miniRect.setAttribute('width', w); miniRect.setAttribute('height', h);
+}
+const minimap = document.getElementById('minimap');
+minimap.addEventListener('pointerdown', e=>{
+  e.stopPropagation();
+  const move = (ev)=>{
+    const r = minimap.getBoundingClientRect();
+    const px = Math.min(1, Math.max(0, (ev.clientX - r.left - 5) / (r.width - 10)));
+    const py = Math.min(1, Math.max(0, (ev.clientY - r.top - 5) / (r.height - 10)));
+    const wx = px * W_WORLD, wy = py * H_WORLD;
+    view.tx = vw/2 - wx*view.k;
+    view.ty = vh/2 - wy*view.k;
+    apply();
+  };
+  move(e);
+  const up = ()=>{ window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+});
+
+/* 初始化 */
+fitAll();
+</script>
+</body>
+</html>
