@@ -56,3 +56,4 @@
 ## 用户术语约定（必须听懂）
 - **「上下齐边」= 整页从上到下，导航区（主链路框 + 子链路框）与内容区各块左右边界对齐、齐整**（不是节点卡之间等宽，也不是缩放）。用户 2026-12-18 明确：**编制报价页（#quotation）是样板**，全站所有页面都要做到同样效果。听到"上下齐边/齐整/不齐"就按此口径，不要再去纠结截图红线像素。
 - 实现口径：导航两框保持撑满 `.app-content`；内容根 `.router-shell > *` 解除 max-width 居中，撑满到导航同一左右边界；由 `ChainNavigationPanel.tsx` 的 `useChainBlockFrame` 只读几何对齐。390 窄屏需显式 width 撑开（app-content 有 12px padding）。**方向别反**：是内容去贴合导航，不是导航收窄到内容。
+- **齐边审计要遍历 router-shell 全部一级子块**：多页把 stepper/复核卡/主体并列挂在 router-shell 下，hook 只取第一个会漏一大片；透明包裹层零左右 padding、有实底/描边/阴影的卡片保留自身 padding。验证必须完整刷新（Page.navigate 重载等 CSS），hash 快切会因懒加载 CSS 假阳性/漏报（如 inspection）。双栏（列表+详情）按整体最左/最右外沿比对，不算不齐。
