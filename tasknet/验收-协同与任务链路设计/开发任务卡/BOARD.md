@@ -137,28 +137,28 @@ python3 tasknet/验收-协同与任务链路设计/开发任务卡/gate.py walk 
 | D11 | node | 跨域散页-散页补扫-口径业务化与标题治理 | S01 | pending | 2 |
 | D12 | node | 采购委外-散页补扫-口径业务化与标题治理 | S01 | pending | 2 |
 | S01 | special | 全站-业务话映射表与表驱动回归基线 | H02 | pending | 2 |
-| S02 | special | 全站-办理顺序节点条可点化与呈现形态统一-共性技术方案-20261219 | S01 | pending | 2 |
+| S02 | special | 全站-办理顺序节点条可点化与呈现形态统一 | S01 | pending | 2 |
 | X01 | special | 人事-人员与薪资跟进-窄屏溢出与链节点越界清除 | S01 | pending | 2 |
 | X02 | special | 人事-从人员资料到工资支付-英文标题与演示口径清除 | S01 | pending | 2 |
 | X03 | special | 企业服务与模型额度-三种假节点与段位标注清除 | S01 | pending | 2 |
 | X04 | special | 全站总览-链路图路由串与全站口径业务化 | S01 | pending | 2 |
 | X05 | special | 全部页面索引-标题兜底破损与业务域分组治理 | S01 | pending | 2 |
 | X06 | special | 同单生产链-占位人名清除与副本漂移收敛 | S01 | pending | 2 |
-| X07 | special | 客户确认单与五项核对资料-功能数据一体整改-20261218 | S01 | pending | 2 |
+| X07 | special | 客户确认单与五项核对资料-功能数据一体整改 | S01 | pending | 2 |
 | X08 | special | 恢复排程与恢复执行-实现状态清单业务化与标题复用清除 | S01 | pending | 2 |
 | X09 | special | 报表-专项与草稿页-英文标题与挂错主干链清除 | S01 | pending | 2 |
 | X10 | special | 报表-经营生产看板-窄屏溢出与链节点越界清除 | S01 | pending | 2 |
 | X11 | special | 文件-专项办理页-英文标题与隐性链节点越界清除 | S01 | pending | 2 |
 | X12 | special | 文件-专项草稿页-英文标题与挂错业务链清除 | S01 | pending | 2 |
 | X13 | special | 文件-文件与岗位知识跟进-窄屏溢出与链节点越界清除 | S01 | pending | 2 |
-| X14 | special | 未实现页面动作-开发任务拆分-20261218 | S01 | pending | 2 |
+| X14 | special | 未实现页面动作-开发任务拆分 | S01 | pending | 2 |
 | X15 | special | 本岗具体任务-按当前需求的办理重排 | S01 | pending | 2 |
 | X16 | special | 移动端作业族-主干链错挂与真值口径业务化 | S01 | pending | 2 |
 | X17 | special | 订单主线穿透-默认单号与审计话术业务化 | S01 | pending | 2 |
 | X18 | special | 评审门户与业务路线族-界面目录页定位错乱清除 | S01 | pending | 2 |
 | X19 | special | 资金与核销-办理顺序节点条可点化与口径业务化 | S01 | pending | 2 |
 | X20 | special | 配置-专项办理页-英文标题与来源标注清除 | S01 | pending | 2 |
-| X21 | special | 需求列表-正向需求行技术方案-20261218 | S01 | pending | 2 |
+| X21 | special | 需求列表-正向需求行技术方案 | S01 | pending | 2 |
 <!-- BOARD_TABLE_END -->
 
 ## 卡的分类
