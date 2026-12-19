@@ -156,8 +156,10 @@ def main() -> int:
     boot_bad = [(a, b) for a, b in boot_pairs if pos[a] > pos[b]]
     ok("C2 首批拓扑序：H02 → S01 → S02 → P44/P45 顺序正确（共底座先于打样）", not boot_bad, f"违例={boot_bad}")
 
+    # 与 gate.doable 同排序（priority, KIND_ORDER, id）——否则无主干卡时兜底取 cands[0] 会与 suggest 不一致
     doable_now = [c for c in all_cards if c["status"] in ("pending", "paused")
                   and all(byid.get(d, {}).get("status") == "done" for d in c.get("deps") or [])]
+    doable_now.sort(key=lambda c: (c.get("priority", 9), _gm.KIND_ORDER.get(c.get("kind"), 9), c["id"]))
     # 与 gate.suggest_first 同规则（无主干链可做卡时按 doable 原序兜底）
     expect_suggest = suggest_first(doable_now)["id"] if doable_now else None
     suggest_id = out_sug.split("\t")[0].strip() if "\t" in out_sug else None
@@ -177,6 +179,8 @@ def main() -> int:
     for _ in range(len(all_cards) + 5):
         d = [c for c in all_cards if st3[c["id"]] in ("pending", "paused")
              and all(st3.get(x) == "done" for x in (c.get("deps") or []))]
+        # 同 gate.doable 排序（priority, KIND_ORDER, id）——兜底 cands[0] 才与 suggest 一致
+        d.sort(key=lambda c: (c.get("priority", 9), _gm.KIND_ORDER.get(c.get("kind"), 9), c["id"]))
         if not d:
             break
         pick = suggest_first(d)["id"]
