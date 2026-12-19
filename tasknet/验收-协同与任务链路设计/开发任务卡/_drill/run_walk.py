@@ -125,11 +125,14 @@ def part_w1_walk(board):
                 bad_dep.append((c["id"], d))
     ok("W1.6 依赖顺序自洽（每卡先决依赖都排在它之前）", not bad_dep, str(bad_dep[:6]))
     last = seq[-1] if seq else None
-    # 新板锚点：首卡必须 H02（唯一根）；S01 必须出现在 H02 之后、S02 在 S01 之后（首批拓扑）
-    ok(f"W1.7 首卡 H02（唯一根，当前进度动态计算；末位 {last}）",
-       seq[:1] == ["H02"], f"first={seq[:1]} last={seq[-1:]}")
+    # 动态基线：H02 未 done 时首卡必须 H02（唯一根）；H02 已 done 后首卡 = 当前 doable 排序首张（如 H01）。
+    # 中途状态下走查起点是「下一个可做卡」，不是永远 H02——已 done 卡不在待办走查序列里。
+    h02_done = status_before.get("H02") == "done"
+    expect_first = "H02" if not h02_done else (expect_first if expect_first else None)
+    ok(f"W1.7 首卡 {expect_first}（动态基线：H02 未完成→唯一根；已完成→当前可做首张；末位 {last}）",
+       seq[:1] == ([expect_first] if expect_first else []), f"first={seq[:1]} last={seq[-1:]}")
     pos_s = {cid: i for i, cid in enumerate(seq)}
-    ok("W1.7b 首批拓扑序：S01 在 H02 后、S02 在 S01 后、P44/P45 在 S02 后",
+    ok("W1.7b 首批拓扑序（若在走查序列内）：S01 在 H02 后、S02 在 S01 后、P44/P45 在 S02 后",
        "S01" not in pos_s or ("H02" in pos_s and pos_s["H02"] < pos_s["S01"] and pos_s["S01"] < pos_s.get("S02", -1)
                               and all(pos_s.get(p, 10**9) > pos_s["S02"] for p in ("P44", "P45"))),
        f"pos(H02)={pos_s.get('H02')} pos(S01)={pos_s.get('S01')} pos(S02)={pos_s.get('S02')}")

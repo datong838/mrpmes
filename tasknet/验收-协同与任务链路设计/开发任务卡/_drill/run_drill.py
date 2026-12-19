@@ -84,8 +84,13 @@ def part_a():
         check(f"A5 start {blocked['id']} 被依赖门拦住（{miss} 未 done）", rc == 1 and "依赖未完成" in out and miss in out, out[:200])
     else:
         check("A5 无依赖未满足卡（全部解锁，跳过拦截断言）", True)
-    rc, out = run([sys.executable, str(GATE), "close", blocked["id"], "--evidence", "x.md"], cwd=CARD_DIR)
-    check(f"A6 close 非 in_progress 被拦（用待办卡 {blocked['id']} 试关）", rc == 1 and "in_progress" in out, out[:200])
+    # A6 试关卡：优先用 blocked（依赖未满足）；无则用任一 pending 卡（中途状态下全部解锁时）
+    close_probe = blocked or next((c for c in board["cards"] if c["status"] == "pending"), None)
+    if close_probe:
+        rc, out = run([sys.executable, str(GATE), "close", close_probe["id"], "--evidence", "x.md"], cwd=CARD_DIR)
+        check(f"A6 close 非 in_progress 被拦（用待办卡 {close_probe['id']} 试关）", rc == 1 and "in_progress" in out, out[:200])
+    else:
+        check("A6 无待办卡可试关（板全 done 终态）", True)
     board2 = json.loads((CARD_DIR / "board.json").read_text(encoding="utf-8"))
     status_after = {c["id"]: c["status"] for c in board2["cards"]}
     check("A7 真实板状态未被演练污染（前后快照一致）", status_before == status_after)
