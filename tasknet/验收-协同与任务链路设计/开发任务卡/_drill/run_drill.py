@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""开发任务卡导航/门禁演练 + 漏卡检查（不污染真实 board.json）。
+"""开发任务卡导航/门禁演练 + 漏卡模拟（不污染真实 board.json）。
 
-三部分：
-  A. 真实板只读核对：audit 全过；resume/next 给出下一步（7 张可做卡，P0 首选 B01）；未满足依赖的 start 被拦住；真实板无 done（只读断言）。
-  B. 漏卡与指纹模拟（临时目录，符号链接真实方案文档）：
-     - 从板里删掉一张节点卡 → check_coverage 必须报「漏卡：节点 Nxx」；
-     - 篡改一份方案文档内容 → check_coverage 必须报「指纹漂移」；
-     - 删掉一张专题级文档的引用 → 必须报「漏卡：专题级文档」。
+适配 125 卡新板（验收-协同与任务链路设计 20261219：一方案一卡、方案在 方案/ 子目录、
+整批拍板、依赖拓扑 H02 → S01 → S02 → 其余四批）。
+
+四部分：
+  A. 真实板只读核对：audit 全过；resume/next/suggest 给出下一步（动态计算，不假设全 pending）；未满足依赖的 start 被拦住；真实板只读。
+  B. 漏卡与指纹模拟（临时副本，符号链接 方案/ 文档）：
+     - 从板里删掉一张卡 + 删其卡片文件 → check_coverage 必须报漏卡与文件缺失；
+     - 篡改一份方案文档内容 → 必须报「指纹漂移」；
+     - 篡改待拍板记录 → 必须报拍板缺失。
   C. 合成板门禁流转（临时板，真实 gate.py 副本）：
-     next → start 依赖拦截 → start 成功 → 未 check 不能 close → check 记录 → close 无证据/假证据被拦 → 真证据 close 成功
+     next → start 依赖拦截 → start 成功 → 未 check 不能 close → check 记录 → close 无证据/假证据/无页面对照被拦 → 真证据 close 成功
      → 失败 verify 不可 close → pause → WIP 上限拦截 → verify 为空不可 close → render 产出 BOARD 行数正确。
-  D. 门禁修复回归：`check --phase now` 单阶段通过不可 close（covers_all=false 被拦）；依赖缺失/成环的不可达卡在 next/resume 被点名报警。
-
-用法：python3 .../开发任务卡/_drill/run_drill.py   （退出码 0=全部断言通过）
+  D. 门禁修复回归：`check --phase now` 单阶段通过不可 close（covers_all=false 被拦）；依赖缺失/成环的不可达卡在 next/resume 报警。
 """
 from __future__ import annotations
 
@@ -83,29 +84,36 @@ def part_a():
         check(f"A5 start {blocked['id']} 被依赖门拦住（{miss} 未 done）", rc == 1 and "依赖未完成" in out and miss in out, out[:200])
     else:
         check("A5 无依赖未满足卡（全部解锁，跳过拦截断言）", True)
-    rc, out = run([sys.executable, str(GATE), "close", "N03", "--evidence", "x.md"], cwd=CARD_DIR)
-    check("A6 close 非 in_progress 被拦", rc == 1 and "in_progress" in out)
+    rc, out = run([sys.executable, str(GATE), "close", blocked["id"], "--evidence", "x.md"], cwd=CARD_DIR)
+    check(f"A6 close 非 in_progress 被拦（用待办卡 {blocked['id']} 试关）", rc == 1 and "in_progress" in out, out[:200])
     board2 = json.loads((CARD_DIR / "board.json").read_text(encoding="utf-8"))
     status_after = {c["id"]: c["status"] for c in board2["cards"]}
     check("A7 真实板状态未被演练污染（前后快照一致）", status_before == status_after)
     n_node = sum(1 for c in board["cards"] if c["kind"] == "node")
-    check(f"A8 真实板 {len(board['cards'])} 卡（节点 {n_node} + 其它 {len(board['cards'])-n_node}）",
-          n_node == 71 and len(board["cards"]) >= 83, f"cards={len(board['cards'])} node={n_node}")
+    check(f"A8 真实板 {len(board['cards'])} 卡（新体系 125：节点 {n_node} + 共性/专项 {len(board['cards'])-n_node}）",
+          len(board["cards"]) == 125 and len(board["cards"]) == 125, f"cards={len(board['cards'])} node={n_node}")
+    # A9 新体系拓扑锚点：唯一根 H02、二跳 S01、三跳 S02
+    h02 = byid.get("H02")
+    s01 = byid.get("S01")
+    s02 = byid.get("S02")
+    check("A9 拓扑锚点：H02 无依赖（唯一根）；S01←H02；S02←S01",
+          h02 and not (h02.get("deps") or []) and s01 and s01.get("deps") == ["H02"] and s02 and s02.get("deps") == ["S01"],
+          f"H02={h02.get('deps') if h02 else None} S01={s01.get('deps') if s01 else None} S02={s02.get('deps') if s02 else None}")
 
 
 def make_spec_copy(tag):
-    """临时专题目录：符号链接全部方案文档 + 复制开发任务卡目录（含 board.json），便于安全破坏性测试。"""
+    """临时验收专题目录：**逐文件**符号链接 方案/（禁止整目录链接——unlink 会穿透目录 symlink 删真实文件）+ 待拍板清单 + 复制开发任务卡目录。"""
     base = TMP_ROOT / tag
     if base.exists():
         shutil.rmtree(base)
-    spec = base / "专题"
+    spec = base / "验收-协同与任务链路设计"
     spec.mkdir(parents=True)
-    for f in SPEC_DIR.glob("*.md"):
-        if f.name == "BOARD.md":
-            continue
-        os.symlink(f, spec / f.name)
-    os.symlink(SPEC_DIR / "04-执行记录", spec / "04-执行记录")
-    shutil.copytree(CARD_DIR, spec / "开发任务卡", symlinks=True, ignore=shutil.ignore_patterns("tmp", "ledger.jsonl"))
+    fake_spec = spec / "方案"
+    fake_spec.mkdir()
+    for f in (SPEC_DIR / "方案").glob("*.md"):
+        os.symlink(f, fake_spec / f.name)
+    os.symlink(SPEC_DIR / "待拍板清单-分析法全轮汇总-20261219.md", spec / "待拍板清单-分析法全轮汇总-20261219.md")
+    shutil.copytree(CARD_DIR, spec / "开发任务卡", symlinks=True, ignore=shutil.ignore_patterns("tmp", "tmp-walk", "ledger.jsonl"))
     return spec
 
 
@@ -115,78 +123,69 @@ def part_b():
         shutil.rmtree(TMP_ROOT)
     TMP_ROOT.mkdir(parents=True)
 
-    # B1 删除一张节点卡 → 漏卡
+    board = json.loads((CARD_DIR / "board.json").read_text(encoding="utf-8"))
+    byid = {c["id"]: c for c in board["cards"]}
+    # 取真实存在的卡做破坏样本：任一非根 pending 卡 + 其方案文件
+    victim = next((c for c in board["cards"] if c["id"] not in ("H02",) and c["status"] == "pending"), None)
+    doc_victim = byid.get("H02", {}).get("doc", "")
+
+    # B1 删掉一张卡（板记录 + 卡片文件）→ 漏卡（方案未拆卡）+ 文件核对
     spec = make_spec_copy("b1")
     bp = spec / "开发任务卡" / "board.json"
     b = json.loads(bp.read_text(encoding="utf-8"))
-    b["cards"] = [c for c in b["cards"] if c["id"] != "N37"]
+    b["cards"] = [c for c in b["cards"] if c["id"] != victim["id"]]
     bp.write_text(json.dumps(b, ensure_ascii=False), encoding="utf-8")
     rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "docs"], cwd=spec / "开发任务卡")
-    check("B1 删掉 N37 卡 → 报漏卡", rc == 1 and "漏卡：节点 N37" in out, out[:300])
-    # 删掉卡片文件也拦截（integrity）
+    check(f"B1 删掉 {victim['id']} 卡 → 报漏卡（方案未拆卡）", rc == 1 and "未拆卡" in out, out[:300])
+    # B1b 卡片文件缺失（板记录在、文件没了）→ integrity 拦截
+    spec = make_spec_copy("b1b")
+    (spec / "开发任务卡" / "cards" / f"{victim['id']}.md").unlink()
     rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "integrity"], cwd=spec / "开发任务卡")
-    check("B1b 卡片文件缺失也被 integrity 拦截", rc == 1 and "cards/N37.md" in out, out[:300])
+    check(f"B1b 卡片文件缺失也被 integrity 拦截（{victim['id']}）", rc == 1 and f"{victim['id']} 卡片文件缺失" in out, out[:300])
 
     # B2 篡改一份方案文档 → 指纹漂移（用真实文件替换 symlink）
     spec = make_spec_copy("b2")
-    doc = spec / "SAL-01-我的工作.md"
+    doc = spec / "方案" / doc_victim
     doc.unlink()
-    doc.write_text((SPEC_DIR / "SAL-01-我的工作.md").read_text(encoding="utf-8") + "\n<!-- drill tamper -->\n", encoding="utf-8")
+    doc.write_text((SPEC_DIR / "方案" / doc_victim).read_text(encoding="utf-8") + "\n<!-- drill tamper -->\n", encoding="utf-8")
     rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "docs"], cwd=spec / "开发任务卡")
-    check("B2 篡改方案文档 → 报指纹漂移", rc == 1 and "指纹漂移" in out and "SAL-01-我的工作.md" in out, out[:300])
+    check(f"B2 篡改方案文档（{doc_victim[:30]}…） → 报指纹漂移", rc == 1 and "指纹漂移" in out and doc_victim[:24] in out, out[:300])
 
-    # B3 删掉专题级文档引用 → 漏卡
+    # B2b 方案文件被删 → 「卡引用方案不存在」（卡在、方案没了）
+    spec = make_spec_copy("b2b0")
+    dvp = spec / "方案" / doc_victim
+    dvp.unlink()  # 逐文件 symlink：unlink 只删链接，不碰真实文件
+    rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "docs"], cwd=spec / "开发任务卡")
+    check(f"B2b 方案文件被删 → 报「卡引用方案不存在」（{doc_victim[:24]}…）", rc == 1 and "引用方案不存在" in out, out[:300])
+
+    # B2c 待拍板记录被清空 → 拍板缺失拦截（新体系：未拍板不得拆卡开工）
+    spec = make_spec_copy("b2c")
+    pb = spec / "待拍板清单-分析法全轮汇总-20261219.md"
+    pb.unlink()
+    pb.write_text("（拍板记录被演练清空）\n", encoding="utf-8")
+    rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "q0"], cwd=spec / "开发任务卡")
+    check("B2b 拍板记录丢失/未标已拍板 → q0 拦截", rc == 1 and ("拍板" in out and ("缺失" in out or "未含" in out)), out[:300])
+
+    # B3 verify 被掏空 / 只剩 now 基线 → integrity 拦截
     spec = make_spec_copy("b3")
     bp = spec / "开发任务卡" / "board.json"
     b = json.loads(bp.read_text(encoding="utf-8"))
-    for c in b["cards"]:
-        if c["id"] == "B04" and "sources" in c:
-            c["sources"] = [s for s in c["sources"] if s != "Q4-协同与IM群.md"]
+    v1 = next(c for c in b["cards"] if c["id"] == victim["id"])
+    v1["verify"] = []
+    v2 = next((c for c in b["cards"] if c["id"] not in (victim["id"], "H02")), None)
+    if v2 and v2.get("verify"):
+        keep_now = [v for v in v2["verify"] if v.get("phase") == "now"]
+        v2["verify"] = keep_now or [{"name": "基线", "cmd": "true", "expect": "exit0", "phase": "now"}]
     bp.write_text(json.dumps(b, ensure_ascii=False), encoding="utf-8")
-    rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "docs"], cwd=spec / "开发任务卡")
-    check("B3 删掉 Q4 来源引用 → 报专题级业务方案漏卡", rc == 1 and "漏卡：专题级业务方案 Q4-协同与IM群.md" in out, out[:300])
-
-    # B3b 跨页整改清单：不被公共卡引用 → 拦
-    spec = make_spec_copy("b3b")
-    bp = spec / "开发任务卡" / "board.json"
-    b = json.loads(bp.read_text(encoding="utf-8"))
-    cross = "00-全站页面紧凑度与链路节点整改清单-20261216.md"
-    for c in b["cards"]:
-        if c["id"] in ("B08", "V01"):
-            c["sources"] = [s for s in c.get("sources") or [] if s != cross]
-    bp.write_text(json.dumps(b, ensure_ascii=False), encoding="utf-8")
-    rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "docs"], cwd=spec / "开发任务卡")
-    check("B3b 整改清单无人承接 → 拦截（跨页规范须 B08/V01 承接）", rc == 1 and "漏挂：跨页整改清单/线框图规范" in out, out[:300])
-
-    # B3c 跨页整改清单被摊到其它专题卡 → 拦（不计业务方案、不单独拆业务卡）
-    spec = make_spec_copy("b3c")
-    bp = spec / "开发任务卡" / "board.json"
-    b = json.loads(bp.read_text(encoding="utf-8"))
-    for c in b["cards"]:
-        if c["id"] == "B01":
-            c["sources"] = list(c.get("sources") or []) + [cross]
-    bp.write_text(json.dumps(b, ensure_ascii=False), encoding="utf-8")
-    rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "docs"], cwd=spec / "开发任务卡")
-    check("B3c 整改清单只应由 B08/V01 承接（摊给其它卡被拦）", rc == 1 and "只应由 B08/V01 承接" in out, out[:300])
+    rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "integrity"], cwd=spec / "开发任务卡")
+    check(f"B3 verify 为空 → 拦截（{victim['id']}）", rc == 1 and f"{victim['id']} verify 为空" in out, out[:300])
+    check(f"B3b 只有 now 无 dev/runtime 验收 → 拦截（{v2['id'] if v2 else '-'}）",
+          rc == 1 and v2 and f"{v2['id']} 缺少 dev/runtime 验收项" in out, out[:300])
 
     # B4 无缺口副本 → 全过（证明失败来自模拟破坏而非脚本本身）
     spec = make_spec_copy("b4")
     rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py")], cwd=spec / "开发任务卡")
     check("B4 未破坏的副本 → check_coverage 全过", rc == 0 and "ALL PASS" in out, out[-300:])
-
-    # B5 节点 verify 为空 / 缺验收项 → integrity 拦截
-    spec = make_spec_copy("b5")
-    bp = spec / "开发任务卡" / "board.json"
-    b = json.loads(bp.read_text(encoding="utf-8"))
-    for c in b["cards"]:
-        if c["id"] == "N05":
-            c["verify"] = []
-        if c["id"] == "N06":
-            c["verify"] = [v for v in c["verify"] if v["phase"] == "now"]
-    bp.write_text(json.dumps(b, ensure_ascii=False), encoding="utf-8")
-    rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "integrity"], cwd=spec / "开发任务卡")
-    check("B5 verify 为空 → 拦截", rc == 1 and "N05 verify 为空" in out, out[:300])
-    check("B5b 只有 now 无 dev/runtime 验收 → 拦截", rc == 1 and "N06 缺少 dev/runtime 验收项" in out, out[:300])
 
 
 def synth_board():

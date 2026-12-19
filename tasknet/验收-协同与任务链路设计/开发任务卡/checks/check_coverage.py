@@ -77,6 +77,11 @@ def check_docs(cards, byid, errs):
         card_docs[d] = c["id"]
         if d not in all_docs:
             errs.append(f"卡 {c['id']} 引用方案不存在：{d}")
+            continue
+        # 指纹漂移：卡登记的 doc_sha256 与方案文件当前内容不一致（方案只读，改了就是漂移）
+        sha = sha256_text(all_docs[d])
+        if c.get("doc_sha256") and c["doc_sha256"] != sha:
+            errs.append(f"指纹漂移：卡 {c['id']} 的方案 {d} 内容与拆卡时不一致（方案只读；若确需修订，先重跑 _build/gen_cards.py 并同步指纹）")
     missing = sorted(set(all_docs) - set(card_docs))
     if missing:
         errs.append(f"漏卡：{len(missing)} 份方案未拆卡：{missing[:10]}")

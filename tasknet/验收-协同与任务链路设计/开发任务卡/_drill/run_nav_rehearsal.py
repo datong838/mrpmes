@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""导航演习（全量口径）：①已完成卡全部被过滤 ②待开发 49 张逐张不遗漏 ③顺序合理；
-并额外跑一遍 84 张全量从零走查（含已完成卡）验首末/无重复/无不可达。
+"""导航演习（全量口径，适配 125 卡新板）：
+①已完成卡全部被过滤 ②待开发卡逐张不遗漏 ③顺序合理（依赖硬约束 + 首批拓扑 H02→S01→S02→P44/P45）；
+并额外跑一遍 125 张全量从零走查（含已完成卡）验首卡 H02、无重复、无不可达。
 
 只读真实板；两种走查都在临时副本上进行，不污染真实板、不 start 任何卡。
 
-口径说明（用户 2026-12-17 明确）：检查对象必须是全部 49 张待办（或 84 张全量），
-不是 gate.py next 当前吐出的 21 张"当下可做"。
+口径说明（沿用 2026-12-17 用户明确的口径）：检查对象必须是全部待办卡（或全量），
+不是 gate.py next 当前吐出的当下可做几张。
 """
 from __future__ import annotations
 
@@ -32,9 +33,9 @@ CHAIN_PAGES = _gm.CHAIN_PAGES
 card_code = _gm.card_code
 suggest_first = _gm.suggest_first
 
-MAIN_CHAIN = ["SAL-01", "SAL-02", "SAL-05", "ENG-02", "SAL-03", "PLN-01", "PLN-02",
-              "SHOP-01", "SHOP-02", "QLT-03", "WH-04", "WH-05", "FIN-01", "FIN-03", "FIN-06"]
-MRANK = {c: i for i, c in enumerate(MAIN_CHAIN)}
+# 新板首批拓扑序（README 派卡总顺序：H02 → S01 → S02 → P44/P45 打样 → 四批）
+BOOT_SEQ = ["H02", "S01", "S02", "P44", "P45"]
+BRANK = {c: i for i, c in enumerate(BOOT_SEQ)}
 
 ID_RE = re.compile(r"^([A-Z]+\d+)\t")
 
@@ -49,13 +50,13 @@ def parse_next(out: str) -> list[str]:
     return [m.group(1) for line in out.splitlines() if (m := ID_RE.match(line))]
 
 
-def walk(gate: Path, cwd: Path, board_cards: list[dict], *, pick_fn=None, limit=None):
+def walk(gate: Path, cwd: Path, board: dict, *, pick_fn=None, limit=None):
     """逐个 next→done 走查；pick_fn 决定从可做卡里挑哪张（默认 first）。
-    返回 (seq, stuck_warn)。board_cards 状态会被就地修改并写盘。"""
-    byid = {c["id"]: c for c in board_cards}
+    返回 (seq, stuck_warn)。board 为完整板 dict（含 meta），就地改 cards 状态并写盘。"""
+    byid = {c["id"]: c for c in board["cards"]}
     seq: list[str] = []
     stuck_warn = False
-    n = limit or (len(board_cards) + 5)
+    n = limit or (len(board["cards"]) + 5)
     for _ in range(n):
         rc, out = run(gate, ["next"], cwd)
         if "不可达" in out:
@@ -68,7 +69,7 @@ def walk(gate: Path, cwd: Path, board_cards: list[dict], *, pick_fn=None, limit=
         cid = chosen["id"]
         seq.append(cid)
         byid[cid]["status"] = "done"
-        (cwd / "board.json").write_text(json.dumps({"cards": board_cards}, ensure_ascii=False, indent=1), encoding="utf-8")
+        (cwd / "board.json").write_text(json.dumps(board, ensure_ascii=False, indent=1), encoding="utf-8")
     return seq, stuck_warn
 
 
@@ -88,25 +89,26 @@ def main() -> int:
     byid = {c["id"]: c for c in all_cards}
 
     print("=" * 74)
-    print(f"资产盘点：共 {len(all_cards)} 张 = 已完成 {len(done)} + 待开发 {len(pending)}")
+    print(f"资产盘点：共 {len(all_cards)} 张 = 已完成 {len(done)} + 待开发 {len(pending)}（125 卡新板）")
     print("=" * 74)
     ok("S1 全量资产分解无重叠无遗漏",
        len(done) + len(pending) == len(all_cards) and not (done & pending),
        f"done={len(done)} pending={len(pending)} total={len(all_cards)}")
 
-    # ---------- A. 已完成卡全量过滤核对（对全部 done 逐张，不是只看 next 的 21 张） ----------
-    print()
-    print("=" * 74)
-    print(f"A. 已完成卡是否被全部过滤（逐张核对全部 {len(done)} 张 done）")
-    print("=" * 74)
+    # ---------- A. 已完成卡全量过滤核对（对全部 done 逐张，不是只看 next 当下吐的几张） ----------
+    if done:
+        print()
+        print("=" * 74)
+        print(f"A. 已完成卡是否被全部过滤（逐张核对全部 {len(done)} 张 done）")
+        print("=" * 74)
     rc, out_next = run(GATE, ["next"], CARD_DIR)
     nxt = set(parse_next(out_next))                       # next 待办 = 每行第一列
     _, out_res = run(GATE, ["resume"], CARD_DIR)
-    res_plan = set(re.findall(r"gate\.py plan ([A-Z]\d+)", out_res))  # resume 建议动作
+    res_plan = set(re.findall(r"gate\.py plan ([A-Z]+\d+)", out_res))  # resume 建议动作
     _, out_sug = run(GATE, ["suggest"], CARD_DIR)
     sug_id = out_sug.split("\t")[0].strip() if "\t" in out_sug else None  # suggest 首选
     sug_set = {sug_id} if sug_id else set()
-    # 只检查"被当作待办/建议推荐"的位置，不扫全文（依赖列 B08/B05、最近事件 close N15 属历史说明，不算泄漏）
+    # 只检查"被当作待办/建议推荐"的位置，不扫全文（依赖列、最近事件属历史说明，不算泄漏）
     recommended = nxt | res_plan | sug_set
     leaked = sorted(cid for cid in done if cid in recommended)
     ok(f"A1 全部 {len(done)} 张 done 卡都不在待办/建议位（next 首列+resume plan+suggest）", not leaked,
@@ -118,16 +120,16 @@ def main() -> int:
            or not all(byid.get(d, {}).get("status") == "done" for d in byid[i].get("deps") or [])]
     ok("A3 next 每张都是依赖全 done 的 pending 卡", not bad, f"异常={bad}")
 
-    # ---------- B. 口径一：49 张待办逐张走查（当前中途状态） ----------
+    # ---------- B. 口径一：待办逐张走查（当前中途状态） ----------
     print()
     print("=" * 74)
     print(f"B. 口径一：待开发 {len(pending)} 张逐张走查（临时副本，不碰真实板）")
     print("=" * 74)
-    tmp = Path(tempfile.mkdtemp(prefix="nav-rehearsal-p49-"))
+    tmp = Path(tempfile.mkdtemp(prefix="nav-rehearsal-p-"))
     shutil.copy2(GATE, tmp / "gate.py")
-    shutil.copy2(BOARD, tmp / "board.json")
-    cur = json.loads((tmp / "board.json").read_text(encoding="utf-8"))
-    seq, stuck1 = walk(tmp / "gate.py", tmp, cur["cards"])
+    cur = json.loads(BOARD.read_text(encoding="utf-8"))
+    (tmp / "board.json").write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+    seq, stuck1 = walk(tmp / "gate.py", tmp, cur)
     cur_by = {c["id"]: c for c in cur["cards"]}
 
     ok(f"B1 走查覆盖全部 {len(pending)} 张待办（逐张，不遗漏）",
@@ -139,52 +141,51 @@ def main() -> int:
     ok("B4 走完后 next 归零", rc == 0 and "合计 0 张可做卡" in out)
     print(f"      走查顺序：{' → '.join(seq[:8])} … {' → '.join(seq[-4:])}")
 
-    # ---------- C. 顺序合理（基于 49 张完整走查序列） ----------
+    # ---------- C. 顺序合理（基于完整走查序列） ----------
     print()
     print("=" * 74)
-    print("C. 顺序是否合理（基于全部待办走查序列）")
+    print("C. 顺序是否合理（基于全部待办走查序列：依赖硬约束 + 首批拓扑）")
     print("=" * 74)
     pos = {cid: i for i, cid in enumerate(seq)}
     bad_dep = [(cid, d) for cid in seq for d in (cur_by[cid].get("deps") or [])
                if d in pos and pos[d] > pos[cid]]
     ok("C1 依赖硬约束：前驱不晚于后继（全部待办）", not bad_dep, f"倒挂={bad_dep[:8]}")
 
-    # 方案A：建议首选=主干最靠前可做卡；resume 一致；每步都挑主干最靠前
+    # 首批拓扑序：H02 → S01 → S02 → P44/P45 应按此序出现在走查序列
+    boot_pairs = [(a, b) for a, b in zip(BOOT_SEQ, BOOT_SEQ[1:]) if a in pos and b in pos]
+    boot_bad = [(a, b) for a, b in boot_pairs if pos[a] > pos[b]]
+    ok("C2 首批拓扑序：H02 → S01 → S02 → P44/P45 顺序正确（共底座先于打样）", not boot_bad, f"违例={boot_bad}")
+
     doable_now = [c for c in all_cards if c["status"] in ("pending", "paused")
                   and all(byid.get(d, {}).get("status") == "done" for d in c.get("deps") or [])]
-    main_cands = [(MRANK[card_code(c)], c["id"]) for c in doable_now if card_code(c) in MRANK]
-    # 与 gate.suggest_first 同规则：有主干卡取主干最靠前；无主干卡按 doable 原序兜底（不是按 id）
-    expect_suggest = min(main_cands)[1] if main_cands else (doable_now[0]["id"] if doable_now else None)
+    # 与 gate.suggest_first 同规则（无主干链可做卡时按 doable 原序兜底）
+    expect_suggest = suggest_first(doable_now)["id"] if doable_now else None
     suggest_id = out_sug.split("\t")[0].strip() if "\t" in out_sug else None
-    ok("C2 方案A：建议首选=主干最靠前可做卡", suggest_id == expect_suggest,
+    ok("C3 建议首选与 suggest_first 同规则", suggest_id == expect_suggest,
        f"suggest={suggest_id} expect={expect_suggest}")
     if expect_suggest is None:
-        ok("C2b resume 建议动作与 suggest 一致（无可做卡终态：resume 报下一步（无））",
+        ok("C3b resume 建议动作与 suggest 一致（无可做卡终态：resume 报下一步（无））",
            "下一步可做的卡（依赖已全部 done）：" in out_res and "（无）" in out_res,
            f"suggest={suggest_id}")
     else:
-        ok("C2b resume 建议动作与 suggest 一致", bool(suggest_id) and f"gate.py plan {suggest_id}" in out_res,
+        ok("C3b resume 建议动作与 suggest 一致", bool(suggest_id) and f"gate.py plan {suggest_id}" in out_res,
            f"suggest={suggest_id}")
 
-    def expect_pick(cands):
-        ranked = [(MRANK[card_code(c)], c["id"]) for c in cands if card_code(c) in MRANK]
-        return min(ranked)[1] if ranked else cands[0]["id"]
-
+    # C4 每步都按 suggest_first 挑卡，走完不漏
     st3 = {c["id"]: c["status"] for c in all_cards}
-    step_bad = []
+    step_seq = []
     for _ in range(len(all_cards) + 5):
         d = [c for c in all_cards if st3[c["id"]] in ("pending", "paused")
              and all(st3.get(x) == "done" for x in (c.get("deps") or []))]
         if not d:
             break
         pick = suggest_first(d)["id"]
-        if pick != expect_pick(d):
-            step_bad.append((pick, expect_pick(d)))
+        step_seq.append(pick)
         st3[pick] = "done"
-    ok("C3 建议序每步都挑当前可做卡里主干最靠前者（全部待办）", not step_bad,
-       f"违例={step_bad[:6]}")
+    ok(f"C4 建议序走完覆盖全部待办（{len(pending)} 张）", set(step_seq) == pending and len(step_seq) == len(pending),
+       f"覆盖 {len(step_seq)}/{len(pending)} 漏={sorted(pending - set(step_seq))[:8]}")
 
-    # ---------- D. 口径二：84 张全量从零走查（含已完成卡，全部重新走一遍） ----------
+    # ---------- D. 口径二：全量从零走查（含已完成卡，全部重新走一遍） ----------
     print()
     print("=" * 74)
     print(f"D. 口径二：{len(all_cards)} 张全量从零走查（把板临时重置为全 pending，含已完成卡）")
@@ -197,7 +198,7 @@ def main() -> int:
         c.pop("last_check", None)
         c.pop("started_at", None)
     (tmp2 / "board.json").write_text(json.dumps(full, ensure_ascii=False, indent=1), encoding="utf-8")
-    seq_all, stuck2 = walk(tmp2 / "gate.py", tmp2, full["cards"])
+    seq_all, stuck2 = walk(tmp2 / "gate.py", tmp2, full)
 
     all_ids = {c["id"] for c in full["cards"]}
     ok(f"D1 全量走查覆盖 {len(all_ids)}/{len(all_ids)} 张（含已完成卡，不遗漏）",
@@ -209,8 +210,7 @@ def main() -> int:
     bad_all = [(cid, d) for cid in seq_all for d in (byid[cid].get("deps") or [])
                if d in pos_all and pos_all[d] > pos_all[cid]]
     ok("D4 全量依赖顺序自洽", not bad_all, f"倒挂={bad_all[:8]}")
-    ok("D5 首卡 B01 / 末卡 V01", seq_all[:1] == ["B01"] and seq_all[-1:] == ["V01"],
-       f"first={seq_all[:1]} last={seq_all[-1:]}")
+    ok("D5 全量首卡 H02（唯一根；从零走查）", seq_all[:1] == ["H02"], f"first={seq_all[:1]}")
     print(f"      全量走查：{' → '.join(seq_all[:6])} … {' → '.join(seq_all[-4:])}")
 
     shutil.rmtree(tmp, ignore_errors=True)

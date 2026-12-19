@@ -26,6 +26,7 @@
   preflight                  环境预检（server 8080 / PG / renderer 5173 / Chrome 9223 / vitest）
   drill                      运行 _drill/run_drill.py 门禁与查漏演练（合成板，不污染真实板）
   walk                       运行 _drill/run_walk.py 全盘走查：全部卡逐个走导航 + 逐份方案↔卡比对（临时副本，不污染真实板）
+  nav                        运行 _drill/run_nav_rehearsal.py 导航演习：待办逐张不遗漏 + 顺序合理 + 全量从零走查（真实板只读）
 
 退出码：0 通过；1 失败/被门禁拦下；2 用法或环境问题。
 """
@@ -792,6 +793,18 @@ def cmd_walk(args):
     return p.returncode
 
 
+NAV = HERE / "_drill" / "run_nav_rehearsal.py"
+
+
+def cmd_nav(args):
+    """导航演习（全量口径）：待办逐张不遗漏 + 顺序合理（依赖硬约束 + 首批拓扑）+ 全量从零走查验首卡 H02；真实板只读。"""
+    if not NAV.is_file():
+        print(f"缺少导航演习脚本：{NAV}")
+        return 2
+    p = subprocess.run([sys.executable, str(NAV)], cwd=str(HERE))
+    return p.returncode
+
+
 def main():
     ap = argparse.ArgumentParser(description="开发任务卡导航与门禁")
     sub = ap.add_subparsers(dest="cmd")
@@ -813,6 +826,7 @@ def main():
     sub.add_parser("preflight")
     sub.add_parser("drill")
     p = sub.add_parser("walk"); p.add_argument("-v", "--verbose", action="store_true")
+    sub.add_parser("nav")
     args = ap.parse_args()
     if not args.cmd:
         ap.print_help()
