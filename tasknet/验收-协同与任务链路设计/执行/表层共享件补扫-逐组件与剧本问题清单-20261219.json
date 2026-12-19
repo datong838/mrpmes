@@ -1,0 +1,70 @@
+{
+  "generated": "2026-12-19",
+  "scope": "第九轮新增盲区：①工作区 AI 剧本 workspaceReviewScripts（33 条，§34 只审了 25 岗岗位剧本）；②页面级表层共享件（equipmentSurface/platformSurface/documentSurface/improvementSurface + WorkbenchActionBar/BusinessDirectory/LocationPicker/DesignReviewTools）；③同单生产链占位人名与 Visual/普通副本漂移",
+  "source": "全 renderer 组件死活+点名 diff（/tmp/full_live_diff.mjs、/tmp/audit_remaining.mjs）+ CDP 展开态 DOM（执行/evidence/表层共享件补扫/）+ 源码逐行 + R16 五源",
+  "rows": [
+    {
+      "id": "WS-AI-SCRIPT",
+      "component": "components/chainNav/workspaceReviewScripts.ts + AiReviewLink.tsx(AiWorkspaceReview/AiReviewPanel)",
+      "usage": "33 条剧本；29 条被页面 ws= 引用；4 条未被引用(handoff/costing/customerEng/complaintCase)",
+      "problem": "未点『执行核对』，展开 AI 面板即显示『核对完成：…』预置结论 +『AI 已生成 · 待责任岗采纳』；33/33 suggestion 以『核对完成』开头，23 条含具体单号/数值；部分与页面当前数据不一致",
+      "evidence": "DOM /page/engineering-bundle(第7版/100支/6063/4道吻合)、/page/warehouse(采购单 WH-01)、/page/actual-observation(卡片称 MEM-0518/10:00 与当班一致，页面正文无 MEM-0518/10:00)；源码 AiReviewLink.tsx:267 suggestion={result || script.suggestion}，:50 stateText='AI 已生成 · 待责任岗采纳'",
+      "fix": "① AiWorkspaceReview 未执行前 suggestion 兜底改『尚未核对：点「执行核对」由 AI 按当前提示词生成；无据项写「未取得」』；② 采纳卡状态在未执行前不显示『AI 已生成』；③ 33 条剧本 source/suggestion 去具体单号/数值/日期，只留核对维度骨架（与 §34 同口径）；④ 保留真执行 run()/AI_MODULE_DISABLED/只核对不代办/采纳留档",
+      "effect": "展开 AI 面板先看到『尚未核对』而非假结论；33 条剧本不冒充本页数据；真 AI 与边界不动"
+    },
+    {
+      "id": "SURFACE-DIR",
+      "component": "components/visualShared/BusinessDirectory.tsx",
+      "usage": "2 页：/page/review-production-index、/page/review-support-index",
+      "problem": "提示条『以下为当前可查看的代表性业务对照，不表示该领域的全部页面或业务能力已完成。…』属演示态自曝",
+      "evidence": "DOM /page/review-production-index 首屏可见；源码 default props/页面传入 note",
+      "fix": "改为业务口径『以下为常用业务入口；进入工作区后请按当前单据办理。』去掉『不表示…业务能力已完成』；查找/清除/空态逻辑不动",
+      "effect": "目录页无演示态自曝；入口与搜索能力不变"
+    },
+    {
+      "id": "SURFACE-LOC",
+      "component": "components/visualShared/LocationPicker.tsx",
+      "usage": "1 页：/page/aux-material",
+      "problem": "提示渲染为『来自 库位主数据只列在用库位，停用与已合并的不出现。』冒号被兜底清理吞掉，读句粘连",
+      "evidence": "DOM innerHTML: `来自 <a href=\"#location-master\">库位主数据</a>只列在用库位…`；源码在 </a> 后写『：只列』",
+      "fix": "文案改为『取自库位主数据：仅列在用库位，停用与已合并的不出现。』把冒号放在链接文字内或改逗号断句，避免文本节点以标点开头被裁",
+      "effect": "提示句完整可读；库位来源链接与在用过滤规则不动"
+    },
+    {
+      "id": "SURFACE-CLEAN",
+      "component": "WorkbenchActionBar / equipmentSurface / platformSurface / documentSurface / improvementSurface / Pager 等",
+      "usage": "WorkbenchActionBar 8 页（/page/actual-observation 等）；equipmentSurface 18 文件、platformSurface 6 文件、documentSurface、improvementSurface 若干",
+      "problem": "文案业务化、无域号/开发话；WorkbenchActionBar 仅出现一个『现在要做的』",
+      "evidence": "DOM /page/actual-observation 动作条：『现在要做的 登记本次现场观察或解除原占用…来源…→ 本页 → 下游…』；副本 diff 仅首行注释节号不同",
+      "fix": "不出改动；如实记录。副本重复维护建议后续合并为单一来源（本轮只登记）",
+      "effect": "保持现状"
+    },
+    {
+      "id": "SURFACE-DEAD",
+      "component": "DesignReviewTools.tsx",
+      "usage": "113 文件 import DesignTool，但 DesignReviewProvider 全仓未挂载",
+      "problem": "DesignTool 因无 Provider 恒返回 null，设计验证面板在运行时不可见（非产品界面）",
+      "evidence": "grep DesignReviewProvider 仅自身；组件内『此面板属于设计工作环境，不属于产品界面』",
+      "fix": "按 E26-② 不列入产品界面方案；如需用设计面板另补挂载",
+      "effect": "不处理"
+    },
+    {
+      "id": "NAMES-LIVE",
+      "component": "pages/d/qualityFull/SameOrderSamplingCollection.tsx（活，经 /page/inspection 同单模式）；productionSourcesVisual/StagedMaterialIssue.tsx + productionReleasedHandoffModel.ts（活，经 /page/dispatch-commitments）；reportingVisual/SameOrderReport.tsx（活，经 /page/reporting 同单报工）；productionSourcesVisual/SameOrderStart.tsx（活，经 /page/production 条件分支）；qualityCaseVisual/lifecycleSources.ts（经 CaseLifecycleWorkspace）",
+      "usage": "同单生产链与质量案例链",
+      "problem": "可见文案含固定占位人名『林记录/刘采样/周保管/陈领料/李仓管/孙班长/陈工/刘工/唐工/吴工』当作真实办理人、保管人、采样人",
+      "evidence": "DOM /page/inspection 切『同单』模式显示『林记录 · 采样资料登记岗』及『刘采样取样 · 林记录登记』；源码另含周保管、陈领料、李仓管、孙班长、陈工等（部分条件分支默认态未显）",
+      "fix": "改为岗位/角色表述（采样登记岗/采样岗/保管岗/交回人/仓储登记岗/作业员工/记录岗），或取原件 displayName，缺失显示『姓名未提供』/『待核』（沿用 SameOrderStart 已有写法）；数量/时刻/回执事实一律不动",
+      "effect": "同单链无编造人名；办理责任岗与真值原样"
+    },
+    {
+      "id": "NAMES-DRIFT",
+      "component": "pages/d/inventory/SameOrderMaterialReturn.tsx（死副本，0 import） vs pages/d/inventoryVisual/SameOrderMaterialReturn.tsx（活，InventoryWorkspace 引用）",
+      "usage": "9 组 Visual/普通同名副本中唯一文案分叉组",
+      "problem": "普通副本仍写『陈领料交回 · 李仓管登记』『陈领料在手』『原待检产出100支、实测300千克和115分钟劳动保留』，活副本已改为『交回人与登记人按原件核』『交回人在手』与通用表述",
+      "evidence": "diff 两文件：8 条中文串分叉；import 精确检查：InventoryWorkspace(位于 inventoryVisual) import './SameOrderMaterialReturn' 指向活副本；普通副本无运行时引用",
+      "fix": "活副本按 NAMES-LIVE 去人名（本已用角色）；死副本删除或停止维护，避免后续改错文件；若保留旧路由则同步为活副本口径",
+      "effect": "活页一致、无占位人名；死副本不再误导维护"
+    }
+  ]
+}
