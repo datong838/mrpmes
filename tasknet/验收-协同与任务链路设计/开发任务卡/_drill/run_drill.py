@@ -107,7 +107,7 @@ def part_a():
 
 
 def make_spec_copy(tag):
-    """临时验收专题目录：**逐文件**符号链接 方案/（禁止整目录链接——unlink 会穿透目录 symlink 删真实文件）+ 待拍板清单 + 复制开发任务卡目录。"""
+    """临时验收专题目录：**逐文件**符号链接 方案/（禁止整目录链接——unlink 会穿透目录 symlink 删真实文件）+ 已拍板清单 + 复制开发任务卡目录。"""
     base = TMP_ROOT / tag
     if base.exists():
         shutil.rmtree(base)
@@ -117,7 +117,7 @@ def make_spec_copy(tag):
     fake_spec.mkdir()
     for f in (SPEC_DIR / "方案").glob("*.md"):
         os.symlink(f, fake_spec / f.name)
-    os.symlink(SPEC_DIR / "待拍板清单-分析法全轮汇总-20261219.md", spec / "待拍板清单-分析法全轮汇总-20261219.md")
+    os.symlink(SPEC_DIR / "已拍板清单-分析法全轮汇总.md", spec / "已拍板清单-分析法全轮汇总.md")
     shutil.copytree(CARD_DIR, spec / "开发任务卡", symlinks=True, ignore=shutil.ignore_patterns("tmp", "tmp-walk", "ledger.jsonl"))
     return spec
 
@@ -165,7 +165,7 @@ def part_b():
 
     # B2c 待拍板记录被清空 → 拍板缺失拦截（新体系：未拍板不得拆卡开工）
     spec = make_spec_copy("b2c")
-    pb = spec / "待拍板清单-分析法全轮汇总-20261219.md"
+    pb = spec / "已拍板清单-分析法全轮汇总.md"
     pb.unlink()
     pb.write_text("（拍板记录被演练清空）\n", encoding="utf-8")
     rc, out = run([sys.executable, str(spec / "开发任务卡" / "checks" / "check_coverage.py"), "--only", "q0"], cwd=spec / "开发任务卡")

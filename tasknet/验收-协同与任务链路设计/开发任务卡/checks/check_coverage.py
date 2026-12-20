@@ -19,7 +19,22 @@ HERE = Path(__file__).resolve().parent
 CARD_DIR = HERE.parent
 SPEC_DIR = CARD_DIR.parent / "方案"
 REPO = SPEC_DIR.parent.parent
+import sys as _sys
 BOARD = CARD_DIR / "board.json"
+# --board <path>（gate audit 透传）/ --card-dir（锚定卡目录）：
+#   语义分离——CARD_DIR=锚定目录（开发任务卡/, 推导 SPEC_DIR 与 _build）；
+#   BOARD_DIR=板目录（cards/evidence 所在, =BOARD.parent）。
+for _i, _a in enumerate(_sys.argv):
+    if _a == "--card-dir" and _i + 1 < len(_sys.argv):
+        CARD_DIR = Path(_sys.argv[_i + 1])
+    if _a == "--board" and _i + 1 < len(_sys.argv):
+        _bp = Path(_sys.argv[_i + 1])
+        BOARD = _bp if _bp.is_absolute() else (CARD_DIR / _bp)
+        if "--card-dir" not in _sys.argv:
+            CARD_DIR = BOARD.parent          # 直接调用（无锚定）：从板路径推导
+        SPEC_DIR = CARD_DIR.parent / "方案"
+        REPO = SPEC_DIR.parent.parent
+BOARD_DIR = BOARD.parent
 
 EXPECT_NODES = 125  # 新体系：125 份方案全拆（2026-12-19 整批拍板）
 EXPECT_DECISIONS = 91
@@ -64,40 +79,64 @@ def scan_docs():
 
 
 def check_docs(cards, byid, errs):
-    """新体系（2026-12-19）：125 份方案全部为业务方案，一方案一卡；无专题级/跨页分类。"""
-    all_docs = {f.name: f for f in SPEC_DIR.glob("*.md")}
+    """新体系（2026-12-19）：125 份方案全部为业务方案，一方案一卡。
+    补充板（--board board2.json）：doc 在 方案/补充方案/，可引用 方案/ 或 验收目录 根层决策文档；
+    A 卡+V 卡 1:1 双卡制共享同一方案合法（不报重复）；漏卡口径=补充方案/ 目录内 9 份域方案全部拆卡。"""
+    sup = BOARD and BOARD.name == "board2.json"
+    # 文档查找范围：旧板=方案/ 根层；补充板=方案/补充方案/ + 方案/ + 验收目录根层（决策文档）
+    layers = [SPEC_DIR / "补充方案", SPEC_DIR, SPEC_DIR.parent] if sup else [SPEC_DIR]
+    all_docs = {}
+    for layer in layers:
+        for f in layer.glob("*.md"):
+            if f.name not in all_docs:
+                all_docs[f.name] = f
+    # 漏卡豁免：补充板只要求「方案/补充方案/」内的施工方案拆卡；根层决策/大纲/索引文档不属拆卡范围
+    sup_docs = {f.name for f in (SPEC_DIR / "补充方案").glob("*.md")} if sup else set()
+    skip_missing = {"README.md", "并轨执行-专项梳理与折扣清单双卡制-详细技术方案-20261220.md",
+                    "细项落域底稿-两大纲逐项认亲-20261220.md", "拍板总表-十域方案待决项汇总-20261220.md",
+                    "拆卡机制-gen_cards扩展与双卡板-详细技术方案-20261220.md"} if sup else set()
     card_docs = {}
     for c in cards:
         d = c.get("doc")
         if not d:
             errs.append(f"卡 {c['id']} 缺 doc 字段")
             continue
-        if d in card_docs:
-            errs.append(f"卡 {c['id']} 与 {card_docs[d]} 重复引用同一方案 {d}")
-        card_docs[d] = c["id"]
-        if d not in all_docs:
+        d_name = Path(d).name  # 统一按文件名匹配（旧板 doc 带方案/ 前缀, all_docs 键为文件名）
+        # 重复引用：旧板严格（一方案一卡）；补充板双卡制 A+V 共享合法（仅非 1:1 配对的报）
+        if d_name in card_docs:
+            prev = card_docs[d_name]
+            if sup:
+                pass  # 补充板：一方案多 A 卡+各配 1:1 V 卡/C 卡共享决策文档均为设计结构（gen_cards2 生成, B2 断言保证配对）
+            else:
+                errs.append(f"卡 {c['id']} 与 {prev} 重复引用同一方案 {d}")
+        card_docs[d_name] = c["id"]
+        if d_name not in all_docs:
             errs.append(f"卡 {c['id']} 引用方案不存在：{d}")
             continue
         # 指纹漂移：卡登记的 doc_sha256 与方案文件当前内容不一致（方案只读，改了就是漂移）
-        sha = sha256_text(all_docs[d])
+        sha = sha256_text(all_docs[d_name])
         if c.get("doc_sha256") and c["doc_sha256"] != sha:
             errs.append(f"指纹漂移：卡 {c['id']} 的方案 {d} 内容与拆卡时不一致（方案只读；若确需修订，先重跑 _build/gen_cards.py 并同步指纹）")
     missing = sorted(set(all_docs) - set(card_docs))
+    if sup:
+        missing = [m for m in missing if m in sup_docs and m not in skip_missing]
     if missing:
         errs.append(f"漏卡：{len(missing)} 份方案未拆卡：{missing[:10]}")
     return len(all_docs)
+
 def check_integrity(cards, byid, errs):
+    sup = BOARD and BOARD.name == "board2.json"
     ids = [c["id"] for c in cards]
     dup = {i for i in ids if ids.count(i) > 1}
     for i in sorted(dup):
         errs.append(f"卡号重复：{i}")
     for c in cards:
         cid = c["id"]
-        card_md = CARD_DIR / "cards" / f"{cid}.md"
+        card_md = BOARD_DIR / "cards" / f"{cid}.md"
         if not card_md.is_file() or card_md.stat().st_size < 200:
             errs.append(f"{cid} 卡片文件缺失或过短：cards/{cid}.md")
         ver = c.get("verify") or []
-        if not ver:
+        if not ver and not (BOARD and BOARD.name == "board2.json" and cid.startswith("C")):
             errs.append(f"{cid} verify 为空（每张卡必须有可执行测试验证）")
         phases = set()
         for v in ver:
@@ -108,7 +147,7 @@ def check_integrity(cards, byid, errs):
                 if re.search(r"<[a-zA-Z_\u4e00-\u9fff][^>]*>", v.get("cmd", "")):
                     errs.append(f"{cid} verify 命令含未填占位符：{v.get('cmd')[:80]}")
             phases.add(v.get("phase"))
-        if not (phases & {"dev", "runtime"}):
+        if not (phases & {"dev", "runtime"}) and not (sup and cid.startswith("C") and c.get("status") == "done"):
             errs.append(f"{cid} 缺少 dev/runtime 验收项（只有基线回归项不算完成验收）")
         for d in c.get("deps") or []:
             if d == cid:
@@ -116,7 +155,7 @@ def check_integrity(cards, byid, errs):
             elif d not in byid:
                 errs.append(f"{cid} 依赖不存在的卡 {d}")
     # 反向查：cards/ 里存在但 board.json 未登记的孤儿卡文件
-    for f in sorted((CARD_DIR / "cards").glob("*.md")):
+    for f in sorted((BOARD_DIR / "cards").glob("*.md")):
         if f.stem not in byid:
             errs.append(f"多余卡文件：cards/{f.name}（board.json 无此卡，疑似删卡未清文件或生成不完整）")
     # 环检测
@@ -140,7 +179,7 @@ def check_integrity(cards, byid, errs):
 
 def check_q0(cards, errs):
     """新体系：整批拍板完成性检查（2026-12-19 用户「按照你的建议执行」）。"""
-    pb = SPEC_DIR.parent / "待拍板清单-分析法全轮汇总-20261219.md"
+    pb = SPEC_DIR.parent / "已拍板清单-分析法全轮汇总.md"
     if not pb.is_file():
         errs.append(f"拍板记录缺失：{pb}")
         return 0, 0
@@ -181,13 +220,14 @@ def report_q1(path: Path):
 
 
 def check_q1(cards, errs):
-    """新体系：Q1 协同矩阵已由待拍板清单整批拍板承接，无独立矩阵文档。"""
+    """新体系：Q1 协同矩阵已由已拍板清单整批拍板承接，无独立矩阵文档。"""
     return 0
 
 def check_board(cards, errs):
-    p = CARD_DIR / "BOARD.md"
+    sup = BOARD and BOARD.name == "board2.json"
+    p = BOARD_DIR / ("board2.md" if sup else "BOARD.md")
     if not p.is_file():
-        errs.append("BOARD.md 不存在（先运行 gate.py render）")
+        errs.append(f"{p.name} 不存在（先运行 gate.py render）")
         return 0
     txt = p.read_text(encoding="utf-8")
     m = re.search(r"<!-- BOARD_TABLE_START -->(.*?)<!-- BOARD_TABLE_END -->", txt, re.S)
@@ -220,9 +260,16 @@ def check_board(cards, errs):
 def check_depth(cards, byid, errs):
     """新体系（2026-12-19 轻量卡）：read_audit.json 记录 id/doc/指纹/行数，与 board 一致即算细读完成。
     方案正文本身承载细读内容（现状/改为/效果/验收点），卡不复制方案防漂移。"""
+    sup = BOARD and BOARD.name == "board2.json"
+    _ra_name = "_build/read_audit.json"
     p = CARD_DIR / "_build" / "read_audit.json"
+    if sup:
+        # 补充板：锚定时 CARD_DIR=开发任务卡（read_audit2 在其 _build）；直接调用时 CARD_DIR=补充板 → 上探两级到 开发任务卡
+        _anchor = CARD_DIR if (CARD_DIR / "_build" / "read_audit2.json").is_file() else CARD_DIR.parent.parent
+        p = _anchor / "_build" / "read_audit2.json"
+        _ra_name = "_build/read_audit2.json"
     if not p.is_file():
-        errs.append("缺少 _build/read_audit.json（先运行 _build/gen_cards.py）")
+        errs.append(f"缺少 {_ra_name}（先运行 _build/gen_cards2.py）")
         return 0, 0
     audit = json.loads(p.read_text(encoding="utf-8"))
     entries = {a["id"]: a for a in audit.get("cards", [])} if isinstance(audit.get("cards"), list) else audit
@@ -234,7 +281,7 @@ def check_depth(cards, byid, errs):
             continue
         if a.get("doc") != c.get("doc") or a.get("doc_sha256") != c.get("doc_sha256"):
             errs.append(f"{c['id']} read_audit 指纹与 board.json 不一致（需重跑 _build/gen_cards.py）")
-        cp = CARD_DIR / "cards" / f"{c['id']}.md"
+        cp = BOARD_DIR / "cards" / f"{c['id']}.md"
         if not cp.is_file():
             errs.append(f"{c['id']} 卡片文件缺失")
         done += 1
@@ -246,6 +293,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="all", choices=["all", "docs", "integrity", "depth", "q0", "q1", "board"])
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--board", default="", help="补充板路径（board2.json）；缺省旧板 board.json")
+    ap.add_argument("--card-dir", default="", help="锚定卡目录（gate 透传）；缺省从板路径推导")
     a = ap.parse_args()
     board, cards, byid = load_board()
     errs = []

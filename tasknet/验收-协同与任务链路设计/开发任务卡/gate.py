@@ -51,6 +51,21 @@ LEDGER = HERE / "ledger.jsonl"
 COVERAGE = HERE / "checks" / "check_coverage.py"
 DRILL = HERE / "_drill" / "run_drill.py"
 WALK = HERE / "_drill" / "run_walk.py"
+
+
+def use_board(rel: str):
+    """--board 补充板/board2.json：切换板文件（旧板 125 卡零影响，门禁全复用）。
+    ledger 随板分文件，事件不混写。"""
+    global BOARD_PATH, BOARD_MD, LEDGER
+    p = Path(rel)
+    if not p.is_absolute():
+        p = HERE / p
+    if not p.exists():
+        print(f"✗ 板文件不存在：{rel}")
+        raise SystemExit(2)
+    BOARD_PATH = p
+    BOARD_MD = p.with_suffix(".md")
+    LEDGER = p.with_suffix(".events.jsonl")
 KIND_ORDER = {"governance": 0, "base": 1, "data": 2, "trace": 3, "node": 4, "accept": 5}
 PHASE_ORDER = {"now": 0, "dev": 1, "runtime": 2}
 
@@ -535,16 +550,57 @@ def cmd_close(args):
     # 用户令：每完成一个任务卡须对照页面检查数据和功能展示。
     # 节点卡证据必须含页面对照痕迹（page_probe/截图/浏览器/运行时探针/页面对照），
     # 否则视为只写代码未验页面，拦住 close。
+    ev_txt = p.read_text(encoding="utf-8", errors="ignore")
     if c.get("kind") == "node":
-        ev_txt = p.read_text(encoding="utf-8", errors="ignore")
         marks = ["页面对照", "截图", "浏览器", "page_probe", "运行时探针", "page-probe", "页面探针"]
         if not any(m in ev_txt for m in marks):
             print(f"✗ 节点卡证据缺少「页面对照」痕迹（需含 {'/'.join(marks[:4])} 之一）：{ev}")
             print("  用户令：每完成一卡须对照页面检查数据和功能展示；请在证据里写明探针/截图结论后重试")
             return 1
+    # G001 否定句拦截（2026-12-21，node+special 全生效）：证据含关键词，但关键词与「未做/未取…」否定词同段共现 → 拦。
+    # 防的是「截图未做浏览器点测」式自曝（86 卡穿透根因）。段内已登记欠账（遗留/欠账+pending 子项声明）放行。
+    NEG_WORDS = ["未做", "未取", "未运行", "未测", "未落盘", "未执行", "连接被拒"]
+    REG_WORDS = ["已登记", "pending 子项", "欠账已登记", "已录入", "已立卡"]
+    MARKS_ALL = ["页面对照", "截图", "浏览器", "page_probe", "运行时探针", "page-probe", "页面探针"]
+    hit = None
+    import re as _re
+    for seg in ev_txt.split("\n\n"):
+        if any(r in seg for r in REG_WORDS):
+            continue
+        # 共现口径：关键词与否定词在同一「句」（按句号/换行切）或邻近 30 字内——
+        # 「截图未做浏览器点测」是同句共现（拦）；「浏览器实测通过。历史页未测（引用欠账）」异句且无登记词——
+        # 但这类历史引用段常带「属/旧板/折扣清单」引用标记——放行引用类
+        if _re.search(r"(属|见|参见|详见)[^。]{0,20}(欠账|折扣|旧板|清单|S-\d|G00)", seg):
+            continue
+        for sent in _re.split(r"[。;；\n]", seg):
+            has_kw = any(m in sent for m in MARKS_ALL)
+            has_neg = any(n in sent for n in NEG_WORDS)
+            if has_kw and has_neg:
+                hit = sent.strip()
+                break
+        if hit:
+            break
+    if hit:
+        print(f"✗ 证据含「关键词+否定句」同段共现（G001 否定句拦截）：{ev}")
+        print(f"  触发段落：{hit[:120]}")
+        print("  处置：把该未完成项写进证据「遗留」节并声明已登记 pending 子项（或补做完再 close）")
+        return 1
     c["status"] = "done"
     c["closed_at"] = now_iso()
     c["evidence"] = str(p.relative_to(root)) if str(p).startswith(str(root)) else str(p)
+    # G002 遗留账本（2026-12-21）：close 时扫证据「遗留」节 → leftover 事件 + 卡字段（audit 可查欠账）
+    leftovers = []
+    for m in re.finditer(r"^[ \t>*-]*遗留[:：]\s*([^\n|]{4,120})", ev_txt, re.M):
+        item = m.group(1).strip()
+        if any(x in item for x in ("`", "（数组）", "log_event", "正则", "^遗留")):
+            continue  # 文档自指/代码描述——不是真遗留
+        if not any(r in item for r in ("已登记", "已立卡", "pending 子项", "已录入")) or any(k in item for k in ("属", "→", "G0", "B1", "R1")):
+            leftovers.append(item)
+    if leftovers:
+        c["leftovers"] = leftovers
+        log_event("leftover", c["id"], "; ".join(leftovers)[:200])
+    else:
+        c.pop("leftovers", None)
     save(b)
     log_event("close", c["id"], f"evidence={c['evidence']}")
     print(f"✓ close {c['id']} · {c['title']}")
@@ -615,8 +671,17 @@ def cmd_audit(args):
     else:
         print(f"  ✓ WIP {len(w)}/{limit}")
     # 卡片文件、verify 字段与依赖已由 check_coverage 覆盖
-    p = subprocess.run([sys.executable, str(COVERAGE)], cwd=str(HERE), capture_output=True, text=True)
+    _cov_args = [sys.executable, str(COVERAGE)]
+    if str(BOARD_PATH) != str(HERE / "board.json"):
+        _cov_args += ["--board", str(BOARD_PATH), "--card-dir", str(HERE)]
+    p = subprocess.run(_cov_args, cwd=str(HERE), capture_output=True, text=True)
     print(p.stdout.strip())
+    # G002 欠账清单：列所有 done 卡的 leftovers 字段（复测后重 close 会清掉）
+    owes = [(c["id"], lv) for c in b["cards"] for lv in (c.get("leftovers") or [])]
+    if owes:
+        print(f"▶ 遗留欠账（{len(owes)} 条——复测清账后重 close 即消）：")
+        for cid, lv in owes:
+            print(f"  - {cid}: {lv[:90]}")
     if p.returncode != 0:
         ok = False
         if p.stderr:
@@ -827,7 +892,10 @@ def main():
     sub.add_parser("drill")
     p = sub.add_parser("walk"); p.add_argument("-v", "--verbose", action="store_true")
     sub.add_parser("nav")
+    ap.add_argument("--board", default="", help="补充板路径（如 补充板/board2.json）；缺省用旧板 board.json")
     args = ap.parse_args()
+    if args.board:
+        use_board(args.board)
     if not args.cmd:
         ap.print_help()
         return 2

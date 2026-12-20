@@ -12,7 +12,7 @@
   W2 逐卡比对：卡片 md 存在且标题/卡号与板一致；verify 非空、条目重名 0、
      phase 合法、expect 语法合法、无未展开占位符；每卡引用方案指纹一致（board.doc_sha256 ↔ 文件实测）。
   W3 逐份比对 125 份方案 ↔ 125 张卡：一方案一卡、doc 唯一、指纹一致、卡内「施工入口」指向方案。
-  W4 拍板与首批锚点：待拍板清单含「全部已拍板」；首批拓扑 H02/S01/S02/P44/P45 依赖关系正确；
+  W4 拍板与首批锚点：已拍板清单含「全部已拍板」；首批拓扑 H02/S01/S02/P44/P45 依赖关系正确；
      根卡 H02 无依赖、全站其余 124 卡从 H02 出发全部可达（拓扑连通）。
 
 用法：python3 .../开发任务卡/_drill/run_walk.py [-v]
@@ -252,9 +252,9 @@ def part_w3_node_docs(board):
 
 def part_w4_special_docs(board):
     print("\nW4 拍板与首批拓扑锚点（整批拍板 + H02→S01→S02→P44/P45 打样）")
-    pb = CARD_DIR.parent / "待拍板清单-分析法全轮汇总-20261219.md"
+    pb = CARD_DIR.parent / "已拍板清单-分析法全轮汇总.md"
     txt = pb.read_text(encoding="utf-8") if pb.is_file() else ""
-    ok("W4.1 待拍板清单存在且含「全部已拍板」标注（未拍板不得拆卡开工）",
+    ok("W4.1 已拍板清单存在且含「全部已拍板」标注（未拍板不得拆卡开工）",
        "全部已拍板" in txt, f"file={pb.is_file()}")
     byid = {c["id"]: c for c in board["cards"]}
     # 首批拓扑锚点（README 派卡总顺序）
