@@ -585,6 +585,17 @@ def cmd_close(args):
         print(f"  触发段落：{hit[:120]}")
         print("  处置：把该未完成项写进证据「遗留」节并声明已登记 pending 子项（或补做完再 close）")
         return 1
+    # R23 四问门禁（2026-12-21，verify 卡生效）：V 卡证据必须答 R23 四问——
+    # 核哪条需求/单据、数据从哪来、办完写到哪、回读看什么（或明确判「两张皮」并登记去向）。
+    # 只看「页面对照/交互正常」而不看「功能是否绑定当前对象真实数据」的，拦 close。
+    if c.get("kind") == "verify":
+        R23_FIELDS = ["核哪条", "数据从哪来", "写到哪", "回读看什么"]
+        r23_hits = sum(1 for k in R23_FIELDS if k in ev_txt)
+        if r23_hits == 0:
+            print(f"✗ V 卡证据未答 R23 四问（功能是否绑定当前对象真实数据：核哪条/数据从哪来/写到哪/回读看什么）：{ev}")
+            print("  用户令：功能任务必须绑定当前对象真实数据资料；只写「页面对照/交互正常」不算过。")
+            print("  处置：在证据中补 R23 四问答句（或判「两张皮」并登记去向）后重试")
+            return 1
     c["status"] = "done"
     c["closed_at"] = now_iso()
     c["evidence"] = str(p.relative_to(root)) if str(p).startswith(str(root)) else str(p)
