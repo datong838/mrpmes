@@ -33,11 +33,11 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RENDERER = ROOT / "client/renderer/src/pages"
-PLAN = ROOT / "tasknet/M4-c-域级决策表.json"
+PLAN = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-域级决策表.json"
 CONTRACTS = ROOT / "cloud/contracts/schemas/INDEX.json"
 TAXONOMY = ROOT / "端型分类表.md"
-OUT_MD = ROOT / "tasknet/M4-c-Cdefine域级对照表.md"
-OUT_JSON = ROOT / "tasknet/M4-c-Cdefine域级对照表.json"
+OUT_MD = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-Cdefine域级对照表.md"
+OUT_JSON = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-Cdefine域级对照表.json"
 
 SUGGESTIONS = {
     "A-page-move": "归入 page 聚合层（页面自述 X.page.<name>，M4-2 模式）",

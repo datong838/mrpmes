@@ -31,9 +31,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LEDGER = ROOT / "tasknet/mes-project.json"
-RECON = ROOT / "tasknet/卡产物对账.json"
-OUT_MD = ROOT / "tasknet/补充排卡-LPT.md"
-OUT_JSON = ROOT / "tasknet/补充排卡-LPT.json"
+RECON = ROOT / "tasknet/散文件归档-20261221/路线图与对账族/卡产物对账.json"
+OUT_MD = ROOT / "tasknet/散文件归档-20261221/路线图与对账族/补充排卡-LPT.md"
+OUT_JSON = ROOT / "tasknet/散文件归档-20261221/路线图与对账族/补充排卡-LPT.json"
 
 BASE_HD = 0.5  # caliber.py 的 base_hd
 

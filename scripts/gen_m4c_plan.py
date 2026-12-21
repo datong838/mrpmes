@@ -45,14 +45,14 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ENDPOINTS = ROOT / "tasknet/M4-端点对照表.json"
+ENDPOINTS = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-端点对照表.json"
 CONTRACTS = ROOT / "cloud/contracts/schemas/INDEX.json"
 MANIFEST = ROOT / "cloud/server/src/http/handler-manifest.json"
 ENTITY_MAP = ROOT / "cloud/server/scripts/out/entity-kind-map.json"
-SCOPE = ROOT / "tasknet/M4-c-范围决策清单.json"  # 可选：页面级范围清单，用于折算"裁掉能省多少"
+SCOPE = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-范围决策清单.json"  # 可选：页面级范围清单，用于折算"裁掉能省多少"
 TAXONOMY = ROOT / "端型分类表.md"
-OUT_MD = ROOT / "tasknet/M4-c-域级决策表.md"
-OUT_JSON = ROOT / "tasknet/M4-c-域级决策表.json"
+OUT_MD = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-域级决策表.md"
+OUT_JSON = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-域级决策表.json"
 
 DECISIONS = {
     "A-page-done": "page 聚合已实现（M4-2），本表仅登记",

@@ -21,8 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "cloud/db/baseline-161/model-proposal.json"
-LEDGER = ROOT / "tasknet/收尾探查-承接台账.csv"
-REPORT = ROOT / "tasknet/收尾探查-第1步-承接分析.md"
+LEDGER = ROOT / "tasknet/散文件归档-20261221/收尾探查族/收尾探查-承接台账.csv"
+REPORT = ROOT / "tasknet/散文件归档-20261221/收尾探查族/收尾探查-第1步-承接分析.md"
 
 
 def main() -> int:

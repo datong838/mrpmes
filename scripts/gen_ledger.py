@@ -26,8 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]          # mrpmes/
 DATA = ROOT / "docs/dbmodule/旭德MES解析/线上数据/数据"
 BIZ = DATA / "数据表业务用途说明.md"
-OUT_TABLE = ROOT / "tasknet/收尾探查-承接台账.csv"
-OUT_FILE = ROOT / "tasknet/收尾探查-文件清单.csv"
+OUT_TABLE = ROOT / "tasknet/散文件归档-20261221/收尾探查族/收尾探查-承接台账.csv"
+OUT_FILE = ROOT / "tasknet/散文件归档-20261221/收尾探查族/收尾探查-文件清单.csv"
 
 SHARD = re.compile(r"^(?P<base>.+?)(?:-(?P<n>\d+))?\.csv$")
 

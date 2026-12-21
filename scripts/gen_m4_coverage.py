@@ -27,7 +27,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RENDERER = ROOT / "client/renderer/src"
 REST_MAP = ROOT / "cloud/server/src/http/rest-map.json"
-OUT_FILE = ROOT / "tasknet/M4-契约差异清单.md"
+OUT_FILE = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-契约差异清单.md"
 
 PATH_RE = re.compile(r"/api/tnet/([A-Za-z0-9_\-/{}.$]+)")
 

@@ -33,9 +33,9 @@ DRILL_CANDIDATES = [
     Path("/Users/ddt/work/projects/aiagent/swarmharness/sim/viz/viz-data.json"),
 ]
 LEDGER = ROOT / "tasknet/mes-project.json"
-RECON = ROOT / "tasknet/卡产物对账.json"
-OUT_MD = ROOT / "tasknet/主干路线图.md"
-OUT_JSON = ROOT / "tasknet/主干路线图.json"
+RECON = ROOT / "tasknet/散文件归档-20261221/路线图与对账族/卡产物对账.json"
+OUT_MD = ROOT / "tasknet/散文件归档-20261221/路线图与对账族/主干路线图.md"
+OUT_JSON = ROOT / "tasknet/散文件归档-20261221/路线图与对账族/主干路线图.json"
 
 BASE_HD = 0.5
 

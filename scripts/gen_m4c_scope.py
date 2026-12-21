@@ -36,10 +36,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RENDERER = ROOT / "client/renderer/src/pages"
-ENDPOINTS = ROOT / "tasknet/M4-端点对照表.json"
+ENDPOINTS = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-端点对照表.json"
 TAXONOMY = ROOT / "端型分类表.md"
-OUT_MD = ROOT / "tasknet/M4-c-范围决策清单.md"
-OUT_JSON = ROOT / "tasknet/M4-c-范围决策清单.json"
+OUT_MD = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-范围决策清单.md"
+OUT_JSON = ROOT / "tasknet/散文件归档-20261221/M3M4方案族/M4-c-范围决策清单.json"
 
 CLIENTS = {"d": "D专业桌面", "w": "W Web协同", "h": "H车间触摸", "m": "M移动任务", "n": "N经营管理", "u": "U设备与同步"}
 

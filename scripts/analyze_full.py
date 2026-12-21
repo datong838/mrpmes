@@ -29,10 +29,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DICT_HTML = ROOT / "docs/dbmodule/旭德MES解析/MES数据库解析/报告文档/MES_数据字典_xd2025.html"
 MODEL = ROOT / "cloud/db/baseline-161/model-proposal.json"
-LEDGER = ROOT / "tasknet/收尾探查-承接台账.csv"
+LEDGER = ROOT / "tasknet/散文件归档-20261221/收尾探查族/收尾探查-承接台账.csv"
 PROC_WRITES = ROOT / "docs/dbmodule/旭德MES解析/MES数据库解析/源码导出/proc_write_targets.csv"
-OUT_CSV = ROOT / "tasknet/收尾探查-列级承接核对.csv"
-OUT_MD = ROOT / "tasknet/收尾探查-第1步-列级核对.md"
+OUT_CSV = ROOT / "tasknet/散文件归档-20261221/收尾探查族/收尾探查-列级承接核对.csv"
+OUT_MD = ROOT / "tasknet/散文件归档-20261221/收尾探查族/收尾探查-第1步-列级核对.md"
 
 TECH_COLS = {"id", "tenant_id", "created_at", "updated_at", "row_version", "site_id"}
 

@@ -35,7 +35,7 @@ const { Client } = require('../../cloud/server/node_modules/pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const MODEL = path.join(ROOT, 'cloud/db/baseline-161/model-proposal.json');
-const COLLEDGER = path.join(ROOT, 'tasknet/收尾探查-列级承接台账.csv');
+const COLLEDGER = path.join(ROOT, 'tasknet/散文件归档-20261221/收尾探查族/收尾探查-列级承接台账.csv');
 const CODEMAPCSV = path.join(ROOT, 'tasknet/911-码值映射表.csv');
 const JSONL_DIR = path.join(ROOT, 'cloud/db/import/full-legacy/_jsonl');
 

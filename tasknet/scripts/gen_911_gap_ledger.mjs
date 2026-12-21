@@ -73,7 +73,7 @@ for (const r of unm) {
 
 // 承接台账：老表 → Set(`目标实体.目标字段`)。用来区分「台账登记过但值给不出」与「老系统没这个概念」。
 // 只认非 EXTENSION 的行——EXTENSION 表示"该老列没有对应的新字段"。
-const COLLEDGER = path.join(ROOT, 'tasknet/收尾探查-列级承接台账.csv');
+const COLLEDGER = path.join(ROOT, 'tasknet/散文件归档-20261221/收尾探查族/收尾探查-列级承接台账.csv');
 function parseCsvLine(line) {
   const out = []; let cur = '', q = false;
   for (let i = 0; i < line.length; i++) {

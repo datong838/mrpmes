@@ -31,8 +31,8 @@ from collections import Counter, defaultdict
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 MODEL = os.path.join(ROOT, "cloud/db/baseline-161/model-proposal.json")
-LEDGER182 = os.path.join(ROOT, "tasknet/收尾探查-承接台账.csv")
-COLS2566 = os.path.join(ROOT, "tasknet/收尾探查-列级承接台账.csv")
+LEDGER182 = os.path.join(ROOT, "tasknet/散文件归档-20261221/收尾探查族/收尾探查-承接台账.csv")
+COLS2566 = os.path.join(ROOT, "tasknet/散文件归档-20261221/收尾探查族/收尾探查-列级承接台账.csv")
 OUT_LOAD = os.path.join(ROOT, "tasknet/911-数据承接台账.csv")
 OUT_TEMP = os.path.join(ROOT, "tasknet/911-临时表作用承接台账.csv")
 

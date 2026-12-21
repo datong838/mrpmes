@@ -24,7 +24,7 @@ const ROOT = path.resolve(HERE, '../..');
 const ARGV = process.argv.slice(2);
 const argOf = (n, d) => { const i = ARGV.indexOf(n); return i >= 0 ? ARGV[i + 1] : d; };
 const GAP = argOf('--gap', path.join(ROOT, 'tasknet/911-缺口-刷新.csv'));
-const SEM = argOf('--sem', path.join(ROOT, 'tasknet/收尾探查-列语义字典.csv'));
+const SEM = argOf('--sem', path.join(ROOT, 'tasknet/散文件归档-20261221/收尾探查族/收尾探查-列语义字典.csv'));
 const OUT_CSV = argOf('--out-csv', path.join(ROOT, 'tasknet/911-缺口分类.csv'));
 const OUT_MD = argOf('--out-md', path.join(ROOT, 'tasknet/911-缺口分类.md'));
 const JSONL_DIR = path.join(ROOT, 'cloud/db/import/full-legacy/_jsonl');
