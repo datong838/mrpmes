@@ -73,6 +73,7 @@
 - **链接要带 `#/` 且指向真正改动的那一页**：hash 路由 `#/xxx` 才是真路由，前面 `/page/yyy` 被忽略；用户两次踩坑——一次把 `/page/equipment-repair` 拼成 pathname 跳首页，一次改了 `#/stock/receipts` 却在看 `#/more/shop-material-pick` 以为没生效。发链接前用 headless Chrome `dump-dom` 核对 `data-path` 命中目标页，再 present_files 打开。
 - **不要用预览面板新开带参数的地址挤掉用户正在看的页**：用户会以为"你改了我的浏览器链接"。要强制刷新时说明清楚，且改回用户原来的 tab。
 
-## CDP 与日常 Chrome 隔离纪律（用户 2026-12-21 定）
-- CDP 必须独立 profile：`--user-data-dir=/tmp/chrome-cdp`（用户模板：`open -a "Google Chrome" --args --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-cdp`）。禁用默认配置开调试实例（单例锁冲突+tab 堆积）。
-- CDP tab 堆积（>30）会拖死渲染；探针复用 tab、异常时查 `/json/list` 清理；旧 profile 目录在 /tmp/chrome-mes-* 已删不再用。
+## 浏览器隔离纪律（用户 2026-12-21 定，当日二次纠偏后升级）
+- **以后所有验收/探针一律用 `/Users/ddt/work/projects/aiagent/browser/isolated-persistent-playwright`**（用户 2026-12-21 11:31 明确："你以后用 ...isolated-persistent-playwright"）。基于 playwright-core `launchPersistentContext` + 独立 userDataDir，自带锁兜底，明确不碰日常 Chrome。执行器 `scripts/persist_run.js --profile <独立目录> --url ... --task <脚本>`；无头批量也走它的独立 profile，禁止再开裸 CDP 调试实例。
+- **禁止再用 `open -a 'Google Chrome' --args --remote-debugging-port=... --user-data-dir=/tmp/chrome-cdp`**：这条 `open --args` 会被 LaunchServices 缓存，之后普通双击/无参 open 也偷偷带该 profile，被单例锁转给 headless 实例 → 日常 Chrome 打不开（2026-12-21 用户实际踩坑）。旧 `/tmp/chrome-cdp` 已停用，死单例锁 Singleton{Lock,Cookie,Socket} 已清。
+- 排查"日常 Chrome 打不开"三件套：①`lsof -iTCP:9223` 看验收 headless 是否占调试口/profile；②`ls ~/Library/Application Support/Google/Chrome/Singleton*` 与默认 profile `Preferences` 的 `profile.exit_type`；③`/tmp/chrome-cdp/SingletonLock` 指向死 PID。修法：停 headless→删死锁→把 exit_type 改回 Normal（先备份 Preferences）→`open -a "Google Chrome"` 验证默认 profile 有句柄/新锁。
