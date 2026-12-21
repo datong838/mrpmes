@@ -72,3 +72,7 @@
 - **输出必须严谨**："说法不够准确"、"夸大"都不允许；没核实的信息不说，核实了什么就说什么。用户 2026-12-20 明确："输出信息必须严谨，'说法不够准确'，'夸大' 都不允许"。
 - **链接要带 `#/` 且指向真正改动的那一页**：hash 路由 `#/xxx` 才是真路由，前面 `/page/yyy` 被忽略；用户两次踩坑——一次把 `/page/equipment-repair` 拼成 pathname 跳首页，一次改了 `#/stock/receipts` 却在看 `#/more/shop-material-pick` 以为没生效。发链接前用 headless Chrome `dump-dom` 核对 `data-path` 命中目标页，再 present_files 打开。
 - **不要用预览面板新开带参数的地址挤掉用户正在看的页**：用户会以为"你改了我的浏览器链接"。要强制刷新时说明清楚，且改回用户原来的 tab。
+
+## CDP 与日常 Chrome 隔离纪律（用户 2026-12-21 定）
+- CDP 必须独立 profile：`--user-data-dir=/tmp/chrome-cdp`（用户模板：`open -a "Google Chrome" --args --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-cdp`）。禁用默认配置开调试实例（单例锁冲突+tab 堆积）。
+- CDP tab 堆积（>30）会拖死渲染；探针复用 tab、异常时查 `/json/list` 清理；旧 profile 目录在 /tmp/chrome-mes-* 已删不再用。
