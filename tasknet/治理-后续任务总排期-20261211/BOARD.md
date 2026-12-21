@@ -1,13 +1,13 @@
 # BOARD（自动生成，勿手改）
 
-> 由 `gate.py render` 生成于 2026-12-13T17:25:51。**唯一执行入口是 `board.json`**，本文件只是视图。
+> 由 `gate.py render` 生成于 2026-12-21T13:12:07。**唯一执行入口是 `board.json`**，本文件只是视图。
 
 进度（分两类，别混着看）：
 
 - **机制**（GOV-*）：本板无机制卡
-- **开发**（其余）：**51/52** done —— 历史已办 0 项，本次待办 1 项，0 进行中
+- **开发**（其余）：**52/52** done —— 历史已办 0 项，本次待办 0 项，0 进行中
 
-> 合计 51/52。机制做完不等于业务做完。
+> 合计 52/52。机制做完不等于业务做完。
 
 | id | 批次 | 状态 | 子项进度 | 标题 | 下一步 | 依赖 |
 |---|---|---|---|---|---|---|
@@ -32,7 +32,7 @@
 | H3 | 挂起 | done | 4/4 子项 | C5 五个事项骨架（CASE-P/T/C/X/R/S）整体下架：会连带 15 个办理动作失去骨架 | 读 caseModel.ts 全部 initialCases 消费点（caseModel.ts:3 import + 后续 state 初始化），确认空集合不会让 15 个动作崩 | — |
 | H4 | 挂起 | done | 4/4 子项 | R3 InspectionStandardsWorkspace 4 个 cases 的 UI 是不可达分支，只清了数据没删结构 | 先跑一次 render_click /page/inspection-standards 确认默认分支正文含 4 个 case 标题（推翻 R3 的实证） | — |
 | H5 | 挂起 | done | 4/4 子项 | inspectionModel 5 个场景仍是本地流程模型（R2 遗留）：真库 inspection 仅 1 行 LEGACY、inspection_result 0 | 先核 5 场景在页面正文确实可见（render_click /page/inspection 抓 5 个标题） | — |
-| H6 | 挂起 | blocked_user | — | 协同与任务链路设计：老库无协同实体，按新系统设计哪些业务节点要走协同步骤 → 转独立专题 | 需用户决定：是否开独立专题板（建议放在本板之后的下一步计划） | — |
+| H6 | 挂起 | done | — | 协同与任务链路设计：老库无协同实体，按新系统设计哪些业务节点要走协同步骤 → 转独立专题 | none | — |
 | F13 | 甄别 | done | — | 结算合成沙盘探针（只读）：5 类 Case × 真源可得性矩阵；sourcePreparation.ts 14 个 source 对象整块合成，不可局部清初值 | 先查 legacy.full.xsjsdml/xsjsdnr 真实列名（jsonb 键全量 group by），再定每类 Case 的承载表 | F1 |
 | F14 | 修 | done | 5/5 子项 | 结算沙盘按 F13 矩阵整块替换：有真源接端点 / 无真源整块空态，inspectSelection 校验链整体降级 | 已收口：5 类接源端点 + 3 类空态 + 14 个合成对象移除 + 校验链降级 + 双端 tsc/运行时验收全绿；剩 4 个执行沙盘（固定总额/多接受/无量服务/接受报价）已登记 F18 | F13 |
 | F15 | 修 | done | 4/4 子项 | inspectionModel 5 场景同口径替换：inspection 仅 1 行 LEGACY、inspection_result 0 行 | 等 H5 拍板转正后开工 | H5,F14 |
@@ -70,13 +70,13 @@
 
 ## 最近事件
 
-- 2026-12-13T16:33:03 · F38 · check · pass=True
-- 2026-12-13T16:33:03 · F38 · close
-- 2026-12-13T17:22:51 · F39 · add
-- 2026-12-13T17:22:51 · F39 · start
-- 2026-12-13T17:23:43 · F39 · check · pass=True
 - 2026-12-13T17:23:44 · F39 · close
 - 2026-12-13T17:25:34 · F40 · add
 - 2026-12-13T17:25:35 · F40 · start
 - 2026-12-13T17:25:51 · F40 · check · pass=True
 - 2026-12-13T17:25:51 · F40 · close
+- 2026-12-21T13:12:04 · H6 · unblock
+- 2026-12-21T13:12:04 · H6 · update
+- 2026-12-21T13:12:07 · H6 · start
+- 2026-12-21T13:12:07 · H6 · check · pass=True
+- 2026-12-21T13:12:07 · H6 · close
